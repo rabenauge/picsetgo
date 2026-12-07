@@ -1,0 +1,90 @@
+package openexr
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"io"
+	"math"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+)
+
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	if !d.Match(data) {
+		return nil, errors.New("not an OpenEXR image")
+	}
+	if len(data) > imagelimit.MaxBytes {
+		return nil, errors.New("OpenEXR input size limit exceeded")
+	}
+	raw, h, err := readHeader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	names, err := selectChannels(h)
+	if err != nil {
+		return nil, err
+	}
+	if err = validateChunks(data, len(raw), h); err != nil {
+		return nil, err
+	}
+	width, height, _ := windowSize(h.DataWindow())
+	dw := h.DataWindow()
+	planes := make(map[string][]float32)
+	for _, name := range names {
+		if name != "" && planes[name] == nil {
+			planes[name] = make([]float32, width*height)
+		}
+	}
+	if err = readPixels(data, len(raw), h, planes); err != nil {
+		return nil, err
+	}
+	img := &FloatImage{Rect: image.Rect(0, 0, width, height), R: planes[names[0]], G: planes[names[1]], B: planes[names[2]], A: planes[names[3]]}
+	channelTypes := make(map[string]string)
+	for i := 0; i < h.Channels().Len(); i++ {
+		ch := h.Channels().At(i)
+		channelTypes[ch.Name] = ch.Type.String()
+	}
+	warnings := []string{"OpenEXR image.Image/PNG output is a Reinhard-tonemapped sRGB preview; native HDR samples remain in *openexr.FloatImage."}
+	if len(planes) < h.Channels().Len() {
+		warnings = append(warnings, "Additional OpenEXR channels were not imported.")
+	}
+	if h.Has("chromaticities") {
+		warnings = append(warnings, "OpenEXR chromaticities are not applied; the preview assumes linear sRGB/Rec.709 primaries.")
+	}
+	if td := h.TileDescription(); td != nil && td.Mode != levelOne {
+		warnings = append(warnings, "Only the highest-resolution OpenEXR tile level was imported.")
+	}
+	nonfinite := 0
+	for _, values := range planes {
+		for _, v := range values {
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				nonfinite++
+			}
+		}
+	}
+	if nonfinite > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d non-finite OpenEXR samples are preserved; the preview maps them to zero.", nonfinite))
+	}
+	box := func(w box2i) []int32 { return []int32{w.Min.X, w.Min.Y, w.Max.X, w.Max.Y} }
+	return &picsetgo.Image{Image: img, Format: d.Format(), Warnings: warnings, Meta: map[string]any{
+		"width": width, "height": height, "compression": h.Compression().String(), "tiled": h.IsTiled(), "channels": channelTypes, "selectedChannels": names,
+		"dataWindow": box(dw), "displayWindow": box(h.DisplayWindow()), "preview": "reinhard-srgb", "premultipliedAlpha": true,
+	}}, nil
+}
+
+// DecodeConfig reads only the bounded header and reports the SDR preview model.
+func DecodeConfig(r io.Reader) (image.Config, error) {
+	_, h, err := readHeader(r)
+	if err != nil {
+		return image.Config{}, err
+	}
+	if _, err = selectChannels(h); err != nil {
+		return image.Config{}, err
+	}
+	w, hgt, _ := windowSize(h.DataWindow())
+	return image.Config{ColorModel: color.NRGBA64Model, Width: w, Height: hgt}, nil
+}

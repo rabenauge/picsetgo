@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Retro image converter · picsetgo</title>
+    <script type="module" src="./picsetgo-converter.js"></script>
+    <style>
+        :root {
+            color-scheme: light;
+            background: #f3f4ed;
+            color: #202e28;
+            font: 100%/1.5 "Inter", system-ui, sans-serif;
+        }
+        body { margin: 0; }
+        main { max-width: 48rem; margin: 0 auto; padding: clamp(1.2rem, 5vw, 3rem); }
+        header { border-bottom: 2px solid #28583e; padding-bottom: .65rem; }
+        header strong { font: bold 1.25rem/1.5 "IBM Plex Mono", ui-monospace, monospace; }
+        h1 { margin: 2rem 0 .45rem; font-size: clamp(2.2rem, 6vw, 3.5rem); line-height: 1.07; letter-spacing: -.045em; }
+        p { max-width: 48ch; margin: .75rem 0 1.65rem; color: #415348; }
+    </style>
+</head>
+<body>
+    <main>
+        <header><strong>picsetgo</strong></header>
+        <h1>Retro image converter</h1>
+        <p>Open a retro image, choose an output format and download the result. Your files stay in this browser.</p>
+        <picsetgo-converter></picsetgo-converter>
+        <noscript>Enable JavaScript to load the converter.</noscript>
+    </main>
+</body>
+</html>

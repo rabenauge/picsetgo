@@ -1,0 +1,76 @@
+// Package pvr decodes Sega Dreamcast and PowerVR texture files.
+package pvr
+
+import (
+	"bytes"
+	"errors"
+	"image"
+	"io"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/imagereader"
+)
+
+type Decoder struct{}
+
+func init() { picsetgo.Register(Decoder{}) }
+
+func (Decoder) Format() string { return "pvr" }
+func (Decoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{Format: "pvr", Description: "Dreamcast PVR and PowerVR textures", Extensions: []string{".pvr"}, MimeTypes: []string{"image/x-pvr"}}
+}
+func (d Decoder) Match(b []byte) bool { return d.MatchSignature(b) }
+func (Decoder) MatchSignature(b []byte) bool {
+	return powerV3(b) || dreamcastMatch(b) || legacyMatch(b)
+}
+func powerV3(b []byte) bool {
+	return len(b) >= 4 && (string(b[:4]) == "PVR\x03" || string(b[:4]) == "\x03RVP")
+}
+
+func (d Decoder) Decode(b []byte) (*picsetgo.Image, error) { return d.DecodeWithPalette(b, nil) }
+
+// DecodeWithPalette uses a separate PVPL palette for indexed Dreamcast PVR.
+func (Decoder) DecodeWithPalette(b, palette []byte) (*picsetgo.Image, error) {
+	if len(b) > imagelimit.MaxBytes || len(palette) > imagelimit.MaxBytes-len(b) {
+		return nil, imagelimit.ErrInputTooLarge
+	}
+	if !powerV3(b) && !legacyMatch(b) {
+		return decodeDreamcast(b, palette)
+	}
+	if palette != nil {
+		return nil, errors.New("PowerVR texture does not take a companion palette")
+	}
+	if legacyMatch(b) {
+		return decodeLegacy(b)
+	}
+	h, err := readPower(b)
+	if err != nil {
+		return nil, err
+	}
+	return h.decode(b)
+}
+
+func Decode(r io.Reader) (image.Image, error) { return imagereader.Decode(r, Decoder{}) }
+func DecodeConfig(r io.Reader) (image.Config, error) {
+	magic, err := imagereader.Header(r, 4)
+	if err != nil {
+		return image.Config{}, err
+	}
+	r = io.MultiReader(bytes.NewReader(magic), r)
+	if string(magic) == "4\x00\x00\x00" || string(magic) == "\x00\x00\x004" {
+		return legacyConfig(r)
+	}
+	if !powerV3(magic) {
+		return dreamcastConfig(r)
+	}
+	b, err := imagereader.Header(r, 52)
+	if err != nil {
+		return image.Config{}, err
+	}
+	h, err := readPower(b)
+	if err != nil {
+		return image.Config{}, err
+	}
+	return image.Config{Width: h.width, Height: h.height, ColorModel: h.model}, nil
+}

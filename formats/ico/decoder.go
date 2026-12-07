@@ -1,0 +1,33 @@
+// Package ico decodes Windows icon files containing PNG or DIB images.
+package ico
+
+import (
+	"errors"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/winicon"
+)
+
+type Decoder struct{}
+
+func init() { picsetgo.Register(Decoder{}) }
+
+func (Decoder) Format() string { return "ico" }
+
+func (Decoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{
+		Format: "ico", Description: "Windows icon",
+		Extensions: []string{".ico"}, MimeTypes: []string{"image/vnd.microsoft.icon", "image/x-icon"},
+	}
+}
+
+func (Decoder) Match(data []byte) bool {
+	return winicon.Format(data) == "ico"
+}
+
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	if !d.Match(data) {
+		return nil, errors.New("not an ICO image")
+	}
+	return winicon.Decode(data)
+}

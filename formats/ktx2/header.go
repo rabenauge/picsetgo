@@ -1,0 +1,218 @@
+package ktx2
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"math/bits"
+
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/pvrtc"
+)
+
+const (
+	ktxHeaderSize  = 80
+	levelIndexSize = 24
+
+	supercompressionNone  = 0
+	supercompressionBasis = 1
+	supercompressionZstd  = 2
+	supercompressionZlib  = 3
+)
+
+var supercompressionName = [4]string{"none", "BasisLZ", "Zstandard", "ZLIB"}
+
+type pixelFormat struct {
+	name, bc   string
+	bytes      int
+	typeSize   uint32
+	srgb       bool
+	bgr        bool
+	pvrtcWidth int
+}
+
+func (f pixelFormat) hdr() bool { return f.bc == "BC6H_UF16" || f.bc == "BC6H_SF16" }
+
+var vulkanFormats = map[uint32]pixelFormat{
+	9:          {name: "R8_UNORM", bytes: 1},
+	15:         {name: "R8_SRGB", bytes: 1, srgb: true},
+	16:         {name: "R8G8_UNORM", bytes: 2},
+	22:         {name: "R8G8_SRGB", bytes: 2, srgb: true},
+	23:         {name: "R8G8B8_UNORM", bytes: 3},
+	29:         {name: "R8G8B8_SRGB", bytes: 3, srgb: true},
+	30:         {name: "B8G8R8_UNORM", bytes: 3, bgr: true},
+	36:         {name: "B8G8R8_SRGB", bytes: 3, bgr: true, srgb: true},
+	37:         {name: "R8G8B8A8_UNORM", bytes: 4},
+	43:         {name: "R8G8B8A8_SRGB", bytes: 4, srgb: true},
+	44:         {name: "B8G8R8A8_UNORM", bytes: 4, bgr: true},
+	50:         {name: "B8G8R8A8_SRGB", bytes: 4, bgr: true, srgb: true},
+	51:         {name: "A8B8G8R8_UNORM_PACK32", bytes: 4, typeSize: 4},
+	57:         {name: "A8B8G8R8_SRGB_PACK32", bytes: 4, typeSize: 4, srgb: true},
+	131:        {name: "BC1_RGB_UNORM_BLOCK", bytes: 8, bc: "DXT1"},
+	132:        {name: "BC1_RGB_SRGB_BLOCK", bytes: 8, bc: "DXT1", srgb: true},
+	133:        {name: "BC1_RGBA_UNORM_BLOCK", bytes: 8, bc: "DXT1"},
+	134:        {name: "BC1_RGBA_SRGB_BLOCK", bytes: 8, bc: "DXT1", srgb: true},
+	135:        {name: "BC2_UNORM_BLOCK", bytes: 16, bc: "DXT3"},
+	136:        {name: "BC2_SRGB_BLOCK", bytes: 16, bc: "DXT3", srgb: true},
+	137:        {name: "BC3_UNORM_BLOCK", bytes: 16, bc: "DXT5"},
+	138:        {name: "BC3_SRGB_BLOCK", bytes: 16, bc: "DXT5", srgb: true},
+	139:        {name: "BC4_UNORM_BLOCK", bytes: 8, bc: "BC4_UNORM"},
+	140:        {name: "BC4_SNORM_BLOCK", bytes: 8, bc: "BC4_SNORM"},
+	141:        {name: "BC5_UNORM_BLOCK", bytes: 16, bc: "BC5_UNORM"},
+	142:        {name: "BC5_SNORM_BLOCK", bytes: 16, bc: "BC5_SNORM"},
+	143:        {name: "BC6H_UFLOAT_BLOCK", bytes: 16, bc: "BC6H_UF16"},
+	144:        {name: "BC6H_SFLOAT_BLOCK", bytes: 16, bc: "BC6H_SF16"},
+	145:        {name: "BC7_UNORM_BLOCK", bytes: 16, bc: "BC7"},
+	146:        {name: "BC7_SRGB_BLOCK", bytes: 16, bc: "BC7", srgb: true},
+	1000054000: {name: "PVRTC1_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvrtcWidth: 8},
+	1000054001: {name: "PVRTC1_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvrtcWidth: 4},
+	1000054004: {name: "PVRTC1_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvrtcWidth: 8},
+	1000054005: {name: "PVRTC1_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvrtcWidth: 4},
+}
+
+// MipLevelInfo describes one mipmap stored in a KTX2 file.
+type MipLevelInfo struct {
+	Level  int `json:"level"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+type mipLevel struct {
+	MipLevelInfo
+	offset, length int64
+}
+
+type textureHeader struct {
+	vkFormat, scheme uint32
+	format           pixelFormat
+	dfdBytes         int64
+	kvdBytes         int64
+	mips             []mipLevel
+}
+
+func (h textureHeader) metadataEnd() int64 {
+	return int64(ktxHeaderSize+len(h.mips)*levelIndexSize) + h.dfdBytes + h.kvdBytes
+}
+
+func readHeader(r io.Reader) (textureHeader, error) {
+	var h textureHeader
+	if r == nil {
+		return h, errors.New("picsetgo: nil reader")
+	}
+	var head [ktxHeaderSize]byte
+	if _, err := io.ReadFull(r, head[:]); err != nil {
+		return h, fmt.Errorf("read KTX2 header: %w", err)
+	}
+	if string(head[:len(Magic)]) != Magic {
+		return h, errors.New("invalid KTX2 identifier")
+	}
+	u32 := func(i int) uint32 { return binary.LittleEndian.Uint32(head[i:]) }
+	h.vkFormat, h.scheme = u32(12), u32(44)
+	if h.scheme == supercompressionBasis {
+		return h, errors.New("unsupported KTX2 BasisLZ supercompression")
+	}
+	if h.scheme > supercompressionZlib {
+		return h, fmt.Errorf("unsupported KTX2 supercompression scheme %d", h.scheme)
+	}
+	if h.vkFormat == 0 {
+		return h, errors.New("unsupported KTX2 VK_FORMAT_UNDEFINED (including Basis Universal UASTC)")
+	}
+	f, ok := vulkanFormats[h.vkFormat]
+	if !ok {
+		return h, fmt.Errorf("unsupported KTX2 Vulkan format %d", h.vkFormat)
+	}
+	h.format = f
+	if u32(16) != max(1, f.typeSize) {
+		return h, fmt.Errorf("invalid KTX2 typeSize %d for %s", u32(16), h.format.name)
+	}
+	width, height := int(u32(20)), int(u32(24))
+	if u32(28) != 0 {
+		return h, errors.New("unsupported KTX2 volume texture")
+	}
+	if u32(32) != 0 {
+		return h, errors.New("unsupported KTX2 texture array")
+	}
+	if u32(36) == 6 {
+		return h, errors.New("unsupported KTX2 cubemap")
+	}
+	if u32(36) != 1 {
+		return h, fmt.Errorf("invalid KTX2 face count %d", u32(36))
+	}
+	if height == 0 {
+		return h, errors.New("unsupported KTX2 one-dimensional texture")
+	}
+	if err := imagelimit.Dimensions(width, height); err != nil {
+		return h, err
+	}
+	if f.pvrtcWidth != 0 && !pvrtc.ValidDimensions(width, height) {
+		return h, errors.New("KTX2 PVRTC1 dimensions must be powers of two")
+	}
+	levelCount := u32(40)
+	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && (f.bc != "" || f.pvrtcWidth != 0)) {
+		return h, fmt.Errorf("invalid KTX2 level count %d for %dx%d %s texture", levelCount, width, height, f.name)
+	}
+	h.mips = make([]mipLevel, max(levelCount, 1))
+	h.dfdBytes, h.kvdBytes = int64(u32(52)), int64(u32(60))
+	indexEnd := ktxHeaderSize + len(h.mips)*levelIndexSize
+	if h.metadataEnd() > imagelimit.MaxBytes {
+		return h, imagelimit.ErrInputTooLarge
+	}
+	if u32(48) != uint32(indexEnd) || h.dfdBytes < 28 || h.dfdBytes%4 != 0 {
+		return h, errors.New("invalid KTX2 data format descriptor range")
+	}
+	kvdOffset := int64(u32(56))
+	if (h.kvdBytes == 0 && kvdOffset != 0) ||
+		(h.kvdBytes != 0 && (kvdOffset != int64(indexEnd)+h.dfdBytes || h.kvdBytes%4 != 0)) {
+		return h, errors.New("invalid KTX2 key/value data range")
+	}
+	if binary.LittleEndian.Uint64(head[64:]) != 0 || binary.LittleEndian.Uint64(head[72:]) != 0 {
+		return h, errors.New("unexpected KTX2 supercompression global data")
+	}
+	var raw [levelIndexSize]byte
+	for level := range h.mips {
+		if _, err := io.ReadFull(r, raw[:]); err != nil {
+			return h, fmt.Errorf("read KTX2 level index: %w", err)
+		}
+		w, hgt := max(1, width>>level), max(1, height>>level)
+		offset := binary.LittleEndian.Uint64(raw[:])
+		length := binary.LittleEndian.Uint64(raw[8:])
+		inflated := binary.LittleEndian.Uint64(raw[16:])
+		if length > imagelimit.MaxBytes || offset > imagelimit.MaxBytes-length {
+			return h, imagelimit.ErrInputTooLarge
+		}
+		columns, rows := w, hgt
+		if f.pvrtcWidth != 0 {
+			columns, rows = pvrtc.WordGrid(w, hgt, f.pvrtcWidth)
+		} else if f.bc != "" {
+			columns, rows = (w+3)/4, (hgt+3)/4
+		}
+		expected := uint64(columns) * uint64(rows) * uint64(f.bytes)
+		if length == 0 || inflated != expected || (h.scheme == supercompressionNone && length != expected) {
+			return h, fmt.Errorf("invalid KTX2 mipmap %d byte lengths for %dx%d %s", level, w, hgt, f.name)
+		}
+		h.mips[level] = mipLevel{
+			MipLevelInfo: MipLevelInfo{Level: level, Width: w, Height: hgt},
+			offset:       int64(offset), length: int64(length),
+		}
+	}
+
+	// Level index is largest-first, while the corresponding data is
+	// smallest-first. Uncompressed levels require lcm(block size, 4) alignment.
+	alignment := int64(1)
+	if h.scheme == supercompressionNone {
+		alignment = int64(max(4, f.bytes))
+		if f.bytes == 3 {
+			alignment = 12
+		}
+	}
+	end := h.metadataEnd()
+	for level := len(h.mips) - 1; level >= 0; level-- {
+		mip := h.mips[level]
+		if mip.offset != (end+alignment-1)/alignment*alignment {
+			return h, fmt.Errorf("invalid KTX2 mipmap %d offset %d", level, mip.offset)
+		}
+		end = mip.offset + mip.length
+	}
+	return h, nil
+}

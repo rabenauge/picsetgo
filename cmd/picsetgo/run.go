@@ -1,0 +1,373 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"image/jpeg"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/rabenauge/picsetgo"
+	_ "github.com/rabenauge/picsetgo/formats/all"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+)
+
+// The BLP CLI file supplies these functions when BLP is included in the build.
+var matchBLPTexture func([]byte) bool
+var decodeBLPMipmap func(r io.Reader, level int) (*picsetgo.Image, error)
+
+// The DDS CLI file supplies this function when DDS is included in the build.
+var decodeDDSMipmap func(r io.Reader, level int) (*picsetgo.Image, error)
+
+// The KTX2 CLI file supplies these functions when KTX2 is included in the build.
+var matchKTX2Texture func([]byte) bool
+var decodeKTX2Mipmap func(r io.Reader, level int) (*picsetgo.Image, error)
+var ktx2EncodeOptions func(mipmaps int) any
+
+// The TIM CLI file supplies the bit-depth option in builds including TIM.
+var timEncodeOptions func(string) (any, error)
+
+// The TPL CLI file supplies these functions when TPL is included in the build.
+var matchTPLTexture func([]byte) bool
+var decodeTPLTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
+var tplEncodeOptions func(pixel, palette string, mipmaps int) (any, error)
+
+// run owns its flag state and borrows the output writers for one invocation.
+// name is the executable name displayed by flag help.
+func run(name string, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	exportFormats := strings.Join(picsetgo.RegisteredExportFormats(), ", ")
+	outPath := flags.String("o", "", "output image path")
+	outFormat := flags.String("format", "", "output format: "+exportFormats+" (default: inferred from -o, otherwise png)")
+	animation := flags.String("animation", "auto", "animation export: auto, first, or all (all rejects formats without animation support)")
+	jpegQuality := jpeg.DefaultQuality
+	if _, err := picsetgo.ExportFormat("jpeg"); err == nil {
+		flags.IntVar(&jpegQuality, "jpeg-quality", jpeg.DefaultQuality, "JPEG quality (1–100)")
+	}
+	var ilbm24Bit bool
+	if _, err := picsetgo.ExportFormat("ilbm"); err == nil {
+		flags.BoolVar(&ilbm24Bit, "ilbm-24bit", false, "write a 24-bit planar RGB image on ILBM export")
+	}
+	var timOptions any
+	if timEncodeOptions != nil {
+		flags.Func("tim-bpp", "TIM output bits per pixel (4, 8, 16 or 24; default 16)", func(value string) error {
+			var err error
+			timOptions, err = timEncodeOptions(value)
+			return err
+		})
+	}
+	var mipLevel, textureIndex, tplMipmaps, ktx2Mipmaps int
+	var tplPixel, tplPalette, textureUsage string
+	if decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
+		flags.IntVar(&mipLevel, "mip-level", 0, "BLP, DDS, KTX2, or TPL mip level (0 is the largest image)")
+		textureUsage = " [-mip-level level]"
+	}
+	if ktx2EncodeOptions != nil {
+		flags.IntVar(&ktx2Mipmaps, "ktx2-mipmaps", 0, "number of additional mip levels to generate on KTX2 export")
+	}
+	var palettePath string
+	formats := picsetgo.RegisteredFormats()
+	if slices.Contains(formats, "pvr") || slices.Contains(formats, "gvr") || slices.Contains(formats, "tex0") {
+		flags.StringVar(&palettePath, "palette", "", "companion PLT0, GVP or PVP palette for indexed TEX0, GVR or Dreamcast PVR input")
+		textureUsage += " [-palette file]"
+	}
+	if decodeTPLTexture != nil {
+		flags.IntVar(&textureIndex, "texture-index", 0, "zero-based index of the input TPL texture")
+		flags.StringVar(&tplPixel, "tpl-format", "rgba8", "TPL pixel format: i4, i8, ia4, ia8, rgb565, rgb5a3, rgba8, c4, c8, c14x2, cmpr")
+		flags.StringVar(&tplPalette, "tpl-palette", "rgb5a3", "TPL palette for indexed formats: ia8, rgb565, rgb5a3")
+		flags.IntVar(&tplMipmaps, "tpl-mipmaps", 0, "number of additional mip levels to generate on TPL export")
+		textureUsage += " [-texture-index index]"
+	}
+	infoOnly := flags.Bool("info", false, "print image information only")
+	infoJSON := flags.Bool("info-json", false, "print image information as JSON without exporting an image")
+	var preview bool
+	var previewUsage string
+	if _, err := picsetgo.ExportFormat("sixel"); err == nil {
+		flags.BoolVar(&preview, "preview", false, "write a Sixel preview to stdout (use -o to also export an image)")
+		previewUsage = " [-preview]"
+	}
+	formatsJSON := flags.Bool("formats-json", false, "print registered input formats as JSON")
+	exportFormatsJSON := flags.Bool("export-formats-json", false, "print registered output formats and capabilities as JSON")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+
+	if *formatsJSON || *exportFormatsJSON {
+		var infos any
+		if *formatsJSON {
+			infos = picsetgo.RegisteredFormatInfos()
+		} else {
+			infos = picsetgo.RegisteredExportFormatInfos()
+		}
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(infos); err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+
+	if flags.NArg() != 1 {
+		fmt.Fprintf(stderr, "usage: picsetgo [-formats-json|-export-formats-json] [-info|-info-json]%s [-format name] [-animation auto|first|all]%s [-o out.png] input.iff\noutput formats: %s\n", previewUsage, textureUsage, exportFormats)
+		return 2
+	}
+	if mipLevel < 0 {
+		fmt.Fprintln(stderr, "error: -mip-level must be nonnegative")
+		return 2
+	}
+	if textureIndex < 0 {
+		fmt.Fprintln(stderr, "error: -texture-index must be nonnegative")
+		return 2
+	}
+
+	out := *outPath
+	format := strings.ToLower(strings.TrimSpace(*outFormat))
+	if format == "" && out != "" {
+		if info, err := picsetgo.ExportFormatByExtension(filepath.Ext(out)); err == nil {
+			format = info.Format
+		}
+	}
+	if format == "" {
+		format = "png"
+	}
+	if timOptions != nil && format != "tim" {
+		fmt.Fprintln(stderr, "error: -tim-bpp requires TIM output (use -format tim or -o file.tim)")
+		return 2
+	}
+	if ilbm24Bit && format != "ilbm" {
+		fmt.Fprintln(stderr, "error: -ilbm-24bit requires ILBM output (use -format ilbm or -o file.iff)")
+		return 2
+	}
+
+	inPath := flags.Arg(0)
+	decodeFile := picsetgo.DecodeFile
+	if palettePath != "" {
+		if mipLevel != 0 || textureIndex != 0 {
+			fmt.Fprintln(stderr, "error: external palettes apply to the base texture")
+			return 2
+		}
+		decodeFile = func(path string) (*picsetgo.Image, error) {
+			texture, err := readTextureFile(path)
+			if err != nil {
+				return nil, err
+			}
+			palette, err := readTextureFile(palettePath)
+			if err != nil {
+				return nil, err
+			}
+			return picsetgo.DecodeWithPalette(texture, palette)
+		}
+	} else if mipLevel > 0 || textureIndex > 0 {
+		decodeFile = func(path string) (*picsetgo.Image, error) {
+			return decodeTextureSelection(path, textureIndex, mipLevel)
+		}
+	} else if !*infoJSON && (preview || (!*infoOnly && acceptsPNGInput(format))) {
+		decodeFile = decodeFileWithPNG
+	}
+	img, err := decodeFile(inPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+
+	b := img.Bounds()
+	for _, warning := range img.Warnings {
+		fmt.Fprintln(stderr, "warning:", warning)
+	}
+
+	// Prepare meta-map and populate it with existing data
+	metaFields := make(map[string]any)
+	if img.Meta != nil {
+		for k, v := range img.Meta {
+			metaFields[k] = v
+		}
+	}
+	// If structured hardware metadata is available, merge it dynamically here
+	if img.Hardware != nil {
+		for k, v := range img.Hardware.Fields() {
+			metaFields[k] = v
+		}
+	}
+
+	if *infoJSON {
+		frameCount := len(img.Frames)
+		if frameCount == 0 {
+			frameCount = 1
+		}
+		warnings := img.Warnings
+		if warnings == nil {
+			warnings = []string{}
+		}
+		info := struct {
+			Format     string         `json:"format"`
+			Width      int            `json:"width"`
+			Height     int            `json:"height"`
+			FrameCount int            `json:"frameCount"`
+			Meta       map[string]any `json:"meta"`
+			Warnings   []string       `json:"warnings"`
+		}{img.Format, b.Dx(), b.Dy(), frameCount, metaFields, warnings}
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(info); err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	status := stdout
+	if preview {
+		status = stderr
+	}
+	fmt.Fprintf(status, "format=%s width=%d height=%d meta=%v\n", img.Format, b.Dx(), b.Dy(), metaFields)
+	if *infoOnly || (preview && *outPath == "" && strings.TrimSpace(*outFormat) == "") {
+		if preview {
+			return showPreview(stdout, stderr, img.Image)
+		}
+		return 0
+	}
+
+	formatInfo, err := picsetgo.ExportFormat(format)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 2
+	}
+	var options picsetgo.EncodeOptions
+	switch formatInfo.Format {
+	case "ilbm":
+		if ilbm24Bit {
+			options.FormatOptions = &picsetgo.ILBMEncodeOptions{Planes: 24}
+		}
+	case "jpeg":
+		if jpegQuality < 1 || jpegQuality > 100 {
+			fmt.Fprintln(stderr, "error: -jpeg-quality must be between 1 and 100")
+			return 2
+		}
+		options.FormatOptions = &jpeg.Options{Quality: jpegQuality}
+	case "ktx2":
+		if ktx2EncodeOptions != nil {
+			options.FormatOptions = ktx2EncodeOptions(ktx2Mipmaps)
+		}
+	case "tim":
+		options.FormatOptions = timOptions
+	case "tpl":
+		if tplEncodeOptions == nil {
+			break
+		}
+		options.FormatOptions, err = tplEncodeOptions(tplPixel, tplPalette, tplMipmaps)
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 2
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(*animation)) {
+	case "auto":
+		options.Animation = picsetgo.AnimationAuto
+	case "first":
+		options.Animation = picsetgo.AnimationFirstFrame
+	case "all":
+		options.Animation = picsetgo.AnimationAllFrames
+	default:
+		fmt.Fprintf(stderr, "error: unsupported animation mode %q\n", *animation)
+		return 2
+	}
+
+	if out == "" {
+		ext := filepath.Ext(inPath)
+		out = inPath[:len(inPath)-len(ext)] + formatInfo.Extensions[0]
+		if out == inPath || sameFile(out, inPath) {
+			fmt.Fprintln(stderr, "error: specify -o to avoid overwriting the input file")
+			return 2
+		}
+	}
+	outBytes, err := picsetgo.EncodeBytes(img, formatInfo.Format, &options)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(out, outBytes, 0644); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	fmt.Fprintln(status, "wrote", out)
+	if preview {
+		converted, err := decodePreviewImage(outBytes)
+		if err != nil {
+			fmt.Fprintf(stderr, "error: preview of %s export: %v\n", formatInfo.Format, err)
+			return 1
+		}
+		return showPreview(stdout, stderr, converted.Image)
+	}
+	return 0
+}
+
+func readTextureFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return imagelimit.ReadInput(f)
+}
+
+// Paths with different extensions can still refer to one inode through links.
+func sameFile(out, input string) bool {
+	dest, err := os.Stat(out)
+	if err != nil {
+		return false
+	}
+	src, err := os.Stat(input)
+	return err == nil && os.SameFile(dest, src)
+}
+
+func acceptsPNGInput(format string) bool {
+	switch format {
+	case "amigaicon", "anim", "bmp", "farbfeld", "icns", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "radiance", "tiff", "tim", "tpl", "xbm", "xyze":
+		return true
+	default:
+		return false
+	}
+}
+
+func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var input io.Reader = f
+	var signature []byte
+	if decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
+		var header [12]byte
+		prefix, reader, err := inputWithPrefix(f, header[:])
+		if err != nil {
+			return nil, err
+		}
+		input, signature = reader, prefix
+	}
+	if matchTPLTexture != nil && matchTPLTexture(signature) {
+		return decodeTPLTexture(input, index, level)
+	}
+	if index != 0 {
+		return nil, errors.New("-texture-index requires a TPL input")
+	}
+	if matchBLPTexture != nil && matchBLPTexture(signature) {
+		return decodeBLPMipmap(input, level)
+	}
+	if matchKTX2Texture != nil && matchKTX2Texture(signature) {
+		return decodeKTX2Mipmap(input, level)
+	}
+	if decodeDDSMipmap == nil {
+		return nil, errors.New("-mip-level requires a BLP, DDS, KTX2, or TPL input supported by this build")
+	}
+	return decodeDDSMipmap(input, level)
+}

@@ -1,0 +1,378 @@
+// Package gif registers a decoder for GIF and animated GIF images.
+package gif
+
+import (
+	"bytes"
+	"compress/lzw"
+	"errors"
+	"image"
+	"image/color"
+	stdgif "image/gif"
+	"io"
+
+	"github.com/rabenauge/picsetgo"
+)
+
+const trailingImageDataWarning = "gif: ignored trailing image data after complete frame"
+
+type Decoder struct{}
+
+func init() { picsetgo.Register(Decoder{}) }
+
+func (Decoder) Format() string { return "gif" }
+
+func (Decoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{
+		Format:      "gif",
+		Description: "GIF / animated GIF image",
+		Extensions:  []string{".gif"},
+		MimeTypes:   []string{"image/gif"},
+	}
+}
+
+func (Decoder) Match(data []byte) bool {
+	return len(data) >= 6 && (string(data[:6]) == "GIF87a" || string(data[:6]) == "GIF89a")
+}
+
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	if !d.Match(data) {
+		return nil, errors.New("not a GIF image")
+	}
+	if err := checkAnimationLimits(data, maxGIFFrames, maxGIFFramePixels); err != nil {
+		return nil, err
+	}
+	g, err := stdgif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		if err.Error() == "gif: too much image data" {
+			return d.decodeWithTrailingImageData(data)
+		}
+		return nil, err
+	}
+	if len(g.Image) == 0 || g.Image[0] == nil {
+		return nil, errors.New("empty GIF")
+	}
+
+	frames := make([]picsetgo.AnimationFrame, 0, len(g.Image))
+	disposal := make([]int, len(g.Image))
+	for i, frame := range g.Image {
+		delay := 0
+		if i < len(g.Delay) {
+			delay = g.Delay[i]
+		}
+		frames = append(frames, picsetgo.AnimationFrame{Image: frame, Delay: delay})
+		if i < len(g.Disposal) {
+			disposal[i] = int(g.Disposal[i])
+		}
+	}
+
+	return &picsetgo.Image{
+		Image:  g.Image[0],
+		Frames: frames,
+		Format: d.Format(),
+		Meta: map[string]any{
+			"width":           g.Config.Width,
+			"height":          g.Config.Height,
+			"frames":          len(g.Image),
+			"disposal":        disposal,
+			"loopCount":       g.LoopCount,
+			"backgroundIndex": int(g.BackgroundIndex),
+			"globalPalette":   g.Config.ColorModel,
+		},
+	}, nil
+}
+
+func (d Decoder) decodeWithTrailingImageData(data []byte) (*picsetgo.Image, error) {
+	decoder := tolerantDecoder{r: bytes.NewReader(data)}
+	img, delay, err := decoder.decodeFirstFrame()
+	if err != nil {
+		return nil, err
+	}
+	return &picsetgo.Image{
+		Image:    img,
+		Frames:   []picsetgo.AnimationFrame{{Image: img, Delay: delay}},
+		Format:   d.Format(),
+		Warnings: []string{trailingImageDataWarning},
+		Meta: map[string]any{
+			"width":  decoder.width,
+			"height": decoder.height,
+			"frames": 1,
+		},
+	}, nil
+}
+
+type tolerantDecoder struct {
+	r                   *bytes.Reader
+	width               int
+	height              int
+	globalColorTable    color.Palette
+	delay               int
+	transparentIndex    byte
+	hasTransparentIndex bool
+}
+
+func (d *tolerantDecoder) decodeFirstFrame() (*image.Paletted, int, error) {
+	if err := d.readHeaderAndScreenDescriptor(); err != nil {
+		return nil, 0, err
+	}
+	for {
+		kind, err := d.readByte()
+		if err != nil {
+			return nil, 0, err
+		}
+		switch kind {
+		case 0x21:
+			if err := d.readExtension(); err != nil {
+				return nil, 0, err
+			}
+		case 0x2c:
+			img, err := d.readImage()
+			return img, d.delay, err
+		case 0x3b:
+			return nil, 0, errors.New("gif: missing image data")
+		default:
+			return nil, 0, errors.New("gif: unknown block type")
+		}
+	}
+}
+
+func (d *tolerantDecoder) readHeaderAndScreenDescriptor() error {
+	header := make([]byte, 13)
+	if _, err := io.ReadFull(d.r, header); err != nil {
+		return err
+	}
+	version := string(header[:6])
+	if version != "GIF87a" && version != "GIF89a" {
+		return errors.New("not a GIF image")
+	}
+	d.width = int(header[6]) | int(header[7])<<8
+	d.height = int(header[8]) | int(header[9])<<8
+	if header[10]&0x80 != 0 {
+		palette, err := d.readColorTable(header[10])
+		if err != nil {
+			return err
+		}
+		d.globalColorTable = palette
+	}
+	return nil
+}
+
+func (d *tolerantDecoder) readExtension() error {
+	label, err := d.readByte()
+	if err != nil {
+		return err
+	}
+	if label == 0xf9 {
+		blockSize, err := d.readByte()
+		if err != nil {
+			return err
+		}
+		block := make([]byte, blockSize)
+		if _, err := io.ReadFull(d.r, block); err != nil {
+			return err
+		}
+		terminator, err := d.readByte()
+		if err != nil {
+			return err
+		}
+		if terminator != 0 {
+			return errors.New("gif: invalid graphic control extension block terminator")
+		}
+		if blockSize >= 4 {
+			if block[0]&0x01 != 0 {
+				d.transparentIndex = block[3]
+				d.hasTransparentIndex = true
+			}
+			d.delay = int(block[1]) | int(block[2])<<8
+		}
+		return nil
+	}
+	return d.discardSubBlocks()
+}
+
+func (d *tolerantDecoder) readImage() (*image.Paletted, error) {
+	descriptor := make([]byte, 9)
+	if _, err := io.ReadFull(d.r, descriptor); err != nil {
+		return nil, err
+	}
+	left := int(descriptor[0]) | int(descriptor[1])<<8
+	top := int(descriptor[2]) | int(descriptor[3])<<8
+	width := int(descriptor[4]) | int(descriptor[5])<<8
+	height := int(descriptor[6]) | int(descriptor[7])<<8
+	fields := descriptor[8]
+	if left+width > d.width || top+height > d.height {
+		return nil, errors.New("gif: frame bounds larger than image bounds")
+	}
+	palette := d.globalColorTable
+	if fields&0x80 != 0 {
+		local, err := d.readColorTable(fields)
+		if err != nil {
+			return nil, err
+		}
+		palette = local
+	}
+	if palette == nil {
+		return nil, errors.New("gif: no color table")
+	}
+	if d.hasTransparentIndex {
+		palette = append(color.Palette(nil), palette...)
+		if transparent := int(d.transparentIndex); transparent < len(palette) {
+			palette[transparent] = color.RGBA{}
+		}
+	}
+	litWidth, err := d.readByte()
+	if err != nil {
+		return nil, err
+	}
+	if litWidth < 2 || litWidth > 8 {
+		return nil, errors.New("gif: pixel size in decode out of range")
+	}
+	img := image.NewPaletted(image.Rect(left, top, left+width, top+height), palette)
+	blocks := &gifSubBlockReader{r: d.r}
+	lzwReader := lzw.NewReader(blocks, lzw.LSB, int(litWidth))
+	if err := readFull(lzwReader, img.Pix); err != nil {
+		_ = lzwReader.Close()
+		return nil, err
+	}
+	_ = lzwReader.Close()
+	if err := blocks.discardRemaining(); err != nil {
+		return nil, err
+	}
+	if len(palette) < 256 {
+		for _, pixel := range img.Pix {
+			if int(pixel) >= len(palette) {
+				return nil, errors.New("gif: invalid pixel value")
+			}
+		}
+	}
+	if fields&0x40 != 0 {
+		uninterlace(img)
+	}
+	return img, nil
+}
+
+func (d *tolerantDecoder) readColorTable(fields byte) (color.Palette, error) {
+	count := 1 << (1 + uint(fields&0x07))
+	raw := make([]byte, count*3)
+	if _, err := io.ReadFull(d.r, raw); err != nil {
+		return nil, err
+	}
+	palette := make(color.Palette, count)
+	for i := range palette {
+		palette[i] = color.RGBA{R: raw[i*3], G: raw[i*3+1], B: raw[i*3+2], A: 0xff}
+	}
+	return palette, nil
+}
+
+func (d *tolerantDecoder) discardSubBlocks() error {
+	for {
+		size, err := d.readByte()
+		if err != nil {
+			return err
+		}
+		if size == 0 {
+			return nil
+		}
+		if _, err := d.r.Seek(int64(size), io.SeekCurrent); err != nil {
+			return err
+		}
+	}
+}
+
+func (d *tolerantDecoder) readByte() (byte, error) {
+	value, err := d.r.ReadByte()
+	if err == io.EOF {
+		return 0, io.ErrUnexpectedEOF
+	}
+	return value, err
+}
+
+type gifSubBlockReader struct {
+	r    *bytes.Reader
+	data []byte
+}
+
+func (r *gifSubBlockReader) ReadByte() (byte, error) {
+	if len(r.data) == 0 {
+		size, err := r.r.ReadByte()
+		if err == io.EOF {
+			return 0, io.ErrUnexpectedEOF
+		}
+		if err != nil {
+			return 0, err
+		}
+		if size == 0 {
+			return 0, io.EOF
+		}
+		r.data = make([]byte, size)
+		if _, err := io.ReadFull(r.r, r.data); err != nil {
+			r.data = nil
+			return 0, err
+		}
+	}
+	value := r.data[0]
+	r.data = r.data[1:]
+	return value, nil
+}
+
+func (r *gifSubBlockReader) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	value, err := r.ReadByte()
+	if err != nil {
+		return 0, err
+	}
+	p[0] = value
+	count := 1
+	for count < len(p) && len(r.data) > 0 {
+		p[count] = r.data[0]
+		r.data = r.data[1:]
+		count++
+	}
+	return count, nil
+}
+
+func (r *gifSubBlockReader) discardRemaining() error {
+	r.data = nil
+	for {
+		size, err := r.r.ReadByte()
+		if err == io.EOF {
+			return io.ErrUnexpectedEOF
+		}
+		if err != nil {
+			return err
+		}
+		if size == 0 {
+			return nil
+		}
+		if _, err := r.r.Seek(int64(size), io.SeekCurrent); err != nil {
+			return err
+		}
+	}
+}
+
+func readFull(r io.Reader, b []byte) error {
+	if _, err := io.ReadFull(r, b); err != nil {
+		if err == io.EOF {
+			return io.ErrUnexpectedEOF
+		}
+		return err
+	}
+	return nil
+}
+
+func uninterlace(img *image.Paletted) {
+	dx := img.Bounds().Dx()
+	dy := img.Bounds().Dy()
+	pixels := make([]byte, dx*dy)
+	offset := 0
+	for _, pass := range []struct{ skip, start int }{{8, 0}, {8, 4}, {4, 2}, {2, 1}} {
+		target := pass.start * dx
+		for y := pass.start; y < dy; y += pass.skip {
+			copy(pixels[target:target+dx], img.Pix[offset:offset+dx])
+			offset += dx
+			target += dx * pass.skip
+		}
+	}
+	img.Pix = pixels
+}

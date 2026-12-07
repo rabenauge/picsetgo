@@ -1,0 +1,306 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"os"
+	"slices"
+	"strings"
+	"syscall/js"
+	"testing"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/testfixture"
+)
+
+func TestBrowserBridge(t *testing.T) {
+	registerFunctions()
+	global := js.Global()
+	convert := global.Get("picsetgoConvert")
+	formats := global.Get("picsetgoExportFormats")
+	if convert.Type() != js.TypeFunction || formats.Type() != js.TypeFunction {
+		t.Fatal("binary conversion and export discovery must be available to JavaScript")
+	}
+
+	pixels := []byte("P3\n2 1\n255\n255 0 0 0 0 255\n")
+	input := js.Global().Get("Uint8Array").New(len(pixels)+5).Call("subarray", 5)
+	js.CopyBytesToJS(input, pixels)
+
+	t.Run("binary PNG and source metadata", func(t *testing.T) {
+		result := convert.Invoke(input, "auto")
+		if result.Get("format").String() != "png" || result.Get("mimeType").String() != "image/png" || result.Get("extension").String() != ".png" {
+			t.Fatalf("unexpected PNG response: %v", global.Get("JSON").Call("stringify", result))
+		}
+		metadata := result.Get("metadata")
+		if metadata.Get("format").String() != "ppm" || metadata.Get("width").Int() != 2 || metadata.Get("height").Int() != 1 || metadata.Get("meta").Get("variant").String() != "P3" {
+			t.Fatalf("unexpected source metadata: %v", global.Get("JSON").Call("stringify", metadata))
+		}
+		out, err := png.Decode(bytes.NewReader(binaryResult(t, result)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Bounds() != image.Rect(0, 0, 2, 1) || color.NRGBAModel.Convert(out.At(1, 0)) != (color.NRGBA{B: 255, A: 255}) {
+			t.Fatal("incorrect PNG dimensions or blue pixel")
+		}
+	})
+
+	t.Run("Nikon camera preview", func(t *testing.T) {
+		data := testfixture.ReadGzip(t, "../../testimgs/cameraraw/nikon-d2h.nef.gz", 3236017)
+		src := global.Get("Uint8Array").New(len(data))
+		js.CopyBytesToJS(src, data)
+		result := convert.Invoke(src, "auto")
+		pixels, err := png.DecodeConfig(bytes.NewReader(binaryResult(t, result)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := result.Get("metadata")
+		if m.Get("format").String() != "cameraraw" || m.Get("meta").Get("rawFormat").String() != "nef" || pixels.Width != 570 || pixels.Height != 375 {
+			t.Fatalf("camera RAW metadata %v, PNG %+v", m, pixels)
+		}
+	})
+	t.Run("16-bit Photoshop composite", func(t *testing.T) {
+		data, err := os.ReadFile("../../testimgs/psd/swatches.psb")
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := global.Get("Uint8Array").New(len(data))
+		js.CopyBytesToJS(src, data)
+		result := convert.Invoke(src, "png")
+		out, err := png.Decode(bytes.NewReader(binaryResult(t, result)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, g, b, _ := out.At(2, 1).RGBA()
+		if r != 20505 || g != 21337 || b != 27003 || result.Get("metadata").Get("meta").Get("version").Int() != 2 {
+			t.Fatalf("PSB export pixel %v; metadata %v", out.At(2, 1), result.Get("metadata"))
+		}
+	})
+
+	t.Run("registry exports", func(t *testing.T) {
+		descriptors := formats.Invoke()
+		if !global.Get("Array").Call("isArray", descriptors).Bool() {
+			t.Fatal("expected export descriptor array")
+		}
+		var names []string
+		for i := range descriptors.Length() {
+			info := descriptors.Index(i)
+			if info.Get("extensions").Length() == 0 || info.Get("mimeTypes").Length() == 0 || info.Get("description").String() == "" {
+				t.Fatalf("incomplete export descriptor: %v", global.Get("JSON").Call("stringify", info))
+			}
+			names = append(names, info.Get("format").String())
+		}
+		if !slices.Equal(names, picsetgo.RegisteredExportFormats()) {
+			t.Fatalf("bridge exports %v differ from Go registry", names)
+		}
+		result := convert.Invoke(input, "gif")
+		if result.Get("mimeType").String() != "image/gif" {
+			t.Fatalf("explicit GIF export failed: %v", result.Get("error"))
+		}
+		stillGIF := binaryResult(t, result)
+		if _, err := gif.Decode(bytes.NewReader(stillGIF)); err != nil {
+			t.Fatal(err)
+		}
+		still := global.Get("Uint8Array").New(len(stillGIF))
+		js.CopyBytesToJS(still, stillGIF)
+		if got := convert.Invoke(still, "auto").Get("format").String(); got != "png" {
+			t.Fatalf("auto chose %s for a single-frame GIF", got)
+		}
+	})
+
+	t.Run("standard image inputs", func(t *testing.T) {
+		src := image.NewNRGBA(image.Rect(0, 0, 3, 2))
+		for _, format := range []string{"jpeg", "png"} {
+			var encoded bytes.Buffer
+			var err error
+			if format == "jpeg" {
+				err = jpeg.Encode(&encoded, src, nil)
+			} else {
+				err = png.Encode(&encoded, src)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			data := global.Get("Uint8Array").New(encoded.Len())
+			js.CopyBytesToJS(data, encoded.Bytes())
+			result := convert.Invoke(data, "png")
+			if !result.Get("error").IsUndefined() {
+				t.Fatal(result.Get("error"))
+			}
+			metadata := result.Get("metadata")
+			if metadata.Get("format").String() != format || metadata.Get("width").Int() != 3 || metadata.Get("height").Int() != 2 {
+				t.Fatalf("incorrect %s metadata", format)
+			}
+		}
+	})
+
+	t.Run("PNG icon to ARGB", func(t *testing.T) {
+		src := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+		var encoded bytes.Buffer
+		if err := png.Encode(&encoded, src); err != nil {
+			t.Fatal(err)
+		}
+		dual := append(bytes.Clone(encoded.Bytes()), encoded.Bytes()...)
+		data := global.Get("Uint8Array").New(len(dual))
+		js.CopyBytesToJS(data, dual)
+		result := convert.Invoke(data, "amigaicon")
+		metadata := result.Get("metadata")
+		if metadata.Get("format").String() != "amigaicon" || metadata.Get("meta").Get("imageCount").Int() != 2 {
+			t.Fatalf("unexpected PNG icon metadata: %v", global.Get("JSON").Call("stringify", metadata))
+		}
+		icon, err := picsetgo.Decode(binaryResult(t, result))
+		if err != nil || icon.Meta["variant"] != "argb" || icon.Meta["imageCount"] != 2 {
+			t.Fatalf("unexpected exported icon %v, %v", icon, err)
+		}
+	})
+
+	t.Run("OpenRaster export and import", func(t *testing.T) {
+		result := convert.Invoke(input, "openraster")
+		if !result.Get("error").IsUndefined() || result.Get("extension").String() != ".ora" ||
+			result.Get("mimeType").String() != "image/openraster" {
+			t.Fatalf("unexpected OpenRaster export: %v", result.Get("error"))
+		}
+		preview := convert.Invoke(result.Get("bytes"), "png")
+		if !preview.Get("error").IsUndefined() {
+			t.Fatal(preview.Get("error"))
+		}
+		metadata := preview.Get("metadata")
+		if metadata.Get("format").String() != "openraster" || metadata.Get("meta").Get("layerCount").Int() != 1 {
+			t.Fatalf("unexpected OpenRaster metadata: %v", global.Get("JSON").Call("stringify", metadata))
+		}
+	})
+
+	t.Run("TPL texture export and import", func(t *testing.T) {
+		result := convert.Invoke(input, "tpl")
+		if !result.Get("error").IsUndefined() || result.Get("extension").String() != ".tpl" {
+			t.Fatalf("unexpected TPL export: %v", result.Get("error"))
+		}
+		preview := convert.Invoke(result.Get("bytes"), "png")
+		out, err := png.Decode(bytes.NewReader(binaryResult(t, preview)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Bounds() != image.Rect(0, 0, 2, 1) ||
+			color.NRGBAModel.Convert(out.At(1, 0)) != (color.NRGBA{B: 255, A: 255}) {
+			t.Fatalf("unexpected output bounds or pixel: %v, %v", out.Bounds(), out.At(1, 0))
+		}
+	})
+
+	t.Run("XBM and ICNS exports and imports", func(t *testing.T) {
+		for _, format := range []string{"xbm", "icns"} {
+			result := convert.Invoke(input, format)
+			if !result.Get("error").IsUndefined() || result.Get("extension").String() != "."+format {
+				t.Fatalf("unexpected %s export: %v", format, result.Get("error"))
+			}
+			preview := convert.Invoke(result.Get("bytes"), "png")
+			binaryResult(t, preview)
+			if got := preview.Get("metadata").Get("format").String(); got != format {
+				t.Fatalf("detected %q, want %q", got, format)
+			}
+		}
+	})
+
+	t.Run("KTX2 texture export and import", func(t *testing.T) {
+		result := convert.Invoke(input, "ktx2")
+		if !result.Get("error").IsUndefined() || result.Get("extension").String() != ".ktx2" {
+			t.Fatalf("unexpected KTX2 export: %v", result.Get("error"))
+		}
+		preview := convert.Invoke(result.Get("bytes"), "png")
+		out, err := png.Decode(bytes.NewReader(binaryResult(t, preview)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Bounds() != image.Rect(0, 0, 2, 1) ||
+			color.NRGBAModel.Convert(out.At(1, 0)) != (color.NRGBA{B: 255, A: 255}) {
+			t.Fatalf("unexpected output bounds or pixel: %v, %v", out.Bounds(), out.At(1, 0))
+		}
+	})
+
+	t.Run("JPEG TIFF BMP and OpenEXR exports", func(t *testing.T) {
+		for _, tc := range []struct{ format, extension, signature string }{
+			{"jpeg", ".jpg", "\xff\xd8"},
+			{"tiff", ".tif", "II\x2a\x00"},
+			{"bmp", ".bmp", "BM"},
+			{"openexr", ".exr", "\x76\x2f\x31\x01"},
+		} {
+			t.Run(tc.format, func(t *testing.T) {
+				result := convert.Invoke(input, tc.format)
+				if !result.Get("error").IsUndefined() || result.Get("extension").String() != tc.extension {
+					t.Fatalf("unexpected export: %v", result.Get("error"))
+				}
+				if data := binaryResult(t, result); !bytes.HasPrefix(data, []byte(tc.signature)) {
+					t.Fatalf("incorrect %s signature", tc.format)
+				}
+			})
+		}
+	})
+
+	t.Run("animated GIF", func(t *testing.T) {
+		fixture, err := os.ReadFile("../../testimgs/gif/disposal-opaque.gif")
+		if err != nil {
+			t.Fatal(err)
+		}
+		animation := global.Get("Uint8Array").New(len(fixture))
+		js.CopyBytesToJS(animation, fixture)
+		result := convert.Invoke(animation, "auto")
+		out, err := gif.DecodeAll(bytes.NewReader(binaryResult(t, result)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.Get("format").String() != "gif" || len(out.Image) != 4 || !slices.Equal(out.Delay, []int{3, 7, 11, 13}) {
+			t.Fatal("auto export lost animation frames or timing")
+		}
+	})
+
+	t.Run("recoverable invalid calls", func(t *testing.T) {
+		cases := [][]any{
+			nil,
+			{input},
+			{input, 42},
+			{nil, "auto"},
+			{global.Get("Uint16Array").New(1), "auto"},
+			{global.Get("Uint8Array").New(0), "auto"},
+			{global.Get("Uint8Array").New(10), "auto"},
+			{input, "unknown"},
+		}
+		for _, args := range cases {
+			if result := convert.Invoke(args...); result.Get("error").Type() != js.TypeString || result.Get("error").String() == "" {
+				t.Fatal("invalid call needs an error response")
+			}
+		}
+		maxInput := global.Get("picsetgoMaxInputBytes").Int()
+		oversized := global.Get("Uint8Array").New(maxInput + 1)
+		if result := convert.Invoke(oversized, "auto"); !strings.Contains(result.Get("error").String(), "limit") {
+			t.Fatalf("oversized input must fail before decoding: %v", result)
+		}
+		if got := convert.Invoke(input, "png").Get("format").String(); got != "png" {
+			t.Fatalf("subsequent valid conversion failed: %s", got)
+		}
+	})
+
+	t.Run("legacy calls", func(t *testing.T) {
+		if result := global.Call("picsetgoToImage", input).String(); !strings.HasPrefix(result, "data:image/png;base64,") {
+			t.Fatalf("unexpected legacy data URL: %s", result)
+		}
+		meta := global.Get("JSON").Call("parse", global.Call("picsetgoGetMeta", input))
+		if meta.Get("format").String() != "ppm" || meta.Get("warnings").IsUndefined() || meta.Get("meta").Get("width").Int() != 2 {
+			t.Fatal("legacy JSON metadata missing")
+		}
+	})
+}
+
+func binaryResult(t *testing.T, response js.Value) []byte {
+	t.Helper()
+	value := response.Get("bytes")
+	if !value.InstanceOf(js.Global().Get("Uint8Array")) {
+		t.Fatalf("missing Uint8Array output: %v", response.Get("error"))
+	}
+	result := make([]byte, value.Length())
+	js.CopyBytesToGo(result, value)
+	return result
+}

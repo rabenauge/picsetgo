@@ -1,0 +1,6926 @@
+[
+  {
+    "name": "atari-st.degas/st-low/st/zero",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          },
+          {
+            "r": 219,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 36,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 73,
+            "g": 255,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 0,
+            "b": 36
+          },
+          {
+            "r": 182,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 255,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 73,
+            "g": 146,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 182,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 255,
+            "g": 219,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 0,
+            "b": 36
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74",
+        "rgbaSHA256": "5989b6caa8ce686ad1dd7c43ef2b22e9139456b8013eedf6637f7370a863fd29",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-low-st-zero.pi1",
+      "sha256": "51a0199b456dd4ee0a49b93138e390633947770247526685fcc73e5f0fb815f1"
+    },
+    "indicesFile": "indices-4f7988030a00d082.bin"
+  },
+  {
+    "name": "atari-st.degas/st-low/st/stripes",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          },
+          {
+            "r": 219,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 36,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 73,
+            "g": 255,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 0,
+            "b": 36
+          },
+          {
+            "r": 182,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 255,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 73,
+            "g": 146,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 182,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 255,
+            "g": 219,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 0,
+            "b": 36
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "33575989751b98932fedc908efbc862f82a68b8f7bdedef952c1f6a84197dba6",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-low-st-stripes.pi1",
+      "sha256": "0aa1a0e1d102e2d363f00ed9152f49676f4ca0e08dbb5fb98b589ea1b0ecc31f"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/st-low/st/literal",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          },
+          {
+            "r": 219,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 36,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 73,
+            "g": 255,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 0,
+            "b": 36
+          },
+          {
+            "r": 182,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 255,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 73,
+            "g": 146,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 182,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 255,
+            "g": 219,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 0,
+            "b": 36
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "76e86e07386da54f98be44e5332f3a722ce9fffed6b7693fb5f6c2f9aff2939a",
+        "rgbaSHA256": "31dc67594631b2dd915352d80d7d20db81c3e09cbe154d858e2a368257fd0fde",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "9f6e114b162bdf1eb30379526c25d1b5f92ce2d0799cc2c4b916d3ccce01334e"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "9f6e114b162bdf1eb30379526c25d1b5f92ce2d0799cc2c4b916d3ccce01334e"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-low-st-literal.pi1",
+      "sha256": "53e2b4561e260da0982fe068a5e9f4d95367a4a3a018b1ff4b0f4706b2952f4f"
+    },
+    "indicesFile": "indices-60c04bc7b4df4b44.bin",
+    "rejectOutOfRange": true
+  },
+  {
+    "name": "atari-st.degas/st-low/ste/zero",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          },
+          {
+            "r": 238,
+            "g": 170,
+            "b": 0
+          },
+          {
+            "r": 34,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 85,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 136,
+            "g": 17,
+            "b": 34
+          },
+          {
+            "r": 187,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 238,
+            "g": 85,
+            "b": 238
+          },
+          {
+            "r": 34,
+            "g": 102,
+            "b": 68
+          },
+          {
+            "r": 85,
+            "g": 136,
+            "b": 170
+          },
+          {
+            "r": 136,
+            "g": 170,
+            "b": 17
+          },
+          {
+            "r": 204,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 255,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 51,
+            "g": 0,
+            "b": 51
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74",
+        "rgbaSHA256": "52b2496ce86ede6d3659789ed5212ae51808ff163edf81db177f716da17bb19a",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-low-ste-zero.pi1",
+      "sha256": "8b662b50eaad7f8c7bdc8d2306bd3f70661a2f0bca565241415cf76bbe9bb389"
+    },
+    "indicesFile": "indices-4f7988030a00d082.bin"
+  },
+  {
+    "name": "atari-st.degas/st-low/ste/stripes",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          },
+          {
+            "r": 238,
+            "g": 170,
+            "b": 0
+          },
+          {
+            "r": 34,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 85,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 136,
+            "g": 17,
+            "b": 34
+          },
+          {
+            "r": 187,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 238,
+            "g": 85,
+            "b": 238
+          },
+          {
+            "r": 34,
+            "g": 102,
+            "b": 68
+          },
+          {
+            "r": 85,
+            "g": 136,
+            "b": 170
+          },
+          {
+            "r": 136,
+            "g": 170,
+            "b": 17
+          },
+          {
+            "r": 204,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 255,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 51,
+            "g": 0,
+            "b": 51
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "6dc5210eb74142ef0babc89bb16ff6b8e8898e1eaba50a92d25b86141ccfb7e6",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-low-ste-stripes.pi1",
+      "sha256": "f88f6cefb9c86a474fc677590d9e77a16751fe0a68c0251589ad5dd4551189d3"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/st-low/ste/literal",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          },
+          {
+            "r": 238,
+            "g": 170,
+            "b": 0
+          },
+          {
+            "r": 34,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 85,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 136,
+            "g": 17,
+            "b": 34
+          },
+          {
+            "r": 187,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 238,
+            "g": 85,
+            "b": 238
+          },
+          {
+            "r": 34,
+            "g": 102,
+            "b": 68
+          },
+          {
+            "r": 85,
+            "g": 136,
+            "b": 170
+          },
+          {
+            "r": 136,
+            "g": 170,
+            "b": 17
+          },
+          {
+            "r": 204,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 255,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 51,
+            "g": 0,
+            "b": 51
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "76e86e07386da54f98be44e5332f3a722ce9fffed6b7693fb5f6c2f9aff2939a",
+        "rgbaSHA256": "f640d2ac6812ac2ac693f3d133f7fe4c7fb405141bc3602c1e2231e8750840fe",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "9f6e114b162bdf1eb30379526c25d1b5f92ce2d0799cc2c4b916d3ccce01334e"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "9f6e114b162bdf1eb30379526c25d1b5f92ce2d0799cc2c4b916d3ccce01334e"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-low-ste-literal.pi1",
+      "sha256": "09b40d54beb379e142c8c8a7efa7f056e70aa5fbb85bd6cdd13a4e7bb163a772"
+    },
+    "indicesFile": "indices-60c04bc7b4df4b44.bin",
+    "rejectOutOfRange": true
+  },
+  {
+    "name": "atari-st.degas/st-medium/st/zero",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "eec19bc6af0b3b6dfb97a08782c65f4bb3c3203e789a015d2008b0d689ad08be",
+        "rgbaSHA256": "71e9ff366b6b546e046a1bd11c1c8f3ae17e18a3d5d18af0a9c4db44e919cebf",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-medium-st-zero.pi2",
+      "sha256": "ecf6d917c00595ae886d3223cc31035fc7e70542e87c68151ef25ed1adf4b921"
+    },
+    "indicesFile": "indices-eec19bc6af0b3b6d.bin"
+  },
+  {
+    "name": "atari-st.degas/st-medium/st/stripes",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "36ed55a83fc928cf520e224f83a762cac78ddfba9c40ae8720c04d399fb57f6f",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-medium-st-stripes.pi2",
+      "sha256": "f6ebd7772c849914fe37e2876810bb6bc71b087add7faad276bcf9e4ef602178"
+    },
+    "indicesFile": "indices-a18c4c5be633c10e.bin"
+  },
+  {
+    "name": "atari-st.degas/st-medium/st/literal",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "4ed51263716c2825a48b6f09c50e2b4a4db61031b016464f94ec16de25e8a0b2",
+        "rgbaSHA256": "e48097a4fa3027d5c6853860643522f369e677fc89ee8983425a3d51b34d10d1",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "d799fc8bc19f2b7678b3fa3bde6205f5fc4f97c63b6f4e8c5b9ecc67475a29a0"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "d799fc8bc19f2b7678b3fa3bde6205f5fc4f97c63b6f4e8c5b9ecc67475a29a0"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-medium-st-literal.pi2",
+      "sha256": "eaa5f028639aef5a07c8ed52e0bcf340677d07239420ac649ec5e3c379acccfb"
+    },
+    "indicesFile": "indices-53c54a2cc500dcc4.bin",
+    "rejectOutOfRange": true
+  },
+  {
+    "name": "atari-st.degas/st-medium/ste/zero",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "eec19bc6af0b3b6dfb97a08782c65f4bb3c3203e789a015d2008b0d689ad08be",
+        "rgbaSHA256": "ed789e1b713641bd50cbc39627ed4526154496a2664c1746bc90954f547a0273",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-medium-ste-zero.pi2",
+      "sha256": "1cc989eb5548d20a36f6a5525c37979deed252635e91aab7a9dcbd95598875b8"
+    },
+    "indicesFile": "indices-eec19bc6af0b3b6d.bin"
+  },
+  {
+    "name": "atari-st.degas/st-medium/ste/stripes",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "9335b890616df3e477a4646b52f39f5afff7baf7c5978120cc378b2646fdc7a5",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-medium-ste-stripes.pi2",
+      "sha256": "f6e02b595044a6183516c3a233cb314e9a74fb259b5315314c38b3ba7b714f79"
+    },
+    "indicesFile": "indices-a18c4c5be633c10e.bin"
+  },
+  {
+    "name": "atari-st.degas/st-medium/ste/literal",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "4ed51263716c2825a48b6f09c50e2b4a4db61031b016464f94ec16de25e8a0b2",
+        "rgbaSHA256": "8fb98ee9502833bd4309265bcc0814f73617a0faf62d1f1d6c3313962b09876b",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "d799fc8bc19f2b7678b3fa3bde6205f5fc4f97c63b6f4e8c5b9ecc67475a29a0"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "d799fc8bc19f2b7678b3fa3bde6205f5fc4f97c63b6f4e8c5b9ecc67475a29a0"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-medium-ste-literal.pi2",
+      "sha256": "8d940d5449f4aeedb1b2fef42a0806257f669314893cb71368f04bc8a5fa0d04"
+    },
+    "indicesFile": "indices-53c54a2cc500dcc4.bin",
+    "rejectOutOfRange": true
+  },
+  {
+    "name": "atari-st.degas/st-high/st/zero",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-high",
+      "width": 640,
+      "height": 400,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "24a046dc04fefdb652e4077b41162490b344a4dd45f918505477f84c592f3070",
+        "rgbaSHA256": "620cfbd60ff8ce98cd5dfef7ef9df4e4aa9c5141bce65b712d90b08019822bd3",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-high-st-zero.pi3",
+      "sha256": "0ddf36b7bafdc677786f23dcfd4d8f2cb3e04e34990d25cc50d1dc1e0e1f8565"
+    },
+    "indicesFile": "indices-24a046dc04fefdb6.bin"
+  },
+  {
+    "name": "atari-st.degas/st-high/st/stripes",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-high",
+      "width": 640,
+      "height": 400,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "008a7a7a0c0d4d72658c3bb911b959f00f6dc462c90749330fe998b1b29b7ea3",
+        "rgbaSHA256": "e8647ef8a2300a5731b728a0dd4ccf4e32380453dedc23aaee6670e85530d440",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "3ca159e4d93c0d859601bd0e4baab980402f8a37dc4ed6e023abf3ab2e628910"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "3ca159e4d93c0d859601bd0e4baab980402f8a37dc4ed6e023abf3ab2e628910"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-high-st-stripes.pi3",
+      "sha256": "897dc761bbb762540f3699d52a9d6a99b13d7ae9ef2da5062a4036df60a503ee"
+    },
+    "indicesFile": "indices-008a7a7a0c0d4d72.bin"
+  },
+  {
+    "name": "atari-st.degas/st-high/st/literal",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-high",
+      "width": 640,
+      "height": 400,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "995b7c0cba899bfd2c3da77c270772dfcf12aee87fe656d488bb120e7b729a7e",
+        "rgbaSHA256": "1b4b08b5164bb2157e7e04ed694920e659cf123e0854926b9919121194ac7835",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "fb7caae53c990a7a2dd7fb6a94c064d6281d368bde3c0c9af53be923332916b3"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "fb7caae53c990a7a2dd7fb6a94c064d6281d368bde3c0c9af53be923332916b3"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-high-st-literal.pi3",
+      "sha256": "ea9a382c2b0c8ba7eca82bd8cf0a00bda4490d71a3419eea9a39c3827b03b78c"
+    },
+    "indicesFile": "indices-91f7933e0563c217.bin",
+    "rejectOutOfRange": true
+  },
+  {
+    "name": "atari-st.degas/st-high/ste/zero",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-high",
+      "width": 640,
+      "height": 400,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "24a046dc04fefdb652e4077b41162490b344a4dd45f918505477f84c592f3070",
+        "rgbaSHA256": "620cfbd60ff8ce98cd5dfef7ef9df4e4aa9c5141bce65b712d90b08019822bd3",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "0c92bddb4e96f3ea9ec9f0f64a668255a6c15527ac09f6f119cafde60c7c4a39"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-high-ste-zero.pi3",
+      "sha256": "4cc55401c9fd89e6b57e08baec6028511c997e10daa15e1686f6acaff63c5f16"
+    },
+    "indicesFile": "indices-24a046dc04fefdb6.bin"
+  },
+  {
+    "name": "atari-st.degas/st-high/ste/stripes",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-high",
+      "width": 640,
+      "height": 400,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "008a7a7a0c0d4d72658c3bb911b959f00f6dc462c90749330fe998b1b29b7ea3",
+        "rgbaSHA256": "e8647ef8a2300a5731b728a0dd4ccf4e32380453dedc23aaee6670e85530d440",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "3ca159e4d93c0d859601bd0e4baab980402f8a37dc4ed6e023abf3ab2e628910"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "3ca159e4d93c0d859601bd0e4baab980402f8a37dc4ed6e023abf3ab2e628910"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-high-ste-stripes.pi3",
+      "sha256": "dc7410170fd18a9ac882414c18b0d898e33d728eb5db9db28005d00d2d642fba"
+    },
+    "indicesFile": "indices-008a7a7a0c0d4d72.bin"
+  },
+  {
+    "name": "atari-st.degas/st-high/ste/literal",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-high",
+      "width": 640,
+      "height": 400,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "995b7c0cba899bfd2c3da77c270772dfcf12aee87fe656d488bb120e7b729a7e",
+        "rgbaSHA256": "1b4b08b5164bb2157e7e04ed694920e659cf123e0854926b9919121194ac7835",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "fb7caae53c990a7a2dd7fb6a94c064d6281d368bde3c0c9af53be923332916b3"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "fb7caae53c990a7a2dd7fb6a94c064d6281d368bde3c0c9af53be923332916b3"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-st-high-ste-literal.pi3",
+      "sha256": "a523fd8e2bec5d75839bd0c2fe7e0ae3659a286a2806cae8cfbbc82cf236ef68"
+    },
+    "indicesFile": "indices-91f7933e0563c217.bin",
+    "rejectOutOfRange": true
+  },
+  {
+    "name": "palette-0",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "846f860302bb0486601324e073c35fb69c413b5c9237cf1152bf151a055d3f90",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "palette-0.pi1",
+      "sha256": "46aaf607c515941951d7274839e8e85285ea80a0debb9732172a277a5ccfa39b"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "palette-1",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "618eff83f67d2105ae8f2b4ea312526ad66231f7440620432932df219587b006",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "palette-1.pi1",
+      "sha256": "df4d6a16dbf61263b643b77c0d348d50c00927b3af280be1c43310bf39b0f321"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "palette-4",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "5b47c3ccb58a6f2c1f1688dba37e9010852e9557b1ce186214b91181e515006b",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "palette-4.pi1",
+      "sha256": "f9cc12de460ac9a1736aedaf51efb203786aa43f0db3e50bccca19a50911615e"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "palette-256",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        },
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          },
+          {
+            "r": 238,
+            "g": 170,
+            "b": 0
+          },
+          {
+            "r": 34,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 85,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 136,
+            "g": 17,
+            "b": 34
+          },
+          {
+            "r": 187,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 238,
+            "g": 85,
+            "b": 238
+          },
+          {
+            "r": 34,
+            "g": 102,
+            "b": 68
+          },
+          {
+            "r": 85,
+            "g": 136,
+            "b": 170
+          },
+          {
+            "r": 136,
+            "g": 170,
+            "b": 17
+          },
+          {
+            "r": 204,
+            "g": 204,
+            "b": 102
+          },
+          {
+            "r": 255,
+            "g": 238,
+            "b": 204
+          },
+          {
+            "r": 51,
+            "g": 0,
+            "b": 51
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "6dc5210eb74142ef0babc89bb16ff6b8e8898e1eaba50a92d25b86141ccfb7e6",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "palette-256.pi1",
+      "sha256": "f88f6cefb9c86a474fc677590d9e77a16751fe0a68c0251589ad5dd4551189d3"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/animation-0",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": "",
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": false,
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "DEGAS Elite colorAnimation must be exactly 32 bytes"
+      }
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/animation-31",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": "AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0g==",
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": false,
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "DEGAS Elite colorAnimation must be exactly 32 bytes"
+      }
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/animation-32",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": "AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tk=",
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": true,
+      "warnings": [],
+      "decoded": {
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "palette": [
+          {
+            "r": 36,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 73,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 109,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 182,
+            "g": 146,
+            "b": 146
+          },
+          {
+            "r": 219,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 36,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 73,
+            "g": 255,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 0,
+            "b": 36
+          },
+          {
+            "r": 182,
+            "g": 36,
+            "b": 146
+          },
+          {
+            "r": 255,
+            "g": 73,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 109,
+            "b": 73
+          },
+          {
+            "r": 73,
+            "g": 146,
+            "b": 182
+          },
+          {
+            "r": 146,
+            "g": 182,
+            "b": 0
+          },
+          {
+            "r": 182,
+            "g": 219,
+            "b": 109
+          },
+          {
+            "r": 255,
+            "g": 219,
+            "b": 219
+          },
+          {
+            "r": 36,
+            "g": 0,
+            "b": 36
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "indicesSHA256": "7b97ae265afe79f96057aac9918ea2bf6b8848d56e63816d1fe26c19b35ea310",
+        "rgbaSHA256": "33575989751b98932fedc908efbc862f82a68b8f7bdedef952c1f6a84197dba6",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "4c3dce851cfb4aa5b19aaa5d8e72d18b9f1ef5a5746a109d7fd7693b738ca2bd"
+          },
+          "colorAnimation": {
+            "bytes": 32,
+            "sha256": "2dfd602a7a260b7a12905fd2ebd4b9acf49eed561758b9cb89cbccee389ae02d"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-animation-32.pi1",
+      "sha256": "3e7cc5c3a39a75745f8b16f4d643ff43c5cc1d0c8b179a7df08f2926f930a54a"
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/animation-33",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": "AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng",
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": false,
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "DEGAS Elite colorAnimation must be exactly 32 bytes"
+      }
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/unknown-false",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "preserved": [
+        {
+          "id": "degas.trailing",
+          "data": "AQ=="
+        },
+        {
+          "id": "degas.trailing",
+          "data": "BwD/"
+        }
+      ]
+    },
+    "options": {
+      "preserveUnknown": false
+    },
+    "expected": {
+      "accepted": true,
+      "warnings": [
+        {
+          "code": "UNKNOWN_DATA_OMITTED",
+          "message": "Omitted 4 preserved trailing bytes from DEGAS output.",
+          "details": {
+            "bytes": 4
+          }
+        }
+      ],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "9335b890616df3e477a4646b52f39f5afff7baf7c5978120cc378b2646fdc7a5",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          },
+          "colorAnimation": {
+            "bytes": 32,
+            "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-unknown-false.pi2",
+      "sha256": "d777018d5cfd4a5dc013a9b3f7309acfaa8f11aa5762da34375e28f6486fa147"
+    },
+    "indicesFile": "indices-a18c4c5be633c10e.bin"
+  },
+  {
+    "name": "atari-st.degas/unknown-true",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-medium",
+      "width": 640,
+      "height": 200,
+      "profile": {
+        "hardware": "ste",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "preserved": [
+        {
+          "id": "degas.trailing",
+          "data": "AQ=="
+        },
+        {
+          "id": "degas.trailing",
+          "data": "BwD/"
+        }
+      ]
+    },
+    "options": {
+      "preserveUnknown": true
+    },
+    "expected": {
+      "accepted": true,
+      "warnings": [
+        {
+          "code": "UNKNOWN_DATA_OMITTED",
+          "message": "Omitted 4 preserved trailing bytes from DEGAS output.",
+          "details": {
+            "bytes": 4
+          }
+        }
+      ],
+      "decoded": {
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "palette": [
+          {
+            "r": 17,
+            "g": 51,
+            "b": 136
+          },
+          {
+            "r": 68,
+            "g": 85,
+            "b": 221
+          },
+          {
+            "r": 119,
+            "g": 119,
+            "b": 68
+          },
+          {
+            "r": 170,
+            "g": 153,
+            "b": 170
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal"
+        },
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "9335b890616df3e477a4646b52f39f5afff7baf7c5978120cc378b2646fdc7a5",
+        "components": {
+          "screen": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          },
+          "stored": {
+            "bytes": 32000,
+            "sha256": "2fb219ad0e29465665a806fbdedeb22cfc53650d72c4028dddc72797b216e932"
+          },
+          "colorAnimation": {
+            "bytes": 32,
+            "sha256": "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [],
+        "preserved": []
+      },
+      "file": "atari-st.degas-unknown-true.pi2",
+      "sha256": "d777018d5cfd4a5dc013a9b3f7309acfaa8f11aa5762da34375e28f6486fa147"
+    },
+    "indicesFile": "indices-a18c4c5be633c10e.bin"
+  },
+  {
+    "name": "atari-st.degas/unsupported-section",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": [
+        {
+          "id": "foreign.section",
+          "data": "Aw=="
+        }
+      ]
+    },
+    "options": {},
+    "expected": {
+      "accepted": false,
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Unsupported preserved section foreign.section for DEGAS output"
+      }
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "atari-st.degas/bad-dimensions",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "st-low",
+      "width": 319,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": false,
+      "error": {
+        "code": "VALIDATION_FAILED",
+        "message": "Mode st-low requires 320x200"
+      }
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  },
+  {
+    "name": "unsupported-mode",
+    "formatId": "atari-st.degas",
+    "raster": {
+      "modeId": "unknown",
+      "width": 320,
+      "height": 200,
+      "profile": {
+        "hardware": "st",
+        "videoStandard": "pal"
+      },
+      "palette": [
+        {
+          "r": 19,
+          "g": 54,
+          "b": 128,
+          "a": 0
+        },
+        {
+          "r": 72,
+          "g": 85,
+          "b": 225,
+          "a": 127
+        },
+        {
+          "r": 125,
+          "g": 116,
+          "b": 66,
+          "a": 255
+        },
+        {
+          "r": 178,
+          "g": 147,
+          "b": 163,
+          "a": 0
+        },
+        {
+          "r": 231,
+          "g": 178,
+          "b": 4,
+          "a": 127
+        },
+        {
+          "r": 28,
+          "g": 209,
+          "b": 101,
+          "a": 255
+        },
+        {
+          "r": 81,
+          "g": 240,
+          "b": 198,
+          "a": 0
+        },
+        {
+          "r": 134,
+          "g": 15,
+          "b": 39,
+          "a": 127
+        },
+        {
+          "r": 187,
+          "g": 46,
+          "b": 136,
+          "a": 255
+        },
+        {
+          "r": 240,
+          "g": 77,
+          "b": 233,
+          "a": 0
+        },
+        {
+          "r": 37,
+          "g": 108,
+          "b": 74,
+          "a": 127
+        },
+        {
+          "r": 90,
+          "g": 139,
+          "b": 171,
+          "a": 255
+        },
+        {
+          "r": 143,
+          "g": 170,
+          "b": 12,
+          "a": 0
+        },
+        {
+          "r": 196,
+          "g": 201,
+          "b": 109,
+          "a": 127
+        },
+        {
+          "r": 249,
+          "g": 232,
+          "b": 206,
+          "a": 255
+        },
+        {
+          "r": 46,
+          "g": 7,
+          "b": 47,
+          "a": 0
+        }
+      ],
+      "colorAnimation": null,
+      "preserved": []
+    },
+    "options": {},
+    "expected": {
+      "accepted": false,
+      "error": {
+        "code": "UNSUPPORTED_MODE",
+        "message": "unknown"
+      }
+    },
+    "indicesFile": "indices-7b97ae265afe79f9.bin"
+  }
+]

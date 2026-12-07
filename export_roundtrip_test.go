@@ -1,0 +1,204 @@
+package picsetgo
+
+import (
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/png"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestPNGAndDataURLPreservePixels(t *testing.T) {
+	rgba := image.NewNRGBA(image.Rect(3, 5, 5, 6))
+	rgba.SetNRGBA(3, 5, color.NRGBA{R: 123, G: 45, B: 67, A: 128})
+	rgba.SetNRGBA(4, 5, color.NRGBA{R: 98, G: 76, B: 54, A: 0})
+	pal := image.NewPaletted(image.Rect(0, 0, 2, 1), color.Palette{color.NRGBA{R: 255, A: 255}, color.NRGBA{B: 255, A: 64}})
+	pal.SetColorIndex(1, 0, 1)
+	deep := image.NewNRGBA64(image.Rect(0, 0, 1, 1))
+	deep.SetNRGBA64(0, 0, color.NRGBA64{R: 0x1234, G: 0x5678, B: 0x9abc, A: 0xdef0})
+	for name, src := range map[string]image.Image{"nonzero origin and alpha": rgba, "palette": pal, "16 bit channels": deep} {
+		t.Run(name, func(t *testing.T) {
+			img := &Image{Image: src}
+			encoded, err := EncodePNG(img)
+			if err != nil {
+				t.Fatal(err)
+			}
+			url, err := EncodeDataURL(img)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(url, "data:image/png;base64,") {
+				t.Fatalf("invalid data URL: %q", url)
+			}
+			payload, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(url, "data:image/png;base64,"))
+			if err != nil || !bytes.Equal(payload, encoded) {
+				t.Fatalf("data URL mismatch: %v", err)
+			}
+			decoded, err := png.Decode(bytes.NewReader(encoded))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if decoded.Bounds().Size() != src.Bounds().Size() {
+				t.Fatalf("bounds=%v", decoded.Bounds())
+			}
+			for y := 0; y < decoded.Bounds().Dy(); y++ {
+				for x := 0; x < decoded.Bounds().Dx(); x++ {
+					got := color.NRGBA64Model.Convert(decoded.At(x, y))
+					want := color.NRGBA64Model.Convert(src.At(src.Bounds().Min.X+x, src.Bounds().Min.Y+y))
+					if got != want {
+						t.Fatalf("pixel(%d,%d)=%v, want %v", x, y, got, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestGIFAnimationFramesDelaysAndSourceOwnership(t *testing.T) {
+	pal := color.Palette{color.NRGBA{}, color.NRGBA{R: 255, A: 255}, color.NRGBA{B: 255, A: 255}}
+	parent := image.NewPaletted(image.Rect(0, 0, 4, 2), pal)
+	parent.SetColorIndex(0, 0, 1)
+	parent.SetColorIndex(1, 0, 2)
+	frame := parent.SubImage(image.Rect(0, 0, 2, 1)).(*image.Paletted) // stride exceeds width
+	beforePixels := append([]byte(nil), parent.Pix...)
+	beforePalette := append(color.Palette(nil), pal...)
+	second := image.NewPaletted(image.Rect(0, 0, 2, 1), pal)
+	second.SetColorIndex(0, 0, 2)
+	second.SetColorIndex(1, 0, 1)
+	img := &Image{Image: frame, Frames: []AnimationFrame{{Image: frame, Delay: 3}, {Image: nil, Delay: 99}, {Image: second, Delay: 0}, {Image: frame, Delay: -1}}}
+	data, err := EncodeGIF(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(decoded.Delay, []int{3, 10, 10}) {
+		t.Fatalf("delays=%v", decoded.Delay)
+	}
+	for i, wants := range [][]color.NRGBA{{{R: 255, A: 255}, {B: 255, A: 255}}, {{B: 255, A: 255}, {R: 255, A: 255}}, {{R: 255, A: 255}, {B: 255, A: 255}}} {
+		for x, want := range wants {
+			if got := color.NRGBAModel.Convert(decoded.Image[i].At(x, 0)); got != want {
+				t.Fatalf("frame%d pixel%d=%v, want %v", i, x, got, want)
+			}
+		}
+	}
+	if !bytes.Equal(parent.Pix, beforePixels) || !reflect.DeepEqual(pal, beforePalette) {
+		t.Fatal("GIF export mutated source pixels or palette")
+	}
+	url, err := EncodeGIFDataURL(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(url, "data:image/gif;base64,"))
+	if err != nil || !strings.HasPrefix(url, "data:image/gif;base64,") || !bytes.Equal(data, payload) {
+		t.Fatal("invalid GIF data URL")
+	}
+}
+
+func TestGIFQuantizesDirectColorFrames(t *testing.T) {
+	frame := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	frame.SetNRGBA(0, 0, color.NRGBA{A: 255})
+	frame.SetNRGBA(1, 0, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+	data, err := EncodeGIF(&Image{Image: frame, Frames: []AnimationFrame{{Image: frame, Delay: 7}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for x, want := range []color.NRGBA{{A: 255}, {R: 255, G: 255, B: 255, A: 255}} {
+		if got := color.NRGBAModel.Convert(decoded.Image[0].At(x, 0)); got != want {
+			t.Fatalf("pixel%d=%v want %v", x, got, want)
+		}
+	}
+}
+
+func TestGIFManyColorFramesKeepTransparency(t *testing.T) {
+	frame := image.NewNRGBA(image.Rect(0, 0, 258, 1))
+	for x := 0; x < 257; x++ {
+		frame.SetNRGBA(x, 0, color.NRGBA{R: uint8(x), G: uint8(x / 256), A: 255})
+	}
+	frame.SetNRGBA(257, 0, color.NRGBA{R: 90, G: 180, B: 240})
+	original := bytes.Clone(frame.Pix)
+	data, err := EncodeGIF(&Image{Image: frame, Frames: []AnimationFrame{{Image: frame, Delay: 5}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for x := 0; x < 258; x++ {
+		_, _, _, alpha := decoded.Image[0].At(x, 0).RGBA()
+		want := uint32(65535)
+		if x == 257 {
+			want = 0
+		}
+		if alpha != want {
+			t.Fatalf("pixel%d alpha=%d, want %d", x, alpha, want)
+		}
+	}
+	if !bytes.Equal(frame.Pix, original) {
+		t.Fatal("quantizing GIF changed source pixels")
+	}
+}
+
+func TestGIFExactPaletteWith256ColorsIncludingTransparency(t *testing.T) {
+	frame := image.NewNRGBA(image.Rect(0, 0, 256, 1))
+	for x := 0; x < 255; x++ {
+		frame.SetNRGBA(x, 0, color.NRGBA{R: uint8(x + 1), G: 37, B: 69, A: 255})
+	}
+	frame.SetNRGBA(255, 0, color.NRGBA{R: 200, G: 150, B: 100})
+	data, err := EncodeGIF(&Image{Image: frame, Frames: []AnimationFrame{{Image: frame, Delay: 5}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for x := 0; x < 256; x++ {
+		want := color.NRGBA{R: uint8(x + 1), G: 37, B: 69, A: 255}
+		if x == 255 {
+			want = color.NRGBA{}
+		}
+		if got := color.NRGBAModel.Convert(decoded.Image[0].At(x, 0)); got != want {
+			t.Fatalf("pixel%d=%v, want %v", x, got, want)
+		}
+	}
+}
+
+func TestExportsRejectMissingImages(t *testing.T) {
+	for _, img := range []*Image{nil, {}} {
+		if !img.Bounds().Empty() {
+			t.Fatal("missing image has nonempty bounds")
+		}
+		if b, err := EncodePNG(img); err == nil || len(b) != 0 {
+			t.Fatal("PNG accepted nil image")
+		}
+		if b, err := EncodeGIF(img); err == nil || len(b) != 0 {
+			t.Fatal("GIF accepted nil image")
+		}
+		if s, err := EncodeDataURL(img); err == nil || s != "" {
+			t.Fatal("PNG data URL accepted nil image")
+		}
+		if s, err := EncodeGIFDataURL(img); err == nil || s != "" {
+			t.Fatal("GIF data URL accepted nil image")
+		}
+	}
+	img := &Image{Image: image.NewGray(image.Rect(0, 0, 1, 1)), Frames: []AnimationFrame{{}}}
+	if _, err := EncodeGIF(img); err == nil {
+		t.Fatal("accepted animation with no usable frame")
+	}
+	img.Frames = []AnimationFrame{{Image: image.NewGray(image.Rect(0, 0, 1, 1))}, {Image: image.NewGray(image.Rect(0, 0, 2, 2))}}
+	if _, err := EncodeGIF(img); err == nil {
+		t.Fatal("accepted frame larger than GIF canvas")
+	}
+}

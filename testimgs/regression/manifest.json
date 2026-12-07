@@ -1,0 +1,166 @@
+{
+  "inputs": [
+    {
+      "file": "amiga/makelink.info",
+      "source": "https://raw.githubusercontent.com/aros-development-team/contrib/eae2f3d0917cc085a9eb59350f5fedb2daf98c45/scalos/Default_Theme/PointerIcons/makelink.info",
+      "revision": "eae2f3d0917cc085a9eb59350f5fedb2daf98c45",
+      "sha256": "654b8ab460f9d7f3ea335d7ed68619073d51362fd4a6d35ef05f7ea56ac5437c",
+      "bytes": 387,
+      "license": "amiga/LICENSE-Scalos.txt",
+      "credit": null
+    },
+    {
+      "file": "amiga/copying.info",
+      "source": "https://raw.githubusercontent.com/aros-development-team/contrib/eae2f3d0917cc085a9eb59350f5fedb2daf98c45/scalos/Default_Theme/PointerIcons/copying.info",
+      "revision": "eae2f3d0917cc085a9eb59350f5fedb2daf98c45",
+      "sha256": "a0ade785f4bb1efda9f0653788e8c411657093471f4cb23df5fdce32247e9e0b",
+      "bytes": 433,
+      "license": "amiga/LICENSE-Scalos.txt",
+      "credit": null
+    },
+    {
+      "file": "amiga/moving.info",
+      "source": "https://raw.githubusercontent.com/aros-development-team/contrib/eae2f3d0917cc085a9eb59350f5fedb2daf98c45/scalos/Default_Theme/PointerIcons/moving.info",
+      "revision": "eae2f3d0917cc085a9eb59350f5fedb2daf98c45",
+      "sha256": "6b82560e64670fb79a14c755f61755d5d7e3685c36209d2541cfdbf85fc75a3e",
+      "bytes": 1474,
+      "license": "amiga/LICENSE-Scalos.txt",
+      "credit": "SadJesterIcon by Bruno Vaccaro"
+    },
+    {
+      "file": "amiga/iconify.info",
+      "source": "https://raw.githubusercontent.com/aros-development-team/contrib/eae2f3d0917cc085a9eb59350f5fedb2daf98c45/scalos/Default_Theme/Window/def_iconify.info",
+      "revision": "eae2f3d0917cc085a9eb59350f5fedb2daf98c45",
+      "sha256": "9068825cc7222d436c734734116dac5e491fda18ffad63ad8d04d68ac86bcfdf",
+      "bytes": 1186,
+      "license": "amiga/LICENSE-Scalos.txt",
+      "credit": null
+    },
+    {
+      "file": "dds/bc1-srgb.dds",
+      "source": "https://raw.githubusercontent.com/g-truc/gli/3542f8830178061e0661f5df1e89d36ba7d7b0ab/data/kueken7_rgba_dxt1_srgb.dds",
+      "revision": "3542f8830178061e0661f5df1e89d36ba7d7b0ab",
+      "sha256": "aa517122736913849acf33f8da64ebe901acad30f87f58f1e243ffe40b319be3",
+      "bytes": 43852,
+      "license": "dds/LICENSE-GLI.txt"
+    },
+    {
+      "file": "dds/bc2-unorm.dds",
+      "source": "https://raw.githubusercontent.com/g-truc/gli/3542f8830178061e0661f5df1e89d36ba7d7b0ab/data/kueken7_rgba_dxt3_unorm.dds",
+      "revision": "3542f8830178061e0661f5df1e89d36ba7d7b0ab",
+      "sha256": "8b9e839c7cbdb29d5c7d0eb8d9d807ca1a08f6608744c92bca3871067dbdb345",
+      "bytes": 87556,
+      "license": "dds/LICENSE-GLI.txt"
+    },
+    {
+      "file": "dds/bc3-srgb.dds",
+      "source": "https://raw.githubusercontent.com/g-truc/gli/3542f8830178061e0661f5df1e89d36ba7d7b0ab/data/kueken7_rgba_dxt5_srgb.dds",
+      "revision": "3542f8830178061e0661f5df1e89d36ba7d7b0ab",
+      "sha256": "3b45e6e88025fff49797eb21f2c36f6ce5b98d0d47ec9161159de3d03324f650",
+      "bytes": 87556,
+      "license": "dds/LICENSE-GLI.txt"
+    },
+    {
+      "file": "dds/legacy-dxt5.dds",
+      "source": "https://raw.githubusercontent.com/python-pillow/Pillow/9de06c8a53ab71e724edc84cf59bbf843c973984/Tests/images/dxt5-argb-8bbp-interpolatedalpha_MipMaps-1.dds",
+      "revision": "9de06c8a53ab71e724edc84cf59bbf843c973984",
+      "sha256": "7336bb02a3193f9d4b1f6c8b431d64697d60d52c0b452603d8ef0250e7386402",
+      "bytes": 65664,
+      "license": "dds/LICENSE-Pillow.txt"
+    },
+    {
+      "file": "dds/invalid-dx10-bc1.dds",
+      "source": "https://raw.githubusercontent.com/python-pillow/Pillow/9de06c8a53ab71e724edc84cf59bbf843c973984/Tests/images/bc1.dds",
+      "revision": "9de06c8a53ab71e724edc84cf59bbf843c973984",
+      "sha256": "bd95e2ba7a87d79e94487c6744a3217f833f63b9dd49afba786c9595cbe2b310",
+      "bytes": 32916,
+      "license": "dds/LICENSE-Pillow.txt"
+    }
+  ],
+  "references": [
+    {
+      "file": "amiga/copying.normal.png",
+      "width": 18,
+      "height": 30,
+      "sha256_file": "4b23638f7af959e30c0d047659bf5dd063f6f00386fadce875e54e9f922c54d4",
+      "sha256_rgba": "cc2eff20ebc55b776084ee0e086db15b84e69e0cebb6de91c40afa73e3f454c8"
+    },
+    {
+      "file": "amiga/copying.selected.png",
+      "width": 18,
+      "height": 30,
+      "sha256_file": "4b23638f7af959e30c0d047659bf5dd063f6f00386fadce875e54e9f922c54d4",
+      "sha256_rgba": "cc2eff20ebc55b776084ee0e086db15b84e69e0cebb6de91c40afa73e3f454c8"
+    },
+    {
+      "file": "amiga/iconify.normal.png",
+      "width": 40,
+      "height": 40,
+      "sha256_file": "3833d8cd1fee5367d330fe18c1d7a9cdd93003a9c8c5360cd8e478a334c9ba20",
+      "sha256_rgba": "bb5bbdc35c748b404b92de7f33722fdff6f3de8439e98b7b6b5a30780808b3d6"
+    },
+    {
+      "file": "amiga/iconify.selected.png",
+      "width": 40,
+      "height": 40,
+      "sha256_file": "20c21c4b98fb32509054dccdfbad6799b37f104feed6daca071e3e27e3f273f0",
+      "sha256_rgba": "77c5f370b91532d0e7af013a5721e1ba9ad07960b507d6dcb8a6646125a3d4e9"
+    },
+    {
+      "file": "amiga/makelink.normal.png",
+      "width": 16,
+      "height": 15,
+      "sha256_file": "ca6f46b4df503a1cef28f19135a23aad03d0ac4dbf70dd9e657b97a96ecbda99",
+      "sha256_rgba": "e941af7f0c9df4823f7d7e5a1d7238b49d979519966c75c736ed90c873097306"
+    },
+    {
+      "file": "amiga/makelink.selected.png",
+      "width": 16,
+      "height": 15,
+      "sha256_file": "ca6f46b4df503a1cef28f19135a23aad03d0ac4dbf70dd9e657b97a96ecbda99",
+      "sha256_rgba": "e941af7f0c9df4823f7d7e5a1d7238b49d979519966c75c736ed90c873097306"
+    },
+    {
+      "file": "amiga/moving.normal.png",
+      "width": 21,
+      "height": 30,
+      "sha256_file": "cce08c7400940cef7a883f116f3eea51f5e3622d5c5ed9d92cd678039787e1e5",
+      "sha256_rgba": "1b6b1adbc150c9deafbfdfe2de64de32aac0d40f2310151bc323fb8cd63918bd"
+    },
+    {
+      "file": "amiga/moving.selected.png",
+      "width": 21,
+      "height": 30,
+      "sha256_file": "cce08c7400940cef7a883f116f3eea51f5e3622d5c5ed9d92cd678039787e1e5",
+      "sha256_rgba": "1b6b1adbc150c9deafbfdfe2de64de32aac0d40f2310151bc323fb8cd63918bd"
+    },
+    {
+      "file": "dds/bc1-srgb.reference.png",
+      "width": 256,
+      "height": 256,
+      "sha256_file": "7c1589bd3e6054eb1e55c4eee89712139299c7c9a69b056d39aeed2800d3df4f",
+      "sha256_rgba": "a847fe3a7161d0f05ac33dceb3e238015ca6b81293903f17161469ee278a9043"
+    },
+    {
+      "file": "dds/bc2-unorm.reference.png",
+      "width": 256,
+      "height": 256,
+      "sha256_file": "9eba2adcadfaaeaf188daf9d5b80c0ccd1250baa2d6b91863ee372b0e29cffd1",
+      "sha256_rgba": "2bf385f348d964d8c88c49178a96320fdf57fdda9154d9590c276bd08c2c924e"
+    },
+    {
+      "file": "dds/bc3-srgb.reference.png",
+      "width": 256,
+      "height": 256,
+      "sha256_file": "7c1589bd3e6054eb1e55c4eee89712139299c7c9a69b056d39aeed2800d3df4f",
+      "sha256_rgba": "a847fe3a7161d0f05ac33dceb3e238015ca6b81293903f17161469ee278a9043"
+    },
+    {
+      "file": "dds/legacy-dxt5.reference.png",
+      "width": 256,
+      "height": 256,
+      "sha256_file": "7c81308d7effee474dbc861ad658ffb3987b1627806be2812d9e53b8db5cd4ad",
+      "sha256_rgba": "2ecca53f553687a1a6d946247a7c225cd4b63afe454608135316c7acd712a10a"
+    }
+  ]
+}

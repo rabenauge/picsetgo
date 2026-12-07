@@ -1,0 +1,2248 @@
+# picsetgo V 0.6.0
+
+Author: Bodo Hinüber, Thomas Titus Grothaus
+
+[Changelog](Changelog.md)
+
+`picsetgo` is a small Go graphics conversion library (non-)mainstream formats.
+It detects supported image data through a decoder registry and exports decoded
+images as normal Go `image.Image` values, PNG bytes, or browser-friendly PNG
+data URLs.
+Successful decodes can carry non-fatal compatibility notes in
+`picsetgo.Image.Warnings`, for example when a decoder accepts a non-standard
+file by ignoring trailing image data.
+
+## Features
+
+- Generic decoder registry
+- Usable from normal Go programs
+- Wails
+- [Embeddable browser converter](#browser-converter) powered by WebAssembly
+- Shared writer-based export API with encoder registration, format capabilities
+  and explicit animation selection
+- PNG data URL export for Wails/frontend usage
+- Clear diagnostics when a recognized input is corrupt, non-standard, or an unsupported variant
+
+
+## Browser converter
+
+Copy `picsetgo-converter.js`, `picsetgo-converter.css`, `picsetgo-worker.js`,
+`wasm_exec.js` and `picsetgo.wasm` from [the static example](docs/wasm-example/)
+into one directory on your site. Embed the converter wherever the controls should appear:
+
+```html
+<script type="module" src="./picsetgo/picsetgo-converter.js"></script>
+<picsetgo-converter></picsetgo-converter>
+```
+
+Serve the files over HTTP or HTTPS. The component loads its assets from the
+module directory. Serving the binary as `application/wasm` enables streaming
+compilation. A Web Worker decodes each selected image once and returns both
+metadata and encoded bytes. Input files stay in the browser. The component
+creates a local download and previews output types the browser supports.
+
+Automatic mode produces PNG for still images and GIF for animations. The
+format menu lists the registered encoders, including JP2 and J2K. Native
+retro formats have the same palette and dimension requirements as the CLI.
+The browser also opens PSD and PSB composites, including HDR documents.
+Select a
+texture and its companion palette together when importing indexed TEX0,
+external-palette GVR or indexed Dreamcast PVR. The selection can total up to 64 MiB. HEIC requires
+the optional native libheif build.
+
+Run `make wasm` from the repository root to assemble the browser bundle in
+`build/wasm/`. Run `make serve` to build and serve it at `http://127.0.0.1:8080`.
+Use `make serve PORT=8081` to choose a different port.
+
+## Supported input formats
+
+- Atari 8-bit Graphics 0 character screen dumps (`.gr0`, `.asc`, and 960/1024-byte `.scr`)
+- Atari ST DEGAS `.pi1/.pi2/.pi3` and compressed DEGAS Elite `.pc1/.pc2/.pc3` decoder
+- Atari ST NEOchrome `.neo` decoder
+- BMP decoder for indexed/direct-color Windows bitmaps, bitfields, and RLE4/RLE8 (.bmp)
+- Farbfeld decoder preserving full 16-bit RGBA channels, including PNG export
+- GEM .IMG decoder for 16-color Atari ST/PC images
+- GIF / animated GIF decoder (.gif)
+- PNG images (`.png`), including indexed color, grayscale, truecolor, transparency and 16-bit channels. Interlaced images are supported. For animated PNGs, the importer reads the default still image.
+- HEIC/HEIF primary-image decoder (`.heic`, `.heif`), using libheif (optional native build)
+- AVIF primary-image decoder and still-image encoder (`.avif`), using [gav1d](https://github.com/gen2brain/gav1d) (pure Go)
+- JPEG photographs (`.jpg`, `.jpeg`), including baseline and progressive 8-bit images in grayscale or color.
+- [JPEG 2000](#jpeg-2000) still images in JP2 containers (`.jp2`) and raw codestreams (`.j2k`)
+- [JPEG XL](#jpeg-xl-import) still image import (`.jxl`), including lossless and lossy coding, alpha and 16-bit output
+- [JPEG XR](#jpeg-xr-import) / HD Photo import (`.jxr`, `.wdp`, `.hdp`) with native integer and HDR samples
+- [Camera RAW Preview Import](#camera-raw-preview-import) for embedded, camera-rendered images and thumbnails
+- [Adobe Photoshop](#photoshop-import) saved composite images (`.psd`, `.psb`)
+- [Krita](#krita-import) saved canvas import (`.kra`)
+- [OpenRaster](#openraster-import-and-export) layered image import (`.ora`)
+- OpenEXR HDR import (`.exr`), using [go-openexr](https://github.com/mrjoshuak/go-openexr) (pure Go), with native HALF/FLOAT samples and an SDR preview
+- [Radiance HDR](#radiance-hdr-import-and-export) RGBE and XYZE import (`.hdr`, `.pic`, `.rgbe`, `.xyze`), with native HDR samples and an SDR preview
+- [Softimage PIC](#softimage-pic-import) images (`.pic`), including 16-bit channels and transparency
+- Windows icon decoder for PNG and DIB images, including bitfields and RLE (`.ico`)
+- [Windows CUR and ANI](#windows-cursor-import) static and animated cursors, including hotspots and animation timing
+- [Apple Icon Image](#xbm-and-apple-icons) (`.icns`)
+- IFF/ILBM decoder for paletted 1..8 bitplane images
+- IFF/ILBM decoder for 24-bit planar RGB images
+- IFF/ACBM decoder for Amiga contiguous bitplane images
+- IFF/ILBM HAM6/HAM8 and EHB display modes
+- IFF/ANIM decoder for ANIM-5, ANIM-7 and ANIM-8 animations
+- IFF/PBM decoder for 8-bit chunky paletted images
+- IFF/ILBM uncompressed BODY, ByteRun1, and Atari ST VDAT compression
+- [Amiga Workbench icons](#amiga-workbench-icons) (`.info`) in classic, NewIcon, GlowIcon, OS4 ARGB and PNG variants
+- C64 HiRes / Art Studio bitmap decoder
+- C64 Doodle HiRes bitmap decoder (`.dd`, 9218-byte files with load address `$5c00`)
+- KoalaPainter / `.koa` decoder for C64 multicolor bitmap images
+- PCX decoder for 1-bit monochrome, packed 2/4-bit indexed, planar EGA/CGA,
+  8-bit indexed, and 24-bit RGB images
+- PlayStation TIM decoder for 4/8-bit indexed and 16/24-bit direct-color images (`.tim`)
+- PlayStation 2 TIM2 decoder for 4/8-bit indexed and 16/24/32-bit direct-color images (`.tm2`, `.tim2`)
+- [Sony GIM and Dreamcast/PowerVR PVR](#gim-and-pvr-import) textures (`.gim`, `.pvr`)
+- [SGI RGB and Sun Raster](#sgi-rgb-and-sun-raster-import) workstation images, including run-length compression (`.sgi`, `.rgb`, `.rgba`, `.bw`, `.ras`, `.sun`, `.sunras`)
+- Standalone [GameCube/Wii BTI](#ktx1-vtf-and-bti-import) textures in all eleven GX pixel formats, including indexed palettes and CMPR (`.bti`)
+- [GameCube/Wii TPL](#tpl-import-and-export) textures with palettes and mipmaps (`.tpl`)
+- [Wii TEX0, Sega GVR and Sega XVR](#tex0-gvr-and-xvr-import) standalone textures (`.tex0`, `.gvr`, `.xvr`)
+- [Blizzard BLP1 and BLP2](#blp-import) textures with selectable mipmaps (`.blp`)
+- [Khronos KTX1](#ktx1-vtf-and-bti-import) 2D textures with 8-bit channels, packed 16-bit pixels, BC1–BC7 or PVRTC1 compression (`.ktx`)
+- [Valve VTF](#ktx1-vtf-and-bti-import) 7.0–7.6 PC textures, including DXT, ATI1N/ATI2N and Titanfall or Strata Source BC formats (`.vtf`)
+- [Khronos KTX2](#ktx2-import-and-export) 2D textures with BC1–BC7, PVRTC1, uncompressed pixels and mipmaps (`.ktx2`)
+- TGA/TARGA decoder for color-mapped, truecolor, and grayscale images
+- NetPBM decoder for PBM, PGM, PPM, PAM and PFM, including binary 16-bit PGM/PPM and grayscale PAM with alpha
+- QOI decoder for Quite OK Image lossless RGB/RGBA images
+- Sixel decoder for DEC terminal sixel graphics
+- TIFF decoder for `.tif`/`.tiff` images, by [`golang.org/x/image/tiff`](https://pkg.go.dev/golang.org/x/image/tiff), preserving 8/16-bit channels and alpha
+- Wireless Bitmap import for uncompressed monochrome Type 0 still images (`.wbmp`)
+- WebP decoder for static images (`.webp`), by [`golang.org/x/image/webp`](https://pkg.go.dev/golang.org/x/image/webp)
+- [X BitMap](#xbm-and-apple-icons) monochrome X11 and X10 images (`.xbm`)
+- XPM (X PixMap) text-based images with X11 color names (.xpm)
+- X11 Window Dump import (`.xwd`, version 7) for bitmap, planar and packed pixmap data
+- [DDS](#dds-import) textures with BC1–BC7, DX10 color formats, legacy RGB, luminance, alpha and selectable mipmaps (`.dds`)
+- ZX Spectrum `.scr` screen dump decoder
+
+## Supported export formats
+
+The CLI and [shared export API](#shared-export-api) support:
+
+- PNG (`.png`), including 16-bit channels and transparency
+- [JPEG](#jpeg-tiff-and-bmp-export) (`.jpg`, `.jpeg`) with adjustable quality
+- [TIFF](#jpeg-tiff-and-bmp-export) (`.tif`, `.tiff`), with lossless compression and 16-bit channels
+- [BMP](#jpeg-tiff-and-bmp-export) (`.bmp`) uncompressed Windows bitmaps
+- [OpenEXR](#openexr-export) (`.exr`) scanline HDR images with 32-bit float samples
+- [Radiance HDR](#radiance-hdr-import-and-export) RGBE (`.hdr`, `.pic`, `.rgbe`) and XYZE (`.xyze`) images
+- [Farbfeld](#farbfeld-export) (`.ff`), with lossless 16-bit RGBA
+- GIF and animated GIF (`.gif`)
+- [Sixel](#terminal-preview) still images (`.six`, `.sixel`)
+- [AVIF](#avif-export) still images (`.avif`), using [gav1d](https://github.com/gen2brain/gav1d) (pure Go)
+- [JPEG 2000](#jpeg-2000) lossless still images (`.jp2`, `.j2k`)
+- [C64 Doodle](#c64-doodle-export) HiRes bitmaps (`.dd`)
+- [C64 Koala Painter](#c64-koala-export) multicolor bitmaps (`.koa`, `.kla`)
+- [C64 Art Studio](#c64-art-studio-export) HiRes bitmaps (`.art`)
+- [Amiga IFF/ILBM](#amiga-ilbm-export) indexed and 24-bit RGB images (`.iff`, `.ilbm`, `.lbm`), with optional ByteRun1 compression
+- [Amiga IFF ANIM](#amiga-anim-export) indexed animations (`.anim`)
+- [AmigaOS 4 ARGB Workbench icons](#amiga-workbench-icons) (`.info`) with transparency
+- [Apple Icon Image](#xbm-and-apple-icons) (`.icns`) with standard and Retina sizes and transparency
+- [X BitMap](#xbm-and-apple-icons) monochrome X11 images (`.xbm`)
+- [OpenRaster](#openraster-import-and-export) editable raster-layer documents (`.ora`)
+- [PlayStation TIM](#playstation-tim-import-and-export) with 4/8-bit indexed and 16/24-bit direct color (`.tim`)
+- [GameCube/Wii TPL](#tpl-import-and-export) textures in all eleven GX pixel formats (`.tpl`)
+- [Khronos KTX2](#ktx2-import-and-export) 2D textures with straight RGBA8 and optional mipmaps (`.ktx2`)
+
+PNG and GIF are registered automatically. Import `formats/all` or the individual
+format packages to register the other encoders. Run `picsetgo -export-formats-json`
+to list registered exports and their capabilities.
+
+Additional native Go APIs write [Atari ST/STE DEGAS and NEOchrome](#native-atari-stste-degas-export),
+Atari 8-bit formats, ZX Spectrum SCR, NetPBM/PFM samples and C64/Amiga/Atari RAW
+graphics. See [native export and context APIs](docs/exports.md) for their
+formats, constraints and usage; these use explicit package APIs rather than
+the shared export registry.
+
+## Roadmap
+
+Planned input format support:
+
+-  SVG (`.svg`)
+-  Macintosh PICT (`.pict`, `.pct`)
+-  more IFF formats
+-  much more ;)
+
+Planned features:
+
+-  more target formats
+-  Metadata Inspection: Unified interface to extract retro hardware attributes (Amiga viewports, Atari registers, etc.).
+-  Automatic EXIF orientation: Auto-rotate modern fallback formats (JPEG/TIFF) on import/export.
+-  Retro Aspect Ratio Preservation: Non-square pixel correction (e.g., C64 Multicolor 2:1 or Amiga PAL modes).
+-  Integer Pixel-Art Scaling: Sharp Nearest-Neighbor upscaling (2x, 4x, 8x) without color bleeding.
+-  Selectable Interpolation for Previews: Fast, optimized scaling for sharp previews in CLI or Wails.
+
+## Install / use locally
+
+From the repository root, use Go 1.27.4 or newer. Choose an input file for one
+of the examples below; the decoder detects the format from the file contents.
+Run `-formats-json` for the complete list of registered formats and extensions.
+
+`make` builds the CLI as `build/picsetgo`. `make test` runs the Go test suite,
+and `make clean` removes the generated CLI and browser bundle files.
+`make install` installs the CLI to `/usr/local/bin` by default. Set `PREFIX`
+to change the installation prefix, or `DESTDIR` to stage a package.
+For a system-wide install with `sudo`, run `make build` as your regular user,
+then run `sudo make install` to copy the built executable.
+
+`make help` lists the optional format packages. Set `FORMATS` to a
+comma-separated list to select packages for the CLI or browser build.
+
+```sh
+make build FORMATS=iff,neochrome
+make wasm FORMATS=iff
+make serve FORMATS=iff
+```
+
+`iff` includes ILBM, PBM, ACBM and ANIM. The `blp`, `dds`, `ktx2` and
+`tpl` packages support `-mip-level`. Select
+`sixel` for `-preview`, `png` for PNG import, and `jpeg` for JPEG import and export in a selective build. PNG and GIF are built-in outputs. The browser also
+accepts PNG and JPEG as built-in inputs.
+
+Selected builds are stored under `build/formats/` in the format order shown by
+`make help`. The first example builds `build/formats/iff,neochrome/picsetgo`.
+Pass the same `FORMATS` selection to `make install` or `make clean`. Omitting
+`FORMATS` selects the full build in `build/`.
+
+```bash
+go test ./...
+go build -o picsetgo ./cmd/picsetgo
+./picsetgo -o icon.png input.ico
+./picsetgo -o picture.tiff input.png
+./picsetgo -o photo.png photo.jpg
+go run ./cmd/picsetgo -o output.png input.iff
+go run ./cmd/picsetgo -o output.png input.lbm
+go run ./cmd/picsetgo -o output.png input.pbm
+go run ./cmd/picsetgo -o output.png input.qoi
+go run ./cmd/picsetgo -o output.png  ...
+...
+go run ./cmd/picsetgo -format gif -o output.gif input.iff
+go run ./cmd/picsetgo -o animation.gif input.anim
+go run ./cmd/picsetgo -info input.ico
+go run ./cmd/picsetgo -info-json input.dds
+go run ./cmd/picsetgo -formats-json
+go run ./cmd/picsetgo -o icon.png testimgs/amigaicon/amigaicon.info
+```
+
+### Terminal preview
+
+Use `-preview` in a Sixel-capable terminal to display the image. The preview
+preserves the aspect ratio, fits within 320 × 240 pixels and leaves smaller
+images at their original size. Animations use their primary image.
+
+```bash
+picsetgo -preview input.kra
+picsetgo -preview -o output.png input.iff
+picsetgo -format sixel -o output.six input.qoi
+```
+
+With `-preview` alone, Picsetgo reads the image and writes the Sixel stream to
+stdout. With `-o` or `-format`, it also saves the requested export and previews
+that result. Status and warnings go to stderr. `-info` still suppresses the
+file export, and the JSON options retain their existing precedence.
+
+Sixel output uses up to 256 palette colors and RGB percentages. Alpha below
+128 leaves the terminal background visible. Import `formats/sixel` or
+`formats/all` to use the encoder through the shared Go export API.
+[DEC Sixel programming reference](https://vt100.net/docs/vt3xx-gp/chapter14.html)
+
+### CLI diagnostics
+
+`-info` prints decoded image information as text. `-info-json` prints one JSON
+object with `format`, `width`, `height`, `frameCount`, `meta` and `warnings`:
+
+```bash
+go run ./cmd/picsetgo -info-json input.dds
+```
+
+For example, a one-frame DXT5 texture might produce:
+
+```json
+{
+  "format": "dds",
+  "width": 256,
+  "height": 256,
+  "frameCount": 1,
+  "meta": {"width": 256, "height": 256, "compression": "DXT5"},
+  "warnings": []
+}
+```
+
+Still images count as one frame; animations report the decoded frame count.
+Empty metadata and warnings are `{}` and `[]`. Both info modes fully decode
+the input and write no image, even when `-o` is supplied. `-info-json` takes
+precedence over `-info`; `-formats-json` retains precedence over both.
+
+Structured hardware metadata takes precedence over raw decoder fields in CLI
+output. For example, DDS DX10 reports `alphaMode: "Straight"` and
+`dxgiFormat: "Format 78"`; the Go decoder retains numeric codes in `Image.Meta`.
+
+Conversion and both info modes print non-fatal decoder notes as `warning: ...`
+on stderr. Warnings also appear in the JSON object's `warnings` array, while
+stdout remains valid JSON. Warnings alone do not change the successful exit
+status. If decoding fails, the CLI reports an error and exits with a nonzero status.
+
+When a decoder recovers from a recognizable defect, its warning describes
+what it found. For example, a 100-pixel-wide ILBM with unpadded bitplane
+rows reports 13 bytes per row where 14 were expected. Detection uses the
+bitmap data itself. The Go API exposes the same messages in `Image.Warnings`,
+and the browser converter displays them alongside the result.
+
+## Library usage
+
+### Go `image` compatibility
+
+`*picsetgo.Image` implements `image.Image` directly. Its `Bounds`, `At` and
+`ColorModel` methods delegate to the contained image without converting pixels,
+palettes, alpha or channel precision. Existing fields and APIs remain available:
+
+```go
+img, err := picsetgo.Decode(data) // existing []byte API
+if err != nil {
+    panic(err)
+}
+err = png.Encode(writer, img) // use the Picsetgo result directly
+```
+
+Use `picsetgo.DecodeReader(reader)` for a file, HTTP body or other `io.Reader`.
+Format signatures take precedence over raw screen heuristics. The returned
+`*picsetgo.Image` includes metadata, animation frames and warnings. DDS uses
+incremental decoding through this API. The caller owns the reader. `Decode`,
+`DecodeReader`, `DecodeFile` and Picsetgo's format-specific `Decode(io.Reader)`
+functions accept up to 512 MiB of encoded input. A forward-only stream may be
+read one byte past the limit to detect overflow and return
+`picsetgo.ErrInputTooLarge`.
+
+To enable the additional formats for Go's `image.Decode` and
+`image.DecodeConfig`, replace the `formats/all` side-effect import with:
+
+```go
+import (
+    "image"
+
+    _ "github.com/rabenauge/picsetgo/formats/stdimage"
+)
+```
+
+Then use the standard entry points:
+
+```go
+img, format, err := image.Decode(reader)
+// Or inspect a separate reader before decoding:
+config, format, err := image.DecodeConfig(headerReader)
+```
+
+`formats/stdimage` also enables all bundled decoders in Picsetgo's own
+registry. Its additional standard registrations are ANI, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
+JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PVR,
+Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
+IFF ILBM/PBM/ACBM/ANIM. The existing
+`formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
+WebP keep their Go decoders and their Picsetgo adapters; the bridge does not
+register competing implementations for them. As with any Go image codec,
+an already registered matching decoder takes precedence.
+
+For the additional Picsetgo codecs, `image.Decode` returns `*picsetgo.Image`
+through the `image.Image` interface. Its image methods expose the same primary
+image as the existing API; callers can type-assert the wrapper to inspect
+`Frames`, `Meta` or `Warnings`. For GIF, TIFF and WebP, use
+`picsetgo.DecodeReader` when those Picsetgo fields or compatibility handling are
+needed. The standard format name for NetPBM is `netpbm`; the wrapper's `Format`
+identifies the decoded variant as `pbm`, `pgm`, `ppm`, `pam` or `pfm`.
+
+Configuration callbacks inspect headers and required palettes without decoding
+or allocating image pixels. IFF may skip raster chunks on a sequential reader
+to discover later metadata. Configuration reads consume input; open a new
+reader or seek back before decoding the same image. Successful header
+inspection does not guarantee that the raster or later animation frames are
+valid.
+
+PAM configuration inspection limits individual header lines to 64 KiB and
+the complete header to 1 MiB. IFF palette storage uses the existing shared
+byte limit, accounting for the in-memory palette representation. The existing
+byte decoders retain their behavior.
+
+Every individual format package also exposes `Decode(io.Reader)
+(image.Image, error)`, so formats without a reliable prefix remain usable
+explicitly:
+
+```go
+import "github.com/rabenauge/picsetgo/formats/tga"
+
+img, err := tga.Decode(reader)
+```
+
+Raw screen formats, TGA, PCX and other heuristic formats are not automatically
+registered with `image`. HEIC container detection, Amiga icon discovery and
+ICO's selection of a usable image also remain available through Picsetgo or
+explicit reader decoders. No catch-all standard decoder is installed.
+
+### AVIF decoding
+
+AVIF decoding works in the default build, including `CGO_ENABLED=0`, through
+[gav1d](https://github.com/gen2brain/gav1d) v0.4.1, a pure-Go port of
+[dav1d](https://code.videolan.org/videolan/dav1d). Import `formats/all` or
+`formats/avif` as usual. No native library or build tag is required:
+
+```bash
+go build -o picsetgo ./cmd/picsetgo
+./picsetgo -o output.png input.avif
+```
+
+Picsetgo decodes the primary still image, preserves alpha and 8/10/12-bit
+precision, and applies container crop, rotation and mirroring. Metadata reports
+the final dimensions. Allocation checks reserve eight bytes per pixel for
+high-bit-depth output, limiting AVIF to 67,108,864 pixels (512 MiB of RGBA16).
+The same pixel limit applies to coded frames and assembled grids. Animation,
+HDR rendering, application-level ICC color management and EXIF/XMP extraction
+are not exposed by this adapter.
+
+Importing gav1d also registers AVIF major-brand signatures with Go's `image`
+package. Use Picsetgo's API or `formats/avif.Decode` for Picsetgo metadata,
+limits, automatic transforms and premultiplied-alpha correction; direct
+`image.Decode` uses gav1d's defaults.
+For per-call limits and metadata queries, see
+[Primary-image metadata and caller decode limits](#primary-image-metadata-and-caller-decode-limits).
+
+Source and license: gav1d is BSD-2-Clause; its
+[COPYING](https://github.com/gen2brain/gav1d/blob/v0.4.1/COPYING) credits VideoLAN,
+the dav1d authors and the Alliance for Open Media (the encoder uses a port of
+libaom's forward transform). A copy is included in
+[docs/licenses/gav1d-COPYING](docs/licenses/gav1d-COPYING) for redistribution.
+See also the upstream [AV1 patent license](https://github.com/gen2brain/gav1d/blob/v0.4.1/PATENTS).
+
+### JPEG 2000
+
+Import `formats/jpeg2000` or `formats/all` to register the pure-Go JP2 and J2K
+decoders and encoders. Picsetgo detects the input by signature. Select the
+output by extension or pass `jp2` or `j2k` to `-format` or `picsetgo.Encode`.
+
+```sh
+go run ./cmd/picsetgo -o preview.png testimgs/jpeg2000/rgba.jp2
+go run ./cmd/picsetgo -o converted.jp2 input.png
+go run ./cmd/picsetgo -o converted.j2k input.png
+```
+
+Import supports unsigned samples with a common precision of 1–16 bits per
+channel. JP2 supports grayscale and sRGB, optionally with alpha. Palette and
+custom channel mappings, ICC profiles and other JP2 color spaces are unsupported.
+Raw J2K carries no color labels. Picsetgo interprets one or two components as
+gray or gray plus alpha, and three or four as RGB or straight RGBA.
+Export uses reversible compression and writes 8- or 16-bit grayscale or RGBA.
+JP2 output labels its alpha channel for other readers.
+
+In `go-jpeg2000 v1.5.12`, concurrent HTJ2K decoding can produce incorrect
+pixels. Services accepting HTJ2K input should serialize JPEG 2000 decodes
+within each process until they adopt a fixed release. See the
+[upstream fix and release follow-up](docs/testing.md#jpeg-2000).
+
+Picsetgo uses [go-jpeg2000 v1.5.12](https://github.com/mrjoshuak/go-jpeg2000/tree/v1.5.12)
+under the [Apache-2.0 license](docs/licenses/go-jpeg2000-LICENSE).
+[JPEG 2000 Part 1](https://jpeg.org/jpeg2000/) defines the codestream and JP2 file format.
+The [test images](testimgs/jpeg2000/) are synthetic fixtures encoded with
+[Pillow](https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#jpeg-2000)
+using [OpenJPEG](https://www.openjpeg.org/).
+
+### JPEG XL import
+
+Import `formats/jpegxl` or `formats/all` to decode `.jxl` files through
+Picsetgo. Import `formats/stdimage` to use `image.Decode` and
+`image.DecodeConfig` under the name `jpegxl`. Both the raw codestream and the
+JPEG XL box container are recognized by signature. The decoder uses the
+Pure Go portions of gojxl v0.2.0 and works with `CGO_ENABLED=0`.
+[Source and licenses](internal/gojxl/README.md)
+
+The decoder returns the first displayed frame, including for animated
+inputs. It handles Modular and VarDCT, 8- and 16-bit output, straight and
+premultiplied alpha, and the codestream's orientation. Rotated grayscale
+retains its grayscale image type. When source color conversion is supported,
+unassociated integer samples are rendered to sRGB. Associated samples retain
+their decoded color space. If the result needs an ICC profile, the metadata
+reports the profile size and the decoder adds a warning. Floating-point
+samples are clipped to the normalized range and quantized to 16 bits.
+
+`DecodeConfig` reads the codestream header to return oriented dimensions and
+the output color model. The decoder uses the shared 512 MiB input limit and
+100-million-pixel limit. Per-image and per-frame checks also budget major
+work buffers and limit the number of frames processed to find the first
+displayed one. The decoder bounds the header probe to 1 MiB of codestream
+data. [JPEG XL testing](docs/testing.md#jpeg-xl)
+
+### JPEG XR import
+
+Import `formats/jpegxr` or `formats/all` to decode the first image in a
+JPEG XR, HD Photo or Windows Media Photo file. Picsetgo detects the Annex A
+container signature for `.jxr`, `.wdp` and `.hdp`. Import `formats/stdimage`
+to use the format name `jpegxr` with Go's `image.Decode` and
+`image.DecodeConfig`. The decoder is Pure Go and is available with
+`CGO_ENABLED=0` on Linux, FreeBSD, macOS and Windows.
+
+| Source samples | Decoded image |
+| --- | --- |
+| 1-bit or 8-bit grayscale | `*image.Gray` |
+| 16-bit unsigned grayscale | `*image.Gray16` |
+| 8-bit RGB/BGR, RGBX or straight RGBA/BGRA | `*image.NRGBA` |
+| 16-bit unsigned RGB or straight RGBA | `*image.NRGBA64` |
+| Premultiplied 8-bit or 16-bit RGBA/BGRA | `*image.RGBA` or `*image.RGBA64` |
+| 8-bit CMYK | `*image.CMYK` |
+| HALF or FLOAT grayscale, RGB and RGBA | `*jpegxr.FloatImage` |
+
+Supported modes include lossless and lossy coding, spatial and frequency
+packet layouts, overlap modes 0–2, soft and hard tiles, YUV 4:4:4, 4:2:2
+and 4:2:0, embedded and separate alpha, whole-frame and local quantizers,
+and omitted or trimmed subbands. The first IFD determines presentation
+orientation. The header-only configuration path reads the IFD and pixel
+GUID. On forward-only readers, backward metadata offsets must point into
+the first MiB. The format-specific `DecodeConfig` can also use a seekable
+reader. Decode validates the declared ranges against the file size and
+exposes dimensions, source depth, alpha, orientation, tile grid, layout
+and band presence in `Meta`. Associated integer RGB samples are capped at
+their alpha to satisfy the Go RGBA model when lossy reconstruction overshoots.
+
+`decoded.Image.(*jpegxr.FloatImage)` exposes native `Pix` samples,
+`NativeRGBAFloat32At` and the alpha association. HALF expands exactly to
+float32 and FLOAT retains the precision coded in the file.
+`RGBAFloat32At` returns premultiplied samples for consumers using the
+same structural interface as OpenEXR. The `image.Image` view and PNG
+export produce a 16-bit Reinhard-tonemapped SDR preview. The preview
+assumes linear sRGB/Rec.709 primaries and ignores embedded color profiles.
+
+Bare codestreams,
+ISO box-based or motion JPEG XR, tile stretching, packed RGB 555/565/101010,
+RGBE, signed/fixed-point samples, CMYK at other depths, CMYK with alpha,
+standalone YCC output and general N-component pixel formats remain
+unsupported. Separate alpha uses the single-plane form emitted by jxrlib
+and the T.835 reference encoder. JPEG XR export is outside the decoder's
+scope. The shared 100-million-pixel and 512 MiB input limits apply. A 512 MiB
+budget combines the encoded file, output rasters and major work buffers.
+The decoder allows up to 262,144 tile packets and uses full-frame
+coefficient planes at native channel resolution.
+
+The container and codec follow [ITU-T T.832](https://www.itu.int/rec/T-REC-T.832-201906-I/en).
+Tables and algorithms adapted from the Microsoft reference implementation
+retain its copyright and BSD-2-Clause terms. [jxrlib](https://github.com/mircomir/jxrlib),
+[license](formats/jpegxr/LICENSE.jxrlib).
+
+See [JPEG XR testing](docs/testing.md#jpeg-xr) for exact reference comparisons,
+fuzz targets and benchmarks.
+
+### Camera RAW Preview Import
+
+Picsetgo opens the largest usable **embedded camera preview** for conversion or display. The camera or DNG writer supplies the color rendering. The Go API can select a smaller stored thumbnail without decompressing the larger image.
+
+| Camera family | Preview layouts |
+| --- | --- |
+| Adobe DNG, Canon CR2 | Rendered TIFF directories and independently decodable JPEG previews. Sensor strips, CFA/LinearRaw directories and DNG auxiliary images are excluded. |
+| Nikon NEF/NRW, Sony ARW/SR2/SRF, Pentax PEF, Olympus ORF, Panasonic RW2, Leica RWL, Samsung SRW, Epson ERF | TIFF previews and verified vendor-specific JPEG fields, including Nikon PreviewIFD, Olympus CameraSettings, Panasonic JpgFromRaw and Epson R-D1 previews. |
+| Canon CR3 | Canon THMB, PRVW and a single-sample, single-chunk embedded JPEG still track. Burst and HDR/HEVC track decoding is outside the supported layouts. |
+| Fujifilm RAF | JPEG section named in the RAF header and its EXIF JPEG thumbnail when present. |
+| Phase One IIQ, Mamiya MEF | Rendered TIFF RGB directories or embedded JPEGs where present. |
+| Hasselblad 3FR | Explicit Go import using the `3fr` family hint. Its TIFF layout can also occur in Hasselblad FFF files. |
+
+Detection uses the file contents. A camera name, file extension or ordinary EXIF thumbnail alone is insufficient to identify a TIFF as RAW. Nikon files with verified RAW structure and an ambiguous model can use the explicit `nef` or `nrw` hint. The precise combinations of camera, preview type, dimensions and reference pixels tested are in the [camera fixture manifest](testimgs/cameraraw/references.json).
+
+```sh
+picsetgo -o preview.png photo.cr3
+picsetgo -info-json photo.dng
+make build FORMATS=cameraraw
+```
+
+For file previews in a Go application, an open file can be passed directly to the decoder. This example selects a stored preview to fit a 256 × 256 display area. The caller can scale the returned image to its final display size.
+
+```go
+import "github.com/rabenauge/picsetgo/formats/cameraraw"
+
+preview, err := cameraraw.DecodeThumbnailSize(ctx, file, 256, 256)
+```
+
+- `DecodeContext(ctx, r)` returns a `*picsetgo.Image` with the largest valid preview. `DecodeThumbnail(r)` returns the smallest. A damaged candidate may produce a warning and a fallback to another embedded image. Use `errors.Is(err, cameraraw.ErrNoPreview)` to identify a recognized file without a usable preview.
+- `DecodeConfig(r)` and `DecodeMetadata(r)` inspect headers without decompressing the raster. Config reports the preferred header's dimensions. A failure later in the compressed pixel data can cause full decode to select a different size. Each call starts at the reader's current position.
+- For an ambiguous camera family, use `DecodeFormat(ctx, r, "3fr")`, `DecodeMetadataFormat(ctx, r, "3fr")`, or `DecodeThumbnailFormat(ctx, r, "3fr", 256, 256)`. A zero-by-zero target on the latter selects the smallest available image.
+- `Image.Format` is `cameraraw`. Metadata includes `rawFormat`, `embeddedPreview`, `previewSource` and `previewEncoding`. `sensorWidth/Height` refer to documented sensor values when available. `previewWidth/Height` describe the stored preview. `width/height` and `Bounds()` describe the returned pixels. Available capture fields include camera, lens, ISO, exposure, aperture, focal length and time. Bounded EXIF, ICC, IPTC and XMP blocks use the same keys as PSD.
+- Pixel coordinates retain the stored orientation. A Mamiya ZD portrait preview, for example, can already be portrait-shaped while carrying orientation 6. A camera's orientation and its embedded JPEG's orientation can differ. The API exposes `orientation` and, when available, `previewOrientation`. The importer performs no additional rotation, mirroring or ICC transform.
+- Native seekable inputs skip sensor payloads. Pipes use the existing bounded buffering path. The file limit is 512 MiB natively and 64 MiB in the browser converter. Go callers can use Picsetgo detection or the format package directly. The package does not register a shared TIFF signature as RAW with Go's `image.Decode`.
+
+### Photoshop import
+
+Picsetgo reads the full-resolution saved composite in PSD (version 1) and PSB
+(version 2). Enable **Maximize Compatibility** in Photoshop when saving a layered
+document. `formats/psd` registers the `8BPS` signature with Picsetgo and Go's
+`image.Decode` and `image.DecodeConfig`. Importing `formats/all` or
+`formats/stdimage` includes the same decoder. Use `make build FORMATS=psd`
+for a selective CLI. The browser converter and the Wails image service use the
+same registry. CLI and browser metadata report the format as `psd` for both
+extensions and give the container version separately.
+
+```sh
+picsetgo -o preview.png document.psd
+picsetgo -o preview.png document.psb
+picsetgo -o image.tiff document.psd
+picsetgo -o image.exr hdr.psd
+picsetgo -o image.hdr hdr.psd
+picsetgo -o image.xyze hdr.psd
+picsetgo -info-json document.psd
+picsetgo -preview document.psd
+```
+
+| Color mode | Bits per channel | Decoded picture |
+| --- | --- | --- |
+| Bitmap | 1 | Black and white, including partial final bytes in each row |
+| Grayscale | 8, 16, 32 | Native integer gray or linear float, with optional transparency |
+| Indexed | 8 | Planar 256-entry palette, including a declared transparent index |
+| RGB | 8, 16, 32 | Straight RGB with optional transparency, or native linear float |
+| CMYK | 8, 16 | Inverted ink channels. Opaque 8-bit output retains CMYK. RGB conversion uses a profile-free approximation |
+| Lab | 8, 16 | D50 Lab converted to sRGB, at the input precision |
+| Duotone | 8 | Grayscale plate preview with a warning about omitted ink colors and curves |
+
+Raw, PackBits RLE and ZIP work at all supported depths. ZIP prediction works
+at 8, 16 and 32 bits. The decoder uses merged-transparency markers, signed layer
+counts and alpha identifiers to distinguish transparency from spot or mask
+channels. It removes the Photoshop white matte for RGB and grayscale at partial
+coverage. At zero coverage the stored color is available, and the original
+foreground under the matte is indeterminate.
+
+For HDR, the underlying `*psd.FloatImage` exposes the original samples through
+`NativeRGBAFloat32At` and straight scene-linear color through `RGBAFloat32At`.
+This retains negative values, highlights above 1 and IEEE non-finite samples.
+The standard image view is a 16-bit Reinhard-tonemapped sRGB preview assuming
+linear Rec.709 primaries. OpenEXR and Radiance exports use the native HDR path.
+RGBE and XYZE have their existing shared-exponent, nonnegative range and alpha
+limitations. Embedded ICC profiles are retained as bytes. The decoder reports
+when it uses its default color interpretation without applying the profile.
+
+For fast previews use `psd.DecodeThumbnail(r)`. It reads embedded JPEG or
+padded RGB/BGR previews (resource IDs 1033 and 1036) and stops before the layer
+section. It selects the largest usable candidate and prefers the newer ID at
+equal size. Use `errors.Is(err, psd.ErrNoThumbnail)` to decide whether to reopen
+or rewind the source and call `psd.Decode` for a full-size fallback. When every embedded preview is invalid, extraction reports a decoding error. A full-size decode requires a usable
+composite and a document declaring its absence returns `psd.ErrNoComposite`.
+
+`psd.DecodeMetadata(r)` returns document and resource metadata without decoding
+pixels. Available fields include version, dimensions, bit depth, color mode,
+channels, compression ID, layer count, transparency and thumbnail information,
+DPI, and original ICC, EXIF, XMP and IPTC payloads. `hasRealMergedData` is the
+writer's declaration when present. A successful full decode sets `hasComposite`
+after reading the raster. Use `psd.DecodeContext(ctx, r)` for a cancellable
+composite decode. The reader belongs to the caller. Seekable inputs skip layer
+payloads by offset and pipes skip them in bounded chunks.
+
+Native input and the estimated composite working set are each limited to
+512 MiB. Further limits include 100 million pixels, 56 channels, 30,000 pixels
+per side for PSD and 300,000 for PSB. The browser bridge accepts up to 64 MiB
+per input. Optional metadata retention is limited to 16 MiB per document.
+An embedded preview is limited to 8 MiB of payload, 4,096 pixels per side and
+1,048,576 pixels in total. Across candidate previews the extractor caps work
+at 64 attempts, 4,194,304 pixels and 32 MiB of payload. Resource and global
+layer tag counts are each limited to 65,536. Multichannel color, editable layers and Photoshop
+export are unsupported. Layer extraction, masks, blending and smart objects
+are outside the composite importer. See [PSD tests and measurements](docs/testing.md#photoshop-psd-and-psb).
+
+### Krita import
+
+Import `formats/krita` or `formats/all` to read a `.kra` document as a single
+raster image. The Pure Go decoder reads Krita's saved `mergedimage.png` from
+the ZIP archive. The output is a flattened snapshot that preserves the alpha
+and sample depth present in that PNG. The `.krz` format omits the required
+canvas entry. [Krita file format documentation](https://docs.krita.org/en/general_concepts/file_formats/file_kra.html)
+
+`krita.DecodeConfig` reports the dimensions and color model of the saved canvas.
+Picsetgo registers the format as `krita`. The CLI can export the canvas to PNG.
+For seekable inputs, Picsetgo uses the ZIP directory to access the document
+identification and saved canvas directly. Forward-only readers buffer the
+archive to access its directory.
+
+```sh
+./picsetgo -o canvas.png document.kra
+```
+
+### OpenRaster import and export
+
+Picsetgo reads and writes OpenRaster (`.ora`) in Pure Go. Converting a
+raster-layer document back to OpenRaster keeps its layers, groups, names,
+offsets, opacity, visibility, blend mode settings and 8- or 16-bit image
+data with alpha. Exporting an ordinary image creates one editable layer.
+OpenRaster exports include the rendered canvas and a thumbnail.
+
+```sh
+picsetgo -o preview.png artwork.ora
+picsetgo -o new-artwork.ora drawing.png
+picsetgo -o copy.ora artwork.ora
+```
+
+For PNG output Picsetgo uses the saved canvas. For older archives without a
+saved canvas it can compose normal alpha-blended raster layers.
+Documents with vector, text or filter layers can be viewed through their saved
+canvas. Editable OpenRaster export supports raster layers and groups.
+PNG color profiles are discarded when re-encoding image data.
+
+Import `formats/openraster` or `formats/all` to register the codec as
+`openraster`. In Go, the decoded `*openraster.Document` is stored in the
+image's `Hardware` field and the rendered canvas in `Image`. Update the
+canvas as well when editing a layer programmatically.
+
+### OpenEXR import
+
+Import `formats/openexr` or `formats/all` to read `.exr` files, including with
+`CGO_ENABLED=0` and WebAssembly. The decoder works entirely in memory, without
+filesystem access or temporary files. `formats/stdimage` also registers it
+with Go's `image.Decode` and `image.DecodeConfig`. CLI example:
+
+```sh
+./picsetgo -o preview.png input.exr
+```
+
+Single-part scanline and tiled images support NONE, RLE, ZIPS, ZIP, PIZ, PXR24,
+B44/B44A and DWAA/DWAB compression. The highest-resolution tile level is imported.
+RGB(A) or luminance Y(A) channels must be HALF or FLOAT; a single named color
+layer is accepted when unprefixed channels are absent. Additional channels are
+ignored with a warning. Deep/multipart images, subsampling, YC chroma channels,
+UINT color channels, ambiguous color layers and HTJ2K compression are unsupported.
+
+`decoded.Image.(*openexr.FloatImage)` exposes native linear, premultiplied
+`R`, `G`, `B`, `A` float32 planes and `RGBAFloat32At`. HALF values convert exactly;
+negative, non-finite and above-one HDR samples are retained. `A == nil` means
+opaque; luminance images share their R/G/B slice. Bounds start at `(0,0)`;
+original data/display windows and channel/compression details remain in `Meta`.
+
+The standard `image.Image` view and PNG export are **SDR previews**: unpremultiply,
+map negative/non-finite colors to zero, apply luminance Reinhard tone mapping,
+then the sRGB transfer function. Alpha is clamped to `[0,1]`; non-finite alpha
+becomes zero. A warning identifies this conversion. Chromaticities/ICC color
+management and exposure controls are not applied; preview primaries assume
+linear sRGB/Rec.709. Raw HDR planes remain unchanged.
+
+Input and decoded source-plus-output pixel storage are each limited to 512 MiB;
+headers to 1 MiB, channels to 64, and dimensions to 65,536 per axis, subject to
+the shared 100-million-pixel limit. Codec scratch memory is additional.
+
+Sources: container parsing follows the [OpenEXR file layout](https://openexr.com/en/latest/OpenEXRFileLayout.html).
+The decoder uses the portable compression and HALF conversion packages from
+[go-openexr v1.4.38](https://github.com/mrjoshuak/go-openexr/tree/v1.4.38)
+(Apache-2.0).
+
+### OpenEXR export
+
+```sh
+picsetgo -o output.exr input.png
+```
+
+Export writes single-part FLOAT scanlines with lossless ZIP compression.
+It keeps decoded OpenEXR RGB(A) or Y(A) sample values and valid data and
+display windows. DDS, KTX1, KTX2, PowerVR v3 and VTF export native linear
+BC6H samples, including negative values in signed textures and values above one. Swizzled KTX2 alpha is applied to the
+RGB channels for OpenEXR. Standard sRGB images are converted to linear RGB
+with associated alpha. Native builds use the go-openexr writer. WebAssembly
+uses the same ZIP compressor with portable scanline framing.
+[LICENSE](docs/licenses/go-openexr-LICENSE) and
+[NOTICE](docs/licenses/go-openexr-NOTICE) are included, along with the dependency
+licenses for [klauspost/compress](docs/licenses/compress-LICENSE) (BSD-3-Clause
+and bundled notices) and [go-jpeg2000](docs/licenses/go-jpeg2000-LICENSE)
+(Apache-2.0). Fixture provenance is in [testimgs/openexr](testimgs/openexr/README.md).
+
+### Radiance HDR import and export
+
+```sh
+picsetgo -o preview.png environment.hdr
+picsetgo -o environment.exr environment.hdr
+picsetgo -o environment.hdr environment.exr
+picsetgo -o environment.xyze environment.hdr
+```
+
+The Pure Go decoder reads RGBE and XYZE with all eight orientations and
+uncompressed, legacy pixel-RLE and component-RLE scanlines. It retains
+`EXPOSURE`, `COLORCORR`, `PRIMARIES` and `PIXASPECT`, including cumulative
+factors. `*radiance.HDRImage.NativeAt` returns the stored linear RGB or CIE XYZ
+values. `RGBAFloat32At` returns scene-linear sRGB after undoing exposure and
+color correction. The `image.Image` view uses a 16-bit Reinhard-tonemapped
+sRGB preview. HDR exports use the linear samples.
+
+Import `formats/radiance` or `formats/all` for the Go API. Use `radiance` for
+RGBE and `xyze` for XYZE in the shared export API, CLI format flag or browser
+format menu. Export writes top-down rows and uses component RLE for widths
+from 8 to 32767 pixels. Exporting a Radiance image in its original encoding
+preserves the stored samples. RGBE and XYZE use a shared exponent for three
+nonnegative components. Exports composite transparency against black in
+linear light, clip negative components and quantize converted values.
+
+### Optional HEIC decoding
+
+HEIC uses [libheif](https://github.com/strukturag/libheif) >= 1.16 with a HEVC
+decoder plugin. Install the development headers, a C compiler and `pkg-config`,
+and enable the native backend with `-tags libheif`. On Debian 13:
+
+```bash
+sudo apt install build-essential pkg-config libheif-dev libheif-plugin-libde265
+CGO_ENABLED=1 go test -tags libheif ./...
+CGO_ENABLED=1 go build -tags libheif -o picsetgo ./cmd/picsetgo
+./picsetgo -o output.png input.heic
+```
+
+On macOS, `brew install libheif pkg-config` provides the library and build
+metadata. Other platforms need equivalent headers, libraries and codec support.
+Dependent applications import `formats/all` or `formats/heic` and build with
+`-tags libheif`. Native distributions need the shared library and codec plugin.
+Without this backend (including `CGO_ENABLED=0`), HEIC remains recognized but
+returns an error explaining the required setup.
+
+The native HEIC decoder reads the primary still image, preserves transparency
+and applies crop, rotation and mirroring. Output is 8-bit RGB with straight
+alpha; higher bit depths are reduced with a warning. Animation, HDR rendering,
+application-level ICC color management and EXIF/XMP extraction are not included.
+Generic HEIF files need a HEVC brand to be recognized as HEIC. The decoder caps
+image area at 100 million pixels and retains libheif's other limits; native
+memory limits are also tightened on libheif 1.20 and newer.
+
+### Primary-image metadata and caller decode limits
+
+AVIF and HEIC expose `DecodeConfig(io.Reader) (image.Config, error)` and
+`Decoder.DecodeConfig([]byte, *DecodeOptions)`. Config reads container metadata
+without decoding pixels; its reader adapter buffers encoded input within the
+existing 512 MiB limit and leaves the reader owned by the caller. AVIF reports
+coded primary dimensions before crop/rotation/mirror, following gav1d; HEIC
+reports the transformed native handle dimensions. Do not assume both config
+results have the same transform policy as the decoded output.
+
+`Decoder.DecodeWithOptions([]byte, *DecodeOptions)` preserves the normal result
+and alpha/orientation behavior while tightening limits. Nil options or zero
+fields retain defaults; negative fields reject, and larger values cannot loosen
+the library defaults. Existing Decode and reader entry points remain compatible.
+
+```go
+config, err := avif.DecodeConfig(reader)
+// Handle err before using config.Width and config.Height.
+img, err := (avif.Decoder{}).DecodeWithOptions(data, &avif.DecodeOptions{
+    MaxWidth: 2048, MaxHeight: 2048, MaxPixels: 2048 * 2048,
+    MaxDecodedBytes: 32 << 20,
+})
+```
+
+AVIF uses the standard pure-Go gav1d backend. MaxWidth/MaxHeight constrain both
+signalled coded primary dimensions and returned transformed output. MaxPixels
+also constrains actual AV1 frame and grid allocations. MaxDecodedBytes uses a
+conservative eight bytes per pixel even for 8-bit headers and also tightens the
+codec pixel cap. This is a **per-frame/raster allowance**, not total parser,
+reference-frame, alpha, conversion or process memory. Metadata-only Config does
+not require capacity for the future decoded raster. No total-memory guarantee
+is offered for AVIF.
+
+HEIC DecodeOptions has MaxWidth, MaxHeight, MaxPixels and MaxMemoryBytes.
+MaxPixels additionally checks the underlying coded image behind a crop.
+MaxMemoryBytes limits libheif-managed blocks/total memory and requires libheif
+>= 1.20 when explicitly set. Codec-private workspace and the C-owned encoded
+snapshot are outside that cap. Default Decode retains the >= 1.16 build floor.
+
+### Basic usage
+
+Once the `v0.6.0` tag is published on GitHub, install it from another Go module with:
+
+```bash
+go get github.com/rabenauge/picsetgo@v0.6.0
+```
+
+Go records `v0.6.0` in the consuming module's `go.mod`. The Git tag `v0.6.0`
+sets the release version. The `go` directive in this module's `go.mod` specifies
+the minimum Go version.
+
+```go
+package main
+
+import (
+    "os"
+
+    "github.com/rabenauge/picsetgo"
+    _ "github.com/rabenauge/picsetgo/formats/all"
+)
+
+func main() {
+    img, err := picsetgo.DecodeFile("input.iff")
+    if err != nil {
+        panic(err)
+    }
+
+    pngBytes, err := picsetgo.EncodePNG(img)
+    if err != nil {
+        panic(err)
+    }
+
+    if err := os.WriteFile("output.png", pngBytes, 0644); err != nil {
+        panic(err)
+    }
+}
+```
+
+For GIF output, including animated GIF when a decoder exposes frames:
+
+```go
+gifBytes, err := picsetgo.EncodeGIF(img)
+```
+
+### Shared export API
+
+Drawing applications can export a newly created canvas without loading a file
+or calling `Decode` first. Wrap any Go `image.Image` as
+`&picsetgo.Image{Image: canvas}` and pass it to the export API; source format
+and metadata can remain unset.
+
+Use the common API when the output format is selected at runtime:
+
+```go
+// writer is an io.Writer owned and closed by the caller.
+err := picsetgo.Encode(writer, img, "png", nil)
+data, err := picsetgo.EncodeBytes(img, "gif", nil)
+url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
+```
+
+PNG and GIF are registered automatically, even without importing any decoder
+packages. All existing export helpers use this API and retain their defaults.
+Format names ignore case and surrounding whitespace. An unknown format returns
+an error matching `picsetgo.ErrUnsupportedExportFormat` with `errors.Is`.
+Export errors are `*picsetgo.EncodeError`, carrying the selected format and an
+underlying cause accessible through `errors.Is`/`errors.As`.
+
+`Encode` writes directly to the supplied writer and does not close it. A failure
+may leave partial output there. `EncodeBytes` returns nil bytes on failure;
+`EncodeDataURLAs` returns an empty string. Data URLs use the encoder's first
+registered MIME type; browser support depends on the chosen format.
+
+Options separate common export behavior from codec-specific settings:
+
+```go
+// Also import "image/png".
+err := picsetgo.Encode(writer, img, "png", &picsetgo.EncodeOptions{
+    Animation: picsetgo.AnimationFirstFrame,
+    FormatOptions: &picsetgo.PNGOptions{
+        CompressionLevel: png.BestCompression,
+    },
+})
+```
+
+| Animation mode | Behavior |
+| --- | --- |
+| `AnimationAuto` (default) | Export frames when the encoder supports animation; otherwise export the primary `img.Image`. |
+| `AnimationFirstFrame` | Export the primary `img.Image` without animation. |
+| `AnimationAllFrames` | Export all frames; fail with `ErrAnimationNotSupported` if frames exist and the encoder cannot animate. Still inputs remain valid. |
+
+Still export keeps the existing raw-frame behavior: partial GIF frames are not
+composited onto their logical screen. The source image, frames and metadata are
+not modified. The API does not automatically flatten alpha, preserve arbitrary
+source metadata or prevent color quantization; these depend on the encoder.
+
+`FormatOptions` is nil for encoder defaults or a typed options value documented
+by that encoder. PNG accepts `*picsetgo.PNGOptions` with
+`png.DefaultCompression`, `png.NoCompression`, `png.BestSpeed` or
+`png.BestCompression`. GIF currently accepts only nil. Unsupported options fail
+with `ErrInvalidEncodeOptions`, rather than silently being ignored.
+
+Discover available exports independently of the input decoder registry:
+
+```go
+names := picsetgo.RegisteredExportFormats()
+infos := picsetgo.RegisteredExportFormatInfos()
+info, err := picsetgo.ExportFormat("gif")
+info, err = picsetgo.ExportFormatByExtension(".GIF") // also accepts "gif"
+```
+
+Each `ExportFormatInfo` includes `FormatInfo` (name, description, extensions,
+MIME types), `SupportsAnimation`, `SupportsTransparency`,
+`SupportsPartialAlpha`, and `MaxBitDepth` (bits per color channel; zero means
+unspecified). These describe encoder limits, not a guarantee of lossless
+conversion. GIF, for example, has 8-bit color channels but at most 256 palette
+entries per frame. Returned metadata and slices are independent snapshots.
+
+The CLI consumes the same registry for selection, help and default extensions:
+
+```sh
+go run ./cmd/picsetgo -export-formats-json
+go run ./cmd/picsetgo -animation first -o still.gif input.anim
+go run ./cmd/picsetgo -animation all -o animation.gif input.anim
+```
+
+`-format` overrides the output extension. Without it, a registered extension
+selects its encoder; missing or unknown extensions retain the PNG fallback.
+`-animation all -o out.png input.anim` fails rather than discarding animation.
+The CLI buffers encoding before writing the target, preserving an existing
+file when encoding fails. If the default output name refers to the input file,
+use `-o` to choose the destination explicitly. `-formats-json` still lists inputs and takes
+precedence over `-export-formats-json`; both listings need no input file and
+take precedence over image inspection and export.
+
+### XBM and Apple icons
+
+```sh
+picsetgo -o bitmap.xbm source.png
+picsetgo -o bitmap.png bitmap.xbm
+picsetgo -o app.icns source.png
+picsetgo -o app.png app.icns
+```
+
+XBM import reads the X11 byte and X10 word layouts, including optional cursor
+hotspots, C header guards and integer suffixes such as `0x01U`.
+Export writes a 1-bit X11 bitmap and preserves any hotspot coordinates.
+It composites transparency over white and maps grayscale values below 128 to black.
+
+ICNS import uses the largest readable icon rendition. It reads embedded PNG
+and JPEG 2000 images, ARGB and classic monochrome, indexed and RGB icons with
+their transparency masks. Export generates ten
+standard and Retina representations, from 16×16 to 1024×1024 pixels, with
+8-bit alpha. Each representation fits the source proportionally inside a
+square with transparent padding. The two smallest standard slots use ARGB,
+and the other slots use PNG. The size set follows [Apple's high-resolution icon guidelines](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html).
+
+Import `formats/xbm` or `formats/icns` to enable the individual Go codecs.
+With the shared export API, use `"xbm"` or `"icns"` as the format name and pass
+nil for the options.
+
+When converting a file to the same format, specify the output path with `-o`.
+
+### JPEG, TIFF and BMP export
+
+```sh
+picsetgo -jpeg-quality 90 -o photo.jpg source.png
+picsetgo -o archive.tiff source.png
+picsetgo -o picture.bmp source.png
+```
+
+JPEG writes 8-bit output using Go's JPEG encoder. The default quality is 75.
+Choose a value from 1 to 100 with `-jpeg-quality`, or pass
+`*image/jpeg.Options` as `EncodeOptions.FormatOptions` in Go.
+JPEG and BMP composite transparency over white.
+BMP writes uncompressed Windows bitmaps.
+
+TIFF writes one image with lossless Deflate compression, supporting 8- or
+16-bit channels and alpha. Pass `*tiff.EncodeOptions` with `Uncompressed: true`
+to write an uncompressed TIFF from Go.
+
+### Farbfeld export
+
+Farbfeld stores uncompressed red, green, blue and alpha samples as four
+16-bit big-endian values per pixel. Picsetgo preserves straight-alpha color
+values and expands each 8-bit sample to the full 16-bit range.
+
+```sh
+picsetgo -o image.ff image.png
+picsetgo -o restored.png image.ff
+```
+
+Import `formats/farbfeld` or `formats/all` to register the `farbfeld`
+encoder. Use `farbfeld.Encode` to write an `image.Image` directly.
+
+### AVIF export
+
+Import `formats/avif` or `formats/all` to register the gav1d encoder alongside
+its decoder. Both work without CGO or native libraries. The CLI selects AVIF
+from the output suffix or an explicit format:
+
+```sh
+go run ./cmd/picsetgo -o output.avif input.iff
+go run ./cmd/picsetgo -format avif input.iff
+```
+
+The shared Go API accepts `*avif.EncodeOptions`:
+
+```go
+import "github.com/rabenauge/picsetgo/formats/avif"
+
+// img is a *picsetgo.Image, including a newly created canvas.
+data, err := picsetgo.EncodeBytes(img, "avif", &picsetgo.EncodeOptions{
+    FormatOptions: &avif.EncodeOptions{
+        Quality:      75,
+        QualityAlpha: 100,
+        Speed:        6,
+    },
+})
+```
+
+Nil options (including a typed nil pointer) use quality 60 and speed 6.
+`Quality` and `QualityAlpha` accept 1–100; zero selects the default quality or,
+for alpha, follows color quality. `Speed` accepts 0–10 (slowest to fastest),
+with -1 selecting 6. An explicit zero-valued options struct uses speed 0.
+`Threads` is nonnegative; zero uses `GOMAXPROCS`. Invalid types or values return
+`ErrInvalidEncodeOptions` before writing output. The CLI uses defaults; custom
+codec settings are available through the Go API.
+
+Output is an 8-bit still image with partial-alpha support, using grayscale for
+`*image.Gray` and YCbCr 4:2:0 for color. Higher-precision sources are reduced to
+8 bits. `Lossless: true` selects the lowest quantizer for color and alpha, but
+RGB conversion and chroma subsampling still apply; it does not promise an exact
+RGB roundtrip. Use PNG when exact RGB or 16-bit output is required. Source
+metadata is not embedded. The common animation modes apply: `auto`/`first`
+export the primary image, while `all` rejects animated sources.
+
+Encoding rejects dimensions above 65,536 pixels per axis or the conservative
+67,108,864-pixel allocation limit before pixel conversion. Writers remain open,
+and errors (including short writes) propagate through `*picsetgo.EncodeError`.
+Source and license details are in [AVIF decoding](#avif-decoding).
+
+### C64 Doodle export
+
+Import `formats/doodle` or `formats/all` to enable `picsetgo.Encode` with
+format `"doodle"` and the `.dd` output extension. The CLI supports
+`-format doodle -o output.dd input.ppm` through the same registry.
+
+Export requires 320×200 opaque pixels matching the Doodle display palette,
+with at most two native C64 colors per 8×8 cell. No resizing or quantization
+is performed. `FormatOptions` accepts `*picsetgo.C64EncodeOptions` with an
+optional sixteen-color `DisplayPalette`; the shared `Background` option is
+not applicable to Hires. Decoded Doodle images retain their native indices
+when re-encoded with their `Image.Format` intact. Output padding and trailer
+bytes are zeroed rather than preserved. Constraint failures expose
+`*picsetgo.EncodeValidationError` through the usual `*picsetgo.EncodeError`.
+
+### C64 Koala export
+
+Import `formats/koala` or `formats/all` to enable `picsetgo.Encode` with
+format `"koala"` and the `.koa` / `.kla` output extensions. The CLI supports
+`-format koala -o output.koa input.ppm` through the same registry.
+
+Export requires 160×200 logical pixels, or 320×200 pixels with identical
+horizontal pixel pairs. Pixels must be opaque and exactly match the selected
+C64 display palette. Each 4×8 logical cell can use a shared background color
+and three local colors. No resizing or color quantization is performed.
+
+`FormatOptions` accepts `*picsetgo.C64EncodeOptions`: `DisplayPalette` supplies
+sixteen distinct opaque 8-bit colors, and `Background` optionally selects a
+shared native code from 0 to 15. Otherwise, the encoder selects the lowest
+background code compatible with all cells. Decoded Koala images retain their
+native color codes when re-encoded with their `Image.Format` intact.
+Decoded Doodle images also retain their native codes when they satisfy Koala's
+horizontal-pair and cell constraints, even though the display palettes differ.
+The encoder writes a canonical 10003-byte container with load address `$6000`;
+it preserves native pixels rather than the original file's byte layout.
+
+For a roundtrip using the bundled image:
+
+```sh
+go run ./cmd/picsetgo -format koala -o /tmp/roundtrip.koa testimgs/koala/rabenauge.koa
+go run ./cmd/picsetgo -o /tmp/roundtrip.png /tmp/roundtrip.koa
+```
+
+### C64 Art Studio export
+
+Import `formats/artstudio` or `formats/all` to enable `picsetgo.Encode` with
+format `"artstudio"` and the `.art` output extension. The CLI supports
+`-format artstudio -o output.art input.ppm` through the same registry.
+
+Export requires 320×200 opaque pixels and at most two native C64 colors per
+8×8 cell. `FormatOptions` accepts `*picsetgo.C64EncodeOptions` with an optional
+sixteen-color `DisplayPalette`. RGB input must match that palette exactly;
+there is no resizing or color reduction. The shared `Background` option is
+not applicable to Hires. Decoded C64 images retain their native color codes
+when their `Image.Format` is preserved and their pixels meet these constraints.
+
+The encoder writes 9009 bytes: load address `$2000`, 8000 bitmap bytes,
+1000 screen bytes and a seven-byte zero trailer. The decoder accepts this
+container and exposes a copy of its trailer in `Meta["trailer"]`. Export
+preserves native pixels, but does not preserve the original trailer or byte
+layout. The `.hires` and `.prg` extensions remain decoder-only.
+
+For an example using a bundled Doodle image:
+
+```sh
+go run ./cmd/picsetgo -format artstudio -o /tmp/example.art testimgs/doodle/c64-vicii-hires-bitmap-rgb.dd
+go run ./cmd/picsetgo -o /tmp/artstudio.png /tmp/example.art
+```
+
+Doodle and Art Studio use different default display palettes, so their RGB
+previews can differ even when the native C64 color codes are identical.
+
+### Amiga ILBM export
+
+Import `formats/iff` or `formats/all` to enable format `"ilbm"` and the
+`.iff`, `.ilbm` and `.lbm` output extensions. Saving a decoded indexed ILBM
+preserves its display mode (CAMG), bitplane count, palette registers and page
+geometry. AGA images keep their native depth and RGB precision. Extra Half-Brite
+images keep their six bitplanes, including the bit that selects half brightness.
+This works with the CLI and the `*picsetgo.Image` returned by the Go decoder.
+For new indexed images, the default export profile is OCS/PAL Lowres.
+
+`FormatOptions` accepts `*picsetgo.ILBMEncodeOptions`. For the basic Lowres path:
+
+- `Hardware`: `"ocs"` (default), `"ecs"` or `"aga"`. OCS/ECS accept up to
+  32 colors with RGB components that are multiples of 17. AGA accepts up to
+  256 colors with exact 8-bit RGB components.
+- `VideoStandard`: `"pal"` (default, up to 320×256) or `"ntsc"` (up to
+  320×200). CAMG, pixel aspect and page dimensions describe the selected timing.
+- `Compression`: `"none"` (default) or `"byterun1"`, applied per bitplane row.
+
+There is no resizing or color reduction. Partial alpha and colors outside the
+selected hardware's constraints are rejected before writing. Compatible
+paletted input retains visible color indices; unused trailing palette entries
+may be removed. When resaving indexed IFF images with CRNG, CCRT or DRNG color
+cycles, the default export retains the cycle chunks, palette order and source
+display geometry.
+
+Setting `ModeID`, `Interlaced`, an indexed plane count or an ordered `Palette` selects the
+extended indexed path: OCS/ECS/AGA, Hires, SuperHires, EHB, interlace and
+overscan. `formats/amigaplanar` supplies exact preparation, analysis and explicit
+color conversion; `formats/amigaraw` supplies raw planar import/export.
+See the [native API details](docs/exports.md) for the indexed export profiles.
+
+A decoded 24-bit ILBM saves as 24-bit RGB automatically. To convert another
+image to 24-bit ILBM, pass `&picsetgo.ILBMEncodeOptions{Planes: 24}` or use
+`-ilbm-24bit` on the CLI. Each color channel has eight bits.
+A mask plane preserves binary transparency. Set `Compression: "byterun1"`
+in Go to compress the output. This command converts a PNG to 24-bit ILBM.
+
+```sh
+go run ./cmd/picsetgo -ilbm-24bit -o artwork.iff artwork.png
+```
+
+The following commands save an indexed ILBM in its source mode and read it
+back as PNG.
+
+```sh
+go run ./cmd/picsetgo -format ilbm -o /tmp/example.iff testimgs/iff/ilbm_1plane_checker.iff
+go run ./cmd/picsetgo -o /tmp/ilbm.png /tmp/example.iff
+```
+
+### Further native context APIs
+
+The handoff also provides explicit Go APIs for C64 graphics memory and bitmap
+conversion (`formats/c64raw`, `formats/c64bitmap`), Atari 8-bit ANTIC/GTIA
+(`formats/atari8`), ZX Spectrum SCR (`formats/zxspectrum`) and precision-preserving
+NetPBM/PFM samples (`formats/netpbm`). Depending on the format, these APIs
+expose native components, profiles, analysis and conversion without adding automatic RAW detection or
+new generic CLI exporters. Existing registered decoders keep their behavior.
+
+See [native export and context APIs](docs/exports.md) for options, ownership and
+limitations, and [native API tests](docs/testing.md#native-handoff-apis) for
+commands and real reference files.
+
+### Native Atari ST/STE DEGAS export
+
+The handoff's `formats/atarist` package provides `EncodeContext` for native
+indexed rasters. It writes uncompressed or PackBits-compressed DEGAS:
+
+| `Raster.ModeID` | Dimensions | Colors | Uncompressed | Compressed |
+| --- | --- | --- | --- | --- |
+| `st-low` | 320×200 | 16 | `.pi1` | `.pc1` |
+| `st-medium` | 640×200 | 4 | `.pi2` | `.pc2` |
+| `st-high` | 640×400 | 2 | `.pi3` | `.pc3` |
+
+Select `"atari-st.degas"` (or an empty format string) for PI files and
+`"atari-st.degas-compressed"` for PC files. Compression preserves the native
+indices and palette words and uses the handoff's 40-byte PackBits blocks.
+
+Supply `Raster.Indices` in row-major pixel order, with exactly width × height
+bytes. An index outside the mode's color range is rejected before writing.
+`Profile.Hardware` selects `st` (default) or `ste`. As in the handoff, the first
+16 palette entries are rounded to the hardware's 3-bit or 4-bit component grid;
+missing entries become black, later entries and alpha are not stored. This is
+a native raster API, with no RGB-to-index conversion or resizing. PI3 uses
+monochrome indices; the low bit of palette word zero controls polarity.
+
+For example, inside a function returning `error`, with imports `bytes`,
+`context`, `image/color`, `os` and
+`github.com/rabenauge/picsetgo/formats/atarist`:
+
+```go
+raster := atarist.Raster{
+    ModeID: "st-low", Width: 320, Height: 200,
+    Indices: make([]byte, 320*200),
+    Palette: []color.NRGBA{{A: 255}, {R: 255, G: 255, B: 255, A: 255}},
+}
+raster.Indices[0] = 1
+var output bytes.Buffer
+warnings, err := atarist.EncodeContext(context.Background(), &output, raster,
+    "atari-st.degas", atarist.EncodeOptions{})
+if err != nil {
+    return err
+}
+// Inspect warnings before saving if preserved source sections were supplied.
+_ = warnings
+return os.WriteFile("example.pi1", output.Bytes(), 0644)
+```
+
+For compressed output, change the format above to `"atari-st.degas-compressed"`
+and save as `example.pc1`.
+
+An optional `ColorAnimation` is an opaque 32-byte DEGAS Elite footer. Unknown
+`degas.trailing` sections are omitted with a warning by default. Compressed
+output retains them after the footer when `EncodeOptions.PreserveUnknown` is
+true. Uncompressed output always omits them, matching the handoff's behavior.
+Output including preserved data is limited to 64 MiB and validated before
+writing; cancellation and writer errors are propagated.
+`VideoStandard` defaults to PAL and accepts NTSC for Low/Medium; the file does
+not store timing. Interlaced profiles are rejected.
+
+The same native API also supports `"atari-st.neochrome"` (`.neo`, ST Low only)
+and `"atari-st.raw-planar"` (all three modes). NEOchrome writes a 128-byte
+header and 32000-byte screen; `ColorAnimation` may contain up to eight bytes,
+with shorter values zero-padded. Longer values are rejected rather than
+truncated. RAW writes the 32000-byte interleaved screen without a palette or
+header. NEOchrome and RAW do not append DEGAS footers or arbitrary sections.
+
+### Atari ST/STE inspection, decoding and conversion
+
+`formats/atarist` also provides the handoff's separate APIs:
+
+| API | Purpose |
+| --- | --- |
+| `Inspect` / `InspectContext` | Validate input and report format, dimensions, planes and storage allowance |
+| `DecodeContext` | Return owned pixel, index, palette and native component buffers, metadata and warnings |
+| `AnalyzeContext` | Check dimensions, visible color count and hardware color constraints |
+| `ConvertContext` | Explicitly convert an image into an owned native raster and preview |
+
+Use `Options.FormatID` to select a format, or leave it empty for detection of
+DEGAS/NEOchrome. `Options.Filename` can disambiguate NEOchrome and report DEGAS
+extension mismatches. RAW always needs `FormatID: "atari-st.raw-planar"` and
+`ModeID`; Low/Medium also need `Options.Palette`. RAW input may include trailing
+bytes, retained in `Components["screen"]`; its rendered screen uses the first
+32000 bytes. RAW export writes only the screen.
+
+Decoding interprets STE palette bits and reports the hardware actually used,
+so passing the returned profile to the encoder preserves that interpretation.
+Without explicit timing, PAL is assumed. PI3/PC3 honor monochrome palette-word
+polarity; RAW High uses white/black. The returned component buffers, palette,
+pixels and profile pointer are independent of the borrowed input.
+
+`ConvertContext` takes a `Target` and `ConvertOptions`. `Resize` accepts
+`none` (default), `nearest`, `crop` or `pad`; mismatched dimensions require an
+explicit choice. `Dither` accepts `none` (default), `bayer2`, `bayer4` or
+`floyd-steinberg`. Conversion reduces colors to the selected hardware palette
+and reports its steps. As in the fork, conversion uses RGB even at transparent
+pixels and returns opaque output; analysis ignores fully transparent pixels.
+
+For a source `image.Image` named `source`:
+
+```go
+converted, err := atarist.ConvertContext(context.Background(), source,
+    atarist.Target{FormatID: "atari-st.neochrome", ModeID: "st-low"},
+    atarist.ConvertOptions{Resize: "nearest", Dither: "floyd-steinberg"})
+if err != nil {
+    return err
+}
+_, err = atarist.EncodeContext(context.Background(), writer, converted.Raster,
+    "atari-st.neochrome", atarist.EncodeOptions{})
+return err
+```
+
+These APIs are not registered with `picsetgo.Encode`, `picsetgo.Decode` or the
+CLI. The existing `degas` and `neochrome` decoders retain their ST palette
+behavior; use `atarist.DecodeContext` for STE previews. Unpacked reference
+images, conversion PNGs and native buffers are in `testimgs/atarist`.
+
+```sh
+go test ./formats/atarist ./internal/rasterconvert
+```
+
+### Adding an export format
+
+Implement `picsetgo.Encoder` in a codec package:
+
+```go
+type Encoder interface {
+    FormatInfo() picsetgo.ExportFormatInfo
+    Encode(w io.Writer, img *picsetgo.Image, options any) error
+}
+```
+
+Register an instance with `picsetgo.RegisterEncoder`, normally from `init()`:
+
+```go
+func init() {
+    if err := picsetgo.RegisterEncoder(MyEncoder{}); err != nil {
+        panic(err)
+    }
+}
+```
+
+Here `MyEncoder{}` denotes your concrete implementation. Its metadata must
+include a format name, at least one extension and at least one concrete MIME
+type without parameters. Names/extensions contain ASCII letters, digits,
+`-`, `_` or `+`; extensions may have a leading dot. The first extension is the
+default output suffix, and the first MIME type is used for data URLs. Names and
+extensions are normalized to lowercase. Duplicate names or extensions are
+rejected atomically, leaving the registry unchanged. Registration copies the
+metadata and cannot replace an existing encoder.
+
+Encoders must support concurrent calls, keep the writer open, and leave source
+images and options unchanged. Validate option types and values before writing;
+wrap `ErrInvalidEncodeOptions` for unsupported settings. A still export receives
+an image with `Frames` omitted. Animation encoders receive the original frame
+semantics, including GIF partial frames and metadata described below. They must
+interpret these correctly; this API does not normalize animation playback.
+
+Importing the codec package registers it for all shared helpers. Add its import
+to the CLI build (or the application's codec bundle) to expose it automatically
+in CLI help, extension selection and `-export-formats-json`. No CLI dispatch
+changes are needed. Decoder registration remains separate: supporting import
+of a format does not imply support for export. See
+[`encode_example_test.go`](encode_example_test.go) for a compilable example.
+
+### GIF animation playback
+
+Decoded GIF `Frames` contain the original partial images with their offsets,
+local palettes, transparent pixels and delays. They are not composited canvas
+snapshots. `Meta` includes `disposal` (`[]int`, one method per frame),
+`loopCount` (`int`, -1 for one play, 0 for unlimited, otherwise additional
+plays), `backgroundIndex` (`int`) and `globalPalette` (`color.Palette`, possibly
+empty). These fields supplement `width`, `height` and `frames`.
+
+Picsetgo checks the logical screen area and the sum of the stored frame areas
+before decoding GIF pixels. Each is limited to 100 million pixels, and a GIF
+can contain up to 4,096 frames.
+
+`EncodeGIF` preserves this playback information for decoded GIFs, including
+Background/Previous disposal, the global background and finite or absent loop
+extensions. Nonpositive frame delays retain the existing 10-centisecond
+export default. PNG export uses the first raw frame. For the excess-image-data
+compatibility fallback, only that first frame is recovered and a warning is
+returned; subsequent animation frames are not recovered.
+
+### Amiga ANIM export
+
+Use an `.anim` output path to save a sequence as Amiga IFF ANIM. For example,
+this converts an animated GIF, including offset overlays and their disposal.
+
+```bash
+go run ./cmd/picsetgo -o animation.anim input.gif
+```
+
+To resave a decoded HAM6 or AGA HAM8 animation with its original pixel commands,
+base palettes and deltas, keep the frames and their pixels in source order:
+
+```bash
+go run ./cmd/picsetgo -animation all -o copy.anim testimgs/iff/Tie.iff
+```
+
+Frame durations, pixel aspect, brush hotspot and comments can be edited
+before native export. Pixel edits use the indexed encoder and must fit its palette.
+
+The Go equivalent is `picsetgo.Encode(w, img, "anim", nil)` with
+`formats/iff` or `formats/all` imported. For indexed output the encoder writes ILBM
+frames and stores subsequent changes as ANIM-5 byte-vertical deltas where
+representable. It supports up to 256 opaque colors per frame and binary
+transparency. Frame delays use 1/60-second ticks. Select `-animation first`
+to write a single-frame ANIM.
+
+Frames that require all 256 opaque colors plus transparency use a separate
+mask plane in a full bitmap. When the colors in these masked frames change,
+picsetgo reads each palette. FFmpeg 7.1.5 can continue displaying the first
+palette. Some players also require delta frames for updates to ordinary
+indexed images.
+
+### IFF ANIM to animated GIF
+
+To convert an ANIM-5, ANIM-7 or ANIM-8 file (`.anim` or `.iff`) to GIF, run
+
+```bash
+go run ./cmd/picsetgo -o animation.gif input.anim
+go run ./cmd/picsetgo -format gif -o animation.gif input.iff
+```
+
+Selecting a `.gif` output path enables GIF export automatically. The library
+equivalent is `picsetgo.DecodeFile` followed by `picsetgo.EncodeGIF`.
+All decoded ANIM frames are exported with their frame delays and palette
+changes, and the GIF loops continuously. The decoder rounds elapsed time from
+1/60-second ticks to centiseconds at each frame boundary. For example, 60 frames
+of two ticks each take exactly two seconds in the exported GIF. Transparent pixels remain transparent
+and moving pixels do not leave trails between frames. Up to 256 colors per
+frame, including a transparent entry, are preserved exactly; richer images
+such as HAM frames are quantized to fit a GIF palette.
+
+ANIM-5 supports replacement and XOR byte-vertical deltas. ANIM-7 and ANIM-8
+support both 16-bit and 32-bit vertical deltas. An animation can start with
+a full ILBM bitmap or an ANIM-7/8 delta against cleared bitplanes. Later frames
+can switch delta methods or supply a new full bitmap. Animation input supports
+up to eight color bitplanes. PNG exports the first frame.
+
+## Format registry API
+
+Use `picsetgo.RegisteredFormatInfos()` to get the currently registered decoders
+as machine-readable data:
+
+```go
+infos := picsetgo.RegisteredFormatInfos()
+```
+
+The CLI exposes the same data as JSON:
+
+```bash
+go run ./cmd/picsetgo -formats-json
+```
+
+Decoders may implement `picsetgo.SignatureMatcher` to identify an unambiguous
+file signature before ordinary `Match` heuristics are tried. TIFF uses this to
+avoid collisions with raw screen formats recognized only by file length.
+NetPBM uses it to prioritize P1–P7 signatures over TGA and other heuristics.
+Within either group, registration order is preserved. A decoding error from a
+recognized format is returned without trying a different decoder.
+
+## Wails-style usage
+
+Bind `adapters/wails3.GfxService` in your Wails3 app. The service method returns
+a Data URL that can be assigned to an image source in the frontend.
+
+```go
+src, err := wails3.GfxService{}.LoadImage("input.iff")
+```
+
+Frontend:
+
+```ts
+img.src = await GfxService.LoadImage(path)
+```
+
+## Adding another format
+
+Create a package that implements `picsetgo.Decoder` and registers itself:
+
+```go
+package myformat
+
+import "github.com/rabenauge/picsetgo"
+
+type Decoder struct{}
+
+func init() { picsetgo.Register(Decoder{}) }
+func (Decoder) Format() string { return "myformat" }
+func (Decoder) Match(data []byte) bool { return len(data) > 4 /* ... */ }
+func (Decoder) Decode(data []byte) (*picsetgo.Image, error) { /* ... */ }
+```
+
+Then import it for side effects:
+
+```go
+import _ "your/module/formats/myformat"
+```
+
+## Current IFF bitmap limitations
+
+The IFF bitmap decoders read indexed and 24-bit planar ILBM, ACBM contiguous
+bitplanes, HAM6/HAM8, Extra Half-Brite (EHB), 8-bit chunky PBM and Atari ST
+VDAT-compressed bitplanes. ANIM-5, ANIM-7 and ANIM-8 can be exported to GIF or ANIM.
+
+For IFF bitmaps, `-info-json` and the Go API expose the BMHD pixel aspect as
+`xAspect` and `yAspect` and list ANNO comments in file order under `annotations`.
+ILBM and ANIM export preserve the source aspect and comments. ANIM stores the
+comments in its first ILBM frame. An explicit indexed display profile supplies
+its own pixel aspect. Optional GRAB brush hotspots use signed pixel coordinates
+`grabX` and `grabY` and survive ILBM and ANIM export.
+
+Saving an ACBM as ILBM or extracting an ANIM still with `-animation first`
+preserves the source mode, bitplanes and palette, including AGA images.
+
+PCHG can change palette registers on individual scanlines in indexed, EHB and
+HAM images. The decoder reads RGB444 and 32-bit records, including Huffman
+compression. Sliced HAM (SHAM) and Dynamic HiRes/HAM (CTBL) images can
+also supply a different palette on each scanline. In interlaced SHAM images
+each palette covers two lines. The default ILBM export retains the original
+scanline palette chunks and bitplanes.
+
+Palette animation supports CRNG, Graphicraft CCRT and Deluxe Paint IV DRNG.
+DRNG cycles can combine nonadjacent palette registers with explicit RGB colors.
+EHB derives half-bright colors from the current base registers on every frame.
+HAM6 and HAM8 replay the hold-and-modify commands on each scanline as the
+registers change. Mask planes and transparent pixels retain their opacity.
+
+The default ILBM export preserves cycle chunks and the registers they use,
+including colors absent from the first frame. HAM6 and HAM8 stills retain
+their original pixel commands and base palette. Rendered cycle previews have
+a minimum delay of 20 ms and a limit of 120 frames.
+
+## Current Atari 8-bit Graphics 0 limitations
+
+The Atari 8-bit decoder renders 40x24 character screen dumps with the standard
+128-character 8x8 font, including inverse-video screen codes. Because raw
+GR0/ASC/SCR files contain no palette or font metadata, output uses the
+monochrome reference colors black and `#EEEEEE`. Custom companion fonts and
+color files are not loaded yet.
+
+## Current DEGAS limitations
+
+The DEGAS decoder supports standard Atari ST low, medium, and high resolution
+screen images in uncompressed DEGAS and PackBits-compressed DEGAS Elite files.
+TT extended PI4/PI5/PI6 variants and color animation playback are not decoded
+yet.
+
+## Current NEOchrome limitations
+
+The NEOchrome decoder supports standard Atari ST `.neo` still images in low,
+medium, and high resolution. The 640x400 virtual-canvas variant and color
+animation playback are not decoded yet.
+
+## Amiga Workbench icons
+
+Picsetgo reads and writes native AmigaOS 4 ARGB icons in Pure Go. It also
+imports PNG-based Workbench icons identified by a valid `icOn` chunk or two
+consecutive PNG streams.
+
+```sh
+picsetgo -o preview.png icon.info
+picsetgo -o new-icon.info drawing.png
+```
+
+Export creates an ARGB Workbench project icon with a classic planar fallback.
+Dimensions are 1–256 pixels per axis and channels are stored at 8 bits,
+including partial alpha. An imported ARGB or PNG icon's selected state is
+carried over when exporting to `.info`. Both states must have the same
+dimensions. For PNG output, Picsetgo writes the primary image.
+
+The Go API exposes the optional selected state through
+`amigaicon.IconMetadata.Selected` on the decoded image's `Hardware` field.
+Pass `*amigaicon.OS4EncodeOptions` as `EncodeOptions.FormatOptions` to supply
+a selected image explicitly. Picsetgo generates the Workbench project
+properties for each export.
+
+The Amiga icon decoder supports classic DiskObject/Intuition Image, NewIcon
+ToolTypes and OS 3.5 GlowIcon (`FORM ICON` / `FACE` / `IMAG`) color images.
+It prefers ARGB, then GlowIcon, NewIcon and classic imagery. If a preferred
+representation is damaged, it falls back with a warning when another remains usable.
+Extensions are located through serialized DiskObject sections, including
+DrawerData, image states, DefaultTool, ToolTypes, ToolWindow and DrawerData2;
+marker-like bytes inside raster or string contents are not treated as icons.
+
+NewIcons support per-string 7-bit encoding, zero runs, private RGB palettes,
+index-zero transparency, dimensions up to 93x93 and up to 512 stored palette
+entries for extended-palette compatibility. Residual line bits are discarded
+as in the AROS reader. GlowIcons support 1..8-bit compressed samples,
+uncompressed byte indices, raw/compressed RGB palettes, per-image transparent
+indices and palette inheritance between normal and selected images. Both
+return their own color-image dimensions and preserve transparency in PNG.
+
+Normal and selected states are Workbench alternatives and leave `Frames` empty.
+The normal image is returned when usable. A selected image can be used as fallback.
+Metadata includes `variant` (`classic`, `newicon`, `glowicon`, `argb`, `pngicon`),
+color-image `imageCount`, `selectedImage`, `depth` and `colors` as applicable.
+The DiskObject `type` metadata now reads the correct header field.
+
+Classic Workbench colors depend on the screen palette. Picsetgo displays classic
+images with a fixed Workbench-like palette.
+
+## BMP support and limitations
+
+Supported (covered by pixel-level tests):
+
+- `BITMAPINFOHEADER` (40 bytes), the 52/56-byte mask extensions, and
+  `BITMAPV4HEADER` / `BITMAPV5HEADER` (108/124 bytes).
+- `BITMAPCOREHEADER` (12 bytes) with 1-, 4-, 8-, or 24-bit pixels and
+  three-byte palette entries, including BMP files smaller than 54 bytes.
+- Uncompressed 1-, 4-, and 8-bit indexed color, 16-bit RGB555, 24-bit BGR,
+  and 32-bit BGRX. The unused byte of a normal 32-bit `BI_RGB` BMP is ignored;
+  its pixels are opaque.
+- `BI_BITFIELDS` at 16/32 bits, including RGB555, RGB565, and generic
+  contiguous, non-overlapping RGB masks. Channel values are scaled to 0–255.
+- `BI_ALPHABITFIELDS` at 16/32 bits with a required alpha mask. RGB masks
+  follow a 40-byte header or occupy the extended header's mask fields;
+  alpha follows a 40-byte `BI_ALPHABITFIELDS` header or resides in a
+  56/108/124-byte header. An explicit alpha mask in those larger headers is
+  also honored for `BI_BITFIELDS`. Absent alpha means opaque pixels.
+- Bottom-up and top-down uncompressed/bitfield BMPs, with DWORD row padding.
+- Bottom-up RLE4/RLE8: encoded and absolute runs, EOL, EOB, delta, and word
+  padding. Skipped pixels use palette index 0. A nonzero `biSizeImage` bounds
+  the compressed stream; if zero, the BMP stream must still end with EOB.
+- Explicit pixel offsets, including gaps before pixel data. Malformed masks,
+  palette indices, offsets, dimensions, truncated data and out-of-bounds RLE
+  commands are rejected with errors.
+
+Not supported:
+
+- DIB payloads compressed as JPEG or PNG; OS/2 2.x headers and compression
+  extensions; header sizes other than 12, 40, 52, 56, 108, and 124 bytes.
+- Color management using V4/V5 color-space, gamma or ICC profile metadata;
+  color channels are decoded without applying these transforms.
+- Top-down RLE images (invalid for these DIB compression modes).
+
+## Windows ICO support and limitations
+
+Supported (covered by regression and pixel-level tests):
+
+- `.ico` files containing PNG images or DIB images with any of the header
+  sizes listed above, including 12-byte CORE headers.
+- Uncompressed 1/4/8-bit indexed, 16-bit RGB555, 24-bit, and 32-bit DIBs;
+  CORE headers support 1/4/8/24 bits.
+- 16/32-bit `BI_BITFIELDS` and `BI_ALPHABITFIELDS`, including RGB565,
+  generic masks and explicit alpha, using the shared DIB implementation.
+- Bottom-up RLE4/RLE8 DIBs with a nonzero `biSizeImage` specifying the
+  compressed XOR data length. The AND mask follows that entire data region.
+- AND-mask transparency. For 32-bit `BI_RGB`, alpha bytes are used if any
+  are nonzero; otherwise pixels start opaque and the AND mask determines
+  transparency. Explicit bitfield alpha is preserved even when all values
+  are zero. An AND-mask bit can make a pixel fully transparent in either case.
+- 32-bit DIBs may omit the entire AND mask. Partial masks are rejected;
+  other bit depths require a complete mask.
+- Positive doubled DIB heights for XOR plus AND data. Directory dimensions
+  must match the actual image; zero directory dimension bytes mean 256 pixels.
+- Multiple entries: return the largest decodable image, prefer higher declared
+  color depth on size ties, and preserve directory order for equal candidates.
+  Invalid entry offsets/sizes and undecodable payloads are skipped so a later
+  valid image can be selected. `imageCount` retains the directory entry count.
+
+Not supported:
+
+- Top-down ICO DIBs; the BMP negative-height interpretation is not applied
+  to ICO's doubled-height layout.
+- RLE ICO DIBs without a declared compressed image size; shared DIB limitations
+  listed above also apply. PNG ICO entries are supported independently of
+  unsupported PNG compression inside a DIB.
+- Access to all icon renditions through the public API and destination-dependent
+  legacy XOR screen-inversion effects.
+
+The tests in `formats/bmp`, `formats/ico`, and `internal/dib` cover concrete
+pixel values, orientation, transparency, selection/fallback, truncation,
+invalid input and arithmetic limits. BMP and ICO also provide fuzz targets.
+
+## Windows cursor import
+
+Picsetgo imports static Windows cursors (`.cur`) and RIFF ACON animations
+(`.ani`). CUR shares the ICO decoder for embedded PNG and DIB images, including
+alpha and AND-mask transparency. It selects the largest readable rendition and
+reports its top-left-relative hotspot as `hotspotX` and `hotspotY`. The masks
+in some monochrome cursors tell Windows to invert whatever is behind the
+pointer. A standalone image cannot reproduce those screen-dependent pixels.
+
+ANI reads embedded CUR and ICO frames in playback order, including repeated
+frames. The optional rate table and the animation's default rate use 1/60-second
+ticks. GIF export converts their timing to centiseconds. PNG export uses the
+first playback step. Smaller frames are padded with transparency at the right
+and bottom so their original hotspot coordinates stay valid. Use `-info-json`
+for the step sequence, timing in ticks and the individual source cursor hotspots. ANI files containing raw frame
+data without embedded cursor or icon directories are unsupported.
+
+```sh
+picsetgo -info-json pointer.cur
+picsetgo -o pointer.png pointer.cur
+picsetgo -o animated.gif pointer.ani
+```
+
+Import `formats/cur`, `formats/ani` or `formats/all` to enable Picsetgo
+detection. Use `cur.Decode(r)` or `cur.DecodeConfig(r)` for a known CUR
+stream. CUR shares its four-byte prefix with common TGA files, so Picsetgo
+also inspects the cursor directory during detection. The optional
+`formats/stdimage` bridge registers ANI's RIFF signature.
+
+## Softimage PIC import
+
+Picsetgo detects Softimage PIC by its binary signature, so a Radiance HDR file
+with the same `.pic` extension still uses the Radiance decoder. The Softimage
+decoder supports unsigned 8- and 16-bit channel samples, including split RGB
+and alpha packets with different sample depths. It reads raw, pure RLE and
+mixed RLE scanlines and preserves 16-bit precision when exporting PNG.
+
+```sh
+picsetgo -o picture.png render.pic
+```
+
+Import `formats/softimagepic` or `formats/all` for this decoder. To build a
+CLI containing just these three importers, use
+`make build FORMATS=softimagepic,cur,ani`.
+
+## Current C64 HiRes / Art Studio limitations
+
+The C64 HiRes decoder renders standard 320x200 bitmap files with 8000 bytes of
+bitmap data, 1000 bytes of per-cell screen colors, and an optional border color
+byte. It accepts raw Art Studio-compatible frame data and PRG-style files with a
+two-byte load address. It also accepts 9009-byte native containers with load
+address `$2000` and a seven-byte trailer, which is retained separately from
+border-color metadata. Compressed or executable viewer-wrapper files are not
+decoded yet.
+
+## Current Koala limitations
+
+The Koala decoder renders standard 320x200 C64 multicolor bitmap output with double-wide pixels. 
+It accepts the common 10003-byte files with a two-byte load address and raw 10001-byte payloads without one.
+
+## Current PCX limitations
+
+The PCX decoder supports RLE-compressed 1-bit monochrome, packed 2/4-bit
+indexed, 2/3/4-plane EGA/CGA-style indexed, 8-bit VGA-palette indexed, and
+24-bit RGB files. Non-standard uncompressed PCX variants are not decoded yet.
+
+## Current TGA limitations
+
+The TGA decoder supports uncompressed and RLE-compressed color-mapped, truecolor,
+and grayscale images. Color-mapped images currently support 8-bit pixel indices;
+Huffman/delta-compressed TGA types 32/33 and interlaced images are not decoded
+yet.
+
+## Current TIFF limitations
+
+The TIFF decoder uses `golang.org/x/image/tiff` for classic little- and
+big-endian TIFF files. Supported color models and compression methods follow
+that library. The first directory is normalized when older scanners store
+its tags out of order. For a single uncompressed strip with no byte-count tag,
+the decoder derives the exact raster length only when the required layout fields
+are present and the bytes fit in the file. Only the first image of a multi-page
+TIFF is returned; BigTIFF and automatic orientation correction are not
+supported. PNG export preserves decoded 16-bit channels and alpha.
+
+For seekable TIFF files, Picsetgo uses random access to read the directories
+and raster data needed for the first page. Forward-only inputs and files
+requiring the legacy directory repairs use buffered decoding.
+
+Image dimensions are checked before raster decoding. In addition to the shared
+pixel limit, a conservative eight bytes per pixel must fit the 512 MiB buffer
+limit, including when the source uses fewer bytes per pixel.
+
+## PlayStation TIM import and export
+
+```sh
+picsetgo -o texture.tim source.png
+picsetgo -tim-bpp 4 -o sprite.tim sprite.png
+```
+
+Export defaults to 16-bit RGB555. Use `-tim-bpp 4` or `8` for an embedded
+16- or 256-color palette, or `-tim-bpp 24` for full RGB. The 4-bit mode requires
+a width divisible by four, and 8-bit requires an even width. Indexed output
+keeps all distinct RGB555 colors that fit and quantizes larger palettes.
+In indexed and 16-bit output, alpha below 128 becomes transparent. The other
+pixels are visible, including black. The 24-bit mode composites alpha over white.
+
+In Go, import `formats/tim` or `formats/all` to register the encoder. Use
+`tim.Encode(w, img, &tim.EncodeOptions{BitDepth: 8})` or pass the same options
+in `picsetgo.EncodeOptions.FormatOptions`. Export creates a new TIM from the
+rendered pixels at VRAM (0, 0). The image and palette must fit in 1024 words
+by 512 rows. Indexed output places its palette below the image, or to its
+right when the image uses all 512 rows.
+
+The TIM decoder supports uncompressed 4-bit and 8-bit images with an embedded
+CLUT, 16-bit RGB555/STP images, and 24-bit RGB images. Widths are interpreted in
+16-bit VRAM words; 24-bit row padding is skipped. VRAM positions, color depth,
+original flags and palette information are exposed as metadata. TIM signatures
+take precedence over raw screen-dump length heuristics.
+
+If a CLUT contains several palettes, the first is used and a warning is returned.
+Indexed images without an embedded CLUT, mixed-mode textures, compressed TIM
+variants, and separate PXL/CLT files are not supported.
+
+For indexed and 16-bit images, color word `0x0000` is transparent and `0x8000`
+is opaque black. Other colors with the STP bit set are rendered opaque and
+reported in `semiTransparentPixels` metadata with a warning: actual PSX blending
+depends on GPU state and background data absent from TIM files. 24-bit images
+are opaque, including black pixels.
+
+Nonzero reserved flag bits are ignored with a compatibility warning, as required
+by the bundled TIM samples. Blocks may have two-byte alignment padding; invalid
+block sizes, dimensions and truncated data are rejected. Bytes after the first
+image are ignored with a warning.
+
+## Current PlayStation 2 TIM2 limitations
+
+The TIM2 decoder supports standard revision 4 files with 16- or 128-byte
+alignment, 4/8-bit indexed images, and 16/24/32-bit direct color. Palettes may
+contain 16-bit RGBA, packed 24-bit RGB or 32-bit RGBA entries. Sequential
+CSM1/CSM2 palettes and CSM1 compounded palettes are decoded in the correct order.
+
+The first picture, base mipmap level and first palette are returned. Additional
+pictures, mipmap levels and palettes are reported through metadata and warnings;
+they are not treated as animation. Picture framing and mipmap size tables are
+validated, and user/extended headers are skipped using the declared header size.
+GS register values are preserved as metadata.
+
+RGB16 uses A1B5G5R5, with the reference reader's zero-filled expansion of RGB
+channels (maximum 248) and binary alpha. RGBA32 alpha is doubled and clamped to
+255, so PS2 alpha `0x80` becomes fully opaque. RGB24 images/palettes are opaque.
+GPU texture blending and TEXA/FBA/PABE rendering effects are not applied.
+
+Other revisions, CLUT2 files, and game-specific tiled/swizzled image payloads
+are not supported. The automated tests use synthetic fixtures without network
+access. All eleven images from the original TIM2 reference archive were also
+converted during development, including its CSM2 and 128-byte alignment variants.
+
+## SGI RGB and Sun Raster import
+
+SGI RGB reads planar grayscale, grayscale with alpha, RGB and RGBA, with
+either verbatim or RLE rows. It retains 8- or 16-bit samples and corrects
+the bottom-up row order. A 16-bit SGI image exported to PNG retains its
+original channel precision.
+
+Sun Raster reads old, standard, byte-encoded RLE and RGB-order rasters.
+The importer handles 1-, 4- and 8-bit grayscale or indexed pixels, planar
+RGB palettes, and 24- and 32-bit direct color. In 32-bit files the unused
+byte is skipped and the output is opaque.
+
+```sh
+picsetgo -o frame.png frame.rgb
+picsetgo -o scan.png scan.ras
+```
+
+## GIM and PVR import
+
+Sony GIM imports the first frame at full resolution. It reads RGB565,
+RGBA5551, RGBA4444, RGBA8888, indexed color with an embedded palette, and
+DXT1, DXT3 and DXT5 including their EXT variants. The importer handles
+both header byte orders and PSP-tiled direct-color and indexed textures.
+
+Dreamcast PVR imports linear, twiddled and vector-quantized textures.
+The decoder reads RGB565, ARGB1555, ARGB4444 and YUV422. Indexed Dreamcast
+textures use a separate PVP palette (`PVPL`). The texture layout distinguishes
+Dreamcast PVR from the Sega Xbox files that also begin with `PVRT`.
+
+Imagination PowerVR v2 and v3 import a single 2D surface at full resolution.
+Both read packed color, PVRTC1 RGB/RGBA at 2 or 4 bits per pixel, and DXT1–DXT5.
+Version 2 accepts the five row-major DXT layouts (`0x20`–`0x24`) and the
+SDK’s BC1–BC5 layouts (`0x80`–`0x89`), including BC1–BC3 sRGB and signed
+BC4/BC5. DXT2 and DXT4 are converted to straight alpha.
+
+Version 3 also reads BC4–BC7, 16-bit normalized channels, and 16- or 32-bit
+floating-point channels. BC1–BC5 accept the SDK’s unsigned normalized integer
+channel type (8), and BC4/BC5 also accept its signed counterpart (9).
+BC6H uses linear color with signed (12) or unsigned (13) float samples.
+Texture orientation applies to the native HDR samples as well as the preview.
+In Go, `pvr.BC6HImage.Pix` holds the original half-float RGB samples and
+`pvr.FloatImage.NativeRGBAFloat32At` exposes uncompressed floating-point samples.
+[PowerVR container specification](https://docs.imgtec.com/specifications/pvr-file-format-specification/html/topics/pvr-header-format.html)
+
+```sh
+picsetgo -o icon.png icon.gim
+picsetgo -o material.png material.pvr
+picsetgo -palette colors.pvp -o sprite.png sprite.pvr
+```
+
+Use the `gim`, `pvr`, `sgi` and `sunras` package names for selective
+builds. In Go, `picsetgo.DecodeWithPalette(textureBytes, paletteBytes)`
+reads an indexed Dreamcast PVR and its companion palette.
+
+## TEX0, GVR and XVR import
+
+The importer reads the full-resolution image of a standalone texture.
+
+- **TEX0** reads Wii BRRES texture sections in versions 1, 2 and 3. It uses
+  the same GX decoder as TPL and BTI for all eleven pixel formats. Indexed
+  C4, C8 and C14X2 textures use a companion PLT0 palette (version 1 or 3).
+  [TEX0 layout](https://mkwiiki.org/wiki/TEX0)
+- **GVR** reads Sega `GVRT` textures, including files with a leading `GCIX`
+  or `GBIX` global index. It supports grayscale, intensity with alpha,
+  RGB565, RGB5A3, RGBA8, CMPR and indexed C4/C8. Indexed textures can carry
+  their own palette or use a separate GVP file. For a multi-bank GVP the
+  importer uses the first bank. It interprets palette entries as standard
+  GX IA8, RGB565 or RGB5A3. Some Sonic Adventure assets give the same format
+  IDs game-specific meanings. [Sega texture formats](https://sadocs.unreliable.network/wiki/Texture_Editor)
+- **XVR** reads Sega Xbox and PC textures, including `XVRT` and Xbox-specific
+  `PVRT` layouts. Supported XVRT pixels include packed 16- and 32-bit color,
+  8-bit alpha (A8) and DXT1, DXT3 and DXT5 blocks. Xbox PVRT supports
+  linear and swizzled packed color. Its DXT1 through DXT5 layouts reuse the DDS block
+  decoder, including conversion from premultiplied alpha for DXT2 and DXT4.
+  [SA Tools XVR reader](https://github.com/X-Hax/sa_tools/blob/master/Libraries/TextureLib/XVR/XvrTexture.cs)
+  and [Sonic Riders texture layout](https://github.com/Sewer56/SonicRiders.Index/blob/master/docs/files/template/PVRTTexture.bt)
+
+```sh
+picsetgo -o preview.png texture.xvr
+picsetgo -palette colors.plt0 -o preview.png texture.tex0
+picsetgo -palette colors.gvp -o preview.png texture.gvr
+```
+
+In Go, import `formats/all` or the individual format package. Use
+`picsetgo.DecodeWithPalette(textureBytes, paletteBytes)` for a separate
+palette. In the browser converter, select both files together. Its JavaScript
+API also accepts `picsetgoConvert(textureBytes, "png", paletteBytes)`.
+
+## BLP import
+
+Blizzard BLP1 and BLP2 textures share the `.blp` extension. Picsetgo detects
+the version from the file signature. It reads JPEG mipmaps with shared headers
+and 256-color palettes with 0-, 1-, 4- or 8-bit per-pixel alpha. BLP2 also
+supports uncompressed BGRA and DXT1, DXT3, DXT5 and BC5 blocks.
+[BLP file format](https://github.com/FernandoS27/WhiteoutLib/blob/master/docs/BLP_FILE_FORMAT_SPECIFICATION.md)
+
+The default import reads the full-resolution image. To extract a smaller
+stored mipmap, pass its zero-based index to the CLI or call
+`blp.DecodeMipLevel(reader, level)` in Go. The `version`, `pixelFormat`,
+`alphaDepth`, `mipmapCount` and `mipmapLevel` metadata describe the texture.
+
+```sh
+picsetgo -o texture.png texture.blp
+picsetgo -mip-level 1 -o mip1.png texture.blp
+```
+
+## DDS import
+
+Picsetgo reads BC1–BC7 as single 2D textures. It supports the DX10 UNORM and
+sRGB variants of BC1/BC2/BC3/BC7, UNORM and SNORM BC4/BC5, and unsigned and
+signed BC6H. Legacy formats include DXT1 through DXT5, ATI1/BC4U/BC4S,
+ATI2/BC5U/BC5S, and 24-bit RGB or 32-bit RGB/RGBA with explicit channel
+masks. DXT2 and DXT4 share the BC2 and BC3 block layouts respectively.
+The importer converts their premultiplied samples to straight alpha.
+Compressed mipmaps use complete 4 × 4 blocks at clipped edges.
+[Direct3D block compression](https://learn.microsoft.com/en-us/windows/win32/direct3d11/texture-block-compression-in-direct3d-11)
+
+DDS files without a DX10 header also accept `A2XY` (BC5), `BC6H`
+(unsigned HDR), and `BC7L` or `BC7\0` (BC7 with a letter L or a final
+zero byte). For BC3, the importer restores the RGB channels from the
+Compressonator layouts `xGBR`, `RxBG`, `RBxG`, `xRBG`, `RGxB`, `xGxR`
+and `A2D5`, including the older tags `GXRB`, `GRXB`, `RXGB` and `BRGX`.
+It also reads the layout tag from the private bit-count field of a DXT5 header.
+Two-channel layouts produce red and green with zero blue. All these BC3
+layouts produce opaque alpha.
+
+Legacy L8 and L16 decode to grayscale at their original precision. A4L4 and
+A8L8 carry luminance and alpha. A8 carries alpha with zero RGB. In a DX10
+header, R8 and R16 identify a red channel, and RG identifies red and green.
+
+Uncompressed DX10 imports include the following typed color formats.
+
+| Channel layout | Supported types |
+| --- | --- |
+| R, RG and RGBA | 8- and 16-bit UNORM, SNORM, UINT and SINT. Also 32-bit UINT and SINT, and 16- and 32-bit FLOAT. |
+| RGB | 32-bit FLOAT, UINT and SINT |
+| RGBA8, BGRA8 and BGRX8 | Linear and sRGB UNORM |
+| Packed color and alpha | R10G10B10A2 UNORM/UINT, B5G6R5, B5G5R5A1, B4G4R4A4, A8 UNORM |
+| Packed HDR | R11G11B10_FLOAT and R9G9B9E5_SHAREDEXP |
+
+Integer color is scaled across the display range. Channels with 10 or more
+bits use a 16-bit Go image and retain that output precision in PNG. Floating-point
+textures expose native samples through `(*dds.DXGIFloatImage).RGBAFloat32At`
+and a tone-mapped 16-bit sRGB preview through `image.Image`.
+[Microsoft DDS programming guide](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide)
+
+BC4 displays its channel as grayscale. BC5 uses red and green with blue set
+to zero. SNORM maps −1 through +1 to 0 through 255 for display. BC6H keeps the
+original RGB half-float samples in `*dds.FloatImage`. `RGBAFloat32At` gives
+native floating-point values and the standard Go image view produces a tone-
+mapped 16-bit sRGB preview. [BC6H and BC7 decoder sources and licenses](internal/ddsbptc/README.md)
+
+For BC1/BC2/BC3/BC7, DX10 straight and unknown alpha modes keep decoded RGB
+and alpha. Premultiplied alpha is converted to straight alpha. Opaque mode
+forces alpha to 255. The `sRGB` metadata field identifies sRGB variants.
+`DecodeConfig` reads 148 bytes for DX10 and 128 bytes for legacy DDS.
+
+The default import returns level 0, the largest image. Pass `-mip-level N`
+on the CLI or call `dds.DecodeMipLevel(reader, N)` in Go to select a level.
+`mipmapCount` reports the declared count, `mipmapLevels` lists the complete
+levels and their dimensions, and `mipmapLevel` identifies the selected image.
+Incomplete later levels leave the base image usable. Uncompressed textures
+use their declared base pitch, with packed smaller levels by default. Legacy
+four-byte row alignment is used when the base pitch and full payload size agree.
+
+DDS readers decode rows or blocks directly into the selected level's pixel
+buffer. With a seekable input they read only the header and selected level.
+With a forward-only input they scan the remaining bytes to determine which
+levels are complete. If the layout of a smaller legacy RGB level depends on
+the file length, they temporarily buffer the byte range covering both
+possible positions of that level. Each read request is at most 32 KiB.
+
+```sh
+picsetgo -info-json texture.dds
+picsetgo -mip-level 2 -o mip2.png texture.dds
+```
+
+The DX10 path requires a single 2D texture, a supported typed format and a
+standard alpha mode. [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
+
+## KTX1, VTF and BTI import
+
+The default import reads the largest mipmap. KTX1 supports single 2D textures,
+honors `KTXorientation` and preserves native BC6H HDR samples. Packed color
+formats include RGB565, RGBA4444 and RGB5_A1. PVRTC1 accepts RGB and RGBA
+at 2 or 4 bits per pixel, including their sRGB variants. Each dimension
+must be a power of two. LATC1 imports as grayscale and LATC2 as grayscale
+with alpha, each in signed and unsigned variants. AMD 3Dc X imports as red
+and 3Dc XY as red and green. Both use zero for the missing color channels
+and opaque alpha. The older ATI 3Dc format `0x8837` carries luminance
+and alpha, using the same unsigned layout as LATC2.
+
+VTF reads the first frame, cubemap face or volume slice. ATI1N (BC4) imports
+as opaque grayscale. ATI2N (BC5) preserves the two stored channels as red
+and green, with blue set to zero and opaque alpha. The importer recognizes
+ATI2N/ATI1N IDs 34/35 from Alien Swarm and 37/38 from Source SDK 2013.
+These IDs have other meanings across branches. Picsetgo uses the ATI
+interpretation when the image resource exactly fits the compressed mip chain.
+
+Titanfall VTF supports unsigned BC6H (66) and BC7 (67). Strata Source VTF 7.6
+supports R8 (69), BC7 (70), signed and unsigned BC6H (71/72), BC5 (73) and
+BC4 (74). The importer reads raw image data and the `AXC` resource for
+Deflate or Zstandard compression. BC6H retains native half-float samples
+for HDR processing and OpenEXR export.
+
+BTI supports the same GX pixel and palette formats as TPL.
+
+To convert a texture to PNG, pass its path to the CLI.
+
+```sh
+picsetgo -o preview.png texture.ktx
+picsetgo -o diffuse.png material.vtf
+picsetgo -o sprite.png sprite.bti
+```
+
+Import `formats/all` in Go, or select `formats/ktx1`, `formats/vtf` or
+`formats/bti` individually. Picsetgo recognizes standalone BTI files by their
+header and texture layout. The KTX1 and VTF signatures also work with
+`image.Decode` and `image.DecodeConfig` through `formats/stdimage`.
+
+## KTX2 import and export
+
+Picsetgo reads single 2D Khronos textures with Vulkan BC1–BC7, PVRTC1 or
+uncompressed 8-bit color. PVRTC1 supports the 2- and 4-bit UNORM and sRGB
+formats with power-of-two dimensions. Texture levels can be stored as-is or wrapped in
+Zstandard or zlib. The default import uses level 0. Pass `-mip-level N` or
+call `ktx2.DecodeMipLevel(reader, N)` to select a stored level. BC6H retains
+native half-float RGB in `*ktx2.FloatImage` and provides a tone-mapped 16-bit
+image preview.
+
+```sh
+picsetgo -o preview.png texture.ktx2
+picsetgo -mip-level 2 -o mip2.png texture.ktx2
+picsetgo -o texture.ktx2 source.png
+picsetgo -ktx2-mipmaps 3 -o mipmapped.ktx2 source.png
+```
+
+Export writes one uncompressed `VK_FORMAT_R8G8B8A8_SRGB` texture with straight
+8-bit alpha. When re-exporting a decoded UNORM texture marked as linear BT.709,
+the encoder converts its RGB samples to sRGB. `-ktx2-mipmaps N` adds N levels
+after the base image, averaging the covered pixels in linear light with
+premultiplied alpha. In Go,
+import `formats/ktx2` or `formats/all` to register the codec and pass
+`*ktx2.EncodeOptions` in `picsetgo.EncodeOptions.FormatOptions` to set the
+additional mip count.
+
+The supported layout is a single 2D texture. Basis Universal payloads,
+arrays, cubemaps and volume textures are outside this codec's scope.
+
+## TPL import and export
+
+Picsetgo reads and writes standard GameCube and Wii Texture Palette Library
+files in Pure Go. Supported GX pixel formats include I4, I8, IA4, IA8, RGB565,
+RGB5A3, RGBA8, C4, C8, C14X2 and CMPR. Indexed textures support IA8, RGB565
+and RGB5A3 palettes. I4 and I8 use intensity for both gray and alpha,
+following GX sampling. CMPR uses 1-bit alpha.
+
+```sh
+picsetgo -o preview.png textures.tpl
+picsetgo -texture-index 1 -mip-level 2 -o mip2.png textures.tpl
+picsetgo -o new-texture.tpl source.png
+picsetgo -tpl-format cmpr -tpl-mipmaps 3 -o compressed.tpl source.png
+picsetgo -tpl-format c8 -tpl-palette rgb5a3 -o indexed.tpl source.png
+```
+
+The default import selects texture 0 and mip level 0. `-info-json` reports the
+texture count, selected format, mipmap count and GX sampling parameters.
+The default export writes one RGBA8 texture, preserving 8-bit RGB and alpha.
+Other layouts can reduce precision or quantize the palette. Exports are
+limited to 1–1024 pixels per axis for GX compatibility. Mipmap generation
+requires both dimensions to be powers of two. `-tpl-mipmaps N` adds N
+levels after the base image.
+
+Import `formats/tpl` or `formats/all` to register the format. In Go, use
+`tpl.Open` to inspect an archive and select a texture and mip level.
+`tpl.EncodeTextures` writes several textures with their own pixel formats,
+palettes, mip levels and sampling parameters. The shared export registry
+accepts `*tpl.EncodeOptions` for single-texture export. The codec handles
+standalone TPL files. Extract textures from U8 or SZS archives before import.
+
+## Current ZX Spectrum SCR limitations
+
+The ZX Spectrum decoder supports standard 6912-byte `.scr` screen dumps with
+bitmap and attribute data. FLASH attributes are exposed as two animation frames
+for GIF export. Headered snapshots or compressed viewer files are not decoded
+yet.
+
+## Contributing
+
+Help is always welcome! Contributions can include new format decoders,
+improvements to existing decoders, tests, documentation, bug reports, test images and
+feature suggestions.
+
+## Testing
+
+Run `go test ./...` for all tests and `go test -race ./...` for concurrency
+checks. The suite includes pixel-level decoder tests, file-to-export integration,
+CLI behavior, animation export, and malformed inputs. See
+[Testing picsetgo](docs/testing.md) for coverage and fuzzing commands, tested
+behaviors, and remaining test priorities.
+
+Real NewIcon/GlowIcon and DDS regression files are compared with independent
+image references. Their pinned sources, licenses and reference-generation
+instructions are documented in [the regression corpus](testimgs/regression/README.md).
+The Go tests use the committed files without network or Python dependencies.
+Sources and license status for the formerly ignored test images are documented in
+[testimgs/SOURCES.md](testimgs/SOURCES.md).
+
+## License
+
+picsetgo is released under the MIT License. See [LICENSE](LICENSE).
+
+## Format references
+
+- Atari 8-bit GR0/ASC/SCR (Mad Studio Graphics 0): https://recoil.sourceforge.net/formats.html
+- Atari 8-bit character patterns and internal screen codes: https://www.atariarchives.org/c3ba/appendixa.php
+- Amiga IFF/ILBM, HAM, EHB, masks, ByteRun1: https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap
+- Amiga IFF/ANIM, including the ANIM-7 and ANIM-8 appendices: https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations
+- Atari ST VDAT-compressed ILBM implementation reference: https://codebrowser.dev/kde/kimageformats/src/imageformats/chunks.cpp.html#2474
+- Amiga IFF/ACBM: https://wiki.amigaos.net/wiki/ACBM_IFF_Amiga_Continuous_Bitmap
+- Electronic Arts IFF 85: https://amiga.net.au/files/Tech_Amiga/Commodore_EA_IFF_85_Standard.pdf
+- Atari ST DEGAS, NEOchrome, and GEM IMG overview: https://www.atari-wiki.com/index.php?title=ST_Picture_Formats
+- Amiga Workbench icons / DiskObject: https://wiki.amigaos.net/wiki/Icon_Library
+- Amiga icon serialization and NewIcons: https://github.com/aros-development-team/AROS/tree/master/workbench/libs/icon
+- Amiga GlowIcon reference decoder: https://github.com/jsummers/deark/blob/master/modules/amigaicon.c
+- AmigaOS 4 ARGB icon layout and zlib compression. [Peter Keunecke's IconLib](https://aminet.net/package/util/libs/IconLib_46.4) and [AROS DiskObject reader and writer](https://github.com/aros-development-team/AROS/blob/master/workbench/libs/icon/diskobj35io.c)
+- Amiga PNG icons and selected states. [AROS PNG icon reader and writer](https://github.com/aros-development-team/AROS/blob/master/workbench/libs/icon/diskobjPNGio.c)
+- C64 KoalaPainter: https://www.c64-wiki.com/wiki/Koala_Painter
+- C64 Advanced Art Studio: https://www.c64-wiki.com/wiki/Advanced_Art_Studio
+- BMP / BITMAPINFOHEADER and RGB bitfields: https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapinfoheader
+- BMP / BITMAPCOREHEADER (12-byte header): https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapcoreheader
+- BMP / BITMAPV4HEADER, color masks, and alpha: https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapv4header
+- BMP / BITMAPV5HEADER and color-profile metadata: https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapv5header
+- BMP / RLE4 and RLE8 compression: https://learn.microsoft.com/en-us/windows/win32/gdi/bitmap-compression
+- DIB top-down and bottom-up orientation: https://learn.microsoft.com/en-us/windows/win32/directshow/top-down-vs--bottom-up-dibs
+- Softimage PIC channel packets and scanline compression. [OpenImageIO Softimage reader](https://github.com/AcademySoftwareFoundation/OpenImageIO/blob/main/src/softimage.imageio/softimageinput.cpp) and [KDE PIC codec](https://github.com/KDE/kimageformats/blob/master/src/imageformats/pic.cpp)
+- Windows CUR directory and hotspot fields. [Microsoft Windows SDK Programmer’s Reference, Volume 4](https://www.bitsavers.org/pdf/microsoft/windows_3.1/Microsoft_Windows_3.1_SDK_1992/PC30211-0492_Programmers_Reference_Volume_4_199204.pdf#page=24)
+- Windows ANI frame order, tick rates and embedded cursor files. [Microsoft Multimedia Data Standards Update, ACON](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/RIFFNEW.pdf#page=9)
+- Windows ICO directory, doubled DIB height, and AND/XOR masks: https://devblogs.microsoft.com/oldnewthing/20101018-00/?p=12513
+- Windows ICO 32-bit alpha and legacy transparency: https://devblogs.microsoft.com/oldnewthing/20101021-00/?p=12483
+- Photoshop container, compression and composite colors. [Adobe file format specification](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/), [psd-tools reference decoder](https://github.com/psd-tools/psd-tools), and [go-images/psd v0.1.0](https://github.com/go-images/psd/tree/v0.1.0) ([BSD-3-Clause license](docs/licenses/go-images-psd-LICENSE))
+- PNG file format and decoder. [W3C PNG specification](https://www.w3.org/TR/png-3/) and [Go PNG decoder](https://pkg.go.dev/image/png)
+- Windows ICO PNG image entries: https://devblogs.microsoft.com/oldnewthing/20101022-00/?p=12473
+- Apple ICNS standard and Retina sizes and `iconutil`. [Apple's high-resolution icon guidelines](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)
+- Apple ICNS classic icon data and transparency masks. [libicns image reader](https://raw.githubusercontent.com/kornelski/libicns/master/src/icns_image.c) and [macOS compatibility tests](https://relikd.github.io/icns-analysis/results/)
+- Apple ICNS container, embedded PNG and JPEG 2000, and interoperability tests. [Pillow ICNS plugin](https://pillow.readthedocs.io/en/stable/_modules/PIL/IcnsImagePlugin.html)
+- PCX: https://www.fileformat.info/format/pcx/egff.htm
+- TGA/TARGA: http://www.paulbourke.net/dataformats/tga/
+- DDS: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide
+- DDS BC1/BC2/BC3 blocks and alpha: https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression
+- DDS BC4/BC5, BC6H and BC7. [Microsoft BC formats](https://learn.microsoft.com/en-us/windows/win32/direct3d11/texture-block-compression-in-direct3d-11)
+- DDS DX10 header: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10
+- DDS luminance and alpha masks, FourCC values and premultiplied DXT2/DXT4. [DDS_PIXELFORMAT](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat) and [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
+- DDS legacy block-compression FourCCs and channel layouts. [Microsoft DirectXTex DDS reader](https://github.com/microsoft/DirectXTex/blob/main/DirectXTex/DirectXTexDDS.cpp) and [AMD Compressonator swizzle aliases](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/applications/_plugins/common/atiformats.cpp#L720-L761)
+- DXGI formats: https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format
+- KTX1 byte order, pixel layout and orientation. [Khronos KTX 1.0 specification](https://registry.khronos.org/KTX/specs/1.0/ktxspec.v1.html)
+- KTX1 LATC and 3Dc identifiers and channel layouts. [Khronos EXT_texture_compression_latc](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_compression_latc.txt) and [AMD_compressed_3DC_texture](https://registry.khronos.org/OpenGL/extensions/AMD/AMD_compressed_3DC_texture.txt)
+- KTX1 and KTX2 PVRTC1 format identifiers. [OpenGL ES PVRTC](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc.txt), [OpenGL ES sRGB variants](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_pvrtc_sRGB.txt) and [Vulkan PVRTC formats](https://docs.vulkan.org/refpages/latest/refpages/source/VK_IMG_format_pvrtc.html)
+- ATI 3Dc luminance and alpha layout in KTX1. [Mesa format mapping](https://github.com/notaz/mesa/blob/master/src/mesa/main/texcompress.c#L492-L494)
+- VTF headers and resource dictionary. [Valve Source SDK](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h)
+- VTF ATI1N and ATI2N format identifiers across PC engine branches. [Valve ImageFormat enumeration](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/bitmap/imageformat.h) and [srctools VTF format mapping](https://github.com/TeamSpen210/srctools/blob/2f15a30c9ffeebe75e4887735354d70a97c43e93/src/srctools/vtf.py#L180-L191)
+- Titanfall and Strata Source VTF formats and auxiliary compression. [SourcePP image format IDs](https://github.com/craftablescience/sourcepp/blob/c2384d65e6f03fa013609bd4e9cba0a426be25bd/include/vtfpp/ImageFormats.h#L70-L82), [SourcePP VTF reader](https://github.com/craftablescience/sourcepp/blob/c2384d65e6f03fa013609bd4e9cba0a426be25bd/src/vtfpp/VTF.cpp) and [Strata 7.6 reference textures used for pixel checks](https://gamebanana.com/mods/458075)
+- KTX2 container, mip level index, data format descriptor and supercompression. [Khronos KTX 2.0 specification](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html)
+- KTX2 Vulkan pixel and block formats. [Vulkan `VkFormat` reference](https://registry.khronos.org/VulkanSC/specs/1.0-extensions/man/html/VkFormat.html)
+- KTX2 reference tools and validation. [Khronos KTX-Software](https://github.com/KhronosGroup/KTX-Software)
+- ZX Spectrum screen memory: https://worldofspectrum.org/faq/reference/48kreference.htm
+- GIF89a: https://www.w3.org/Graphics/GIF/spec-gif89a.txt
+- JPEG XL codestream and container standards. [ISO/IEC 18181 series](https://jpeg.org/jpegxl/workplan.html)
+- JPEG XL bitstreams and reference-decoded images. [libjxl conformance corpus](https://github.com/libjxl/conformance)
+- JPEG XL Pure Go decoder source. [gojxl v0.2.0](https://github.com/bdrtr/gojxl/tree/v0.2.0)
+- JPEG XR image coding and Annex A container. [ITU-T T.832 (2019)](https://www.itu.int/rec/T-REC-T.832-201906-I/en)
+- JPEG XR conformance test suite used for decoder validation. [ITU-T T.834 (2010)](https://www.itu.int/rec/T-REC-T.834-201001-S/en)
+- JPEG XR independent reference software. [ITU-T T.835 (2016)](https://www.itu.int/rec/T-REC-T.835-201608-I/en)
+- Microsoft JPEG XR reference implementation. [jxrlib](https://github.com/mircomir/jxrlib)
+- Krita document archive and embedded canvas image. [Krita manual](https://docs.krita.org/en/general_concepts/file_formats/file_kra.html)
+- OpenRaster archive and layer stack. [File layout](https://www.openraster.org/baseline/file-layout-spec.html) and [layer stack specification](https://www.openraster.org/baseline/layer-stack-spec.html)
+- OpenRaster import and export implementation used for interoperability testing. [GIMP OpenRaster plug-in](https://github.com/GNOME/gimp/blob/master/plug-ins/python/file-openraster.py)
+- NetPBM PBM/PGM/PPM/PAM: https://netpbm.sourceforge.net/doc/
+- QOI: https://qoiformat.org/qoi-specification.pdf
+- Farbfeld: https://git.suckless.org/farbfeld/file/FORMAT.html
+- Radiance RGBE and XYZE headers, orientations and scanline encodings. [Radiance File Formats](https://floyd.lbl.gov/radiance/refer/filefmts.pdf) and [Radiance scanline implementation](https://github.com/NatLabRockies/Radiance/blob/master/src/common/color.c)
+- TIFF reader and writer. [Go TIFF package](https://pkg.go.dev/golang.org/x/image/tiff)
+- JPEG decoding and encoding. [Go JPEG package](https://pkg.go.dev/image/jpeg)
+- PlayStation TIM: [Sony File Formats, chapter 3](https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Filefrmt.pdf#page=182)
+- PlayStation 2 TIM2: [Original specification and reference reader](https://github.com/GirianSeed/tim2)
+- Sony GIM 1.00 image and palette blocks, pixel order and DXT variants. [GJConv GIM implementation](https://github.com/pionome/GJConv/tree/4b83b2fc7619ef8004542b4a87ae948bb3fee5f1/GJ.IO/Formats/Gim) and [GimConv sample files and hex dumps used for pixel tests](https://www.psdevwiki.com/ps3/Talk:GimConv)
+- Dreamcast PVR texture layouts and external PVP palettes. [Dreamcast PVRT header](https://wulinshu.com/wiki/PVR/) and [PuyoTools PVR texture and palette readers](https://github.com/nickworonekin/puyotools/tree/62118d22d06ca19c66e8d97cb14358ffd2be1df1/src/PuyoTools.Core/Textures/Pvr)
+- PowerVR v2 and v3 containers. [Imagination legacy PVR specification](https://powervr-graphics.github.io/WebGL_SDK/WebGL_SDK/Documentation/Specifications/PVR%20File%20Format.Specification.Legacy.pdf) and [PVR v3 header specification](https://docs.imgtec.com/specifications/pvr-file-format-specification/html/topics/pvr-header-format.html)
+- PowerVR SDK legacy DXT and DXGI format IDs. [Imagination SDK legacy format definitions](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/textureio/FileDefinesPVR.h)
+- PVRTC1 interpolation, modulation and minimum block dimensions. [Khronos Data Format specification](https://github.com/KhronosGroup/DataFormat/blob/main/pvrtc.txt) and [Imagination's SDK decoder used for reference pixel values](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/texture/PVRTDecompress.cpp)
+- PVR files and reference PNGs used for interoperability checks in rom-properties. [Dreamcast](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PVR), [PowerVR v2](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PowerVR2) and [PowerVR v3](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PowerVR3)
+- SGI RGB channel planes, 16-bit samples and RLE row tables. [Paul Haeberli's SGI Image File Format](https://paulbourke.net/dataformats/sgirgb/sgiversion.html). The [SGI test files](formats/sgi/testdata/) were generated with [Pillow](https://pillow.readthedocs.io/en/stable/_modules/PIL/SgiImagePlugin.html) and [ImageMagick](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sgi.c).
+- Sun Raster row alignment, color maps and byte-encoded RLE. [Sun rasterfile manual](https://www.cs.cmu.edu/~maxwell/misc/vascHelpPages/sunRasterFormat.html). The [Sun Raster test files](formats/sunras/testdata/) were generated with [Netpbm pnmtorast](https://netpbm.sourceforge.net/doc/pnmtorast.html) and [ImageMagick](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sun.c).
+- Blizzard BLP1 and BLP2 headers, mipmap offsets, JPEG, palettes and block compression. [WhiteoutLib BLP format documentation](https://github.com/FernandoS27/WhiteoutLib/blob/master/docs/BLP_FILE_FORMAT_SPECIFICATION.md)
+- GameCube/Wii BTI header, palette and image offsets. [BTI layout](https://mariogalaxy.org/wiki/BTI)
+- Wii TEX0 texture sections. [TEX0 layout](https://mkwiiki.org/wiki/TEX0_%28File_Format%29) and [RiiStudio sample texture](https://github.com/snailspeed3/RiiStudio/blob/c5a7cd8d5e06c39d277d80f8c8514e3c44621836/source/gctex/tests/objects.tex0)
+- Sega GVR textures and companion GVP palettes. [PuyoTools GVR readers](https://github.com/nickworonekin/puyotools/tree/62118d22d06ca19c66e8d97cb14358ffd2be1df1/src/PuyoTools.Core/Textures/Gvr) and [rom-properties GVR reference images](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/GVR)
+- Sega XVR and Xbox PVRT layouts. [SA Tools XVR reader](https://github.com/X-Hax/sa_tools/blob/master/Libraries/TextureLib/XVR/XvrTexture.cs) and [Sonic Riders binary template](https://github.com/Sewer56/SonicRiders.Index/blob/master/docs/files/template/PVRTTexture.bt)
+- GameCube/Wii TPL container and GX texture layout. [libogc loader](https://github.com/devkitPro/libogc/blob/master/libogc/tpl.c), [GX texture constants and limits](https://github.com/devkitPro/libogc/blob/master/gc/ogc/gx.h) and [Dolphin texture decoder](https://github.com/dolphin-emu/dolphin/blob/2509/Source/Core/VideoCommon/TextureDecoder_Generic.cpp)
+- TPL interoperability and external conversion. [BrawlCrate](https://github.com/soopercool101/BrawlCrate) and [Wiimms Image Tool](https://szs.wiimm.de/wimgt/)
+- Sixel: https://vt100.net/docs/vt3xx-gp/chapter14.html
+- Wireless Bitmap Type 0 header, dimensions and raster layout. [WAP-237-WAEMT, §4](https://www.openmobilealliance.org/tech/affiliates/wap/wap-237-waemt-20010515-a.pdf) and [IANA media type registration](https://www.iana.org/assignments/media-types/image/vnd.wap.wbmp)
+- XBM X10 and X11 bitmap layouts and cursor hotspots. [Xlib bitmap documentation](https://xorg.freedesktop.org/archive/X11R7.5/doc/man/man3/XReadBitmapFileData.3.html) and [libX11 bitmap reader](https://github.com/mirror/libX11/blob/master/src/RdBitF.c)
+- [XPM format](https://www.x.org/docs/XPM/xpm.pdf) and [X.Org color database license](docs/licenses/xorg-rgb-COPYING)
+- X11 Window Dump version 7 header and colormap layout, plus packed and planar pixel storage. [XWDFile.h](https://sources.debian.org/src/x11proto-core/7.0.7-2/XWDFile.h/) and [libX11 image code](https://github.com/mirror/libX11/blob/master/src/ImUtil.c)

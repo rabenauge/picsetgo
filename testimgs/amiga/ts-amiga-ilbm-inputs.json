@@ -1,0 +1,421 @@
+{
+  "originalRoot": "/mnt/c/code/pixeledith",
+  "retroRoot": "/mnt/c/Code/RetroImgHandler",
+  "sources": {
+    "original": {
+      "node_modules/retro-img-handler/dist/amiga.js": "0f29cd78add56a2d6ae5b6679310021d5e467b83c233e0bbc3a9b39b16af724a",
+      "node_modules/retro-img-handler/dist/chunks/conversion-rMs-RBfs.js": "71e59c22b772d7f4e5109cfb222482f10acbcdd029b91ad0397f5b9fda4e733b",
+      "node_modules/retro-img-handler/dist/chunks/errors-BhIvwbht.js": "cae4d06b73245a1242877ad8423243f2c19bd469804c6e90b569c5889211f1d2",
+      "node_modules/retro-img-handler/dist/chunks/common-WHRCnjzd.js": "3d0b767c3b04f617ce6effc5a1d4801817ce4baf08c3bbe6711d1d01bc6a04c7",
+      "package.json": "56fad173745d260873e4965f60d310c88c0619d4d0fad708634dfc55349ef1b5",
+      "node_modules/retro-img-handler/package.json": "791e84c527bae333baa525864fa922b0e391951ea6b9064488263567c2866258",
+      "src/app/retroImageImport.ts": "0f4e5b115f40eed18a5b41f6e07034cf7fe8f4e27516e4cd403d8a876f26afc1",
+      "src/retro/registry.ts": "01a769f1f215d59898f883c85f4ff551c67bef39e71fe3b2b137563da4841874",
+      "src/editor-core/canvasLimits.ts": "114a7496ef527ccbf2e76e52d3f55036d14c52ee8f0554cf8e4e3766449e13c5",
+      "src/constraints/retroImgHandlerProvider.ts": "a27ac555c335648d358d8626b3274fe0ebf380e1a11d14112c314f05ea951e15",
+      "src/constraints/rawZip.ts": "cc30d0e556eeba97a9684697d0b390274361a5ef8b1fba035b7259ca341b75ae"
+    },
+    "retro": {
+      "src/formats/amiga.ts": "a032e112f28ca3ce7012bbbb32b949dbce248298be2f0daacaac4b822613ef35",
+      "src/core/binary.ts": "38a00dbe3b5630491eb06a16f395717a35e3a7e059f2e09f44a9c0c73ded65c0",
+      "src/core/errors.ts": "ebac7b45929aa2b3d7eb0530f8d2583ba7481cf809b65c8ee2f88a71685f9538",
+      "src/core/color.ts": "086eb1e51a3a2a1b57d93a59b20ba27ec8cf25ef8608f355332465092cb1e72e",
+      "src/core/conversion.ts": "faedd0c52fbb08a9bfa19cb275aa79a9008806a8da71d0dbe183204214a3e394",
+      "src/formats/common.ts": "15df4f69f1dc32314282f050b4ac9e3cc2d0e8dab19af5cb764000ab18a20978"
+    }
+  },
+  "missingPaletteInputs": [
+    {
+      "name": "ocs-indexed/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-77acf7ca867893138bf4.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "ocs-indexed/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-1e97e4d371f4e8695067.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "ocs-indexed/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-7761ad94f6c81d3e9c67.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "ocs-indexed/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-97135857e744edcf835c.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 26
+      }
+    },
+    {
+      "name": "ocs-hires-indexed/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-51ed7591c5e60e5611d0.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "ocs-hires-indexed/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-df4780319a011fa8f83a.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "ocs-hires-indexed/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-31c593feda239bf691c6.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "ocs-hires-indexed/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-7c3aa12d46c749f7123f.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 26
+      }
+    },
+    {
+      "name": "ocs-ehb/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-ab7f715ac6b70290f887.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-ehb",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "ocs-ehb/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-a95fa81b058b4256542b.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-ehb",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "ocs-ehb/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-906c2ee95253eee4da0d.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-ehb",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "ocs-ehb/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-fe808c2dd2f24fd9bb2d.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ocs-ehb",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 26
+      }
+    },
+    {
+      "name": "ecs-superhires-indexed/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-788641cc487b1d56b0ab.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ecs-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "ecs-superhires-indexed/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-069253556088433e8ceb.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ecs-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "ecs-superhires-indexed/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-c356ecb46324725318df.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ecs-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "ecs-superhires-indexed/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-475ccd103a6e49ac9abb.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "ecs-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 26
+      }
+    },
+    {
+      "name": "aga-indexed/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-a7b8868c672ab113cfb3.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "aga-indexed/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-502656a2c62b0087e557.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "aga-indexed/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-8f5970dbd216242e3779.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "aga-indexed/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-1d480e73b5853c1da735.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-indexed",
+      "aspect": {
+        "numerator": 44,
+        "denominator": 26
+      }
+    },
+    {
+      "name": "aga-hires-indexed/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-820bbc740b32f9fd8252.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "aga-hires-indexed/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-4ffffaec67e897bab67f.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "aga-hires-indexed/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-8447e0609683d7d25c46.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "aga-hires-indexed/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-73aa48aa3237ffa494ca.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-hires-indexed",
+      "aspect": {
+        "numerator": 22,
+        "denominator": 26
+      }
+    },
+    {
+      "name": "aga-superhires-indexed/pal-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-d68c4cbb7a306da7a3c1.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 44
+      }
+    },
+    {
+      "name": "aga-superhires-indexed/pal-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-7a3e3402d090221b8a61.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 22
+      }
+    },
+    {
+      "name": "aga-superhires-indexed/ntsc-non-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-872426a5721c0ca3f9bb.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 52
+      }
+    },
+    {
+      "name": "aga-superhires-indexed/ntsc-laced/17/false/none",
+      "data": {
+        "$binary": "assets/data-729cae75fbe6edbca4e8.iff"
+      },
+      "rgba": {
+        "$rgbaPNG": "assets/rgba-18206b592a1cf2f82063.png"
+      },
+      "modeId": "aga-superhires-indexed",
+      "aspect": {
+        "numerator": 11,
+        "denominator": 26
+      }
+    }
+  ]
+}

@@ -1,0 +1,794 @@
+[
+  {
+    "file": "sample.dng",
+    "url": "https://raw.pixls.us/getfile.php/8172/nice/Pentax%20-%20K-r%20-%2012bit%20%283:2%29.DNG",
+    "sha256": "adc5c155341543e2e5c6de9c0ce87c86cc4629fe90a0f6e68fdf685dcd531b64",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "PENTAX K-r",
+    "preview": {
+      "tag": "SubIFD1:PreviewImage",
+      "width": 4288,
+      "height": 2848,
+      "encoding": "jpeg",
+      "bytes": 1475887,
+      "sha256": "e0dd114a5ca8403bd2976a8cf1fbda69e1eb9f470d51ca66785e7ccc9d916db2",
+      "offset": 11921856,
+      "rgbaSha256": "0676dfd6164e30c9a25b9f2a057781ed1b947729bbf8bbd91cb66e315ca77f11",
+      "meanRGB": [
+        "aeb1b0",
+        "3c3f3f",
+        "6e684f",
+        "5d5842"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD0:ThumbnailTIFF",
+      "width": 160,
+      "height": 120,
+      "encoding": "tiff",
+      "bytes": 57816,
+      "sha256": "d8eb980ef26e84fa0a216200c34b25cc4f6bf5774b8bac6dfdc51e0346c69f46",
+      "rgbaSha256": "8bc2766d77735688ba392fe049acc8468ea4cfc8890d9d21191c74f711f9e866",
+      "meanRGB": [
+        "9a9d9c",
+        "363838",
+        "605b46",
+        "524e3a"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.cr2",
+    "url": "https://raw.pixls.us/getfile.php/2102/nice/Canon%20-%20EOS%2040D%20-%20sRAW2%20%28sRAW%29%20%283:2%29.CR2",
+    "sha256": "ba644e7dd2abe74eca260e67f0206ff113bf0f62e710f8130611e964d6be5bf1",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "Canon EOS 40D",
+    "preview": {
+      "tag": "IFD0:PreviewImage",
+      "width": 1936,
+      "height": 1288,
+      "encoding": "jpeg",
+      "bytes": 366439,
+      "sha256": "66408cd8851f911e8a71c3b5c716feccc3cf2d76ff22bf557f025af9579a5757",
+      "offset": 42426,
+      "rgbaSha256": "79688d9ccebae8526b41771d9914dafa370349cbbc943af09f857642ac1d4e42",
+      "meanRGB": [
+        "7a6249",
+        "9e8259",
+        "70553b",
+        "765938"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 8074,
+      "sha256": "1235cb8ca2a73f303f5b5918f1f04af2eebd55ec16eeb66703d8b7455b4a57a7",
+      "offset": 34072,
+      "rgbaSha256": "f42d7ede13650c2015b6dc22a80c458353ff58c76277e69d82039f5a85604591",
+      "meanRGB": [
+        "6d5742",
+        "8d7451",
+        "644c36",
+        "6a5033"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.nef",
+    "url": "https://raw.pixls.us/getfile.php/5227/nice/Nikon%20-%20D2H%20-%2012bit%2012bit%20compressed%20%28Lossy%20%28type%201%29%29%20%283:2%29.NEF",
+    "sha256": "155edb938f884ea7372ce98d4ff5f965c3e413b43b95bc9923da6e92082cf914",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "NIKON D2H",
+    "preview": {
+      "tag": "PreviewIFD:PreviewImage",
+      "width": 570,
+      "height": 375,
+      "encoding": "jpeg",
+      "bytes": 108601,
+      "sha256": "941b29e9171538a9485b1643d8c1137766a9f7446ac2b1808b589c047804153f",
+      "offset": 8256,
+      "rgbaSha256": "0e859f6bf00462641fd5b3b9b9a7486a3db36587639d4b3aad1df2f7c6685e5f",
+      "meanRGB": [
+        "a89c9a",
+        "757269",
+        "c2bcbb",
+        "b2aca9"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD0:ThumbnailTIFF",
+      "width": 160,
+      "height": 120,
+      "encoding": "tiff",
+      "bytes": 57816,
+      "sha256": "2fb35c0c232942c88d4cf6c88cc021fabab0c51826ff940856304117b9c8a365",
+      "rgbaSha256": "b2ceb0ccdcdb4cbf97b2fa2bbcb564c072f80a9f2158c3c9b77e1e905c1ca54b",
+      "meanRGB": [
+        "928785",
+        "65635b",
+        "a8a3a2",
+        "9a9592"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.nrw",
+    "url": "https://raw.pixls.us/getfile.php/3381/nice/Nikon%20-%20COOLPIX%20P1000%20-%2012bit%2012bit%20uncompressed%20%284:3%29.NRW",
+    "sha256": "1d9470ee083f914e51aa0be782161b432f27f87dbef551a59ec435f5dbc289dd",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "COOLPIX P1000",
+    "preview": {
+      "tag": "SubIFD:JpgFromRaw",
+      "width": 4608,
+      "height": 3456,
+      "encoding": "jpeg",
+      "bytes": 1730381,
+      "sha256": "3bcc81c0d54cf65724b48cc5670223fc0c251f72008a275c128fc7755515bf63",
+      "offset": 24482048,
+      "rgbaSha256": "1293db9f83d270fa6ceccb75dacd3e93c1fa3808f88153f0eb543210cae48f55",
+      "meanRGB": [
+        "935659",
+        "b46466",
+        "624143",
+        "6e4142"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD0:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 5464,
+      "sha256": "e762219408c3f1de3bd3604fe96d864e24666701723a88d588477929497d2f6c",
+      "offset": 403808,
+      "rgbaSha256": "fa5c9c59e9948d551f049420ffacdaa4cae2ef557c16a6f977d0037fca4a4bf6",
+      "meanRGB": [
+        "905554",
+        "b16261",
+        "5e3f3e",
+        "6b3f3d"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.arw",
+    "url": "https://raw.pixls.us/getfile.php/1582/nice/Sony%20-%20ILCE-7S%20-%2014bit%2014bit%20compressed%20%283:2%29.ARW",
+    "sha256": "a35ebb2fbec929daa5beb20d1ce5c15a8aac7b1a7a231455387f3df8a7442e07",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "ILCE-7S",
+    "preview": {
+      "tag": "IFD0:PreviewImage",
+      "width": 1616,
+      "height": 1080,
+      "encoding": "jpeg",
+      "bytes": 734118,
+      "sha256": "ccdc35c5865e087e04ca623e0864367fd1052986b6c01aeac9e3b2f793573354",
+      "offset": 144034,
+      "rgbaSha256": "3adaf9ee8076ca12803a2137ce2f2ace107657749ab069344eb119522db395fa",
+      "meanRGB": [
+        "d1d4d6",
+        "c7cbce",
+        "554a3b",
+        "676045"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 8908,
+      "sha256": "a5be40cc06e321e65c5e7be202756e083b6e3f422f9181bbff660bdcbd82349b",
+      "offset": 38516,
+      "rgbaSha256": "0010e6918e1457edd9ee0e36d2ffef879a93b6cfd5d844df8ed34169f26051dd",
+      "meanRGB": [
+        "b9bcbe",
+        "b0b5b7",
+        "4e4334",
+        "5e563d"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.pef",
+    "url": "https://raw.pixls.us/getfile.php/2239/nice/Pentax%20-%20K10D%20-%2012bit%2012bit%20compressed%20%283:2%29.PEF",
+    "sha256": "e35ae4154a468be3154f5f462e884ba5941f010d3e8f23d347fbec14809f44d3",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "PENTAX K10D",
+    "preview": {
+      "tag": "IFD2:JpgFromRaw",
+      "width": 3872,
+      "height": 2592,
+      "encoding": "jpeg",
+      "bytes": 1348879,
+      "sha256": "7a06bc37a8f841945e0adb5a82ff0b0bc0ca96d137a8c965d4fb2e8a7b032e3a",
+      "offset": 8212260,
+      "rgbaSha256": "3c02a521e20998239d79ff28c8d046c73cb2ca104db6f740d130a101e3b9730f",
+      "meanRGB": [
+        "353e2d",
+        "4f5b4c",
+        "61665d",
+        "50544d"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 6717,
+      "sha256": "f71d9d90575c0f4ec1172754806678b89f1abd3dd1348cc25b66ef8c72abb52c",
+      "offset": 78752,
+      "rgbaSha256": "ed7bbcb3c7a092453e4853af2e873c6e3115358d200d7b2f35d91a7c47c67335",
+      "meanRGB": [
+        "2f3727",
+        "465144",
+        "575c54",
+        "494c47"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.orf",
+    "url": "https://raw.pixls.us/getfile.php/1803/nice/Olympus%20-%20E-3%20-%2016bit%20%284:3%29.ORF",
+    "sha256": "ba4605bbd9fe9b77971da444bcdb1698904c0ad4ebdf9dd42dd45ab255f3f6d4",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "E-3",
+    "preview": {
+      "tag": "Olympus:PreviewImage",
+      "width": 1600,
+      "height": 1200,
+      "encoding": "jpeg",
+      "bytes": 419789,
+      "sha256": "27597777c9c3d70a1768b71118d9fe6ecd98a90ea71146676ac4b61525d6519c",
+      "offset": 24576,
+      "rgbaSha256": "616543724185bdeb9da2cf8185bf98e7af977b41365cd34f0bf394cde0e74478",
+      "meanRGB": [
+        "88a2c1",
+        "5c6a7d",
+        "43413a",
+        "373329"
+      ]
+    },
+    "thumbnail": {
+      "tag": "Olympus:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 5135,
+      "sha256": "96ca1a3eac0bd38d8d8edf6c49e4dbf76ceb318f9c67d2d7b8a430d908d18804",
+      "offset": 13824,
+      "rgbaSha256": "6fbd97c538384a9f944633652348f4fa28e985641bd03694100689c2e05b31dc",
+      "meanRGB": [
+        "88a2c1",
+        "5b697a",
+        "434039",
+        "373329"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.rw2",
+    "url": "https://raw.pixls.us/getfile.php/7008/nice/Panasonic%20-%20DMC-LX7%20-%201:1.RW2",
+    "sha256": "d142a23aca836053ed53e9ce3cb3ed2d434541d734d71a94a6eefadcd08bd31b",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "DMC-LX7",
+    "preview": {
+      "tag": "IFD0:JpgFromRaw",
+      "width": 1920,
+      "height": 1920,
+      "encoding": "jpeg",
+      "bytes": 937984,
+      "sha256": "f293558f8c9a1c0e4b35eb480d9be65b173704433874aa47a695f55c324dcf59",
+      "offset": 1536,
+      "rgbaSha256": "6c89898730e820a16888157be2cf0b3c621827c126f5d08f76fe3d70bf5bc73b",
+      "meanRGB": [
+        "665a4d",
+        "848280",
+        "786730",
+        "5e5b40"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 5707,
+      "sha256": "bd62d993560cc57d85381eb969ac0ace5c6045a12e0cb7a4b81ec8072930e3ac",
+      "offset": 13312,
+      "rgbaSha256": "00bb9c3c9386883883c3dbc5860775c4c96a47d3c327e18bf975d851194a8b8b",
+      "meanRGB": [
+        "4c443a",
+        "646261",
+        "5a4e25",
+        "474430"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.srw",
+    "url": "https://raw.pixls.us/getfile.php/3668/nice/Samsung%20-%20NX500%20-%2012bit%2012bit%20normal%20compression%20%283:2%29.SRW",
+    "sha256": "156e43118811bcecb6fcc600b5f41ee1773c4f00b6a5b2dd72e177e35f6596ab",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "NX500",
+    "preview": {
+      "tag": "SubIFD:JpgFromRaw",
+      "width": 6480,
+      "height": 4320,
+      "encoding": "jpeg",
+      "bytes": 3802827,
+      "sha256": "28a210ab17d7fa8fc50c640cb6ccca8c5cfb9d02a1cb8c5bd7ff2712bb7d99b3",
+      "offset": 424065,
+      "rgbaSha256": "1ef0f152d5b36c0df866730c40b62eb026d3215240fe88470d634c69554c6127",
+      "meanRGB": [
+        "acc2d2",
+        "6c8092",
+        "5d6266",
+        "515255"
+      ]
+    },
+    "thumbnail": {
+      "tag": "SubIFD:ThumbnailImage",
+      "width": 320,
+      "height": 216,
+      "encoding": "jpeg",
+      "bytes": 13961,
+      "sha256": "7777b3bd301a2dfdceee69f15cd130aae92ff763372a9b802bfda39d7fb3b74d",
+      "offset": 409812,
+      "rgbaSha256": "eb64f44060fd60ecb12668632d429f482f6e18ce8b785b40ebf5d7883639d21b",
+      "meanRGB": [
+        "acc2d3",
+        "6c8092",
+        "5d6266",
+        "515255"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.raf",
+    "url": "https://raw.pixls.us/getfile.php/2726/nice/Fujifilm%20-%20FinePix%20S5000%20-%204:3.RAF",
+    "sha256": "dabd5e74521a6980156be9fd4b88d0c37b0fe4d0e0e6f5c12db8cffff1b76297",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "FinePix S5000",
+    "preview": {
+      "tag": "File:PreviewImage",
+      "width": 1280,
+      "height": 960,
+      "encoding": "jpeg",
+      "bytes": 489938,
+      "sha256": "0d65da51f7fbd8b9384f44ffd305614a1f03583cf5f44fbc7114fefaf78b8f93",
+      "offset": 148,
+      "rgbaSha256": "82450b0a08d536b4b637cb85777096a5820a90825cb21310072a2e75fa0768c8",
+      "meanRGB": [
+        "364336",
+        "4c5138",
+        "636353",
+        "727855"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 8390,
+      "sha256": "3028386edc80246dc1bf20c1e4b71f098c1b6c0582c0f8f88c17911e22b5be79",
+      "offset": 1412,
+      "rgbaSha256": "59b57f1a1d24c83c17ee7df5c60ae8fbee43e362c256471004cbbd7ad4494a46",
+      "meanRGB": [
+        "364438",
+        "4c5139",
+        "636454",
+        "717756"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.cr3",
+    "url": "https://raw.pixls.us/getfile.php/4659/nice/Canon%20-%20EOS%20R6%20-%203:2.CR3",
+    "sha256": "74abb0a113d075ad9887a058082f40dd2a938c4813a08474d82356f11a027778",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "Canon EOS R6",
+    "preview": {
+      "tag": "Track1:JpgFromRaw",
+      "width": 3408,
+      "height": 2272,
+      "encoding": "jpeg",
+      "bytes": 962675,
+      "sha256": "a3d16c3d488ff602af31358afd9a9fa72acccc495b75882520356490edb7605c",
+      "offset": 492032,
+      "rgbaSha256": "dd472922724fc3ed50062a8f558da58301da340f9e15ee9d6864752cd5526275",
+      "meanRGB": [
+        "9c7367",
+        "9e7a67",
+        "7c4c3d",
+        "985640"
+      ]
+    },
+    "thumbnail": {
+      "tag": "Canon:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 16008,
+      "sha256": "669670b592b565608058e6e549ddd2e41b5d7eb51aa985c9901d8208ea1eb13f",
+      "offset": 18288,
+      "rgbaSha256": "35d2d93f532b186a82de6c9849aa6686787df54aaac5df79d995a07d48b6b76d",
+      "meanRGB": [
+        "8c685d",
+        "8e6e5c",
+        "704536",
+        "894e39"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.rwl",
+    "url": "https://raw.pixls.us/getfile.php/2811/nice/Leica%20-%20D-LUX%205%20-%201:1.RWL",
+    "sha256": "ceeb5e5bf2358c04706e807bc023971e085d969b6f36491a57ecff051a05e8d3",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "D-LUX 5",
+    "preview": {
+      "tag": "IFD0:JpgFromRaw",
+      "width": 1920,
+      "height": 1920,
+      "encoding": "jpeg",
+      "bytes": 998400,
+      "sha256": "91b0ce438136cb72181cb7574da49f5829ce68ba9e517b676dfc58aa0e6297e5",
+      "offset": 1536,
+      "rgbaSha256": "052fe9980c7b5eab5a186def3359083d7218d1cf4e5152c134ad2e2845532271",
+      "meanRGB": [
+        "83958d",
+        "81969a",
+        "6d6f62",
+        "5f6048"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 6239,
+      "sha256": "c18394abe3f77190175254b0c188022d9d6551e024d0d7b8cf0b727de1a87d8f",
+      "offset": 13312,
+      "rgbaSha256": "dae367fe112b6db6368f12ef31933de5e8f9fce94f85eac5ccaf5b9a4cad36a6",
+      "meanRGB": [
+        "63716b",
+        "627276",
+        "52544a",
+        "484837"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.sr2",
+    "url": "https://raw.pixls.us/getfile.php/3221/nice/Sony%20-%20DSC-R1%20-%2014bit%2014bit%20uncompressed%20%283:2%29.SR2",
+    "sha256": "921c5f2513dd1671a9089e73fc778fc3573bc4cb70a3a555d0414661d0e62274",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "DSC-R1",
+    "preview": {
+      "tag": "IFD0:PreviewImage",
+      "width": 640,
+      "height": 424,
+      "encoding": "jpeg",
+      "bytes": 145173,
+      "sha256": "58ef9be1bc6a2ebc8ff4c921c7cc7458b90c8bfaaac1784689926b21b003b1bb",
+      "offset": 1358,
+      "rgbaSha256": "f6566a0ac62776cdecd702fa6b76a84598611fc6650793fedf51ab7612d89e5e",
+      "meanRGB": [
+        "55532c",
+        "6e6f41",
+        "5b642f",
+        "6a632c"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 28372,
+      "sha256": "cff3f10db101f0143e3022da2a557ba5aa670d9fa708c679bec295062cfcece5",
+      "offset": 165198,
+      "rgbaSha256": "40c17959a2bcb138690920ca8a0619bf9b1c399f17abb585176edbd3124dba82",
+      "meanRGB": [
+        "4b4a27",
+        "616339",
+        "515929",
+        "5e5727"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.srf",
+    "url": "https://raw.pixls.us/getfile.php/1351/nice/Sony%20-%20DSC-F828%20-%204:3.SRF",
+    "sha256": "07739f94bcab0c7e198d418ac65172d0dce04bb84a7683ecffd0bfe4b32f6d79",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "DSC-F828",
+    "preview": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 640,
+      "height": 480,
+      "encoding": "jpeg",
+      "bytes": 151046,
+      "sha256": "f9c3aa4fb7857501ef7264cb223ef7605c606193e2ce56ac92ecab9751d33f75",
+      "offset": 740,
+      "rgbaSha256": "9587c1a466b16881f52d43a2ae8d0e9bfbdd4a27442cc83ee127addcdb874afc",
+      "meanRGB": [
+        "888b7d",
+        "7a817c",
+        "373c45",
+        "283434"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 640,
+      "height": 480,
+      "encoding": "jpeg",
+      "bytes": 151046,
+      "sha256": "f9c3aa4fb7857501ef7264cb223ef7605c606193e2ce56ac92ecab9751d33f75",
+      "offset": 740,
+      "rgbaSha256": "9587c1a466b16881f52d43a2ae8d0e9bfbdd4a27442cc83ee127addcdb874afc",
+      "meanRGB": [
+        "888b7d",
+        "7a817c",
+        "373c45",
+        "283434"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.3fr",
+    "url": "https://raw.pixls.us/getfile.php/2851/nice/Hasselblad%20-%20H3D%20-%2016bit%20%284:3%29.3FR",
+    "sha256": "34fdb93cb215e4f419ae0f7252c57b881fa381003124b4f9c143d27741f211b3",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "Hasselblad H3D",
+    "preview": {
+      "tag": "IFD0:PreviewTIFF",
+      "width": 320,
+      "height": 240,
+      "encoding": "tiff",
+      "bytes": 230616,
+      "sha256": "34e9482bf231de773d74d66cebb0a78c761b088f0dbcc1a1f2902190777030ca",
+      "rgbaSha256": "504b69191b3bb44bbb90c039e3dd32837ed4e74f6c3106d3df1c09382afaa51c",
+      "meanRGB": [
+        "b7adbf",
+        "a096aa",
+        "453c40",
+        "423935"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD0:PreviewTIFF",
+      "width": 320,
+      "height": 240,
+      "encoding": "tiff",
+      "bytes": 230616,
+      "sha256": "34e9482bf231de773d74d66cebb0a78c761b088f0dbcc1a1f2902190777030ca",
+      "rgbaSha256": "504b69191b3bb44bbb90c039e3dd32837ed4e74f6c3106d3df1c09382afaa51c",
+      "meanRGB": [
+        "b7adbf",
+        "a096aa",
+        "453c40",
+        "423935"
+      ]
+    },
+    "orientation": 1,
+    "hint": "3fr"
+  },
+  {
+    "file": "sample.iiq",
+    "url": "https://raw.pixls.us/getfile.php/8010/nice/Phase%20One%20-%20P40%2B%20-%20IIQ%20S%20%284:3%29.IIQ",
+    "sha256": "61aa32c5947d386f0d5ee465c5183185df6c9cd7ff7eb66ffec12e84b487878c",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "P40+",
+    "preview": {
+      "tag": "IFD1:PreviewTIFF",
+      "width": 304,
+      "height": 220,
+      "encoding": "tiff",
+      "bytes": 200856,
+      "sha256": "0ed90633a81850aaaf4060b00a3fadaf4943e1c84b9ab068da375654cdce155f",
+      "rgbaSha256": "b378b0c5cc2b8d9b5f68910b51297a52882b09d5b0a60f58f334242e8ad9a763",
+      "meanRGB": [
+        "8a7f7d",
+        "443f41",
+        "9596a3",
+        "6c7f8a"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:PreviewTIFF",
+      "width": 304,
+      "height": 220,
+      "encoding": "tiff",
+      "bytes": 200856,
+      "sha256": "0ed90633a81850aaaf4060b00a3fadaf4943e1c84b9ab068da375654cdce155f",
+      "rgbaSha256": "b378b0c5cc2b8d9b5f68910b51297a52882b09d5b0a60f58f334242e8ad9a763",
+      "meanRGB": [
+        "8a7f7d",
+        "443f41",
+        "9596a3",
+        "6c7f8a"
+      ]
+    }
+  },
+  {
+    "file": "sample.erf",
+    "url": "https://raw.pixls.us/getfile.php/2680/nice/Epson%20-%20R-D1%20-%2012bit%20%283:2%29.ERF",
+    "sha256": "09d8e533d93116294a9f3e161ed868e929454c7b946e083b644bd6bb75bcb5e4",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "R-D1",
+    "preview": {
+      "tag": "Olympus:PreviewImage",
+      "width": 640,
+      "height": 424,
+      "encoding": "jpeg",
+      "bytes": 55150,
+      "sha256": "8e7b7c586d40662306c390f03e900e55f19eb83e05da80582f49257096aa5fb2",
+      "rgbaSha256": "172e87f8a0030429d4e27d91760d0721f49db5c73786129558b872b13eeec478",
+      "meanRGB": [
+        "8a8543",
+        "807e3d",
+        "696224",
+        "766c28"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD0:ThumbnailTIFF",
+      "width": 160,
+      "height": 120,
+      "encoding": "tiff",
+      "bytes": 57816,
+      "sha256": "e44ffab293e038dfb1324c61164533ca8376c1b19886a5baf803baa23a17d6ec",
+      "rgbaSha256": "67b2e3777083265665718fb68c10acfc8ea32ac05a06a273d42f541535e39c38",
+      "meanRGB": [
+        "777738",
+        "6f7134",
+        "5a581d",
+        "666020"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample.mef",
+    "url": "https://raw.pixls.us/getfile.php/562/nice/Mamiya%20-%20ZD.MEF",
+    "sha256": "bcd63507c3c4cc3ea1bad2945e3f88cb4677a1a3c762e1acc38df4445714eb7c",
+    "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "model": "MAMIYA ZD",
+    "preview": {
+      "tag": "SubIFD1:StripOffsets",
+      "width": 992,
+      "height": 1328,
+      "encoding": "rgb",
+      "bytes": 3952128,
+      "sha256": "96155189719a36cdbbbc4dc636b2b32b44a5e9e2f69788900dca0634eead6c77",
+      "offset": 430924,
+      "rgbaSha256": "b34b30ef5b57cd0c0d2dbe2f269713305b7a199361f7b5a9825406acbc370866",
+      "meanRGB": [
+        "13160e",
+        "090a06",
+        "13150d",
+        "090906"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD0:StripOffsets",
+      "width": 144,
+      "height": 192,
+      "encoding": "rgb",
+      "bytes": 82944,
+      "sha256": "ed70cfaca43b1c1da91b3f4b33df0dcb6655e92dbafe6111c0da464adddf3834",
+      "offset": 117580,
+      "rgbaSha256": "5b4c7bcd3d08d0477e802e502e2b495dd7ab51bec82d4e748a5242accbe16fee",
+      "meanRGB": [
+        "13150d",
+        "080906",
+        "13150d",
+        "080805"
+      ]
+    },
+    "orientation": 6
+  },
+  {
+    "file": "sample-3382.cr3",
+    "url": "https://raw.pixls.us/getfile.php/3382/nice/Canon%20-%20EOS%20250D%20-%20C-RAW%20%281:1%29.CR3",
+    "sha256": "7ece52df8b7ed868e6c6096e6a28f807694768cc045383c541e9707f1a669a5d",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "Canon EOS 250D",
+    "preview": {
+      "tag": "Track1:JpgFromRaw",
+      "width": 6000,
+      "height": 4000,
+      "encoding": "jpeg",
+      "bytes": 2540667,
+      "sha256": "0e19e79f7e5de9a40096c7d909ce7fcc4540fb169258c660663d1b7f70d9fbef",
+      "offset": 435291,
+      "rgbaSha256": "369bcb6a10382bdb90ca1983fc0e3f0339c120006aa9932617127e5a2dc9ad9e",
+      "meanRGB": [
+        "807161",
+        "7b645a",
+        "967860",
+        "6d5341"
+      ]
+    },
+    "thumbnail": {
+      "tag": "Canon:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 15320,
+      "sha256": "179c9ed9ad0b1866869c677e19d3621ea47634b21d10903124f0ceeb186f9e84",
+      "offset": 9488,
+      "rgbaSha256": "22bafb3e6c06ae22443f6710a4da7bb20159346dd578c4d759fa2c90e81a967c",
+      "meanRGB": [
+        "736657",
+        "6f5a51",
+        "876c56",
+        "624b3b"
+      ]
+    },
+    "orientation": 1
+  },
+  {
+    "file": "sample-2883.raf",
+    "url": "https://raw.pixls.us/getfile.php/2883/nice/Fujifilm%20-%20X-A2%20-%2012bit%2012bit%20uncompressed%20%283:2%29.RAF",
+    "sha256": "58ad687b23138c3c49ebeb6c1f80daf13185349be364b947e2bf27e39a462d2f",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "model": "X-A2",
+    "preview": {
+      "tag": "File:PreviewImage",
+      "width": 1920,
+      "height": 1280,
+      "encoding": "jpeg",
+      "bytes": 882305,
+      "sha256": "fb0c4b3dd5376c00ba35ffba6f10eadd392e29a7ad66d9afcd9fff6ff7065e84",
+      "offset": 148,
+      "rgbaSha256": "e1b4f3cf2766140d9e35e161b0721db1120ce92dfe9bb44aef722bfd58a719fd",
+      "meanRGB": [
+        "588fac",
+        "6a9bb2",
+        "576e39",
+        "7c8562"
+      ]
+    },
+    "thumbnail": {
+      "tag": "IFD1:ThumbnailImage",
+      "width": 160,
+      "height": 120,
+      "encoding": "jpeg",
+      "bytes": 8925,
+      "sha256": "e27268f0c822499f2399f69ebc4cbbbee8f67bf7641130c3f845019fcc3b970d",
+      "offset": 2304,
+      "rgbaSha256": "8dc5adf9430aef1a618996d758c0eae7bce85432221bcb52acdc2fdf948880ea",
+      "meanRGB": [
+        "4e7f99",
+        "5e8a9f",
+        "4d6232",
+        "6e7657"
+      ]
+    },
+    "orientation": 1
+  }
+]

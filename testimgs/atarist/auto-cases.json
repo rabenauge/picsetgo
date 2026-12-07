@@ -1,0 +1,3428 @@
+{
+  "cases": [
+    {
+      "name": "auto-st-low-st-pi1-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/31473bab5cf7f7732cf9.pi1"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-low.pi1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 73,
+            "b": 0
+          },
+          {
+            "r": 73,
+            "g": 109,
+            "b": 109
+          },
+          {
+            "r": 109,
+            "g": 146,
+            "b": 219
+          },
+          {
+            "r": 182,
+            "g": 182,
+            "b": 36
+          },
+          {
+            "r": 219,
+            "g": 219,
+            "b": 146
+          },
+          {
+            "r": 0,
+            "g": 219,
+            "b": 255
+          },
+          {
+            "r": 73,
+            "g": 0,
+            "b": 73
+          },
+          {
+            "r": 109,
+            "g": 36,
+            "b": 182
+          },
+          {
+            "r": 182,
+            "g": 73,
+            "b": 36
+          },
+          {
+            "r": 219,
+            "g": 109,
+            "b": 109
+          },
+          {
+            "r": 36,
+            "g": 146,
+            "b": 219
+          },
+          {
+            "r": 73,
+            "g": 182,
+            "b": 73
+          },
+          {
+            "r": 146,
+            "g": 182,
+            "b": 146
+          },
+          {
+            "r": 182,
+            "g": 219,
+            "b": 255
+          },
+          {
+            "r": 255,
+            "g": 0,
+            "b": 109
+          },
+          {
+            "r": 36,
+            "g": 36,
+            "b": 182
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "0789e84395f7db81e86a1aabaacb84ed6d9d9fe083108344800192d762ea9676",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-low-st-pc1-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/904981b46d3534cddbb5.pc1"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-low.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 73,
+            "b": 0
+          },
+          {
+            "r": 73,
+            "g": 109,
+            "b": 109
+          },
+          {
+            "r": 109,
+            "g": 146,
+            "b": 219
+          },
+          {
+            "r": 182,
+            "g": 182,
+            "b": 36
+          },
+          {
+            "r": 219,
+            "g": 219,
+            "b": 146
+          },
+          {
+            "r": 0,
+            "g": 219,
+            "b": 255
+          },
+          {
+            "r": 73,
+            "g": 0,
+            "b": 73
+          },
+          {
+            "r": 109,
+            "g": 36,
+            "b": 182
+          },
+          {
+            "r": 182,
+            "g": 73,
+            "b": 36
+          },
+          {
+            "r": 219,
+            "g": 109,
+            "b": 109
+          },
+          {
+            "r": 36,
+            "g": 146,
+            "b": 219
+          },
+          {
+            "r": 73,
+            "g": 182,
+            "b": 73
+          },
+          {
+            "r": 146,
+            "g": 182,
+            "b": 146
+          },
+          {
+            "r": 182,
+            "g": 219,
+            "b": 255
+          },
+          {
+            "r": 255,
+            "g": 0,
+            "b": 109
+          },
+          {
+            "r": 36,
+            "g": 36,
+            "b": 182
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "0789e84395f7db81e86a1aabaacb84ed6d9d9fe083108344800192d762ea9676",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-low-ste-pi1-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/59d62c27072edd5d870c.pi1"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-low.pi1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 0,
+          "compressed": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-low-ste-pc1-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/86d673a1036d2dccbd95.pc1"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-low.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-medium-st-pi2-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/b3c112cfc8cee1bf6bf4.pi2"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-medium.pi2"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas",
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 73,
+            "b": 0
+          },
+          {
+            "r": 73,
+            "g": 109,
+            "b": 109
+          },
+          {
+            "r": 109,
+            "g": 146,
+            "b": 219
+          },
+          {
+            "r": 182,
+            "g": 182,
+            "b": 36
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "201fcdc782cff03aaa22524d34c0eeef8dd7b47f36e053f8ebaaa7d0e0f4be9e",
+        "components": {
+          "screen": {
+            "$binary": "components/2fb219ad0e29465665a8.bin"
+          },
+          "stored": {
+            "$binary": "components/2fb219ad0e29465665a8.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-medium-st-pc2-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/7913239e7f6d9e390237.pc2"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-medium.pc2"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 73,
+            "b": 0
+          },
+          {
+            "r": 73,
+            "g": 109,
+            "b": 109
+          },
+          {
+            "r": 109,
+            "g": 146,
+            "b": 219
+          },
+          {
+            "r": 182,
+            "g": 182,
+            "b": 36
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "201fcdc782cff03aaa22524d34c0eeef8dd7b47f36e053f8ebaaa7d0e0f4be9e",
+        "components": {
+          "screen": {
+            "$binary": "components/2fb219ad0e29465665a8.bin"
+          },
+          "stored": {
+            "$binary": "components/49b8d08bca621977130b.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32769,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-medium-ste-pi2-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/571a06bfac3843eb997a.pi2"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-medium.pi2"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas",
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "ca069515ca69d56189602ac17c18f226200f1da19193150f4587b46008da8870",
+        "components": {
+          "screen": {
+            "$binary": "components/2fb219ad0e29465665a8.bin"
+          },
+          "stored": {
+            "$binary": "components/2fb219ad0e29465665a8.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 1,
+          "compressed": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-medium-ste-pc2-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/a642b4ef34684f894a46.pc2"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-medium.pc2"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-medium",
+        "width": 640,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 2
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a18c4c5be633c10e07cbb85c637ff014b73455d7ea11f84b1013796c0460f6f5",
+        "rgbaSHA256": "ca069515ca69d56189602ac17c18f226200f1da19193150f4587b46008da8870",
+        "components": {
+          "screen": {
+            "$binary": "components/2fb219ad0e29465665a8.bin"
+          },
+          "stored": {
+            "$binary": "components/49b8d08bca621977130b.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32769,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-st-high-st-pi3-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/2ae4be45de9c0103c78a.pi3"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-high.pi3"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas",
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "008a7a7a0c0d4d72658c3bb911b959f00f6dc462c90749330fe998b1b29b7ea3",
+        "rgbaSHA256": "f72769f52500ba70d754996e3ce7bb07ba5505f8abad7aa773c59a46fd7a712b",
+        "components": {
+          "screen": {
+            "$binary": "components/3ca159e4d93c0d859601.bin"
+          },
+          "stored": {
+            "$binary": "components/3ca159e4d93c0d859601.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      },
+      "originalExpected": {
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "rgbaSHA256": "e8647ef8a2300a5731b728a0dd4ccf4e32380453dedc23aaee6670e85530d440"
+      },
+      "correction": "Honor DEGAS monochrome palette-word-zero polarity."
+    },
+    {
+      "name": "auto-st-high-st-pc3-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/73b75632217887f2b9f6.pc3"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-high.pc3"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "008a7a7a0c0d4d72658c3bb911b959f00f6dc462c90749330fe998b1b29b7ea3",
+        "rgbaSHA256": "f72769f52500ba70d754996e3ce7bb07ba5505f8abad7aa773c59a46fd7a712b",
+        "components": {
+          "screen": {
+            "$binary": "components/3ca159e4d93c0d859601.bin"
+          },
+          "stored": {
+            "$binary": "components/daa5bcd8e1487ce319f9.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32770,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      },
+      "originalExpected": {
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "rgbaSHA256": "e8647ef8a2300a5731b728a0dd4ccf4e32380453dedc23aaee6670e85530d440"
+      },
+      "correction": "Honor DEGAS monochrome palette-word-zero polarity."
+    },
+    {
+      "name": "auto-st-high-ste-pi3-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/5c6d9d278001e0d90899.pi3"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-high.pi3"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas",
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "008a7a7a0c0d4d72658c3bb911b959f00f6dc462c90749330fe998b1b29b7ea3",
+        "rgbaSHA256": "f72769f52500ba70d754996e3ce7bb07ba5505f8abad7aa773c59a46fd7a712b",
+        "components": {
+          "screen": {
+            "$binary": "components/3ca159e4d93c0d859601.bin"
+          },
+          "stored": {
+            "$binary": "components/3ca159e4d93c0d859601.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 2,
+          "compressed": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      },
+      "originalExpected": {
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "rgbaSHA256": "e8647ef8a2300a5731b728a0dd4ccf4e32380453dedc23aaee6670e85530d440"
+      },
+      "correction": "Honor DEGAS monochrome palette-word-zero polarity."
+    },
+    {
+      "name": "auto-st-high-ste-pc3-auto",
+      "input": {
+        "data": {
+          "$binary": "inputs/f1306f5fee384e0dd0a7.pc3"
+        },
+        "options": {
+          "filename": "\u56fe\u50cf st-high.pc3"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-high",
+        "width": 640,
+        "height": 400,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "008a7a7a0c0d4d72658c3bb911b959f00f6dc462c90749330fe998b1b29b7ea3",
+        "rgbaSHA256": "f72769f52500ba70d754996e3ce7bb07ba5505f8abad7aa773c59a46fd7a712b",
+        "components": {
+          "screen": {
+            "$binary": "components/3ca159e4d93c0d859601.bin"
+          },
+          "stored": {
+            "$binary": "components/daa5bcd8e1487ce319f9.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32770,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      },
+      "originalExpected": {
+        "palette": [
+          {
+            "r": 255,
+            "g": 255,
+            "b": 255
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "rgbaSHA256": "e8647ef8a2300a5731b728a0dd4ccf4e32380453dedc23aaee6670e85530d440"
+      },
+      "correction": "Honor DEGAS monochrome palette-word-zero polarity."
+    },
+    {
+      "name": "auto-pc-footer",
+      "input": {
+        "data": {
+          "$binary": "inputs/cc692d39429713337f22.pc1"
+        },
+        "options": {
+          "filename": "scene.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/66687aadf862bd776c8f.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-pc-opaque32footer",
+      "input": {
+        "data": {
+          "$binary": "inputs/6d5f6c78c67b47e1beee.pc1"
+        },
+        "options": {
+          "filename": "scene.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/af9613760f72635fbdb4.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-pc-unknown1",
+      "input": {
+        "data": {
+          "$binary": "inputs/acd8f443456bd3e029bb.pc1"
+        },
+        "options": {
+          "filename": "scene.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "UNKNOWN_TRAILING_DATA",
+            "message": "Preserved 1 byte after the DEGAS image.",
+            "details": {
+              "bytes": 1,
+              "eliteFooterSeparated": false
+            }
+          },
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": [
+          {
+            "id": "degas.trailing",
+            "data": {
+              "$binary": "components/2e7d2c03a9507ae265ec.bin"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "auto-pc-footer-and-unknown",
+      "input": {
+        "data": {
+          "$binary": "inputs/3138f09622cdfb273e6e.pc1"
+        },
+        "options": {
+          "filename": "scene.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/66687aadf862bd776c8f.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "UNKNOWN_TRAILING_DATA",
+            "message": "Preserved 3 bytes after the DEGAS image and Elite footer.",
+            "details": {
+              "bytes": 3,
+              "eliteFooterSeparated": true
+            }
+          },
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": [
+          {
+            "id": "degas.trailing",
+            "data": {
+              "$binary": "components/5b5449037b41faf347f3.bin"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "auto-pc-unknown33",
+      "input": {
+        "data": {
+          "$binary": "inputs/e9b8395d875f0c6967dc.pc1"
+        },
+        "options": {
+          "filename": "scene.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "UNKNOWN_TRAILING_DATA",
+            "message": "Preserved 33 bytes after the DEGAS image.",
+            "details": {
+              "bytes": 33,
+              "eliteFooterSeparated": false
+            }
+          },
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": [
+          {
+            "id": "degas.trailing",
+            "data": {
+              "$binary": "components/3e2a0899a5d75d4c555e.bin"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "auto-pc-footer-and-unknown32",
+      "input": {
+        "data": {
+          "$binary": "inputs/d1399bb67927874a853b.pc1"
+        },
+        "options": {
+          "filename": "scene.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/d534ab6794e4c5b57eb6.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/66687aadf862bd776c8f.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "UNKNOWN_TRAILING_DATA",
+            "message": "Preserved 32 bytes after the DEGAS image and Elite footer.",
+            "details": {
+              "bytes": 32,
+              "eliteFooterSeparated": true
+            }
+          },
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": [
+          {
+            "id": "degas.trailing",
+            "data": {
+              "$binary": "components/af9613760f72635fbdb4.bin"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "auto-pc-literal-eof",
+      "input": {
+        "data": {
+          "$binary": "inputs/691a6ce91574ca1995e3.bin"
+        },
+        "options": {}
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "FORMAT_NOT_FOUND",
+          "message": "No registered codec recognized the input"
+        }
+      }
+    },
+    {
+      "name": "auto-pc-repeat-eof",
+      "input": {
+        "data": {
+          "$binary": "inputs/fad8d6c1151c0c2f306b.bin"
+        },
+        "options": {}
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "FORMAT_NOT_FOUND",
+          "message": "No registered codec recognized the input"
+        }
+      }
+    },
+    {
+      "name": "auto-pc-noop-eof",
+      "input": {
+        "data": {
+          "$binary": "inputs/18fd7de651e0cda8d8ac.bin"
+        },
+        "options": {}
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "FORMAT_NOT_FOUND",
+          "message": "No registered codec recognized the input"
+        }
+      }
+    },
+    {
+      "name": "auto-pc-repeat-overshoot",
+      "input": {
+        "data": {
+          "$binary": "inputs/68cdd83a04c65327e0c5.bin"
+        },
+        "options": {}
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "FORMAT_NOT_FOUND",
+          "message": "No registered codec recognized the input"
+        }
+      }
+    },
+    {
+      "name": "auto-pc-literal-overshoot",
+      "input": {
+        "data": {
+          "$binary": "inputs/68d6a6b0da597c012644.bin"
+        },
+        "options": {}
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "FORMAT_NOT_FOUND",
+          "message": "No registered codec recognized the input"
+        }
+      }
+    },
+    {
+      "name": "auto-pc-many-noops",
+      "input": {
+        "data": {
+          "$binary": "inputs/6f0e9ca0ed467fc5de49.pc1"
+        },
+        "options": {}
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "11d7beda1884130a963e322ba0d6ac6ab5d8ea54fa0da9cafb43f31a3563f65c",
+        "rgbaSHA256": "096d8b031f63eb4d23b2b9be49b65802991e608b3e4c685bdb16ea17e16c9ec9",
+        "components": {
+          "screen": {
+            "$binary": "components/e1a9231873fe0448140e.bin"
+          },
+          "stored": {
+            "$binary": "components/494e408479a3912d7db4.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-neo-flag0-res0",
+      "input": {
+        "data": {
+          "$binary": "inputs/e2c871c52227b409713a.neo"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.neochrome",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a3ab4f5947bff863a1f126f3f83634b33436c78ec02e8d83afb4221ed35e5a9b",
+        "rgbaSHA256": "d6f4efc61af2df20194e33146b7325653a7f95d7acc66afbaf1eea6cf7a5d80c",
+        "components": {
+          "screen": {
+            "$binary": "components/e0852b05dd1663eb8e12.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/8d61970556fbc3bae965.bin"
+          }
+        },
+        "metadata": {
+          "flag": 0,
+          "filename": "\u0080A ",
+          "resolution": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-neo-flag43981-res0",
+      "input": {
+        "data": {
+          "$binary": "inputs/cfc7c485433990ee7a55.neo"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.neochrome",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a3ab4f5947bff863a1f126f3f83634b33436c78ec02e8d83afb4221ed35e5a9b",
+        "rgbaSHA256": "d6f4efc61af2df20194e33146b7325653a7f95d7acc66afbaf1eea6cf7a5d80c",
+        "components": {
+          "screen": {
+            "$binary": "components/e0852b05dd1663eb8e12.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/8d61970556fbc3bae965.bin"
+          }
+        },
+        "metadata": {
+          "flag": 43981,
+          "filename": "\u0080A ",
+          "resolution": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-neo-flag4-res4",
+      "input": {
+        "data": {
+          "$binary": "inputs/050308d55a7dd05ee939.neo"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.neochrome",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a3ab4f5947bff863a1f126f3f83634b33436c78ec02e8d83afb4221ed35e5a9b",
+        "rgbaSHA256": "d6f4efc61af2df20194e33146b7325653a7f95d7acc66afbaf1eea6cf7a5d80c",
+        "components": {
+          "screen": {
+            "$binary": "components/e0852b05dd1663eb8e12.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/8d61970556fbc3bae965.bin"
+          }
+        },
+        "metadata": {
+          "flag": 4,
+          "filename": "\u0080A ",
+          "resolution": 4
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-neo-flag65535-res65532",
+      "input": {
+        "data": {
+          "$binary": "inputs/1086c99028804c6f48e4.neo"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.neochrome",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a3ab4f5947bff863a1f126f3f83634b33436c78ec02e8d83afb4221ed35e5a9b",
+        "rgbaSHA256": "d6f4efc61af2df20194e33146b7325653a7f95d7acc66afbaf1eea6cf7a5d80c",
+        "components": {
+          "screen": {
+            "$binary": "components/e0852b05dd1663eb8e12.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/8d61970556fbc3bae965.bin"
+          }
+        },
+        "metadata": {
+          "flag": 65535,
+          "filename": "\u0080A ",
+          "resolution": 65532
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-neo-flag31488-res0",
+      "input": {
+        "data": {
+          "$binary": "inputs/f1dc36b3b97b49b48bdb.neo"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.neochrome",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 17,
+            "g": 85,
+            "b": 17
+          },
+          {
+            "r": 68,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 119,
+            "g": 136,
+            "b": 204
+          },
+          {
+            "r": 170,
+            "g": 170,
+            "b": 51
+          },
+          {
+            "r": 221,
+            "g": 204,
+            "b": 153
+          },
+          {
+            "r": 17,
+            "g": 238,
+            "b": 238
+          },
+          {
+            "r": 68,
+            "g": 17,
+            "b": 85
+          },
+          {
+            "r": 119,
+            "g": 34,
+            "b": 187
+          },
+          {
+            "r": 170,
+            "g": 68,
+            "b": 17
+          },
+          {
+            "r": 238,
+            "g": 102,
+            "b": 119
+          },
+          {
+            "r": 34,
+            "g": 136,
+            "b": 221
+          },
+          {
+            "r": 85,
+            "g": 170,
+            "b": 68
+          },
+          {
+            "r": 136,
+            "g": 187,
+            "b": 153
+          },
+          {
+            "r": 187,
+            "g": 221,
+            "b": 255
+          },
+          {
+            "r": 238,
+            "g": 0,
+            "b": 102
+          },
+          {
+            "r": 34,
+            "g": 34,
+            "b": 187
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "a3ab4f5947bff863a1f126f3f83634b33436c78ec02e8d83afb4221ed35e5a9b",
+        "rgbaSHA256": "d6f4efc61af2df20194e33146b7325653a7f95d7acc66afbaf1eea6cf7a5d80c",
+        "components": {
+          "screen": {
+            "$binary": "components/e0852b05dd1663eb8e12.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/8d61970556fbc3bae965.bin"
+          }
+        },
+        "metadata": {
+          "flag": 31488,
+          "filename": "\u0080A ",
+          "resolution": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-neo-flag0-res1",
+      "input": {
+        "data": {
+          "$binary": "inputs/23a6eee82492dfedb4fd.bin"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "UNSUPPORTED_MODE",
+          "message": "NEOchrome supports ST Low only"
+        }
+      }
+    },
+    {
+      "name": "auto-neo-flag0-res2",
+      "input": {
+        "data": {
+          "$binary": "inputs/3ed0907d9ba7bd47d38e.bin"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "UNSUPPORTED_MODE",
+          "message": "NEOchrome supports ST Low only"
+        }
+      }
+    },
+    {
+      "name": "auto-neo-flag0-res3",
+      "input": {
+        "data": {
+          "$binary": "inputs/f7a6efab82d5c2042e75.bin"
+        },
+        "options": {
+          "filename": "\u602a.NEO"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "UNSUPPORTED_MODE",
+          "message": "NEOchrome supports ST Low only"
+        }
+      }
+    },
+    {
+      "name": "auto-raw-not-detected",
+      "input": {
+        "data": {
+          "$binary": "inputs/0c92bddb4e96f3ea9ec9.bin"
+        },
+        "options": {
+          "filename": "raw.bin"
+        }
+      },
+      "expected": {
+        "accepted": false,
+        "error": {
+          "code": "FORMAT_NOT_FOUND",
+          "message": "No registered codec recognized the input"
+        }
+      }
+    },
+    {
+      "name": "auto-ambiguous-valid-pc-neo-neo",
+      "input": {
+        "data": {
+          "$binary": "inputs/e7cca641103a1d20cdba.neo"
+        },
+        "options": {
+          "filename": "ambiguous.neo"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.neochrome",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 17,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "ste",
+          "videoStandard": "pal",
+          "paletteId": "ste-hardware"
+        },
+        "indicesSHA256": "cad14e04f16de2719d50086e3b07337cc873f9132e22261893dda64a2455faf0",
+        "rgbaSHA256": "fa9f0d9f3d4b94b9dc9942d797d07d31becd228941835820591f134dc3219c9c",
+        "components": {
+          "screen": {
+            "$binary": "components/05ef016b6f3337afccfa.bin"
+          },
+          "colorAnimation": {
+            "$binary": "components/5d5c717bcf5008538df9.bin"
+          }
+        },
+        "metadata": {
+          "flag": 32768,
+          "filename": "\u0080\u0080\u0080\u0080\u0080\u0080\u0080\u0080\u0080\u0080\u0080\u0080",
+          "resolution": 0
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred STE palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-ambiguous-valid-pc-neo-pc1",
+      "input": {
+        "data": {
+          "$binary": "inputs/e7cca641103a1d20cdba.pc1"
+        },
+        "options": {
+          "filename": "ambiguous.pc1"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74",
+        "rgbaSHA256": "846f860302bb0486601324e073c35fb69c413b5c9237cf1152bf151a055d3f90",
+        "components": {
+          "screen": {
+            "$binary": "components/0c92bddb4e96f3ea9ec9.bin"
+          },
+          "stored": {
+            "$binary": "components/1c46a84cb10b4ed003fc.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-ambiguous-valid-pc-neo-pc3",
+      "input": {
+        "data": {
+          "$binary": "inputs/e7cca641103a1d20cdba.pc1"
+        },
+        "options": {
+          "filename": "ambiguous.pc3"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74",
+        "rgbaSHA256": "846f860302bb0486601324e073c35fb69c413b5c9237cf1152bf151a055d3f90",
+        "components": {
+          "screen": {
+            "$binary": "components/0c92bddb4e96f3ea9ec9.bin"
+          },
+          "stored": {
+            "$binary": "components/1c46a84cb10b4ed003fc.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "FILENAME_EXTENSION_MISMATCH",
+            "message": "Filename extension .PC3 indicates ST High 640x400x2 compressed PC, but the file contains ST Low 320x200x16 compressed PC data.",
+            "details": {
+              "extension": "pc3",
+              "expectedModeId": "st-high",
+              "actualModeId": "st-low",
+              "expectedCompressed": true,
+              "actualCompressed": true
+            }
+          },
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    },
+    {
+      "name": "auto-ambiguous-valid-pc-neo-bin",
+      "input": {
+        "data": {
+          "$binary": "inputs/e7cca641103a1d20cdba.pc1"
+        },
+        "options": {
+          "filename": "ambiguous.bin"
+        }
+      },
+      "expected": {
+        "accepted": true,
+        "formatId": "atari-st.degas-compressed",
+        "modeId": "st-low",
+        "width": 320,
+        "height": 200,
+        "aspect": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "palette": [
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          },
+          {
+            "r": 0,
+            "g": 0,
+            "b": 0
+          }
+        ],
+        "profile": {
+          "hardware": "st",
+          "videoStandard": "pal",
+          "paletteId": "st-hardware"
+        },
+        "indicesSHA256": "4f7988030a00d082fe445e00a2ac5dab502300ff1b80e8592dd569867b60ef74",
+        "rgbaSHA256": "846f860302bb0486601324e073c35fb69c413b5c9237cf1152bf151a055d3f90",
+        "components": {
+          "screen": {
+            "$binary": "components/0c92bddb4e96f3ea9ec9.bin"
+          },
+          "stored": {
+            "$binary": "components/1c46a84cb10b4ed003fc.bin"
+          }
+        },
+        "metadata": {
+          "resolution": 32768,
+          "compressed": 1
+        },
+        "warnings": [
+          {
+            "code": "ASSUMED_DISPLAY_PROFILE",
+            "message": "Inferred ST palette and assumed PAL"
+          }
+        ],
+        "preserved": []
+      }
+    }
+  ],
+  "installedBackingDrift": []
+}

@@ -1,0 +1,136 @@
+package openexr
+
+import (
+	"encoding/binary"
+	"errors"
+	"math"
+
+	"github.com/mrjoshuak/go-openexr/compression"
+	"github.com/mrjoshuak/go-openexr/half"
+)
+
+// readPixels consumes validated offsets. Scanlines and level-zero tiles appear
+// first in the table, regardless of the physical order of chunks in the file.
+func readPixels(data []byte, headerBytes int, h *header, planes map[string][]float32) error {
+	width, height, _ := windowSize(h.dataWindow)
+	chunkWidth, chunkHeight := width, h.compression.ScanlinesPerChunk()
+	headerSize := 8
+	if h.IsTiled() {
+		chunkWidth, chunkHeight = int(h.tiles.XSize), int(h.tiles.YSize)
+		headerSize = 20
+	}
+	index := 0
+	for y := 0; y < height; y += chunkHeight {
+		for x := 0; x < width; x += chunkWidth {
+			w, ht := min(chunkWidth, width-x), min(chunkHeight, height-y)
+			offset := int(binary.LittleEndian.Uint64(data[headerBytes+8*index:]))
+			index++
+			size := int(binary.LittleEndian.Uint32(data[offset+headerSize-4:]))
+			packed := data[offset+headerSize : offset+headerSize+size]
+			raw, planar, err := unpackChunk(packed, h, w, ht, int(h.dataWindow.Min.X)+x, int(h.dataWindow.Min.Y)+y)
+			if err != nil {
+				return err
+			}
+			rowBytes := 0
+			for _, ch := range h.channels {
+				rowBytes += w * ch.Type.Size()
+			}
+			channelOffset := 0
+			for _, ch := range h.channels {
+				stride := ch.Type.Size()
+				if dst := planes[ch.Name]; dst != nil {
+					for row := 0; row < ht; row++ {
+						src := row*rowBytes + channelOffset
+						if planar {
+							src = channelOffset*ht + row*w*stride
+						}
+						for col := 0; col < w; col++ {
+							sample := raw[src+col*stride:]
+							var v float32
+							if ch.Type == pixelHalf {
+								v = half.FromBits(binary.LittleEndian.Uint16(sample)).Float32()
+							} else {
+								v = math.Float32frombits(binary.LittleEndian.Uint32(sample))
+							}
+							dst[(y+row)*width+x+col] = v
+						}
+					}
+				}
+				channelOffset += w * stride
+			}
+		}
+	}
+	return nil
+}
+
+// All codecs except PIZ return row/channel/pixel order. PIZ returns channel
+// planes; use those directly to avoid a second full-chunk allocation.
+func unpackChunk(src []byte, h *header, w, ht, minX, minY int) (raw []byte, planar bool, err error) {
+	expected := 0
+	for _, ch := range h.channels {
+		expected += w * ht * ch.Type.Size()
+	}
+	// OpenEXR stores canonical uncompressed bytes when compression saves no space.
+	if len(src) == expected {
+		return src, false, nil
+	}
+	switch h.compression {
+	case compressionRLE, compressionZIP, compressionZIPS:
+		var predicted []byte
+		if h.compression == compressionRLE {
+			predicted, err = compression.RLEDecompress(src, expected)
+		} else {
+			predicted, err = compression.ZIPDecompress(src, expected)
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		// Reverse the OpenEXR byte predictor and even/odd separation.
+		for i := 1; i < len(predicted); i++ {
+			predicted[i] += predicted[i-1] - 128
+		}
+		raw = make([]byte, len(predicted))
+		split := (len(predicted) + 1) / 2
+		for i := 0; i < split; i++ {
+			raw[2*i] = predicted[i]
+			if split+i < len(predicted) {
+				raw[2*i+1] = predicted[split+i]
+			}
+		}
+	case compressionPIZ:
+		channels := make([]compression.PIZChannel, len(h.channels))
+		for i, ch := range h.channels {
+			channels[i] = compression.PIZChannel{Size: ch.Type.Size() / 2, NX: w, NY: ht}
+		}
+		raw, err = compression.PIZDecompressBytesChannels(src, channels)
+		planar = true
+	case compressionPXR24:
+		channels := make([]compression.ChannelInfo, len(h.channels))
+		for i, ch := range h.channels {
+			channels[i] = compression.ChannelInfo{Type: int(ch.Type), Width: w, Height: ht, YSampling: 1, FirstY: minY}
+		}
+		raw, err = compression.PXR24Decompress(src, channels, w, ht, expected)
+	case compressionB44, compressionB44A:
+		channels := make([]compression.B44ChannelInfo, len(h.channels))
+		for i, ch := range h.channels {
+			channels[i] = compression.B44ChannelInfo{Type: int(ch.Type), Width: w, Height: ht, IsLinear: ch.PLinear, XSampling: 1, YSampling: 1}
+		}
+		raw, err = compression.B44Decompress(src, channels, w, ht, expected)
+	case compressionDWAA, compressionDWAB:
+		channels := make([]compression.DwaChannel, len(h.channels))
+		for i, ch := range h.channels {
+			channels[i] = compression.DwaChannel{Name: ch.Name, PixelType: int(ch.Type), PLinear: ch.PLinear, XSampling: 1, YSampling: 1}
+		}
+		raw = make([]byte, expected)
+		err = compression.DWADecompress(src, channels, minX, minX+w-1, minY, minY+ht-1, raw)
+	default:
+		return nil, false, errors.New("invalid OpenEXR compression")
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if len(raw) != expected {
+		return nil, false, errors.New("invalid OpenEXR decompressed chunk size")
+	}
+	return raw, planar, nil
+}

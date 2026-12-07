@@ -1,0 +1,220 @@
+// Package tiff registers a decoder for classic TIFF images.
+package tiff
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"sort"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/previewcodec/tiffcodec"
+	stdtiff "golang.org/x/image/tiff"
+)
+
+type Decoder struct{}
+
+var errNotTIFF = errors.New("not a TIFF image")
+
+func init() { picsetgo.Register(Decoder{}) }
+
+// AllowsSpecialization permits a positively identified RAW subtype to claim a shared TIFF header.
+func (Decoder) AllowsSpecialization() bool { return true }
+
+func (Decoder) Format() string { return "tiff" }
+
+func (Decoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{
+		Format:      "tiff",
+		Description: "TIFF image (first page)",
+		Extensions:  []string{".tif", ".tiff"},
+		MimeTypes:   []string{"image/tiff"},
+	}
+}
+
+func (Decoder) Match(data []byte) bool {
+	return len(data) >= 4 && (string(data[:4]) == "II\x2a\x00" || string(data[:4]) == "MM\x00\x2a")
+}
+
+func (d Decoder) MatchSignature(data []byte) bool { return d.Match(data) }
+
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	if !d.Match(data) {
+		return nil, errNotTIFF
+	}
+	data, warnings := repairTIFFDirectory(data)
+	img, err := d.decodeImage(bytes.NewReader(data))
+	if err == nil {
+		img.Warnings = warnings
+	}
+	return img, err
+}
+
+func (d Decoder) decodeImage(r interface {
+	io.Reader
+	io.ReaderAt
+}) (*picsetgo.Image, error) {
+	config, err := tiffcodec.Config(r)
+	if err != nil {
+		return nil, err
+	}
+	img, err := stdtiff.Decode(r)
+	if err != nil {
+		return nil, err
+	}
+	return &picsetgo.Image{
+		Image:  img,
+		Format: d.Format(),
+		Meta:   map[string]any{"width": config.Width, "height": config.Height},
+	}, nil
+}
+
+// repairTIFFDirectory handles two classic TIFF variants emitted by older
+// scanners: an unsorted first IFD and an omitted byte count for one raw strip.
+// It leaves the input untouched and lets the standard decoder reject any
+// directory that cannot be repaired without guessing raster layout.
+func repairTIFFDirectory(data []byte) ([]byte, []string) {
+	if len(data) < 8 {
+		return data, nil
+	}
+	order, offset := firstTIFFDirectory(data[:8])
+	if offset > int64(len(data)) {
+		return data, nil
+	}
+	directory, warnings := replacementTIFFDirectory(data[offset:], order, uint64(len(data)))
+	if directory == nil {
+		return data, nil
+	}
+	repaired := make([]byte, len(data)+len(directory))
+	copy(repaired, data)
+	copy(repaired[len(data):], directory)
+	order.PutUint32(repaired[4:8], uint32(len(data)))
+	return repaired, warnings
+}
+
+func firstTIFFDirectory(header []byte) (binary.ByteOrder, int64) {
+	var order binary.ByteOrder = binary.LittleEndian
+	if header[0] == 'M' {
+		order = binary.BigEndian
+	}
+	return order, int64(order.Uint32(header[4:8]))
+}
+
+func replacementTIFFDirectory(directory []byte, order binary.ByteOrder, fileSize uint64) ([]byte, []string) {
+	const entrySize = 12
+	const countSize, nextOffsetSize = 2, 4
+	if len(directory) < countSize+nextOffsetSize {
+		return nil, nil
+	}
+	count := int(order.Uint16(directory[:countSize]))
+	if count > (len(directory)-countSize-nextOffsetSize)/entrySize {
+		return nil, nil
+	}
+	end := countSize + count*entrySize
+	entries := make([][]byte, 0, count+1)
+	tags := make(map[uint16][]byte, count)
+	unsorted := false
+	var previous uint16
+	for i := 0; i < count; i++ {
+		start := countSize + i*entrySize
+		entry := directory[start : start+entrySize]
+		tag := order.Uint16(entry[:2])
+		if i > 0 && tag <= previous {
+			if tag == previous {
+				return nil, nil
+			}
+			unsorted = true
+		}
+		if _, exists := tags[tag]; exists {
+			return nil, nil
+		}
+		tags[tag] = entry
+		entries = append(entries, entry)
+		previous = tag
+	}
+	var warnings []string
+	if unsorted {
+		warnings = append(warnings, "TIFF tags in the first image directory are out of order; sorted them before decoding")
+	}
+	if _, hasCount := tags[279]; !hasCount {
+		if stripBytes, ok := missingRawStripByteCount(fileSize, order, tags); ok && len(entries) < int(^uint16(0)) {
+			var entry [entrySize]byte
+			order.PutUint16(entry[:2], 279)
+			order.PutUint16(entry[2:4], 4)
+			order.PutUint32(entry[4:8], 1)
+			order.PutUint32(entry[8:12], stripBytes)
+			entries = append(entries, entry[:])
+			warnings = append(warnings, fmt.Sprintf("TIFF StripByteCounts is missing; inferred %d bytes for the uncompressed strip", stripBytes))
+		}
+	}
+	if len(warnings) == 0 || fileSize > uint64(^uint32(0)) {
+		return nil, nil
+	}
+	sort.Slice(entries, func(i, j int) bool { return order.Uint16(entries[i][:2]) < order.Uint16(entries[j][:2]) })
+	directorySize := countSize + len(entries)*entrySize + nextOffsetSize
+	if uint64(directorySize) > uint64(^uint32(0))-fileSize {
+		return nil, nil
+	}
+	repaired := make([]byte, directorySize)
+	order.PutUint16(repaired[:countSize], uint16(len(entries)))
+	position := countSize
+	for _, entry := range entries {
+		copy(repaired[position:position+entrySize], entry)
+		position += entrySize
+	}
+	copy(repaired[position:], directory[end:end+nextOffsetSize])
+	return repaired, warnings
+}
+
+func missingRawStripByteCount(fileSize uint64, order binary.ByteOrder, tags map[uint16][]byte) (uint32, bool) {
+	value := func(tag uint16) (uint32, bool) {
+		entry, exists := tags[tag]
+		if !exists || order.Uint32(entry[4:8]) != 1 {
+			return 0, false
+		}
+		switch order.Uint16(entry[2:4]) {
+		case 3:
+			return uint32(order.Uint16(entry[8:10])), true
+		case 4:
+			return order.Uint32(entry[8:12]), true
+		default:
+			return 0, false
+		}
+	}
+	compression, ok := value(259)
+	if !ok || compression != 1 || tags[324] != nil || tags[325] != nil {
+		return 0, false
+	}
+	if _, exists := tags[284]; exists {
+		setting, ok := value(284)
+		if !ok || setting != 1 {
+			return 0, false
+		}
+	}
+	width, widthOK := value(256)
+	height, heightOK := value(257)
+	bits, bitsOK := value(258)
+	samples, samplesOK := value(277)
+	stripOffset, offsetOK := value(273)
+	if !widthOK || !heightOK || !bitsOK || !samplesOK || !offsetOK ||
+		width == 0 || height == 0 || bits == 0 || bits > 16 || samples == 0 || samples > 4 {
+		return 0, false
+	}
+	if _, exists := tags[278]; exists {
+		rowsPerStrip, ok := value(278)
+		if !ok || rowsPerStrip < height {
+			return 0, false
+		}
+	}
+	rowBytes := (uint64(width)*uint64(bits)*uint64(samples) + 7) / 8
+	if uint64(stripOffset) > fileSize || rowBytes > (fileSize-uint64(stripOffset))/uint64(height) {
+		return 0, false
+	}
+	size := rowBytes * uint64(height)
+	if size == 0 || size > uint64(^uint32(0)) {
+		return 0, false
+	}
+	return uint32(size), true
+}

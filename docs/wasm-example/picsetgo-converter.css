@@ -1,0 +1,114 @@
+:host {
+    display: block;
+    color: #202e28;
+    font: 1rem/1.5 "Inter", system-ui, sans-serif;
+    color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+form, section {
+    border: 1px solid #b9c7bb;
+    border-radius: .85rem;
+    background: #fffefa;
+    padding: clamp(1rem, 4vw, 2rem);
+}
+
+form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 1.25rem 1rem;
+}
+
+label {
+    display: grid;
+    flex: 1 1 14rem;
+    gap: .4rem;
+    min-width: 0;
+    font-weight: 650;
+}
+
+.file-label { flex-basis: 100%; }
+
+input, select, button, a {
+    max-width: 100%;
+    min-height: 2.8rem;
+    border-radius: .4rem;
+    font: inherit;
+}
+
+input, select {
+    width: 100%;
+    border: 1px solid #94a697;
+    background: #fff;
+    color: inherit;
+    font-weight: 400;
+    padding: .45rem .65rem;
+}
+
+input[type=file] {
+    border-style: dashed;
+    background: #f3f6f0;
+    padding: 1.15rem;
+}
+
+input::file-selector-button {
+    margin-inline-end: .85rem;
+    padding: .5rem .9rem;
+    border: 1px solid #adbfb1;
+    border-radius: .3rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button, a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .55rem 1.3rem;
+    border: 1px solid transparent;
+    background: #22543f;
+    color: white;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+button:enabled:hover, a:hover { background: #153e2d; }
+button:disabled { background: #d6ded4; color: #47564c; cursor: default; }
+:focus-visible { outline: 3px solid #0071bf; outline-offset: 3px; }
+
+[role=status] { margin: .7rem .15rem; overflow-wrap: anywhere; }
+[role=status]:empty { margin: 0; }
+.error { color: #95291a; }
+
+section { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
+img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 26rem;
+    object-fit: contain;
+    background: #eff2ec;
+    border-radius: .4rem;
+    image-rendering: pixelated;
+}
+
+a { justify-self: start; overflow-wrap: anywhere; }
+details { border-top: 1px solid #d8dfd5; padding-top: 1rem; min-width: 0; }
+summary { cursor: pointer; font-weight: 600; }
+pre {
+    max-height: 18rem;
+    overflow: auto;
+    padding: 1rem;
+    border-radius: .4rem;
+    background: #eff2ec;
+    font: .86rem/1.5 "IBM Plex Mono", ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

@@ -1,0 +1,47 @@
+// Package png registers a decoder for Portable Network Graphics images.
+package png
+
+import (
+	"bytes"
+	"image"
+	"io"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagereader"
+	"github.com/rabenauge/picsetgo/internal/pngimage"
+)
+
+type Decoder struct{}
+
+func init() { picsetgo.Register(Decoder{}) }
+
+func (Decoder) Format() string { return "png" }
+
+func (Decoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{
+		Format: "png", Description: "Portable Network Graphics",
+		Extensions: []string{".png"}, MimeTypes: []string{"image/png"},
+	}
+}
+
+func (d Decoder) Match(data []byte) bool { return d.MatchSignature(data) }
+
+func (Decoder) MatchSignature(data []byte) bool {
+	return bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n"))
+}
+
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	img, err := pngimage.Decode(data)
+	if err != nil {
+		return nil, err
+	}
+	return &picsetgo.Image{Image: img, Format: d.Format(), Meta: map[string]any{
+		"width": img.Bounds().Dx(), "height": img.Bounds().Dy(),
+	}}, nil
+}
+
+// Decode reads the default image with its original pixel precision and transparency.
+func Decode(r io.Reader) (image.Image, error) { return imagereader.Decode(r, Decoder{}) }
+
+// DecodeConfig reports the image dimensions and color model.
+func DecodeConfig(r io.Reader) (image.Config, error) { return pngimage.DecodeConfig(r) }

@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Picsetgo browser integration test</title>
+<picsetgo-converter></picsetgo-converter>
+<script type="module">
+const report = message => fetch("/result", {method: "POST", body: message});
+const assert = (value, message) => { if (!value) throw Error(message); };
+
+async function until(check, message) {
+    const deadline = performance.now() + 20000;
+    while (performance.now() < deadline) {
+        const value = check();
+        if (value) return value;
+        await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    throw Error(message);
+}
+
+try {
+    await import("/assets/picsetgo-converter.js");
+    const ui = document.querySelector("picsetgo-converter").shadowRoot;
+    const select = ui.querySelector("select");
+    const submit = ui.querySelector("button[type=submit]");
+    const fileInput = ui.querySelector("input[type=file]");
+    await until(() => [...select.options].some(o => o.value === "j2k"), "WASM exports did not load");
+    function choose(blob, name, format, palette) {
+        const files = new DataTransfer();
+        if (palette) files.items.add(new File([palette], "colors.bin"));
+        files.items.add(new File([blob], name));
+        fileInput.files = files.files;
+        fileInput.dispatchEvent(new Event("change", {bubbles: true}));
+        select.value = format;
+        select.dispatchEvent(new Event("change", {bubbles: true}));
+        assert(!ui.querySelector("a[download]").hasAttribute("href"), "Stale download after changing the file");
+        assert(!submit.disabled, "Convert did not become available");
+        submit.click();
+    }
+    async function convert(blob, name, format, palette) {
+        choose(blob, name, format, palette);
+        const link = await until(() => {
+            const a = ui.querySelector("a[download]");
+            return a?.href.startsWith("blob:") && a;
+        }, "Download unavailable");
+        return {blob: await (await fetch(link.href)).blob(), filename: link.download};
+    }
+    const jp2 = await (await fetch("/sample.jp2")).blob();
+    choose(new Blob(["unsupported"]), "bad.bin", "auto");
+    await until(() => ui.querySelector("[role=status].error"), "No error for invalid input");
+    const png = await convert(jp2, "photo.jp2", "auto");
+    assert(png.filename.endsWith(".png") && png.blob.type === "image/png", "Wrong PNG download");
+    const image = await createImageBitmap(png.blob);
+    assert(image.width === 16 && image.height === 8, "Wrong decoded dimensions");
+    image.close();
+    const metadata = JSON.parse(ui.querySelector("pre").textContent);
+    assert(metadata.format === "jp2" && metadata.width === 16, "Wrong source metadata");
+    const j2k = await convert(png.blob, "photo.png", "j2k");
+    const signature = new Uint8Array(await j2k.blob.slice(0, 4).arrayBuffer());
+    assert(j2k.filename.endsWith(".j2k") && signature.join(",") === "255,79,255,81", "Wrong J2K signature");
+    assert(ui.querySelector("img").hidden, "J2K should be available as download only");
+    const gif = await convert(await (await fetch("/sample.gif")).blob(), "motion.gif", "auto");
+    assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
+    // Minimal 1×1 C4 texture referencing an RGB565 companion palette.
+    const tex = new Uint8Array(96);
+    const pal = new Uint8Array(66);
+    for (const [section, magic] of [[tex, "TEX0"], [pal, "PLT0"]]) {
+        section.set(new TextEncoder().encode(magic));
+        section[7] = section.length;
+        section[11] = 1;
+        section[19] = 64;
+    }
+    tex[27] = tex[29] = tex[31] = tex[39] = 1;
+    tex[35] = 8;
+    pal[27] = pal[29] = 1;
+    pal[64] = 0xf8;
+    const indexed = await convert(tex, "indexed.tex0", "auto", pal);
+    assert(indexed.filename === "indexed.png", "Expected texture basename when palette is selected first");
+    const texImage = await createImageBitmap(indexed.blob);
+    const canvas = new OffscreenCanvas(1, 1).getContext("2d");
+    canvas.drawImage(texImage, 0, 0);
+    texImage.close();
+    assert(canvas.getImageData(0, 0, 1, 1).data.join(",") === "255,0,0,255", "Wrong PLT0 pixel");
+    const pvr = new Uint8Array(17);
+    pvr.set(new TextEncoder().encode("PVRT"));
+    pvr[4] = 9;
+    pvr[9] = 5;
+    pvr[12] = pvr[14] = 1;
+    const pvp = new Uint8Array(18);
+    pvp.set(new TextEncoder().encode("PVPL"));
+    pvp[4] = 10;
+    pvp[8] = pvp[14] = 1;
+    pvp[17] = 0xf8;
+    const dc = await convert(pvr, "sprite.pvr", "auto", pvp);
+    assert(dc.filename === "sprite.png", "Expected Dreamcast texture basename");
+    const dcImage = await createImageBitmap(dc.blob);
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.drawImage(dcImage, 0, 0);
+    dcImage.close();
+    assert(canvas.getImageData(0, 0, 1, 1).data.join(",") === "255,0,0,255", "Wrong PVP pixel");
+    await report("ok");
+} catch (error) {
+    await report(String(error.stack || error));
+}
+</script>

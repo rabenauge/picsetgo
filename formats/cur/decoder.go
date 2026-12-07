@@ -1,0 +1,54 @@
+// Package cur decodes Windows cursor files containing PNG or DIB images.
+package cur
+
+import (
+	"errors"
+	"image"
+	"io"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/imagereader"
+	"github.com/rabenauge/picsetgo/internal/winicon"
+)
+
+// Decoder reads the largest readable cursor and its hotspot.
+type Decoder struct{}
+
+func init() { picsetgo.Register(Decoder{}) }
+
+func (Decoder) Format() string { return "cur" }
+
+func (Decoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{Format: "cur", Description: "Windows cursor", Extensions: []string{".cur"}, MimeTypes: []string{"image/x-win-bitmap"}}
+}
+
+func (d Decoder) Match(data []byte) bool { return d.MatchSignature(data) }
+
+func (Decoder) MatchSignature(data []byte) bool { return winicon.MatchCursor(data) }
+
+func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	if winicon.Format(data) != "cur" {
+		return nil, errors.New("not a CUR image")
+	}
+	return winicon.Decode(data)
+}
+
+// Decode reads a Windows cursor and returns a *picsetgo.Image with the
+// selected rendition's hotspot in the hotspotX and hotspotY metadata.
+func Decode(r io.Reader) (image.Image, error) {
+	return imagereader.Decode(r, Decoder{})
+}
+
+// DecodeConfig buffers the file and reports the preferred rendition's image
+// header. Decode can fall back to a smaller rendition if pixels are damaged.
+func DecodeConfig(r io.Reader) (image.Config, error) {
+	data, err := imagelimit.ReadInput(r)
+	if err != nil {
+		return image.Config{}, err
+	}
+	if winicon.Format(data) != "cur" {
+		return image.Config{}, errors.New("not a CUR image")
+	}
+	return winicon.DecodeConfig(data)
+}

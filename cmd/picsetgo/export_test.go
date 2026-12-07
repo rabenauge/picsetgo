@@ -1,0 +1,172 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image/gif"
+	"image/png"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/rabenauge/picsetgo"
+)
+
+// This encoder exists only in the test binary (including child processes).
+// Its format name differs from both extensions to catch CLI hard-coding.
+type cliTestEncoder struct{ fail bool }
+
+func (e cliTestEncoder) FormatInfo() picsetgo.ExportFormatInfo {
+	if e.fail {
+		return picsetgo.ExportFormatInfo{FormatInfo: picsetgo.FormatInfo{Format: "test-failure", Extensions: []string{".failure"}, MimeTypes: []string{"image/x-test-failure"}}}
+	}
+	return picsetgo.ExportFormatInfo{FormatInfo: picsetgo.FormatInfo{Format: "test-export", Extensions: []string{".psgtest", ".psgalias"}, MimeTypes: []string{"image/x-test-export"}}}
+}
+
+func (e cliTestEncoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
+	_, err := fmt.Fprintf(w, "custom %dx%d frames=%d", img.Bounds().Dx(), img.Bounds().Dy(), len(img.Frames))
+	if err != nil {
+		return err
+	}
+	if e.fail {
+		return errors.New("test encoder failure")
+	}
+	return nil
+}
+
+func init() {
+	for _, e := range []picsetgo.Encoder{cliTestEncoder{}, cliTestEncoder{fail: true}} {
+		if err := picsetgo.RegisterEncoder(e); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func TestCLIExportFormatsJSON(t *testing.T) {
+	stdout, stderr, code := runCLI(t, "-export-formats-json")
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit=%d stderr=%s", code, stderr)
+	}
+	var infos []picsetgo.ExportFormatInfo
+	if err := json.Unmarshal([]byte(stdout), &infos); err != nil {
+		t.Fatal(err)
+	}
+	if len(infos) != len(picsetgo.RegisteredExportFormatInfos()) {
+		t.Fatal("missing export metadata")
+	}
+	seen := map[string]picsetgo.ExportFormatInfo{}
+	for _, info := range infos {
+		seen[info.Format] = info
+	}
+	if !seen["avif"].SupportsPartialAlpha || seen["avif"].MaxBitDepth != 8 || !seen["gif"].SupportsAnimation || seen["png"].MaxBitDepth != 16 || seen["test-export"].Extensions[0] != ".psgtest" {
+		t.Fatalf("metadata=%+v", seen)
+	}
+	// Decoder-list precedence remains unchanged; it must not list encoders.
+	stdout, stderr, code = runCLI(t, "-formats-json", "-export-formats-json")
+	if code != 0 || stderr != "" || strings.Contains(stdout, "test-export") {
+		t.Fatalf("precedence: %d %s %s", code, stdout, stderr)
+	}
+}
+
+func TestCLICustomExportDiscovery(t *testing.T) {
+	for _, tc := range []struct {
+		name, format, ext string
+		defaultPath       bool
+	}{
+		{"extension", "", ".PSGTEST", false}, {"alias", "", ".psgalias", false},
+		{"explicit", "TEST-EXPORT", ".png", false}, {"default extension", "test-export", ".psgtest", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := ppmInput(t)
+			output := filepath.Join(t.TempDir(), "converted"+tc.ext)
+			var args []string
+			if tc.format != "" {
+				args = append(args, "-format", tc.format)
+			}
+			if tc.defaultPath {
+				output = strings.TrimSuffix(input, filepath.Ext(input)) + tc.ext
+			} else {
+				args = append(args, "-o", output)
+			}
+			args = append(args, input)
+			stdout, stderr, code := runCLI(t, args...)
+			if code != 0 || stderr != "" || !strings.Contains(stdout, "wrote "+output) {
+				t.Fatalf("exit=%d out=%s err=%s", code, stdout, stderr)
+			}
+			data, err := os.ReadFile(output)
+			if err != nil || string(data) != "custom 2x1 frames=0" {
+				t.Fatalf("output=%q,%v", data, err)
+			}
+		})
+	}
+	_, help, code := runCLI(t, "-h")
+	if code != 0 || !strings.Contains(help, "test-export") {
+		t.Fatalf("help omits registered format: %d %s", code, help)
+	}
+}
+
+func TestCLIExportAnimationMode(t *testing.T) {
+	input := filepath.Join("..", "..", "testimgs", "iff", "anim5_transparent.iff")
+	for _, tc := range []struct {
+		mode   string
+		frames int
+	}{{"auto", 3}, {"first", 1}, {"all", 3}} {
+		t.Run(tc.mode, func(t *testing.T) {
+			output := filepath.Join(t.TempDir(), "out.gif")
+			_, stderr, code := runCLI(t, "-animation", tc.mode, "-o", output, input)
+			if code != 0 || stderr != "" {
+				t.Fatalf("exit=%d stderr=%s", code, stderr)
+			}
+			data, err := os.ReadFile(output)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, err := gif.DecodeAll(bytes.NewReader(data))
+			if err != nil || len(g.Image) != tc.frames {
+				t.Fatalf("frames=%v err=%v", g, err)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name, format, mode, message string
+		code                        int
+	}{
+		{"unsupported animation", "png", "all", "does not support animation", 1},
+		{"invalid mode", "gif", "invalid", "unsupported animation mode", 2},
+		{"encoder error", "test-failure", "auto", "test encoder failure", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			output := filepath.Join(t.TempDir(), "existing.out")
+			if err := os.WriteFile(output, []byte("keep me"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			_, stderr, code := runCLI(t, "-animation", tc.mode, "-format", tc.format, "-o", output, input)
+			if code != tc.code || !strings.Contains(stderr, tc.message) {
+				t.Fatalf("exit=%d stderr=%s", code, stderr)
+			}
+			data, err := os.ReadFile(output)
+			if err != nil || string(data) != "keep me" {
+				t.Fatalf("failed export changed target: %q %v", data, err)
+			}
+		})
+	}
+}
+
+func TestCLIUnknownOutputExtensionKeepsPNGFallback(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "image.unknown")
+	_, stderr, code := runCLI(t, "-o", output, ppmInput(t))
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit=%d stderr=%s", code, stderr)
+	}
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+		t.Fatal(err)
+	}
+}
