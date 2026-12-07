@@ -1,5 +1,9 @@
 # Changelog
 
+## picsetgo V 0.6.1
+
+- Added package documentation in `doc.go` covering codec registration, image decoding and encoding, and supported formats. Run `go doc .` from the module root to read it.
+
 ## picsetgo V 0.6.0
 
 - The Go module is now hosted at `github.com/rabenauge/picsetgo`. Update your import paths when upgrading.

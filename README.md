@@ -1,4 +1,4 @@
-# picsetgo V 0.6.0
+# picsetgo V 0.6.1
 
 Author: Bodo Hinüber, Thomas Titus Grothaus
 
@@ -834,13 +834,13 @@ snapshot are outside that cap. Default Decode retains the >= 1.16 build floor.
 
 ### Basic usage
 
-Once the `v0.6.0` tag is published on GitHub, install it from another Go module with:
+Once the `v0.6.1` tag is published on GitHub, install it from another Go module with:
 
 ```bash
-go get github.com/rabenauge/picsetgo@v0.6.0
+go get github.com/rabenauge/picsetgo@v0.6.1
 ```
 
-Go records `v0.6.0` in the consuming module's `go.mod`. The Git tag `v0.6.0`
+Go records `v0.6.1` in the consuming module's `go.mod`. The Git tag `v0.6.1`
 sets the release version. The `go` directive in this module's `go.mod` specifies
 the minimum Go version.
 
