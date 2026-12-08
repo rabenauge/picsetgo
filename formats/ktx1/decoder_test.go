@@ -289,3 +289,80 @@ func TestPVRTC2Formats(t *testing.T) {
 		}
 	}
 }
+
+func TestETCAndEAC(t *testing.T) {
+	rgb := []byte{0xf0, 0, 0, 0, 0, 0, 0, 0}
+	punch := []byte{0, 0, 0, 0, 255, 255, 0, 0}
+	rgba := append([]byte{85, 0, 0, 0, 0, 0, 0, 0}, rgb...)
+	high := []byte{127, 0xf0, 255, 255, 255, 255, 255, 255}
+	low := []byte{0x81, 0xf0, 0, 0, 0, 0, 0, 0}
+	red := color.NRGBA{255, 2, 2, 255}
+	for _, tc := range []struct {
+		id, base uint32
+		block    []byte
+		want     color.NRGBA
+		srgb     bool
+	}{
+		{0x8d64, 0x1907, rgb, red, false},
+		{0x9274, 0x1907, rgb, red, false}, {0x9275, 0x1907, rgb, red, true},
+		{0x9276, 0x1908, punch, color.NRGBA{}, false}, {0x9277, 0x1908, punch, color.NRGBA{}, true},
+		{0x9278, 0x1908, rgba, color.NRGBA{255, 2, 2, 85}, false}, {0x9279, 0x1908, rgba, color.NRGBA{255, 2, 2, 85}, true},
+		{0x9270, 0x1903, high, color.NRGBA{255, 0, 0, 255}, false},
+		{0x9271, 0x1903, low, color.NRGBA{A: 255}, false},
+		{0x9272, 0x8227, bytes.Repeat(high, 2), color.NRGBA{255, 255, 0, 255}, false},
+		{0x9273, 0x8227, append(bytes.Clone(low), high...), color.NRGBA{0, 255, 0, 255}, false},
+	} {
+		data := fixture(binary.BigEndian, 0, 0, tc.id, tc.base, 7, 3,
+			"KTXorientation\x00S=l,T=u\x00", bytes.Repeat(tc.block, 2), tc.block)
+		img, err := picsetgo.DecodeBySignature(data)
+		if err != nil {
+			t.Fatalf("format %#x: %v", tc.id, err)
+		}
+		if img.At(2, 0) != tc.want || img.Meta["sRGB"] != tc.srgb {
+			t.Errorf("format %#x: got %v, sRGB %v", tc.id, img.At(2, 0), img.Meta["sRGB"])
+		}
+		if tc.id == 0x9274 && img.Meta["pixelFormat"] != "ETC2_RGB" {
+			t.Errorf("format %#x: pixelFormat %v", tc.id, img.Meta["pixelFormat"])
+		}
+		binary.BigEndian.PutUint32(data[24:], tc.base)
+		if _, err := ktx1.DecodeConfig(bytes.NewReader(data)); err == nil {
+			t.Errorf("format %#x accepted nonzero glFormat", tc.id)
+		}
+	}
+}
+
+func TestASTCFootprints(t *testing.T) {
+	dims := [][2]int{{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {8, 5}, {8, 6}, {8, 8}, {10, 5}, {10, 6}, {10, 8}, {10, 10}, {12, 10}, {12, 12}}
+	// Two rows of differently colored void-extent blocks, clipped on both axes.
+	block := []byte{0xfc, 0xfd, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255}
+	var raw []byte
+	for n := range 6 {
+		block[8], block[9] = byte(n*40), byte(n*40)
+		raw = append(raw, block...)
+	}
+	for i, dim := range dims {
+		w, h := 2*dim[0]+1, dim[1]+1
+		for _, start := range []uint32{0x93b0, 0x93d0} {
+			id := start + uint32(i)
+			data := fixture(binary.LittleEndian, 0, 0, id, 0x1908, uint32(w), uint32(h), "KTXorientation\x00S=l,T=u\x00", raw, block)
+			img, err := picsetgo.DecodeBySignature(data)
+			if err != nil {
+				t.Fatalf("format %#x: %v", id, err)
+			}
+			if img.Meta["sRGB"] != (start == 0x93d0) || img.Meta["mipmapCount"] != 2 {
+				t.Fatalf("format %#x: metadata %v", id, img.Meta)
+			}
+			for y := range h {
+				for x := range w {
+					b := (w-1-x)/dim[0] + 3*((h-1-y)/dim[1])
+					if got := img.At(x, y); got != (color.NRGBA{R: byte(40 * b), A: 255}) {
+						t.Fatalf("format %#x at (%d,%d): %v", id, x, y, got)
+					}
+				}
+			}
+			if _, err := ktx1.Decode(bytes.NewReader(data[:len(data)-1])); err == nil {
+				t.Errorf("format %#x accepted truncated mip", id)
+			}
+		}
+	}
+}

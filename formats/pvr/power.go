@@ -14,7 +14,9 @@ import (
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
+	"github.com/rabenauge/picsetgo/internal/texturemobile"
 )
 
 // BC6HImage retains a PowerVR BC6H surface's native RGB binary16 samples.
@@ -32,10 +34,48 @@ type powerHeader struct {
 	width, height, mips, metadata, baseSize int
 	name, bc                                string
 	pvFormat                                pvrtc.Format
+	mobile                                  texturemobile.Format
 	opaque, premultiplied, srgb             bool
 	channels                                [4]byte
 	widths                                  [4]byte
 	bytesPerPixel                           int
+}
+
+// PVR v3 enumerates the fourteen 2D ASTC footprints in Vulkan order.
+func powerMobileFormat(id uint64, channelType uint32) (texturemobile.Format, error) {
+	var f texturemobile.Format
+	switch {
+	case id == 6:
+		f = texturemobile.ETC1
+	case id == 22:
+		f = texturemobile.ETC2RGB
+	case id == 23:
+		f = texturemobile.ETC2RGBA
+	case id == 24:
+		f = texturemobile.ETC2A1
+	case id == 25 || id == 26:
+		f = texturemobile.EACR
+		if id == 26 {
+			f = texturemobile.EACRG
+		}
+		switch channelType {
+		case 0, 4, 8:
+			return f, nil
+		case 1, 5, 9:
+			if id == 25 {
+				return texturemobile.EACRSigned, nil
+			}
+			return texturemobile.EACRGSigned, nil
+		}
+	case id >= 27 && id <= 40:
+		f = texturemobile.ASTC4x4 + texturemobile.Format(id-27)
+	default:
+		return 0, nil
+	}
+	if channelType != 0 && channelType != 4 && channelType != 8 {
+		return 0, fmt.Errorf("unsupported PowerVR channel type %d for %s", channelType, f)
+	}
+	return f, nil
 }
 
 func readPower(b []byte) (powerHeader, error) {
@@ -129,6 +169,15 @@ func readPower(b []byte) (powerHeader, error) {
 		h.baseSize = 8 * cols * rows
 		return h, nil
 	}
+	mobile, err := powerMobileFormat(id, channelType)
+	if err != nil {
+		return h, err
+	}
+	if mobile != 0 {
+		h.mobile, h.name = mobile, mobile.String()
+		h.baseSize = mobile.DataSize(h.width, h.height)
+		return h, nil
+	}
 	if id == powerBC6H {
 		if h.srgb {
 			return h, errors.New("PowerVR BC6H requires a linear color space")
@@ -202,6 +251,13 @@ func (h powerHeader) decode(b []byte) (*picsetgo.Image, error) {
 	if h.id == powerBC6H {
 		img = h.decodeBC6H(data, flipX, flipY)
 		warnings = append(warnings, "PowerVR BC6H image.Image output is an SDR preview. Native HDR samples are available in *pvr.BC6HImage.")
+	} else if h.mobile != 0 {
+		decoded, err := h.mobile.Decode(data, h.width, h.height, h.srgb)
+		if err != nil {
+			return nil, err
+		}
+		h.finishNRGBA(decoded, flipX, flipY)
+		img = decoded
 	} else if h.wide {
 		var err error
 		img, err = decodeWidePower(h, data, flipX, flipY)
@@ -265,31 +321,18 @@ func (h powerHeader) decodeNRGBA(data []byte, flipX, flipY bool) *image.NRGBA {
 			data = data[h.bytesPerPixel:]
 		}
 	}
+	h.finishNRGBA(img, flipX, flipY)
+	return img
+}
+
+func (h powerHeader) finishNRGBA(img *image.NRGBA, flipX, flipY bool) {
 	if h.premultiplied {
 		for i := 0; i < len(img.Pix); i += 4 {
 			p := texturebc.Unpremultiply8([4]byte(img.Pix[i:i+4]), h.srgb)
 			copy(img.Pix[i:], p[:])
 		}
 	}
-	if flipX || flipY {
-		for y := range h.height {
-			for x := range h.width {
-				dx, dy := x, y
-				if flipX {
-					dx = h.width - 1 - x
-				}
-				if flipY {
-					dy = h.height - 1 - y
-				}
-				i, j := img.PixOffset(x, y), img.PixOffset(dx, dy)
-				if i < j {
-					a, b := (*[4]byte)(img.Pix[i:]), (*[4]byte)(img.Pix[j:])
-					*a, *b = *b, *a
-				}
-			}
-		}
-	}
-	return img
+	rasterconvert.FlipNRGBA(img, flipX, flipY)
 }
 
 func (h powerHeader) unpack(src []byte) [4]byte {

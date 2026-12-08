@@ -96,6 +96,18 @@ try {
     assert(ui.querySelector("img").src === sourcePreview && ui.querySelector("img").naturalWidth === 16, "Export replaced the source preview");
     const gif = await convert(await (await fetch("/sample.gif")).blob(), "motion.gif", "auto");
     assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
+    const pkm = new Uint8Array(24);
+    pkm.set(new TextEncoder().encode("PKM 20"));
+    pkm.set([0,1, 0,4, 0,4, 0,3, 0,2], 6);
+    const astc = Uint8Array.of(0x13,0xab,0xa1,0x5c, 5,4,1, 3,0,0, 2,0,0, 1,0,0,
+        0xfc,0xfd,255,255,255,255,255,255, 255,255,0,0,0,0,255,255);
+    for (const [format, bytes] of [["pkm", pkm], ["astc", astc]]) {
+        const exported = await convert(bytes, "mobile." + format, "png");
+        const preview = await createImageBitmap(exported.blob);
+        assert(preview.width === 3 && preview.height === 2, "Wrong " + format + " preview size");
+        preview.close();
+        assert(ui.querySelector(".summary").textContent.includes(format.toUpperCase()), "Missing " + format + " metadata");
+    }
     // Minimal 1×1 C4 texture referencing an RGB565 companion palette.
     const tex = new Uint8Array(96);
     const pal = new Uint8Array(66);

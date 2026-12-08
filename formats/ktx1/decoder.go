@@ -27,7 +27,7 @@ func init() { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string { return "ktx1" }
 
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
-	return picsetgo.FormatInfo{Format: "ktx1", Description: "Khronos KTX 1.0 textures with byte, packed 16-bit, BC1–BC7, or PVRTC1/2 samples",
+	return picsetgo.FormatInfo{Format: "ktx1", Description: "Khronos KTX 1.0 textures with byte, packed 16-bit, BC1–BC7, ETC1/2, EAC, ASTC LDR, or PVRTC1/2 samples",
 		Extensions: []string{".ktx"}, MimeTypes: []string{"image/ktx"}}
 }
 
@@ -167,6 +167,9 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		"width": h.width, "height": h.height, "mipmapCount": h.levels, "mipmapLevel": 0,
 		"glInternalFormat": h.internal, "glFormat": h.external, "orientation": orient, "sRGB": h.format.srgb,
 	}}
+	if h.format.mobile != 0 {
+		img.Meta["pixelFormat"] = h.format.mobile.String()
+	}
 	if h.levels > 1 {
 		img.Warnings = append(img.Warnings, fmt.Sprintf("KTX1 contains %d mipmap levels. Using the base mipmap.", h.levels))
 	}

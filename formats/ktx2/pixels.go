@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"compress/zlib"
 	"errors"
+	"fmt"
 	"image"
 	"io"
 	"strings"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
+	"github.com/rabenauge/picsetgo/internal/texturemobile"
+	"github.com/rabenauge/picsetgo/internal/texturemobile/astcblock"
 )
 
 func (h textureHeader) decodeLevel(r io.Reader, mip mipLevel, display displayMetadata) (image.Image, error) {
@@ -68,58 +71,47 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 	if _, err := imagelimit.Bytes(w, height, 4); err != nil {
 		return nil, err
 	}
-	columns, rows := w, height
-	blockExtent := 1
 	f := h.format
+	if f.mobile >= texturemobile.ASTC4x4 {
+		return f.decodeASTC(r, w, height, display)
+	}
 	// Default display metadata preserves packed texels in file order.
 	// Convert each input chunk directly into its part of the output image.
-	if f.bc == "" && f.pvFormat == 0 && display.orientation == "rd" && display.swizzle == "rgba" && !display.premultiplied {
+	if !f.compressed() && display.orientation == "rd" && display.swizzle == "rgba" && !display.premultiplied {
 		var out *image.NRGBA
-		err := readUnitChunks(r, w*height, f.bytes, func(offset int, src []byte) {
+		err := readUnitChunks(r, w*height, f.bytes, func(offset int, src []byte) error {
 			if out == nil {
 				out = image.NewNRGBA(image.Rect(0, 0, w, height))
 			}
 			n := len(src) / f.bytes
 			rasterconvert.ExpandRGB8(out.Pix[4*offset:4*(offset+n)], src, f.bytes, f.bgr)
+			return nil
 		})
 		if err != nil {
 			return nil, err
 		}
 		return out, nil
 	}
+	columns, rows := w, height
+	blockExtent := 1
 	var decodeBlock func([]byte, *[16][4]byte)
-	if f.bc != "" {
+	if f.bc != "" || f.mobile != 0 {
 		columns, rows = (w+3)/4, (height+3)/4
 		blockExtent = 4
-		decodeBlock = texturebc.RGBADecoder(f.bc)
+		if f.mobile != 0 {
+			decodeBlock = f.mobile.DecodeETCBlock
+		} else {
+			decodeBlock = texturebc.RGBADecoder(f.bc)
+		}
 	}
 	opaqueBC1 := h.vkFormat == 131 || h.vkFormat == 132
 	redOnly := f.bc == "BC4_UNORM" || f.bc == "BC4_SNORM"
 	var out *image.NRGBA
 	var texels [16][4]byte
-	swizzle := display.channelMapping()
-	srgb := display.srgb
-	alphaFromColor := srgb && swizzle[3] < 3
-	colorFromAlpha := srgb && (swizzle[0] == 3 || swizzle[1] == 3 || swizzle[2] == 3)
+	convert := display.sampleTransform()
 	put := func(x, y int, sample [4]byte) {
-		if display.premultiplied {
-			sample = texturebc.Unpremultiply8(sample, srgb)
-		}
 		sx, sy := display.position(x, y, w, height)
-		dst := out.Pix[out.PixOffset(sx, sy):]
-		channels := [6]byte{sample[0], sample[1], sample[2], sample[3], 0, 255}
-		// Swizzling happens after sRGB decoding. Keep output RGB
-		// sRGB-encoded, and keep output alpha linear.
-		dst[3] = channels[swizzle[3]]
-		if alphaFromColor {
-			dst[3] = byte((uint32(srgbToLinear16[dst[3]]) + 128) / 257)
-		}
-		if colorFromAlpha {
-			channels[3] = linear16ToSRGB[uint16(sample[3])*257]
-		}
-		for c, source := range swizzle[:3] {
-			dst[c] = channels[source]
-		}
+		*(*[4]byte)(out.Pix[out.PixOffset(sx, sy):]) = convert(sample)
 	}
 	if f.pvFormat != 0 {
 		cols, rows := f.pvFormat.WordGrid(w, height)
@@ -168,6 +160,69 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 		return nil, err
 	}
 	return out, nil
+}
+
+func (f pixelFormat) decodeASTC(r io.Reader, w, height int, display displayMetadata) (*image.NRGBA, error) {
+	bw, bh, size := f.mobile.BlockSize()
+	columns, rows := (w+bw-1)/bw, (height+bh-1)/bh
+	var out *image.NRGBA
+	err := readUnitChunks(r, columns*rows, size, func(index int, data []byte) error {
+		if out == nil {
+			out = image.NewNRGBA(image.Rect(0, 0, w, height))
+		}
+		for len(data) > 0 {
+			bx, by := index%columns, index/columns
+			x, y := bx*bw, by*bh
+			dst := out.Pix[out.PixOffset(x, y):]
+			if err := astcblock.Decode(data[:size], bw, bh, f.srgb, dst, out.Stride, min(w-x, bw), min(height-y, bh)); err != nil {
+				return fmt.Errorf("ASTC block (%d,%d): %w", bx, by, err)
+			}
+			data = data[size:]
+			index++
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if display.premultiplied || display.swizzle != "rgba" {
+		convert := display.sampleTransform()
+		for y := range height {
+			row := out.Pix[y*out.Stride:][:w*4]
+			for x := range w {
+				p := (*[4]byte)(row[4*x:])
+				*p = convert(*p)
+			}
+		}
+	}
+	rasterconvert.FlipNRGBA(out, display.orientation[0] == 'l', display.orientation[1] == 'u')
+	return out, nil
+}
+
+func (m displayMetadata) sampleTransform() func([4]byte) [4]byte {
+	swizzle := m.channelMapping()
+	srgb := m.srgb
+	alphaFromColor := srgb && swizzle[3] < 3
+	colorFromAlpha := srgb && (swizzle[0] == 3 || swizzle[1] == 3 || swizzle[2] == 3)
+	return func(sample [4]byte) (dst [4]byte) {
+		if m.premultiplied {
+			sample = texturebc.Unpremultiply8(sample, srgb)
+		}
+		channels := [6]byte{sample[0], sample[1], sample[2], sample[3], 0, 255}
+		// Swizzling happens after sRGB decoding. Keep output RGB
+		// sRGB-encoded, and keep output alpha linear.
+		dst[3] = channels[swizzle[3]]
+		if alphaFromColor {
+			dst[3] = byte((uint32(srgbToLinear16[dst[3]]) + 128) / 257)
+		}
+		if colorFromAlpha {
+			channels[3] = linear16ToSRGB[uint16(sample[3])*257]
+		}
+		for c, source := range swizzle[:3] {
+			dst[c] = channels[source]
+		}
+		return dst
+	}
 }
 
 func (h textureHeader) decodeHDR(r io.Reader, mip mipLevel, display displayMetadata) (image.Image, error) {
@@ -236,18 +291,19 @@ func (m displayMetadata) position(x, y, w, h int) (int, int) {
 }
 
 func readUnits(r io.Reader, count, unitSize int, render func(int, []byte)) error {
-	return readUnitChunks(r, count, unitSize, func(offset int, data []byte) {
+	return readUnitChunks(r, count, unitSize, func(offset int, data []byte) error {
 		for len(data) >= unitSize {
 			render(offset, data[:unitSize])
 			data = data[unitSize:]
 			offset++
 		}
+		return nil
 	})
 }
 
 // readUnitChunks delivers whole texels or blocks from one reusable buffer.
 // Reading a chunk before rendering avoids a pixel allocation on a missing level.
-func readUnitChunks(r io.Reader, count, unitSize int, render func(int, []byte)) error {
+func readUnitChunks(r io.Reader, count, unitSize int, render func(int, []byte) error) error {
 	chunkSize := min(count, (32*1024)/unitSize)
 	chunk := make([]byte, chunkSize*unitSize)
 	for offset := 0; offset < count; {
@@ -256,7 +312,9 @@ func readUnitChunks(r io.Reader, count, unitSize int, render func(int, []byte)) 
 		if _, err := io.ReadFull(r, data); err != nil {
 			return err
 		}
-		render(offset, data)
+		if err := render(offset, data); err != nil {
+			return err
+		}
 		offset += units
 	}
 	return nil

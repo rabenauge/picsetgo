@@ -114,9 +114,10 @@ to refresh the shipped WebAssembly bundle.
 - [GameCube/Wii TPL](#tpl-import-and-export) textures with palettes and mipmaps (`.tpl`)
 - [Wii TEX0, Sega GVR and Sega XVR](#tex0-gvr-and-xvr-import) standalone textures (`.tex0`, `.gvr`, `.xvr`)
 - [Blizzard BLP1 and BLP2](#blp-import) textures with selectable mipmaps (`.blp`)
-- [Khronos KTX1](#ktx1-vtf-and-bti-import) 2D textures with 8-bit channels, packed 16-bit pixels, BC1–BC7 or PVRTC1/2 compression (`.ktx`)
+- Standalone ASTC 2D LDR textures (`.astc`) and PKM 1.0/2.0 ETC/EAC textures (`.pkm`)
+- [Khronos KTX1](#ktx1-vtf-and-bti-import) 2D textures with 8-bit channels, packed 16-bit pixels, BC1–BC7, PVRTC1/2, ETC1/2, EAC or ASTC 2D LDR compression (`.ktx`)
 - [Valve VTF](#ktx1-vtf-and-bti-import) 7.0–7.6 PC textures, including DXT, ATI1N/ATI2N and Titanfall or Strata Source BC formats (`.vtf`)
-- [Khronos KTX2](#ktx2-import-and-export) 2D textures with BC1–BC7, PVRTC1/2, uncompressed pixels and mipmaps (`.ktx2`)
+- [Khronos KTX2](#ktx2-import-and-export) 2D textures with BC1–BC7, PVRTC1/2, ETC2, EAC, ASTC 2D LDR, uncompressed pixels and mipmaps (`.ktx2`)
 - TGA/TARGA decoder for color-mapped, truecolor, and grayscale images
 - NetPBM decoder for PBM, PGM, PPM, PAM and PFM, including binary 16-bit PGM/PPM and grayscale PAM with alpha
 - QOI decoder for Quite OK Image lossless RGB/RGBA images
@@ -347,8 +348,8 @@ config, format, err := image.DecodeConfig(headerReader)
 ```
 
 `formats/stdimage` also enables all bundled decoders in Picsetgo's own
-registry. Its additional standard registrations are ANI, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
-JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PVR,
+registry. Its additional standard registrations are ANI, ASTC, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
+JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PKM, PVR,
 Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
 IFF ILBM/PBM/ACBM/ANIM. The existing
 `formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
@@ -1884,12 +1885,12 @@ textures use a separate PVP palette (`PVPL`). The texture layout distinguishes
 Dreamcast PVR from the Sega Xbox files that also begin with `PVRT`.
 
 Imagination PowerVR v2 and v3 import a single 2D surface at full resolution.
-Both read packed color, PVRTC1 RGB/RGBA and PVRTC2 RGBA at 2 or 4 bits per pixel, and DXT1–DXT5.
+Both read ETC1, packed color, PVRTC1 RGB/RGBA and PVRTC2 RGBA at 2 or 4 bits per pixel, and DXT1–DXT5.
 Version 2 accepts the five row-major DXT layouts (`0x20`–`0x24`) and the
 SDK’s BC1–BC5 layouts (`0x80`–`0x89`), including BC1–BC3 sRGB and signed
 BC4/BC5. DXT2 and DXT4 are converted to straight alpha.
 
-Version 3 also reads BC4–BC7, 16-bit normalized channels, and 16- or 32-bit
+Version 3 also reads ETC2, EAC, ASTC 2D LDR, BC4–BC7, 16-bit normalized channels, and 16- or 32-bit
 floating-point channels. BC1–BC5 accept the SDK’s unsigned normalized integer
 channel type (8), and BC4/BC5 also accept its signed counterpart (9).
 BC6H uses linear color with signed (12) or unsigned (13) float samples.
@@ -2034,11 +2035,28 @@ picsetgo -mip-level 2 -o mip2.png texture.dds
 The DX10 path requires a single 2D texture, a supported typed format and a
 standard alpha mode. [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
 
+## Standalone PKM and ASTC import
+
+Open `.pkm` and `.astc` files directly in the WASM demo or convert them with the CLI:
+
+```sh
+picsetgo -o preview.png texture.pkm
+picsetgo -o preview.png texture.astc
+```
+
+PKM 1.0 stores ETC1. PKM 2.0 also supports ETC2 RGB, 1-bit or 8-bit alpha,
+and EAC R11/RG11. In the 8-bit preview, signed EAC maps −1 to 0, zero to 128
+and +1 to 255. Standalone ASTC files carry no color profile, so Picsetgo uses
+linear LDR decoding. KTX and PVR can also specify sRGB.
+[ASTC decoder source and license](internal/texturemobile/astcblock/NOTICE)
+
 ## KTX1, VTF and BTI import
 
 The default import reads the largest mipmap. KTX1 supports single 2D textures,
 honors `KTXorientation` and preserves native BC6H HDR samples. Packed color
-formats include RGB565, RGBA4444 and RGB5_A1. PVRTC1 accepts RGB and RGBA
+formats include RGB565, RGBA4444 and RGB5_A1. KTX1 also reads ETC1, ETC2
+(RGB, punch-through alpha or full alpha), signed and unsigned EAC R11/RG11,
+and all 14 ASTC 2D LDR block sizes from 4×4 to 12×12. PVRTC1 accepts RGB and RGBA
 at 2 or 4 bits per pixel, including their sRGB variants. Each dimension
 must be a power of two for PVRTC1. PVRTC2 supports RGBA at both bitrates,
 including sRGB and non-power-of-two dimensions. LATC1 imports as grayscale and LATC2 as grayscale
@@ -2077,7 +2095,7 @@ header and texture layout. The KTX1 and VTF signatures also work with
 
 ## KTX2 import and export
 
-Picsetgo reads single 2D Khronos textures with Vulkan BC1–BC7, PVRTC1/2 or
+Picsetgo reads single 2D Khronos textures with Vulkan BC1–BC7, PVRTC1/2, ETC2, EAC, ASTC 2D LDR or
 uncompressed 8-bit color. PVRTC1 supports the 2- and 4-bit UNORM and sRGB
 formats with power-of-two dimensions. PVRTC2 supports both bitrates and transfer
 functions, including textures with non-power-of-two dimensions. Texture levels can be stored as-is or wrapped in
@@ -2216,6 +2234,8 @@ picsetgo is released under the MIT License. See [LICENSE](LICENSE).
 - DDS luminance and alpha masks, FourCC values and premultiplied DXT2/DXT4. [DDS_PIXELFORMAT](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat) and [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
 - DDS legacy block-compression FourCCs and channel layouts. [Microsoft DirectXTex DDS reader](https://github.com/microsoft/DirectXTex/blob/main/DirectXTex/DirectXTexDDS.cpp) and [AMD Compressonator swizzle aliases](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/applications/_plugins/common/atiformats.cpp#L720-L761)
 - DXGI formats: https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format
+- PKM header and ETC/EAC format identifiers. [Ericsson ETCPACK](https://github.com/Ericsson/ETCPACK/blob/master/source/etcpack.cxx)
+- ASTC block layout and LDR profiles. [Khronos ASTC specification](https://github.com/KhronosGroup/DataFormat/blob/main/astc.txt)
 - KTX1 byte order, pixel layout and orientation. [Khronos KTX 1.0 specification](https://registry.khronos.org/KTX/specs/1.0/ktxspec.v1.html)
 - KTX1 LATC and 3Dc identifiers and channel layouts. [Khronos EXT_texture_compression_latc](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_compression_latc.txt) and [AMD_compressed_3DC_texture](https://registry.khronos.org/OpenGL/extensions/AMD/AMD_compressed_3DC_texture.txt)
 - KTX1 and KTX2 PVRTC format identifiers. [OpenGL ES PVRTC](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc.txt), [OpenGL ES PVRTC2](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc2.txt), [OpenGL ES sRGB variants](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_pvrtc_sRGB.txt) and [Vulkan PVRTC formats](https://docs.vulkan.org/refpages/latest/refpages/source/VK_IMG_format_pvrtc.html)

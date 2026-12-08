@@ -5,8 +5,8 @@
 //
 //	import _ "github.com/rabenauge/picsetgo/formats/stdimage"
 //
-// Registered formats are ANI, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS, JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM,
-// OpenEXR, PVR, Radiance HDR, SGI, Softimage PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF, XVR and IFF ILBM/PBM/ACBM/ANIM. AVIF, GIF, JPEG, JPEG 2000, PNG, TIFF
+// Registered formats are ANI, ASTC, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS, JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM,
+// OpenEXR, PKM, PVR, Radiance HDR, SGI, Softimage PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF, XVR and IFF ILBM/PBM/ACBM/ANIM. AVIF, GIF, JPEG, JPEG 2000, PNG, TIFF
 // and WebP retain upstream Go registrations. The PSD/PSB package registers its composite decoder directly.
 // Other formats remain available through Picsetgo's registry or explicit
 // format-package Decode functions. No catch-all signature is registered.
@@ -18,6 +18,7 @@ import (
 
 	_ "github.com/rabenauge/picsetgo/formats/all"
 	"github.com/rabenauge/picsetgo/formats/ani"
+	"github.com/rabenauge/picsetgo/formats/astc"
 	"github.com/rabenauge/picsetgo/formats/blp"
 	"github.com/rabenauge/picsetgo/formats/bmp"
 	"github.com/rabenauge/picsetgo/formats/dds"
@@ -32,6 +33,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/ktx2"
 	"github.com/rabenauge/picsetgo/formats/netpbm"
 	"github.com/rabenauge/picsetgo/formats/openexr"
+	"github.com/rabenauge/picsetgo/formats/pkm"
 	"github.com/rabenauge/picsetgo/formats/pvr"
 	"github.com/rabenauge/picsetgo/formats/qoi"
 	"github.com/rabenauge/picsetgo/formats/radiance"
@@ -47,6 +49,10 @@ import (
 )
 
 func init() {
+	image.RegisterFormat("astc", astc.Magic, astc.Decode, astc.DecodeConfig)
+	for _, magic := range []string{"PKM 10", "PKM 20"} {
+		image.RegisterFormat("pkm", magic, pkm.Decode, pkm.DecodeConfig)
+	}
 	image.RegisterFormat("ani", "RIFF????ACON", ani.Decode, ani.DecodeConfig)
 	image.RegisterFormat("softimagepic", softimagepic.Magic, softimagepic.Decode, softimagepic.DecodeConfig)
 	image.RegisterFormat("openexr", "\x76\x2f\x31\x01", openexr.Decode, openexr.DecodeConfig)

@@ -9,6 +9,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
+	"github.com/rabenauge/picsetgo/internal/texturemobile"
 )
 
 // FloatImage retains native BC6H RGB samples as IEEE 754 binary16 bits.
@@ -37,6 +38,7 @@ type pixelFormat struct {
 	bc       string
 	srgb     bool
 	pvFormat pvrtc.Format
+	mobile   texturemobile.Format
 }
 
 // Internal format determines the stored channels and transfer function.
@@ -83,6 +85,18 @@ var internalFormats = map[uint32]pixelFormat{
 	0x8e8d:           {base: glRGBA, bytes: 16, bc: "BC7", srgb: true},
 	0x8e8e:           {base: glRGB, bytes: 16, bc: "BC6H_SF16"},
 	0x8e8f:           {base: glRGB, bytes: 16, bc: "BC6H_UF16"},
+	// ETC1, ETC2 and EAC.
+	0x8d64: {base: glRGB, bytes: 8, mobile: texturemobile.ETC1},
+	0x9270: {base: glRed, bytes: 8, mobile: texturemobile.EACR},
+	0x9271: {base: glRed, bytes: 8, mobile: texturemobile.EACRSigned},
+	0x9272: {base: glRG, bytes: 16, mobile: texturemobile.EACRG},
+	0x9273: {base: glRG, bytes: 16, mobile: texturemobile.EACRGSigned},
+	0x9274: {base: glRGB, bytes: 8, mobile: texturemobile.ETC2RGB},
+	0x9275: {base: glRGB, bytes: 8, mobile: texturemobile.ETC2RGB, srgb: true},
+	0x9276: {base: glRGBA, bytes: 8, mobile: texturemobile.ETC2A1},
+	0x9277: {base: glRGBA, bytes: 8, mobile: texturemobile.ETC2A1, srgb: true},
+	0x9278: {base: glRGBA, bytes: 16, mobile: texturemobile.ETC2RGBA},
+	0x9279: {base: glRGBA, bytes: 16, mobile: texturemobile.ETC2RGBA, srgb: true},
 	// IMG_texture_compression_pvrtc and EXT_pvrtc_sRGB.
 	0x8c00: {base: glRGB, bytes: 8, pvFormat: pvrtc.V1_4BPP},
 	0x8c01: {base: glRGB, bytes: 8, pvFormat: pvrtc.V1_2BPP},
@@ -96,6 +110,15 @@ var internalFormats = map[uint32]pixelFormat{
 	0x9138: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V2_4BPP},
 	0x93f0: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V2_2BPP},
 	0x93f1: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V2_4BPP},
+}
+
+func init() {
+	// KHR_texture_compression_astc_ldr uses one consecutive range per transfer function.
+	for format := texturemobile.ASTC4x4; format <= texturemobile.ASTC12x12; format++ {
+		offset := uint32(format - texturemobile.ASTC4x4)
+		internalFormats[0x93b0+offset] = pixelFormat{base: glRGBA, bytes: 16, mobile: format}
+		internalFormats[0x93d0+offset] = pixelFormat{base: glRGBA, bytes: 16, mobile: format, srgb: true}
+	}
 }
 
 func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, error) {
@@ -127,7 +150,7 @@ func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, 
 	if base != f.base {
 		return f, fmt.Errorf("invalid KTX1 glBaseInternalFormat %#x for internal format %#x", base, internal)
 	}
-	if f.bc != "" || f.pvFormat != 0 {
+	if f.bc != "" || f.pvFormat != 0 || f.mobile != 0 {
 		if typ != 0 || external != 0 {
 			return f, fmt.Errorf("expected zero glType and glFormat for compressed KTX1 format %#x", internal)
 		}
@@ -148,6 +171,10 @@ func (f pixelFormat) layout(w, h int) (stride, rows int) {
 	if f.pvFormat != 0 {
 		cols, rows := f.pvFormat.WordGrid(w, h)
 		return cols * f.bytes, rows
+	}
+	if f.mobile != 0 {
+		bw, bh, size := f.mobile.BlockSize()
+		return ((w + bw - 1) / bw) * size, (h + bh - 1) / bh
 	}
 	if f.bc != "" {
 		return ((w + 3) / 4) * f.bytes, (h + 3) / 4
@@ -224,6 +251,14 @@ func (h header) decodePixels(data []byte, orient string) (image.Image, error) {
 		})
 		return out, nil
 	}
+	if f.mobile >= texturemobile.ASTC4x4 {
+		out, err := f.mobile.Decode(data, h.width, h.height, f.srgb)
+		if err != nil {
+			return nil, err
+		}
+		rasterconvert.FlipNRGBA(out, orient[2] == 'l', orient[6] == 'u')
+		return out, nil
+	}
 	out := image.NewNRGBA(rect) // Dimensions caps the output at 100M 4-byte pixels.
 	if f.pvFormat != 0 {
 		f.pvFormat.Decode(data, h.width, h.height, f.base == glRGB, func(x, y int, p [4]byte) {
@@ -231,24 +266,20 @@ func (h header) decodePixels(data []byte, orient string) (image.Image, error) {
 		})
 		return out, nil
 	}
-	if f.bc == "" {
+	if f.bc == "" && f.mobile == 0 {
 		for y := range rows {
-			dy := y
-			if orient[6] == 'u' {
-				dy = h.height - 1 - y
-			}
-			row := out.Pix[dy*out.Stride : (dy+1)*out.Stride]
+			row := out.Pix[y*out.Stride : (y+1)*out.Stride]
 			h.decodeRow(row, data[y*stride:(y+1)*stride])
-			if orient[2] == 'l' {
-				for i, j := 0, len(row)-4; i < j; i, j = i+4, j-4 {
-					left, right := (*[4]byte)(row[i:]), (*[4]byte)(row[j:])
-					*left, *right = *right, *left
-				}
-			}
 		}
+		rasterconvert.FlipNRGBA(out, orient[2] == 'l', orient[6] == 'u')
 		return out, nil
 	}
-	decode := texturebc.RGBADecoder(f.bc)
+	var decode func([]byte, *[16][4]byte)
+	if f.mobile != 0 {
+		decode = f.mobile.DecodeETCBlock
+	} else {
+		decode = texturebc.RGBADecoder(f.bc)
+	}
 	var texels [16][4]byte
 	h.eachBlock(data, func(x, y int, block []byte) {
 		decode(block, &texels)

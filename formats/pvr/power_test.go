@@ -190,3 +190,41 @@ func TestPowerBCHeaderLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestPowerMobileFormats(t *testing.T) {
+	for _, tc := range []struct {
+		id   uint64
+		typ  byte
+		size int
+		name string
+	}{
+		{6, 0, 8, "ETC1"}, {22, 0, 8, "ETC2_RGB"}, {23, 0, 16, "ETC2_RGBA"}, {24, 0, 8, "ETC2_RGB_A1"},
+		{25, 4, 8, "EAC_R11"}, {25, 5, 8, "EAC_R11_SNORM"}, {26, 4, 16, "EAC_RG11"}, {26, 5, 16, "EAC_RG11_SNORM"},
+		{27, 0, 16, "ASTC_4x4"}, {40, 0, 16, "ASTC_12x12"},
+	} {
+		block := make([]byte, tc.size)
+		if tc.id >= 27 {
+			copy(block, []byte{0xfc, 0xfd, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 255, 255})
+		}
+		b := pvr3Sample(binary.LittleEndian, tc.id, 1, 1, nil, block)
+		b[20] = tc.typ
+		img, err := (Decoder{}).Decode(b)
+		if err != nil {
+			t.Fatal(tc, err)
+		}
+		if img.Meta["pixelFormat"] != tc.name {
+			t.Fatal(tc, img.Meta)
+		}
+		if tc.id >= 27 && img.At(0, 0) != (color.NRGBA{R: 255, A: 255}) {
+			t.Fatal(img.At(0, 0))
+		}
+		if _, err := (Decoder{}).Decode(b[:len(b)-1]); err == nil {
+			t.Fatal("accepted truncated", tc)
+		}
+	}
+	b := legacySample(binary.LittleEndian, 1, 1, 0x36, 4, 0, [4]uint32{}, make([]byte, 8))
+	img, err := decodeLegacy(b)
+	if err != nil || img.At(0, 0) != (color.NRGBA{2, 2, 2, 255}) {
+		t.Fatal(img, err)
+	}
+}

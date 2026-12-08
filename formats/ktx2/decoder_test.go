@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"image"
 	"image/color"
 	"io"
@@ -357,6 +358,10 @@ func ktxFixture(vkFormat uint32, width, height, blockBytes int, scheme uint32, p
 			model = 133
 		case 145, 146: // BC7
 			model = 134
+		case 147, 148, 153, 154: // ETC2 RGB and EAC R11
+			model = 161
+		case 149, 150, 151, 152, 155, 156: // ETC2 A1/RGBA and EAC RG11
+			channels, model, sampleBits = 2, 161, 64
 		case 1000054000, 1000054001, 1000054004, 1000054005: // PVRTC1
 			model = 164
 		case 1000054002, 1000054003, 1000054006, 1000054007: // PVRTC2
@@ -377,6 +382,16 @@ func ktxFixture(vkFormat uint32, width, height, blockBytes int, scheme uint32, p
 	case 1000054000, 1000054002, 1000054004, 1000054006:
 		dfd[16] = 7
 	} // 8x4 words at 2bpp
+	if vkFormat >= 157 && vkFormat <= 184 {
+		dim := astcFootprints[(vkFormat-157)/2]
+		dfd[12], dfd[16], dfd[17] = 162, byte(dim[0]-1), byte(dim[1]-1)
+	}
+	if vkFormat >= 147 && vkFormat <= 184 {
+		srgb := vkFormat%2 == 0 && (vkFormat < 153 || vkFormat > 156)
+		if srgb {
+			dfd[14] = 2
+		}
+	}
 	for channel := range channels {
 		sample := dfd[28+16*channel:]
 		sample[0], sample[2], sample[3], sample[12] = sampleBits*byte(channel), sampleBits-1, byte(channel), 255
@@ -398,6 +413,17 @@ func ktxFixture(vkFormat uint32, width, height, blockBytes int, scheme uint32, p
 			}
 		case 140, 142: // Signed BC4/BC5
 			sample[3] |= 0x40
+		case 147, 148, 149, 150: // ETC2 color, with optional overlapping punch-through alpha
+			sample[3] = 2
+			if channel == 1 {
+				sample[0], sample[3] = 0, 15
+			}
+		case 151, 152: // ETC2 alpha precedes the color block
+			if channel == 0 {
+				sample[3] = 15
+			} else {
+				sample[3] = 2
+			}
 		case 1000054000, 1000054001, 1000054004, 1000054005:
 			binary.LittleEndian.PutUint32(sample[12:], 0xffffffff)
 		case 143, 144: // Floating-point BC6H
@@ -406,6 +432,17 @@ func ktxFixture(vkFormat uint32, width, height, blockBytes int, scheme uint32, p
 			if vkFormat == 144 {
 				sample[3] |= 0x40
 				binary.LittleEndian.PutUint32(sample[8:], 0xbf800000)
+			}
+		}
+		if vkFormat >= 147 && vkFormat <= 184 {
+			binary.LittleEndian.PutUint32(sample[12:], 0xffffffff)
+			if vkFormat == 154 || vkFormat == 156 {
+				sample[3] |= 0x40
+				binary.LittleEndian.PutUint32(sample[8:], 0x80000000)
+				binary.LittleEndian.PutUint32(sample[12:], 0x7fffffff)
+			}
+			if sample[3] == 15 && dfd[14] == 2 {
+				sample[3] |= 0x10 // Alpha remains linear with sRGB.
 			}
 		}
 	}
@@ -547,5 +584,108 @@ func TestPVRTC2MipAndDisplay(t *testing.T) {
 		if _, err := DecodeConfig(bytes.NewReader(bad)); err == nil {
 			t.Error("accepted a short PVRTC2 level")
 		}
+	}
+}
+
+func TestETCAndEAC(t *testing.T) {
+	rgb := []byte{0xf0, 0, 0, 0, 0, 0, 0, 0}
+	punch := []byte{0, 0, 0, 0, 255, 255, 0, 0}
+	rgba := append([]byte{85, 0, 0, 0, 0, 0, 0, 0}, rgb...)
+	high := []byte{127, 0xf0, 255, 255, 255, 255, 255, 255}
+	low := []byte{0x81, 0xf0, 0, 0, 0, 0, 0, 0}
+	blue := color.NRGBA{2, 2, 255, 255}
+	const scheme = 2
+	compress := testCompressor(t, scheme)
+	for _, tc := range []struct {
+		id    uint32
+		block []byte
+		want  color.NRGBA
+		srgb  bool
+	}{
+		{147, rgb, blue, false}, {148, rgb, blue, true},
+		{149, punch, color.NRGBA{}, false}, {150, punch, color.NRGBA{}, true},
+		{151, rgba, color.NRGBA{2, 2, 255, 85}, false}, {152, rgba, color.NRGBA{2, 2, 255, 85}, true},
+		{153, high, color.NRGBA{0, 0, 255, 255}, false},
+		{154, low, color.NRGBA{A: 255}, false},
+		{155, bytes.Repeat(high, 2), color.NRGBA{0, 255, 255, 255}, false},
+		{156, append(bytes.Clone(low), high...), color.NRGBA{0, 255, 0, 255}, false},
+	} {
+		mip := bytes.Repeat(tc.block, 2)
+		base := bytes.Repeat(tc.block, 8)
+		data := ktxFixture(tc.id, 14, 6, len(tc.block), scheme, []string{"KTXorientation\x00lu\x00", "KTXswizzle\x00bgra\x00"}, [][]byte{compress(base), compress(mip)}, []int{len(base), len(mip)})
+		img, err := DecodeMipLevel(bytes.NewBuffer(data), 1)
+		if err != nil {
+			t.Fatalf("format %d: %v", tc.id, err)
+		}
+		if img.At(2, 0) != tc.want || img.Meta["sRGB"] != tc.srgb {
+			t.Errorf("format %d: got %v, sRGB %v", tc.id, img.At(2, 0), img.Meta["sRGB"])
+		}
+		data = ktxFixture(tc.id, 4, 4, len(tc.block), 0, nil, [][]byte{tc.block}, nil)
+		binary.LittleEndian.PutUint32(data[40:], 0)
+		if _, err := DecodeConfig(bytes.NewReader(data)); err == nil {
+			t.Errorf("format %d accepted generated mipmaps", tc.id)
+		}
+	}
+}
+
+var astcFootprints = [][2]int{{4, 4}, {5, 4}, {5, 5}, {6, 5}, {6, 6}, {8, 5}, {8, 6}, {8, 8}, {10, 5}, {10, 6}, {10, 8}, {10, 10}, {12, 10}, {12, 12}}
+
+func TestASTCFootprints(t *testing.T) {
+	block := []byte{0xfc, 0xfd, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255}
+	var raw []byte
+	for n := range 6 {
+		block[8], block[9] = byte(n*40), byte(n*40)
+		raw = append(raw, block...)
+	}
+	compressors := map[uint32]func([]byte) []byte{
+		0: testCompressor(t, 0), 2: testCompressor(t, 2), 3: testCompressor(t, 3),
+	}
+	for i, dim := range astcFootprints {
+		w, h := 2*dim[0]+1, dim[1]+1
+		for variant := range 2 {
+			id := uint32(157 + 2*i + variant)
+			scheme := []uint32{0, 2, 3}[i%3]
+			compress := compressors[scheme]
+			data := ktxFixture(id, w, h, 16, scheme, []string{"KTXorientation\x00lu\x00", "KTXswizzle\x00bgra\x00"}, [][]byte{compress(raw), compress(block)}, []int{len(raw), len(block)})
+			img, err := DecodeMipLevel(bytes.NewBuffer(data), 0)
+			if err != nil {
+				t.Fatalf("format %d: %v", id, err)
+			}
+			if img.Meta["sRGB"] != (variant == 1) || img.Meta["mipmapCount"] != 2 {
+				t.Fatalf("format %d: metadata %v", id, img.Meta)
+			}
+			for y := range h {
+				for x := range w {
+					b := (w-1-x)/dim[0] + 3*((h-1-y)/dim[1])
+					if got := img.At(x, y); got != (color.NRGBA{B: byte(40 * b), A: 255}) {
+						t.Fatalf("format %d at (%d,%d): %v", id, x, y, got)
+					}
+				}
+			}
+			binary.LittleEndian.PutUint64(data[96:], uint64(len(raw)-1))
+			if _, err := DecodeConfig(bytes.NewReader(data)); err == nil {
+				t.Errorf("format %d accepted invalid mip length", id)
+			}
+		}
+	}
+}
+
+func TestASTCReportsInvalidBlockBeforeReadingRestOfLevel(t *testing.T) {
+	// Two chunks of 4x4 blocks. The first chunk contains an invalid block,
+	// and the second is absent from this forward-only stream.
+	block := []byte{0xfc, 0xfd, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255}
+	level := bytes.Repeat(block, 4096)
+	clear(level[16:32])
+	data := ktxFixture(157, 256, 256, 16, 0, nil, [][]byte{level}, nil)
+	_, err := Decode(bytes.NewBuffer(data[:len(data)-len(level)/2]))
+	if err == nil || !strings.Contains(err.Error(), "ASTC block (1,0)") || !strings.Contains(err.Error(), "invalid ASTC block") {
+		t.Fatalf("malformed block: %v", err)
+	}
+
+	copy(level[16:32], block)
+	data = ktxFixture(157, 256, 256, 16, 0, nil, [][]byte{level}, nil)
+	_, err = Decode(bytes.NewBuffer(data[:len(data)-1]))
+	if !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("truncated final block: %v", err)
 	}
 }

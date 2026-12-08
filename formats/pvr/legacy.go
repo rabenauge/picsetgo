@@ -13,6 +13,8 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
+	"github.com/rabenauge/picsetgo/internal/texturemobile"
 )
 
 const (
@@ -96,6 +98,7 @@ type legacyHeader struct {
 	block                             legacyBlockFormat
 	shifts                            [4]int
 	pvFormat                          pvrtc.Format
+	mobile                            texturemobile.Format
 	opaque, luminance                 bool
 }
 
@@ -145,6 +148,12 @@ func readLegacy(b []byte) (legacyHeader, error) {
 		h.opaque = !h.pvFormat.IsV2() && h.flags&legacyAlpha == 0 && word(40) == 0
 		h.format.bpp = h.pvFormat.BitsPerPixel()
 		h.format.name = h.pvFormat.String()
+	} else if id == 0x36 {
+		if h.flags&legacyTwiddle != 0 {
+			return h, errors.New("unsupported twiddled PowerVR v2 ETC layout")
+		}
+		h.mobile = texturemobile.ETC1
+		h.format.name, h.format.bpp = h.mobile.String(), 4
 	} else if block, ok := legacyBlocks[id]; ok {
 		if h.flags&legacyTwiddle != 0 {
 			return h, errors.New("unsupported twiddled PowerVR v2 BC layout")
@@ -214,6 +223,9 @@ func (h legacyHeader) validateMasks(masks [4]uint32) error {
 }
 
 func (h legacyHeader) levelBytes(w, height int) int {
+	if h.mobile != 0 {
+		return h.mobile.DataSize(w, height)
+	}
 	if h.block.blockBytes != 0 {
 		return ((w + 3) / 4) * ((height + 3) / 4) * h.block.blockBytes
 	}
@@ -255,6 +267,14 @@ func decodeLegacy(b []byte) (*picsetgo.Image, error) {
 	data := b[legacyHeaderSize : legacyHeaderSize+h.levelBytes(h.width, h.height)]
 	meta := map[string]any{
 		"version": 2, "width": h.width, "height": h.height, "mipmapCount": h.mips, "pixelFormat": h.format.name,
+	}
+	if h.mobile != 0 {
+		img, err := h.mobile.Decode(data, h.width, h.height, false)
+		if err != nil {
+			return nil, err
+		}
+		rasterconvert.FlipNRGBA(img, false, h.flags&legacyFlip != 0)
+		return &picsetgo.Image{Image: img, Format: "pvr", Meta: meta}, nil
 	}
 	if h.block.blockBytes != 0 {
 		meta["sRGB"] = h.block.srgb
@@ -300,14 +320,7 @@ func decodeLegacy(b []byte) (*picsetgo.Image, error) {
 			sy = (sy - yMask) & yMask
 		}
 	}
-	if h.flags&legacyFlip != 0 {
-		for y := 0; y < h.height/2; y++ {
-			a, b := img.Pix[y*img.Stride:], img.Pix[(h.height-1-y)*img.Stride:]
-			for i := range img.Stride {
-				a[i], b[i] = b[i], a[i]
-			}
-		}
-	}
+	rasterconvert.FlipNRGBA(img, false, h.flags&legacyFlip != 0)
 	return &picsetgo.Image{Image: img, Format: "pvr", Meta: meta}, nil
 }
 

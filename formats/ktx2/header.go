@@ -9,6 +9,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
+	"github.com/rabenauge/picsetgo/internal/texturemobile"
 )
 
 const (
@@ -30,6 +31,7 @@ type pixelFormat struct {
 	srgb     bool
 	bgr      bool
 	pvFormat pvrtc.Format
+	mobile   texturemobile.Format
 }
 
 func (f pixelFormat) hdr() bool { return f.bc == "BC6H_UF16" || f.bc == "BC6H_SF16" }
@@ -65,6 +67,16 @@ var vulkanFormats = map[uint32]pixelFormat{
 	144:        {name: "BC6H_SFLOAT_BLOCK", bytes: 16, bc: "BC6H_SF16"},
 	145:        {name: "BC7_UNORM_BLOCK", bytes: 16, bc: "BC7"},
 	146:        {name: "BC7_SRGB_BLOCK", bytes: 16, bc: "BC7", srgb: true},
+	147:        {name: "ETC2_R8G8B8_UNORM_BLOCK", bytes: 8, mobile: texturemobile.ETC2RGB},
+	148:        {name: "ETC2_R8G8B8_SRGB_BLOCK", bytes: 8, mobile: texturemobile.ETC2RGB, srgb: true},
+	149:        {name: "ETC2_R8G8B8A1_UNORM_BLOCK", bytes: 8, mobile: texturemobile.ETC2A1},
+	150:        {name: "ETC2_R8G8B8A1_SRGB_BLOCK", bytes: 8, mobile: texturemobile.ETC2A1, srgb: true},
+	151:        {name: "ETC2_R8G8B8A8_UNORM_BLOCK", bytes: 16, mobile: texturemobile.ETC2RGBA},
+	152:        {name: "ETC2_R8G8B8A8_SRGB_BLOCK", bytes: 16, mobile: texturemobile.ETC2RGBA, srgb: true},
+	153:        {name: "EAC_R11_UNORM_BLOCK", bytes: 8, mobile: texturemobile.EACR},
+	154:        {name: "EAC_R11_SNORM_BLOCK", bytes: 8, mobile: texturemobile.EACRSigned},
+	155:        {name: "EAC_R11G11_UNORM_BLOCK", bytes: 16, mobile: texturemobile.EACRG},
+	156:        {name: "EAC_R11G11_SNORM_BLOCK", bytes: 16, mobile: texturemobile.EACRGSigned},
 	1000054000: {name: "PVRTC1_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V1_2BPP},
 	1000054001: {name: "PVRTC1_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V1_4BPP},
 	1000054002: {name: "PVRTC2_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V2_2BPP},
@@ -73,6 +85,21 @@ var vulkanFormats = map[uint32]pixelFormat{
 	1000054005: {name: "PVRTC1_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
 	1000054006: {name: "PVRTC2_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V2_2BPP},
 	1000054007: {name: "PVRTC2_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V2_4BPP},
+}
+
+func init() {
+	// Vulkan assigns consecutive UNORM/SRGB pairs to the LDR ASTC footprints.
+	for format := texturemobile.ASTC4x4; format <= texturemobile.ASTC12x12; format++ {
+		id := 157 + 2*uint32(format-texturemobile.ASTC4x4)
+		_, _, size := format.BlockSize()
+		prefix := format.String() + "_"
+		vulkanFormats[id] = pixelFormat{name: prefix + "UNORM_BLOCK", bytes: size, mobile: format}
+		vulkanFormats[id+1] = pixelFormat{name: prefix + "SRGB_BLOCK", bytes: size, mobile: format, srgb: true}
+	}
+}
+
+func (f pixelFormat) compressed() bool {
+	return f.bc != "" || f.pvFormat != 0 || f.mobile != 0
 }
 
 // MipLevelInfo describes one mipmap stored in a KTX2 file.
@@ -153,7 +180,7 @@ func readHeader(r io.Reader) (textureHeader, error) {
 		return h, errors.New("KTX2 PVRTC1 dimensions must be powers of two")
 	}
 	levelCount := u32(40)
-	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && (f.bc != "" || f.pvFormat != 0)) {
+	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && f.compressed()) {
 		return h, fmt.Errorf("invalid KTX2 level count %d for %dx%d %s texture", levelCount, width, height, f.name)
 	}
 	h.mips = make([]mipLevel, max(levelCount, 1))
@@ -188,6 +215,9 @@ func readHeader(r io.Reader) (textureHeader, error) {
 		columns, rows := w, hgt
 		if f.pvFormat != 0 {
 			columns, rows = f.pvFormat.WordGrid(w, hgt)
+		} else if f.mobile != 0 {
+			bw, bh, _ := f.mobile.BlockSize()
+			columns, rows = (w+bw-1)/bw, (hgt+bh-1)/bh
 		} else if f.bc != "" {
 			columns, rows = (w+3)/4, (hgt+3)/4
 		}

@@ -1,0 +1,8 @@
+This package adapts the 2D LDR decoder in am-sokolov/go-astc-encoder
+(revision 083bfd395af6, https://github.com/am-sokolov/go-astc-encoder)
+and the Arm ASTC encoder (https://github.com/ARM-software/astc-encoder).
+Arm astcenc copyright 2011–2025 Arm Limited. Licensed under Apache 2.0.
+
+Picsetgo retains the block parser, endpoint reconstruction and integer
+sequence tables. It specializes the pixel traversal and weight interpolation
+for 2D images, and reports malformed blocks and unsupported HDR endpoints.

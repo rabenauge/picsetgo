@@ -25,7 +25,7 @@ func (Decoder) Format() string { return "ktx2" }
 
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
-		Format: "ktx2", Description: "Khronos KTX 2.0 textures with BC1–BC7, PVRTC1/2 and mipmaps",
+		Format: "ktx2", Description: "Khronos KTX 2.0 textures with BC1–BC7, ETC2, EAC, ASTC LDR, PVRTC1/2 and mipmaps",
 		Extensions: []string{".ktx2"}, MimeTypes: []string{"image/ktx2"},
 	}
 }
