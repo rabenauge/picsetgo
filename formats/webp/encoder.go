@@ -1,0 +1,57 @@
+package webp
+
+import (
+	"errors"
+	"fmt"
+	"io"
+
+	webpenc "github.com/mayahiro/go-webp"
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/nativeexport"
+)
+
+// EncodeOptions selects the compression used for a still WebP image.
+type EncodeOptions struct {
+	// Quality 0 preserves all 8-bit RGBA samples using VP8L. Values from
+	// 1 to 100 select lossy VP8 color encoding with lossless alpha.
+	Quality int
+}
+
+// Encoder writes static WebP images.
+type Encoder struct{}
+
+func init() {
+	if err := picsetgo.RegisterEncoder(Encoder{}); err != nil {
+		panic(err)
+	}
+}
+
+func (Encoder) FormatInfo() picsetgo.ExportFormatInfo {
+	return picsetgo.ExportFormatInfo{
+		FormatInfo:           (Decoder{}).FormatInfo(),
+		SupportsTransparency: true, SupportsPartialAlpha: true, MaxBitDepth: 8,
+	}
+}
+
+func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
+	var settings webpenc.Options
+	if options != nil {
+		opts, ok := options.(*EncodeOptions)
+		if !ok || (opts != nil && (opts.Quality < 0 || opts.Quality > 100)) {
+			return fmt.Errorf("%w: expected *webp.EncodeOptions with quality from 0 to 100", picsetgo.ErrInvalidEncodeOptions)
+		}
+		if opts != nil && opts.Quality > 0 {
+			settings.Compression = webpenc.CompressionLossy
+			settings.Quality = opts.Quality
+		}
+	}
+	if nativeexport.NilWriter(w) || img == nil || img.Image == nil {
+		return errors.New("WebP requires a writer and image")
+	}
+	size := img.Bounds().Size()
+	if err := imagelimit.Dimensions(size.X, size.Y); err != nil {
+		return err
+	}
+	return webpenc.Encode(w, img.Image, &settings)
+}

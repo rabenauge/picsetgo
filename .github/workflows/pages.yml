@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'docs/wasm-example/**'
+      - 'docs/licenses/go-webp-LICENSE'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -32,6 +33,7 @@ jobs:
         run: |
           mkdir -p site
           cp docs/wasm-example/{index.html,picsetgo-converter.css,picsetgo-converter.js,picsetgo-worker.js,picsetgo.wasm,wasm_exec.js} site/
+          cp docs/licenses/go-webp-LICENSE site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

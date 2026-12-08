@@ -48,7 +48,7 @@ downloads. All files stay in the browser. The source preview remains visible
 while you change the output format.
 
 The initial output is PNG for still images and GIF for animations. Choose
-JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
+WebP compression and quality, JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
 format menu lists the registered encoders, including JP2 and J2K. Native
 retro formats have the same palette and dimension requirements as the CLI.
 The browser also opens PSD and PSB composites, including HDR documents.
@@ -138,6 +138,7 @@ The CLI and [shared export API](#shared-export-api) support:
 
 - PNG (`.png`), including 16-bit channels and transparency
 - [JPEG](#jpeg-tiff-and-bmp-export) (`.jpg`, `.jpeg`) with adjustable quality
+- [WebP](#webp-export) (`.webp`) lossless or lossy still images with transparency
 - [TIFF](#jpeg-tiff-and-bmp-export) (`.tif`, `.tiff`), with lossless compression and 16-bit channels
 - [BMP](#jpeg-tiff-and-bmp-export) (`.bmp`) uncompressed Windows bitmaps
 - [OpenEXR](#openexr-export) (`.exr`) scanline HDR images with 32-bit float samples
@@ -1027,6 +1028,22 @@ BMP writes uncompressed Windows bitmaps.
 TIFF writes one image with lossless Deflate compression, supporting 8- or
 16-bit channels and alpha. Pass `*tiff.EncodeOptions` with `Uncompressed: true`
 to write an uncompressed TIFF from Go.
+
+### WebP export
+
+WebP preserves 8-bit RGBA samples by default (VP8L). For photos, set
+`-webp-quality` from 1 to 100 to use lossy color compression (VP8).
+Both modes preserve the alpha channel.
+
+```sh
+picsetgo -o sprite.webp sprite.png
+picsetgo -webp-quality 85 -o photo.webp photo.jpg
+```
+
+In Go, import `github.com/rabenauge/picsetgo/formats/webp` and pass
+`&webp.EncodeOptions{Quality: 85}` as `picsetgo.EncodeOptions.FormatOptions`
+for lossy output. Omit the options for lossless output. The encoder uses
+[go-webp](https://github.com/mayahiro/go-webp) under the [MIT license](docs/licenses/go-webp-LICENSE).
 
 ### Farbfeld export
 

@@ -1,4 +1,4 @@
-// Package webp registers a decoder for static WebP images.
+// Package webp registers a decoder and a lossless or lossy encoder for static WebP images.
 package webp
 
 import (

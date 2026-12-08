@@ -18,6 +18,12 @@ template.innerHTML = `
             <label data-format="jpeg" hidden>Quality (1–100)
                 <input name="quality" type="number" min="1" max="100" step="1" value="75" required>
             </label>
+            <label data-format="webp" hidden>WebP compression
+                <select name="webpMode"><option value="lossless">Lossless</option><option value="lossy">Lossy</option></select>
+            </label>
+            <label data-format="webp" hidden>Quality (1–100)
+                <input name="webpQuality" type="number" min="1" max="100" step="1" value="75" required>
+            </label>
             <label data-format="png" hidden>Compression
                 <select name="compression"><option value="0">Default</option><option value="-2">Fast</option>
                     <option value="-3">Maximum</option><option value="-1">None</option></select>
@@ -74,12 +80,18 @@ export class PicsetgoConverter extends HTMLElement {
             event.preventDefault();
             if (this.submit.disabled) return;
             const format = this.format.value;
-            const settingControl = this.settings.find(label => label.dataset.format === format)?.control;
+            let setting;
+            if (format === 'webp') {
+                const { webpMode, webpQuality } = this.form.elements;
+                setting = webpMode.value === 'lossy' ? webpQuality.valueAsNumber : 0;
+            } else {
+                const control = this.settings.find(label => label.dataset.format === format)?.control;
+                if (control) setting = Number(control.value);
+            }
             this.clearDownload();
             this.setBusy(true);
             this.setStatus('Saving…');
-            this.worker.postMessage({ type: 'export', id: ++this.requestId, format,
-                setting: settingControl ? Number(settingControl.value) : undefined });
+            this.worker.postMessage({ type: 'export', id: ++this.requestId, format, setting });
         });
     }
 
@@ -144,7 +156,8 @@ export class PicsetgoConverter extends HTMLElement {
         this.file.disabled = !this.ready;
         this.submit.disabled = this.format.disabled = !this.ready || this.result.hidden || busy;
         for (const label of this.settings) {
-            label.hidden = label.dataset.format !== this.format.value;
+            label.hidden = label.dataset.format !== this.format.value ||
+                (label.control.name === 'webpQuality' && this.form.elements.webpMode.value !== 'lossy');
             label.control.disabled = label.hidden || this.submit.disabled;
         }
     }

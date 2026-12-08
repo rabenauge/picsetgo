@@ -1,0 +1,19 @@
+package webp
+
+import (
+	"errors"
+	"image"
+	"testing"
+
+	"github.com/rabenauge/picsetgo"
+)
+
+func TestExportRejectsInvalidWebPOptions(t *testing.T) {
+	img := &picsetgo.Image{Image: image.NewNRGBA(image.Rect(0, 0, 2, 1))}
+	for _, invalid := range []any{&EncodeOptions{Quality: -1}, &EncodeOptions{Quality: 101}, 75} {
+		data, err := picsetgo.EncodeBytes(img, "webp", &picsetgo.EncodeOptions{FormatOptions: invalid})
+		if !errors.Is(err, picsetgo.ErrInvalidEncodeOptions) || data != nil {
+			t.Errorf("options %+v: got %d bytes and error %v", invalid, len(data), err)
+		}
+	}
+}

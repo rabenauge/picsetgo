@@ -200,7 +200,7 @@ func openImage(this js.Value, args []js.Value) any {
 }
 
 // Optional packages supply typed encoder options in selected builds.
-var timOptions, ktx2Options func(int) any
+var timOptions, ktx2Options, webpOptions func(int) any
 
 func exportOpened(this js.Value, args []js.Value) any {
 	if openedImage == nil {
@@ -218,6 +218,11 @@ func exportOpened(this js.Value, args []js.Value) any {
 		}
 		opts = &picsetgo.EncodeOptions{}
 		switch format {
+		case "webp":
+			if webpOptions == nil {
+				return map[string]any{"error": "WebP encoder unavailable"}
+			}
+			opts.FormatOptions = webpOptions(v.Int())
 		case "jpeg":
 			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
 		case "png":

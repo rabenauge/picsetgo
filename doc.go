@@ -13,6 +13,8 @@
 // Use [Encode] to write an image to an [io.Writer]. The package includes PNG
 // and GIF encoders by default. [RegisteredExportFormatInfos] lists the output
 // formats available in your build and their capabilities.
+// Import formats/webp to export static WebP images losslessly by default,
+// or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
 //
 // # Supported Input Formats
 //

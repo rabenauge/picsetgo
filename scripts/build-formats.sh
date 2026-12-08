@@ -98,6 +98,10 @@ case "$command" in
                 *,tpl,*) ;;
                 *) printf ',"cmd/picsetgo/tpl.go":""' ;;
             esac
+            case ",$selection," in
+                *,webp,*) ;;
+                *) printf ',"cmd/picsetgo/webp.go":"","cmd/picsetgo-wasm/webp.go":""' ;;
+            esac
             printf '}}\n'
         } > "$overlay_dir/overlay.json"
         "$go_cmd" build -overlay "$overlay_dir/overlay.json" "$@"

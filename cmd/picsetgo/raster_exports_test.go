@@ -11,7 +11,63 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	stdtiff "golang.org/x/image/tiff"
+	stdwebp "golang.org/x/image/webp"
 )
+
+func TestCLIWebPExport(t *testing.T) {
+	dir := t.TempDir()
+	src := image.NewNRGBA(image.Rect(0, 0, 31, 17))
+	for y := range 17 {
+		for x := range 31 {
+			src.SetNRGBA(x, y, color.NRGBA{R: uint8(x*13 + 1), G: uint8(y*19 + 3), B: uint8(x*y + 7), A: uint8(x*17 + y)})
+		}
+	}
+	input := filepath.Join(dir, "source.png")
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, src); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(input, pngData.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(dir, "result.webp")
+	var previousLossy []byte
+	for _, quality := range []string{"", "20", "90"} {
+		args := []string{"-o", output, input}
+		if quality != "" {
+			args = append([]string{"-webp-quality", quality}, args...)
+		}
+		if _, stderr, code := runCLI(t, args...); code != 0 {
+			t.Fatalf("quality %q: %s", quality, stderr)
+		}
+		data, err := os.ReadFile(output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := stdwebp.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if decoded.Bounds() != src.Bounds() {
+			t.Fatal(decoded.Bounds())
+		}
+		if quality != "" {
+			if !bytes.Contains(data, []byte("VP8 ")) || bytes.Equal(data, previousLossy) {
+				t.Fatalf("quality %s did not produce distinct VP8 output", quality)
+			}
+			previousLossy = data
+		}
+		for y := range 17 {
+			for x := range 31 {
+				want := src.NRGBAAt(x, y)
+				got := color.NRGBAModel.Convert(decoded.At(x, y)).(color.NRGBA)
+				if got.A != want.A || (quality == "" && got != want) {
+					t.Fatalf("quality %q at (%d,%d): got %v, source %v", quality, x, y, got, want)
+				}
+			}
+		}
+	}
+}
 
 func TestCLIResavesNativeILBMMode(t *testing.T) {
 	for _, tc := range []struct {

@@ -36,6 +36,9 @@ var ktx2EncodeOptions func(mipmaps, pvrtc2BPP int) any
 // The TIM CLI file supplies the bit-depth option in builds including TIM.
 var timEncodeOptions func(string) (any, error)
 
+// The WebP CLI file supplies the quality option in builds including WebP.
+var webpOptions func(int) any
+
 // The TPL CLI file supplies these functions when TPL is included in the build.
 var matchTPLTexture func([]byte) bool
 var decodeTPLTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
@@ -55,6 +58,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		flags.IntVar(&jpegQuality, "jpeg-quality", jpeg.DefaultQuality, "JPEG quality (1–100)")
 	}
 	var ilbm24Bit bool
+	var webpQuality int
+	if webpOptions != nil {
+		flags.IntVar(&webpQuality, "webp-quality", 0, "WebP compression: 0 for lossless, 1–100 for lossy quality")
+	}
 	if _, err := picsetgo.ExportFormat("ilbm"); err == nil {
 		flags.BoolVar(&ilbm24Bit, "ilbm-24bit", false, "write a 24-bit planar RGB image on ILBM export")
 	}
@@ -147,6 +154,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	if pvrtc2BPP != 0 && (format != "ktx2" || (pvrtc2BPP != 2 && pvrtc2BPP != 4)) {
 		fmt.Fprintln(stderr, "error: -ktx2-pvrtc2-bpp requires KTX2 output and a bitrate of 2 or 4")
+		return 2
+	}
+	if webpQuality != 0 && (format != "webp" || webpQuality < 1 || webpQuality > 100) {
+		fmt.Fprintln(stderr, "error: -webp-quality requires WebP output and a value from 0 to 100")
 		return 2
 	}
 	if timOptions != nil && format != "tim" {
@@ -252,6 +263,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	var options picsetgo.EncodeOptions
 	switch formatInfo.Format {
+	case "webp":
+		if webpOptions != nil {
+			options.FormatOptions = webpOptions(webpQuality)
+		}
 	case "ilbm":
 		if ilbm24Bit {
 			options.FormatOptions = &picsetgo.ILBMEncodeOptions{Planes: 24}
@@ -340,7 +355,7 @@ func sameFile(out, input string) bool {
 
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "farbfeld", "icns", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "radiance", "tiff", "tim", "tpl", "xbm", "xyze":
+	case "amigaicon", "anim", "bmp", "farbfeld", "icns", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "radiance", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false
