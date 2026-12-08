@@ -359,6 +359,8 @@ func ktxFixture(vkFormat uint32, width, height, blockBytes int, scheme uint32, p
 			model = 134
 		case 1000054000, 1000054001, 1000054004, 1000054005: // PVRTC1
 			model = 164
+		case 1000054002, 1000054003, 1000054006, 1000054007: // PVRTC2
+			model = 165
 		}
 	}
 	dfd := make([]byte, 28+16*channels)
@@ -367,11 +369,12 @@ func ktxFixture(vkFormat uint32, width, height, blockBytes int, scheme uint32, p
 	binary.LittleEndian.PutUint16(dfd[10:], uint16(len(dfd)-4))
 	dfd[12], dfd[13], dfd[14] = model, 1, 1
 	switch vkFormat {
-	case 15, 22, 29, 36, 43, 50, 57, 132, 134, 136, 138, 146, 1000054004, 1000054005:
+	case 15, 22, 29, 36, 43, 50, 57, 132, 134, 136, 138, 146, 1000054004, 1000054005, 1000054006, 1000054007:
 		dfd[14] = 2
 	}
 	dfd[16], dfd[17], dfd[20] = extent, extent, byte(blockBytes)
-	if vkFormat == 1000054000 || vkFormat == 1000054004 {
+	switch vkFormat {
+	case 1000054000, 1000054002, 1000054004, 1000054006:
 		dfd[16] = 7
 	} // 8x4 words at 2bpp
 	for channel := range channels {
@@ -506,5 +509,43 @@ func testCompressor(t *testing.T, scheme uint32) func([]byte) []byte {
 		}
 	default:
 		return func(src []byte) []byte { return src }
+	}
+}
+
+func TestPVRTC2MipAndDisplay(t *testing.T) {
+	// Read a 7x3 mip from a 14x6 texture. It has one red word at 2bpp,
+	// or a red and a green word at 4bpp. H selects the local endpoints.
+	red := []byte{0, 0, 0, 0, 0, 0xfc, 0, 0x80}
+	green := []byte{0, 0, 0, 0, 0xe0, 0x83, 0, 0x80}
+	for _, tc := range []struct {
+		vk           uint32
+		twoBPP, srgb bool
+	}{
+		{1000054002, true, false}, {1000054003, false, false}, {1000054006, true, true}, {1000054007, false, true},
+	} {
+		baseWords := 8
+		mip := append(bytes.Clone(red), green...)
+		want := color.NRGBA{G: 255, A: 255}
+		if tc.twoBPP {
+			baseWords = 4
+			mip = red
+			want = color.NRGBA{R: 255, A: 255}
+		}
+		base := bytes.Repeat(red, baseWords)
+		for _, scheme := range []uint32{0, 2, 3} {
+			encode := testCompressor(t, scheme)
+			data := ktxFixture(tc.vk, 14, 6, 8, scheme, []string{"KTXorientation\x00lu\x00"}, [][]byte{encode(base), encode(mip)}, []int{len(base), len(mip)})
+			img, err := DecodeMipLevel(bytes.NewReader(data), 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := img.At(0, 0); got != want || img.Meta["sRGB"] != tc.srgb {
+				t.Errorf("vk %d scheme %d: pixel %v, sRGB %v", tc.vk, scheme, got, img.Meta["sRGB"])
+			}
+		}
+		bad := ktxFixture(tc.vk, 7, 3, 8, 0, nil, [][]byte{mip[:len(mip)-1]}, nil)
+		if _, err := DecodeConfig(bytes.NewReader(bad)); err == nil {
+			t.Error("accepted a short PVRTC2 level")
+		}
 	}
 }

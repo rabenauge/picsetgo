@@ -11,7 +11,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
-	"github.com/rabenauge/picsetgo/internal/pvrtc"
+
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
@@ -73,7 +73,7 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 	f := h.format
 	// Default display metadata preserves packed texels in file order.
 	// Convert each input chunk directly into its part of the output image.
-	if f.bc == "" && f.pvrtcWidth == 0 && display.orientation == "rd" && display.swizzle == "rgba" && !display.premultiplied {
+	if f.bc == "" && f.pvFormat == 0 && display.orientation == "rd" && display.swizzle == "rgba" && !display.premultiplied {
 		var out *image.NRGBA
 		err := readUnitChunks(r, w*height, f.bytes, func(offset int, src []byte) {
 			if out == nil {
@@ -121,10 +121,10 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 			dst[c] = channels[source]
 		}
 	}
-	if f.pvrtcWidth != 0 {
-		cols, rows := pvrtc.WordGrid(w, height, f.pvrtcWidth)
+	if f.pvFormat != 0 {
+		cols, rows := f.pvFormat.WordGrid(w, height)
 		n := int64(cols * rows * f.bytes)
-		// Adjacent words are stored in Morton order. Buffer this mip only,
+		// Interpolation needs neighboring words. Buffer this mip only,
 		// growing with the incoming data for truncated streams.
 		data, err := io.ReadAll(io.LimitReader(r, n))
 		if err != nil {
@@ -134,7 +134,7 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 			return nil, io.ErrUnexpectedEOF
 		}
 		out = image.NewNRGBA(image.Rect(0, 0, w, height))
-		pvrtc.Decode(data, w, height, f.pvrtcWidth, false, put)
+		f.pvFormat.Decode(data, w, height, false, put)
 		return out, nil
 	}
 	if err := readUnits(r, columns*rows, f.bytes, func(i int, source []byte) {

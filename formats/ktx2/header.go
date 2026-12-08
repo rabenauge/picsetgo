@@ -24,12 +24,12 @@ const (
 var supercompressionName = [4]string{"none", "BasisLZ", "Zstandard", "ZLIB"}
 
 type pixelFormat struct {
-	name, bc   string
-	bytes      int
-	typeSize   uint32
-	srgb       bool
-	bgr        bool
-	pvrtcWidth int
+	name, bc string
+	bytes    int
+	typeSize uint32
+	srgb     bool
+	bgr      bool
+	pvFormat pvrtc.Format
 }
 
 func (f pixelFormat) hdr() bool { return f.bc == "BC6H_UF16" || f.bc == "BC6H_SF16" }
@@ -65,10 +65,14 @@ var vulkanFormats = map[uint32]pixelFormat{
 	144:        {name: "BC6H_SFLOAT_BLOCK", bytes: 16, bc: "BC6H_SF16"},
 	145:        {name: "BC7_UNORM_BLOCK", bytes: 16, bc: "BC7"},
 	146:        {name: "BC7_SRGB_BLOCK", bytes: 16, bc: "BC7", srgb: true},
-	1000054000: {name: "PVRTC1_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvrtcWidth: 8},
-	1000054001: {name: "PVRTC1_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvrtcWidth: 4},
-	1000054004: {name: "PVRTC1_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvrtcWidth: 8},
-	1000054005: {name: "PVRTC1_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvrtcWidth: 4},
+	1000054000: {name: "PVRTC1_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V1_2BPP},
+	1000054001: {name: "PVRTC1_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V1_4BPP},
+	1000054002: {name: "PVRTC2_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V2_2BPP},
+	1000054003: {name: "PVRTC2_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V2_4BPP},
+	1000054004: {name: "PVRTC1_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V1_2BPP},
+	1000054005: {name: "PVRTC1_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
+	1000054006: {name: "PVRTC2_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V2_2BPP},
+	1000054007: {name: "PVRTC2_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V2_4BPP},
 }
 
 // MipLevelInfo describes one mipmap stored in a KTX2 file.
@@ -145,11 +149,11 @@ func readHeader(r io.Reader) (textureHeader, error) {
 	if err := imagelimit.Dimensions(width, height); err != nil {
 		return h, err
 	}
-	if f.pvrtcWidth != 0 && !pvrtc.ValidDimensions(width, height) {
+	if f.pvFormat != 0 && !f.pvFormat.ValidDimensions(width, height) {
 		return h, errors.New("KTX2 PVRTC1 dimensions must be powers of two")
 	}
 	levelCount := u32(40)
-	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && (f.bc != "" || f.pvrtcWidth != 0)) {
+	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && (f.bc != "" || f.pvFormat != 0)) {
 		return h, fmt.Errorf("invalid KTX2 level count %d for %dx%d %s texture", levelCount, width, height, f.name)
 	}
 	h.mips = make([]mipLevel, max(levelCount, 1))
@@ -182,8 +186,8 @@ func readHeader(r io.Reader) (textureHeader, error) {
 			return h, imagelimit.ErrInputTooLarge
 		}
 		columns, rows := w, hgt
-		if f.pvrtcWidth != 0 {
-			columns, rows = pvrtc.WordGrid(w, hgt, f.pvrtcWidth)
+		if f.pvFormat != 0 {
+			columns, rows = f.pvFormat.WordGrid(w, hgt)
 		} else if f.bc != "" {
 			columns, rows = (w+3)/4, (hgt+3)/4
 		}

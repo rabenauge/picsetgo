@@ -95,7 +95,7 @@ type legacyHeader struct {
 	format                            legacyFormat
 	block                             legacyBlockFormat
 	shifts                            [4]int
-	pvWidth                           int
+	pvFormat                          pvrtc.Format
 	opaque, luminance                 bool
 }
 
@@ -128,14 +128,23 @@ func readLegacy(b []byte) (legacyHeader, error) {
 	}
 	h.mips = int(count) + 1
 	id := byte(h.flags)
-	if id == 0x0c || id == 0x0d || id == 0x18 || id == 0x19 {
-		h.pvWidth = 4
-		if id == 0x0c || id == 0x18 {
-			h.pvWidth = 8
+	switch id {
+	case 0x0c, 0x18:
+		h.pvFormat = pvrtc.V1_2BPP
+	case 0x0d, 0x19:
+		h.pvFormat = pvrtc.V1_4BPP
+	case 0x1c:
+		h.pvFormat = pvrtc.V2_4BPP
+	case 0x1d:
+		h.pvFormat = pvrtc.V2_2BPP
+	}
+	if h.pvFormat != 0 {
+		if h.pvFormat.IsV2() && h.flags&legacyTwiddle != 0 {
+			return h, errors.New("unsupported twiddled PowerVR v2 PVRTC2 layout")
 		}
-		h.opaque = h.flags&legacyAlpha == 0 && word(40) == 0
-		h.format.bpp = 16 / h.pvWidth
-		h.format.name = fmt.Sprintf("PVRTC1 %dbpp", h.format.bpp)
+		h.opaque = !h.pvFormat.IsV2() && h.flags&legacyAlpha == 0 && word(40) == 0
+		h.format.bpp = h.pvFormat.BitsPerPixel()
+		h.format.name = h.pvFormat.String()
 	} else if block, ok := legacyBlocks[id]; ok {
 		if h.flags&legacyTwiddle != 0 {
 			return h, errors.New("unsupported twiddled PowerVR v2 BC layout")
@@ -171,10 +180,8 @@ func readLegacy(b []byte) (legacyHeader, error) {
 	if word(24) != uint32(h.format.bpp) && !(h.format.name == "RGB555" && word(24) == 15) {
 		return h, errors.New("inconsistent PowerVR v2 bits per pixel")
 	}
-	if h.pvWidth != 0 || h.flags&legacyTwiddle != 0 {
-		if !pvrtc.ValidDimensions(h.width, h.height) {
-			return h, errors.New("twiddled PowerVR dimensions must be powers of two")
-		}
+	if h.pvFormat != 0 && !h.pvFormat.ValidDimensions(h.width, h.height) || h.flags&legacyTwiddle != 0 && !pvrtc.ValidDimensions(h.width, h.height) {
+		return h, errors.New("twiddled PowerVR dimensions must be powers of two")
 	}
 	w, height := h.width, h.height
 	for range h.mips {
@@ -210,8 +217,8 @@ func (h legacyHeader) levelBytes(w, height int) int {
 	if h.block.blockBytes != 0 {
 		return ((w + 3) / 4) * ((height + 3) / 4) * h.block.blockBytes
 	}
-	if h.pvWidth != 0 {
-		cols, rows := pvrtc.WordGrid(w, height, h.pvWidth)
+	if h.pvFormat != 0 {
+		cols, rows := h.pvFormat.WordGrid(w, height)
 		return 8 * cols * rows
 	}
 	return w * height * (h.format.bpp / 8)
@@ -259,8 +266,8 @@ func decodeLegacy(b []byte) (*picsetgo.Image, error) {
 		return &picsetgo.Image{Image: img, Format: "pvr", Meta: meta}, nil
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, h.width, h.height))
-	if h.pvWidth != 0 {
-		decodePVRTC(img, data, h.pvWidth, h.opaque)
+	if h.pvFormat != 0 {
+		decodePVRTC(img, data, h.pvFormat, h.opaque)
 	} else {
 		size := h.format.bpp / 8
 		var xMask, yMask, sy int

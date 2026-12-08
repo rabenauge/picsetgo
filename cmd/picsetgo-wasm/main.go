@@ -199,8 +199,8 @@ func openImage(this js.Value, args []js.Value) any {
 	return result
 }
 
-// The optional TIM package supplies its typed encoder options in selected builds.
-var timOptions func(int) any
+// Optional packages supply typed encoder options in selected builds.
+var timOptions, ktx2Options func(int) any
 
 func exportOpened(this js.Value, args []js.Value) any {
 	if openedImage == nil {
@@ -222,6 +222,11 @@ func exportOpened(this js.Value, args []js.Value) any {
 			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
 		case "png":
 			opts.FormatOptions = &picsetgo.PNGOptions{CompressionLevel: png.CompressionLevel(v.Int())}
+		case "ktx2":
+			if ktx2Options == nil {
+				return map[string]any{"error": "KTX2 encoder unavailable"}
+			}
+			opts.FormatOptions = ktx2Options(v.Int())
 		case "tim":
 			if timOptions == nil {
 				return map[string]any{"error": "TIM encoder unavailable"}

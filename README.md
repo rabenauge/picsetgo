@@ -48,7 +48,7 @@ downloads. All files stay in the browser. The source preview remains visible
 while you change the output format.
 
 The initial output is PNG for still images and GIF for animations. Choose
-JPEG quality, PNG compression or PlayStation TIM color depth under **Save as**. The
+JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
 format menu lists the registered encoders, including JP2 and J2K. Native
 retro formats have the same palette and dimension requirements as the CLI.
 The browser also opens PSD and PSB composites, including HDR documents.
@@ -114,9 +114,9 @@ to refresh the shipped WebAssembly bundle.
 - [GameCube/Wii TPL](#tpl-import-and-export) textures with palettes and mipmaps (`.tpl`)
 - [Wii TEX0, Sega GVR and Sega XVR](#tex0-gvr-and-xvr-import) standalone textures (`.tex0`, `.gvr`, `.xvr`)
 - [Blizzard BLP1 and BLP2](#blp-import) textures with selectable mipmaps (`.blp`)
-- [Khronos KTX1](#ktx1-vtf-and-bti-import) 2D textures with 8-bit channels, packed 16-bit pixels, BC1–BC7 or PVRTC1 compression (`.ktx`)
+- [Khronos KTX1](#ktx1-vtf-and-bti-import) 2D textures with 8-bit channels, packed 16-bit pixels, BC1–BC7 or PVRTC1/2 compression (`.ktx`)
 - [Valve VTF](#ktx1-vtf-and-bti-import) 7.0–7.6 PC textures, including DXT, ATI1N/ATI2N and Titanfall or Strata Source BC formats (`.vtf`)
-- [Khronos KTX2](#ktx2-import-and-export) 2D textures with BC1–BC7, PVRTC1, uncompressed pixels and mipmaps (`.ktx2`)
+- [Khronos KTX2](#ktx2-import-and-export) 2D textures with BC1–BC7, PVRTC1/2, uncompressed pixels and mipmaps (`.ktx2`)
 - TGA/TARGA decoder for color-mapped, truecolor, and grayscale images
 - NetPBM decoder for PBM, PGM, PPM, PAM and PFM, including binary 16-bit PGM/PPM and grayscale PAM with alpha
 - QOI decoder for Quite OK Image lossless RGB/RGBA images
@@ -156,7 +156,7 @@ The CLI and [shared export API](#shared-export-api) support:
 - [OpenRaster](#openraster-import-and-export) editable raster-layer documents (`.ora`)
 - [PlayStation TIM](#playstation-tim-import-and-export) with 4/8-bit indexed and 16/24-bit direct color (`.tim`)
 - [GameCube/Wii TPL](#tpl-import-and-export) textures in all eleven GX pixel formats (`.tpl`)
-- [Khronos KTX2](#ktx2-import-and-export) 2D textures with straight RGBA8 and optional mipmaps (`.ktx2`)
+- [Khronos KTX2](#ktx2-import-and-export) 2D textures with RGBA8 or PVRTC2 compression and optional mipmaps (`.ktx2`)
 
 PNG and GIF are registered automatically. Import `formats/all` or the individual
 format packages to register the other encoders. Run `picsetgo -export-formats-json`
@@ -1884,7 +1884,7 @@ textures use a separate PVP palette (`PVPL`). The texture layout distinguishes
 Dreamcast PVR from the Sega Xbox files that also begin with `PVRT`.
 
 Imagination PowerVR v2 and v3 import a single 2D surface at full resolution.
-Both read packed color, PVRTC1 RGB/RGBA at 2 or 4 bits per pixel, and DXT1–DXT5.
+Both read packed color, PVRTC1 RGB/RGBA and PVRTC2 RGBA at 2 or 4 bits per pixel, and DXT1–DXT5.
 Version 2 accepts the five row-major DXT layouts (`0x20`–`0x24`) and the
 SDK’s BC1–BC5 layouts (`0x80`–`0x89`), including BC1–BC3 sRGB and signed
 BC4/BC5. DXT2 and DXT4 are converted to straight alpha.
@@ -2040,7 +2040,8 @@ The default import reads the largest mipmap. KTX1 supports single 2D textures,
 honors `KTXorientation` and preserves native BC6H HDR samples. Packed color
 formats include RGB565, RGBA4444 and RGB5_A1. PVRTC1 accepts RGB and RGBA
 at 2 or 4 bits per pixel, including their sRGB variants. Each dimension
-must be a power of two. LATC1 imports as grayscale and LATC2 as grayscale
+must be a power of two for PVRTC1. PVRTC2 supports RGBA at both bitrates,
+including sRGB and non-power-of-two dimensions. LATC1 imports as grayscale and LATC2 as grayscale
 with alpha, each in signed and unsigned variants. AMD 3Dc X imports as red
 and 3Dc XY as red and green. Both use zero for the missing color channels
 and opaque alpha. The older ATI 3Dc format `0x8837` carries luminance
@@ -2076,9 +2077,10 @@ header and texture layout. The KTX1 and VTF signatures also work with
 
 ## KTX2 import and export
 
-Picsetgo reads single 2D Khronos textures with Vulkan BC1–BC7, PVRTC1 or
+Picsetgo reads single 2D Khronos textures with Vulkan BC1–BC7, PVRTC1/2 or
 uncompressed 8-bit color. PVRTC1 supports the 2- and 4-bit UNORM and sRGB
-formats with power-of-two dimensions. Texture levels can be stored as-is or wrapped in
+formats with power-of-two dimensions. PVRTC2 supports both bitrates and transfer
+functions, including textures with non-power-of-two dimensions. Texture levels can be stored as-is or wrapped in
 Zstandard or zlib. The default import uses level 0. Pass `-mip-level N` or
 call `ktx2.DecodeMipLevel(reader, N)` to select a stored level. BC6H retains
 native half-float RGB in `*ktx2.FloatImage` and provides a tone-mapped 16-bit
@@ -2091,14 +2093,19 @@ picsetgo -o texture.ktx2 source.png
 picsetgo -ktx2-mipmaps 3 -o mipmapped.ktx2 source.png
 ```
 
-Export writes one uncompressed `VK_FORMAT_R8G8B8A8_SRGB` texture with straight
+By default, export writes one uncompressed `VK_FORMAT_R8G8B8A8_SRGB` texture with straight
 8-bit alpha. When re-exporting a decoded UNORM texture marked as linear BT.709,
 the encoder converts its RGB samples to sRGB. `-ktx2-mipmaps N` adds N levels
 after the base image, averaging the covered pixels in linear light with
 premultiplied alpha. In Go,
 import `formats/ktx2` or `formats/all` to register the codec and pass
 `*ktx2.EncodeOptions` in `picsetgo.EncodeOptions.FormatOptions` to set the
-additional mip count.
+additional mip count. Set `PVRTC2BPP` to 2 or 4 to use lossy PVRTC2 compression
+for every stored level, including partial edge blocks. For example:
+
+```sh
+picsetgo -ktx2-pvrtc2-bpp 4 -o texture.ktx2 source.png
+```
 
 The supported layout is a single 2D texture. Basis Universal payloads,
 arrays, cubemaps and volume textures are outside this codec's scope.
@@ -2211,7 +2218,7 @@ picsetgo is released under the MIT License. See [LICENSE](LICENSE).
 - DXGI formats: https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format
 - KTX1 byte order, pixel layout and orientation. [Khronos KTX 1.0 specification](https://registry.khronos.org/KTX/specs/1.0/ktxspec.v1.html)
 - KTX1 LATC and 3Dc identifiers and channel layouts. [Khronos EXT_texture_compression_latc](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_compression_latc.txt) and [AMD_compressed_3DC_texture](https://registry.khronos.org/OpenGL/extensions/AMD/AMD_compressed_3DC_texture.txt)
-- KTX1 and KTX2 PVRTC1 format identifiers. [OpenGL ES PVRTC](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc.txt), [OpenGL ES sRGB variants](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_pvrtc_sRGB.txt) and [Vulkan PVRTC formats](https://docs.vulkan.org/refpages/latest/refpages/source/VK_IMG_format_pvrtc.html)
+- KTX1 and KTX2 PVRTC format identifiers. [OpenGL ES PVRTC](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc.txt), [OpenGL ES PVRTC2](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc2.txt), [OpenGL ES sRGB variants](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_pvrtc_sRGB.txt) and [Vulkan PVRTC formats](https://docs.vulkan.org/refpages/latest/refpages/source/VK_IMG_format_pvrtc.html)
 - ATI 3Dc luminance and alpha layout in KTX1. [Mesa format mapping](https://github.com/notaz/mesa/blob/master/src/mesa/main/texcompress.c#L492-L494)
 - VTF headers and resource dictionary. [Valve Source SDK](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h)
 - VTF ATI1N and ATI2N format identifiers across PC engine branches. [Valve ImageFormat enumeration](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/bitmap/imageformat.h) and [srctools VTF format mapping](https://github.com/TeamSpen210/srctools/blob/2f15a30c9ffeebe75e4887735354d70a97c43e93/src/srctools/vtf.py#L180-L191)
@@ -2243,7 +2250,7 @@ picsetgo is released under the MIT License. See [LICENSE](LICENSE).
 - Dreamcast PVR texture layouts and external PVP palettes. [Dreamcast PVRT header](https://wulinshu.com/wiki/PVR/) and [PuyoTools PVR texture and palette readers](https://github.com/nickworonekin/puyotools/tree/62118d22d06ca19c66e8d97cb14358ffd2be1df1/src/PuyoTools.Core/Textures/Pvr)
 - PowerVR v2 and v3 containers. [Imagination legacy PVR specification](https://powervr-graphics.github.io/WebGL_SDK/WebGL_SDK/Documentation/Specifications/PVR%20File%20Format.Specification.Legacy.pdf) and [PVR v3 header specification](https://docs.imgtec.com/specifications/pvr-file-format-specification/html/topics/pvr-header-format.html)
 - PowerVR SDK legacy DXT and DXGI format IDs. [Imagination SDK legacy format definitions](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/textureio/FileDefinesPVR.h)
-- PVRTC1 interpolation, modulation and minimum block dimensions. [Khronos Data Format specification](https://github.com/KhronosGroup/DataFormat/blob/main/pvrtc.txt) and [Imagination's SDK decoder used for reference pixel values](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/texture/PVRTDecompress.cpp)
+- PVRTC1 and PVRTC2 addressing, modulation, interpolation and local palettes. [Khronos Data Format specification](https://github.com/KhronosGroup/DataFormat/blob/main/pvrtc.txt) and [Imagination's SDK decoder used for reference pixel values](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/texture/PVRTDecompress.cpp)
 - PVR files and reference PNGs used for interoperability checks in rom-properties. [Dreamcast](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PVR), [PowerVR v2](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PowerVR2) and [PowerVR v3](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PowerVR3)
 - SGI RGB channel planes, 16-bit samples and RLE row tables. [Paul Haeberli's SGI Image File Format](https://paulbourke.net/dataformats/sgirgb/sgiversion.html). The [SGI test files](formats/sgi/testdata/) were generated with [Pillow](https://pillow.readthedocs.io/en/stable/_modules/PIL/SgiImagePlugin.html) and [ImageMagick](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sgi.c).
 - Sun Raster row alignment, color maps and byte-encoded RLE. [Sun rasterfile manual](https://www.cs.cmu.edu/~maxwell/misc/vascHelpPages/sunRasterFormat.html). The [Sun Raster test files](formats/sunras/testdata/) were generated with [Netpbm pnmtorast](https://netpbm.sourceforge.net/doc/pnmtorast.html) and [ImageMagick](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sun.c).

@@ -32,11 +32,11 @@ const (
 )
 
 type pixelFormat struct {
-	base       uint32
-	bytes      int // bytes per texel or compressed block
-	bc         string
-	srgb       bool
-	pvrtcWidth int
+	base     uint32
+	bytes    int // bytes per texel or compressed block
+	bc       string
+	srgb     bool
+	pvFormat pvrtc.Format
 }
 
 // Internal format determines the stored channels and transfer function.
@@ -84,14 +84,18 @@ var internalFormats = map[uint32]pixelFormat{
 	0x8e8e:           {base: glRGB, bytes: 16, bc: "BC6H_SF16"},
 	0x8e8f:           {base: glRGB, bytes: 16, bc: "BC6H_UF16"},
 	// IMG_texture_compression_pvrtc and EXT_pvrtc_sRGB.
-	0x8c00: {base: glRGB, bytes: 8, pvrtcWidth: 4},
-	0x8c01: {base: glRGB, bytes: 8, pvrtcWidth: 8},
-	0x8c02: {base: glRGBA, bytes: 8, pvrtcWidth: 4},
-	0x8c03: {base: glRGBA, bytes: 8, pvrtcWidth: 8},
-	0x8a54: {base: glRGB, bytes: 8, srgb: true, pvrtcWidth: 8},
-	0x8a55: {base: glRGB, bytes: 8, srgb: true, pvrtcWidth: 4},
-	0x8a56: {base: glRGBA, bytes: 8, srgb: true, pvrtcWidth: 8},
-	0x8a57: {base: glRGBA, bytes: 8, srgb: true, pvrtcWidth: 4},
+	0x8c00: {base: glRGB, bytes: 8, pvFormat: pvrtc.V1_4BPP},
+	0x8c01: {base: glRGB, bytes: 8, pvFormat: pvrtc.V1_2BPP},
+	0x8c02: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V1_4BPP},
+	0x8c03: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V1_2BPP},
+	0x8a54: {base: glRGB, bytes: 8, srgb: true, pvFormat: pvrtc.V1_2BPP},
+	0x8a55: {base: glRGB, bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
+	0x8a56: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V1_2BPP},
+	0x8a57: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
+	0x9137: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V2_2BPP},
+	0x9138: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V2_4BPP},
+	0x93f0: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V2_2BPP},
+	0x93f1: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V2_4BPP},
 }
 
 func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, error) {
@@ -123,7 +127,7 @@ func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, 
 	if base != f.base {
 		return f, fmt.Errorf("invalid KTX1 glBaseInternalFormat %#x for internal format %#x", base, internal)
 	}
-	if f.bc != "" || f.pvrtcWidth != 0 {
+	if f.bc != "" || f.pvFormat != 0 {
 		if typ != 0 || external != 0 {
 			return f, fmt.Errorf("expected zero glType and glFormat for compressed KTX1 format %#x", internal)
 		}
@@ -141,8 +145,8 @@ func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, 
 func (f pixelFormat) hdr() bool { return f.bc == "BC6H_SF16" || f.bc == "BC6H_UF16" }
 
 func (f pixelFormat) layout(w, h int) (stride, rows int) {
-	if f.pvrtcWidth != 0 {
-		cols, rows := pvrtc.WordGrid(w, h, f.pvrtcWidth)
+	if f.pvFormat != 0 {
+		cols, rows := f.pvFormat.WordGrid(w, h)
 		return cols * f.bytes, rows
 	}
 	if f.bc != "" {
@@ -221,8 +225,8 @@ func (h header) decodePixels(data []byte, orient string) (image.Image, error) {
 		return out, nil
 	}
 	out := image.NewNRGBA(rect) // Dimensions caps the output at 100M 4-byte pixels.
-	if f.pvrtcWidth != 0 {
-		pvrtc.Decode(data, h.width, h.height, f.pvrtcWidth, f.base == glRGB, func(x, y int, p [4]byte) {
+	if f.pvFormat != 0 {
+		f.pvFormat.Decode(data, h.width, h.height, f.base == glRGB, func(x, y int, p [4]byte) {
 			copy(out.Pix[4*index(x, y):], p[:])
 		})
 		return out, nil

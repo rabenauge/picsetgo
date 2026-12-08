@@ -1,6 +1,7 @@
 package ktx2
 
 import (
+	"bufio"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -14,15 +15,18 @@ import (
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/nativeexport"
+	"github.com/rabenauge/picsetgo/internal/pvrtc"
 )
 
-// Encoder writes an uncompressed 2D RGBA8 sRGB texture with straight alpha.
+// Encoder writes a 2D RGBA8 or PVRTC2 sRGB texture with straight alpha.
 type Encoder struct{}
 
 // EncodeOptions controls the number of additional mip levels generated for
 // the texture. Zero writes only the base level.
 type EncodeOptions struct {
 	Mipmaps int
+	// PVRTC2BPP selects lossy PVRTC2 at 2 or 4 bits per pixel. Zero writes RGBA8.
+	PVRTC2BPP int
 }
 
 func init() {
@@ -33,7 +37,7 @@ func init() {
 
 func (Encoder) FormatInfo() picsetgo.ExportFormatInfo {
 	info := (Decoder{}).FormatInfo()
-	info.Description = "Khronos KTX 2.0 RGBA8 textures with optional mipmaps"
+	info.Description = "Khronos KTX 2.0 RGBA8 or PVRTC2 textures with optional mipmaps"
 	return picsetgo.ExportFormatInfo{
 		FormatInfo:           info,
 		SupportsTransparency: true,
@@ -51,12 +55,12 @@ func Encode(w io.Writer, img image.Image) error {
 }
 
 func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
-	var mipmaps int
+	var mipmaps, bitrate int
 	switch opts := options.(type) {
 	case nil:
 	case *EncodeOptions:
 		if opts != nil {
-			mipmaps = opts.Mipmaps
+			mipmaps, bitrate = opts.Mipmaps, opts.PVRTC2BPP
 		}
 	default:
 		return fmt.Errorf("%w: expected *ktx2.EncodeOptions", picsetgo.ErrInvalidEncodeOptions)
@@ -77,7 +81,18 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		return fmt.Errorf("%w: KTX2 mipmap count must be 0–%d for %d×%d pixels", picsetgo.ErrInvalidEncodeOptions, maxMipmaps, width, height)
 	}
 
-	header, err := makeEncodeHeader(width, height, mipmaps+1)
+	vk := uint32(43) // R8G8B8A8_SRGB
+	switch bitrate {
+	case 0:
+	case 2:
+		vk = 1000054006
+	case 4:
+		vk = 1000054007
+	default:
+		return fmt.Errorf("%w: PVRTC2 bitrate must be 2 or 4 (0 selects RGBA8)", picsetgo.ErrInvalidEncodeOptions)
+	}
+	f := vulkanFormats[vk]
+	header, err := makeEncodeHeader(width, height, mipmaps+1, vk)
 	if err != nil {
 		return err
 	}
@@ -91,7 +106,7 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		// starts with the smallest mip level.
 		for i := len(levels) - 1; i >= 0; i-- {
 			level := levels[i]
-			err := writePixels(w, level.Bounds(), func(x, y int) color.NRGBA {
+			err := writeLevel(w, f.pvFormat, level.Bounds(), func(x, y int) color.NRGBA {
 				return srgbMipPixel(level.RGBA64At(x, y))
 			})
 			if err != nil {
@@ -99,7 +114,7 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 			}
 		}
 	}
-	return writeRGBA8(w, img.Image, bounds, linear)
+	return writeBaseLevel(w, f.pvFormat, img.Image, bounds, linear)
 }
 
 func nilTextureImage(img image.Image) bool {
@@ -114,20 +129,27 @@ func nilTextureImage(img image.Image) bool {
 	return false
 }
 
-func makeEncodeHeader(width, height, levelCount int) ([]byte, error) {
+func makeEncodeHeader(width, height, levelCount int, vk uint32) ([]byte, error) {
 	const (
-		dfdSize     = 92
-		orientation = "KTXorientation\x00rd\x00"
-		kvdSize     = (4 + len(orientation) + 3) &^ 3 // Length, key and value, rounded to four bytes.
-		vkRGBA8SRGB = 43
+		orientation     = "KTXorientation\x00rd\x00"
+		orientationSize = (4 + len(orientation) + 3) &^ 3
+		writer          = "KTXwriter\x00picsetgo\x00"
+		writerSize      = (4 + len(writer) + 3) &^ 3
 	)
+	f := vulkanFormats[vk]
+	kvdSize := orientationSize
+	dfdSize := uint32(92)
+	if f.pvFormat != 0 {
+		dfdSize = 44
+		kvdSize += writerSize
+	}
 	dfdOffset := ktxHeaderSize + levelIndexSize*levelCount
-	kvdOffset := dfdOffset + dfdSize
-	firstLevelOffset := kvdOffset + kvdSize
+	kvdOffset := dfdOffset + int(dfdSize)
+	firstLevelOffset := (kvdOffset + kvdSize + f.bytes - 1) &^ (f.bytes - 1)
 	header := make([]byte, firstLevelOffset)
 	copy(header, Magic)
 	put32, put64 := binary.LittleEndian.PutUint32, binary.LittleEndian.PutUint64
-	put32(header[12:], vkRGBA8SRGB)
+	put32(header[12:], vk)
 	put32(header[16:], 1) // typeSize
 	put32(header[20:], uint32(width))
 	put32(header[24:], uint32(height))
@@ -138,11 +160,13 @@ func makeEncodeHeader(width, height, levelCount int) ([]byte, error) {
 	put32(header[56:], uint32(kvdOffset))
 	put32(header[60:], uint32(kvdSize))
 
-	// Each RGBA8 texel is four bytes, so all levels start on a four-byte
-	// boundary without additional padding after the metadata.
 	offset := firstLevelOffset
 	for i := levelCount - 1; i >= 0; i-- {
-		length := 4 * max(1, width>>i) * max(1, height>>i)
+		cols, rows := max(1, width>>i), max(1, height>>i)
+		if f.pvFormat != 0 {
+			cols, rows = f.pvFormat.WordGrid(cols, rows)
+		}
+		length := cols * rows * f.bytes
 		index := header[ktxHeaderSize+i*levelIndexSize:]
 		put64(index, uint64(offset))
 		put64(index[8:], uint64(length))
@@ -156,22 +180,34 @@ func makeEncodeHeader(width, height, levelCount int) ([]byte, error) {
 
 	dfd := header[dfdOffset:kvdOffset]
 	put32(dfd, dfdSize)
-	put32(dfd[8:], (dfdSize-4)<<16|2)                  // Basic Format Descriptor block size and version.
-	dfd[12], dfd[13], dfd[14] = 1, 1, 2                // RGBSDA, BT.709 primaries, sRGB transfer.
-	dfd[20] = 4                                        // Four bytes in the first plane per 1×1 texel block.
-	for i, channel := range [...]byte{0, 1, 2, 0x1f} { // Alpha includes the linear qualifier.
-		sample := dfd[28+i*16:]
-		sample[0], sample[2], sample[3] = byte(i*8), 7, channel // Bit offset, length minus one, and channel.
-		put32(sample[12:], 255)
+	put32(dfd[8:], (dfdSize-4)<<16|2)   // Basic Format Descriptor block size and version.
+	dfd[12], dfd[13], dfd[14] = 1, 1, 2 // RGBSDA, BT.709 primaries, sRGB transfer.
+	dfd[20] = byte(f.bytes)
+	if f.pvFormat != 0 {
+		dfd[12] = 165 // KHR_DF_MODEL_PVRTC2, one 64-bit color sample.
+		dfd[16], dfd[17] = byte(f.pvFormat.WordWidth()-1), 3
+		dfd[30] = 63
+		put32(dfd[40:], 0xffffffff)
+	} else {
+		for i, channel := range [...]byte{0, 1, 2, 0x1f} { // Alpha includes the linear qualifier.
+			sample := dfd[28+i*16:]
+			sample[0], sample[2], sample[3] = byte(i*8), 7, channel // Bit offset, length minus one, and channel.
+			put32(sample[12:], 255)
+		}
 	}
 	put32(header[kvdOffset:], uint32(len(orientation)))
 	copy(header[kvdOffset+4:], orientation)
+	if f.pvFormat != 0 {
+		entry := header[kvdOffset+orientationSize:]
+		put32(entry, uint32(len(writer)))
+		copy(entry[4:], writer)
+	}
 	return header, nil
 }
 
-func writeRGBA8(w io.Writer, img image.Image, bounds image.Rectangle, linear bool) error {
+func writeBaseLevel(w io.Writer, format pvrtc.Format, img image.Image, bounds image.Rectangle, linear bool) error {
 	if linear {
-		return writePixels(w, bounds, func(x, y int) color.NRGBA {
+		return writeLevel(w, format, bounds, func(x, y int) color.NRGBA {
 			p := straightRGBA8(img.At(x, y))
 			p.R = linear16ToSRGB[uint16(p.R)*257]
 			p.G = linear16ToSRGB[uint16(p.G)*257]
@@ -180,6 +216,9 @@ func writeRGBA8(w io.Writer, img image.Image, bounds image.Rectangle, linear boo
 		})
 	}
 	if src, ok := img.(*image.NRGBA); ok {
+		if format != 0 {
+			return writeLevel(w, format, bounds, src.NRGBAAt)
+		}
 		rowBytes := bounds.Dx() * 4
 		if src.Stride == rowBytes {
 			return nativeexport.Write(w, src.Pix[:rowBytes*bounds.Dy()])
@@ -192,12 +231,32 @@ func writeRGBA8(w io.Writer, img image.Image, bounds image.Rectangle, linear boo
 		}
 		return nil
 	}
-	return writePixels(w, bounds, func(x, y int) color.NRGBA {
+	return writeLevel(w, format, bounds, func(x, y int) color.NRGBA {
 		return straightRGBA8(img.At(x, y))
 	})
 }
 
-func writePixels(w io.Writer, bounds image.Rectangle, at func(x, y int) color.NRGBA) error {
+func writeLevel(w io.Writer, format pvrtc.Format, bounds image.Rectangle, at func(x, y int) color.NRGBA) error {
+	if format != 0 {
+		width := format.WordWidth()
+		output := bufio.NewWriter(w)
+		var pixels [32][4]byte
+		for y := 0; y < bounds.Dy(); y += 4 {
+			for x := 0; x < bounds.Dx(); x += width {
+				for dy := range 4 {
+					for dx := range width {
+						p := at(bounds.Min.X+min(x+dx, bounds.Dx()-1), bounds.Min.Y+min(y+dy, bounds.Dy()-1))
+						pixels[dy*width+dx] = [4]byte{p.R, p.G, p.B, p.A}
+					}
+				}
+				word := pvrtc.EncodeV2Word(pixels[:4*width])
+				if _, err := output.Write(word[:]); err != nil {
+					return err
+				}
+			}
+		}
+		return output.Flush()
+	}
 	var buf [4096]byte
 	used := 0
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {

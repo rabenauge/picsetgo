@@ -319,3 +319,72 @@ func (w *encoderShortWriter) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
+
+func TestEncodePVRTC2(t *testing.T) {
+	for _, bpp := range []int{2, 4} {
+		src := image.NewNRGBA(image.Rect(-3, 4, 12, 13))
+		// Opaque grayscale levels use the two endpoints (2bpp) or all four
+		// modulation values (4bpp). The bottom block row exercises alpha.
+		grays := []uint8{0, 255}
+		if bpp == 4 {
+			grays = []uint8{0, 95, 159, 255}
+		}
+		for y := range 9 {
+			for x := range 15 {
+				v := grays[x%len(grays)]
+				if x == 14 {
+					v = 255
+				}
+				p := color.NRGBA{R: v, G: v, B: v, A: 255}
+				if y == 8 {
+					p = color.NRGBA{255, 255, 255, 255}
+					if x%2 == 0 {
+						p = color.NRGBA{}
+					}
+				}
+				src.SetNRGBA(x-3, y+4, p)
+			}
+		}
+		var encoded bytes.Buffer
+		err := (Encoder{}).Encode(&encoded, &picsetgo.Image{Image: src}, &EncodeOptions{Mipmaps: 3, PVRTC2BPP: bpp})
+		if err != nil {
+			t.Fatal(err)
+		}
+		data := encoded.Bytes()
+		d := binary.LittleEndian.Uint32(data[48:])
+		if data[d+12] != 165 || data[d+16] != byte(16/bpp-1) || data[d+17] != 3 || data[d+20] != 8 || data[d+30] != 63 {
+			t.Fatalf("invalid PVRTC2 descriptor for %d bpp", bpp)
+		}
+		for level := range 4 {
+			w, h := max(1, 15>>level), max(1, 9>>level)
+			index := data[80+level*24:]
+			width := 16 / bpp
+			n := 8 * ((w + width - 1) / width) * ((h + 3) / 4)
+			if binary.LittleEndian.Uint64(index)%8 != 0 || binary.LittleEndian.Uint64(index[8:]) != uint64(n) {
+				t.Fatalf("invalid level %d index", level)
+			}
+			got, err := DecodeMipLevel(bytes.NewReader(data), level)
+			if err != nil || got.Bounds() != image.Rect(0, 0, w, h) {
+				t.Fatalf("level %d: %v", level, err)
+			}
+			if level != 0 {
+				continue
+			}
+			for y := range h {
+				for x := range w {
+					// Compare straight RGBA, including fully transparent texels.
+					p := got.Image.(*image.NRGBA).NRGBAAt(x, y)
+					want := src.NRGBAAt(x-3, y+4)
+					if p != want {
+						t.Fatalf("%d bpp (%d,%d) = %v, want %v", bpp, x, y, p, want)
+					}
+				}
+			}
+		}
+	}
+	var out bytes.Buffer
+	err := (Encoder{}).Encode(&out, &picsetgo.Image{Image: image.NewNRGBA(image.Rect(0, 0, 1, 1))}, &EncodeOptions{PVRTC2BPP: 3})
+	if !errors.Is(err, picsetgo.ErrInvalidEncodeOptions) || out.Len() != 0 {
+		t.Fatal("invalid bitrate", err, out.Len())
+	}
+}

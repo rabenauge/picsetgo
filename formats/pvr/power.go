@@ -31,7 +31,7 @@ type powerHeader struct {
 	order                                   binary.ByteOrder
 	width, height, mips, metadata, baseSize int
 	name, bc                                string
-	pvWidth                                 int // texels per PVRTC1 word (4 or 8)
+	pvFormat                                pvrtc.Format
 	opaque, premultiplied, srgb             bool
 	channels                                [4]byte
 	widths                                  [4]byte
@@ -109,17 +109,23 @@ func readPower(b []byte) (powerHeader, error) {
 		h.baseSize = h.width * h.height * h.bytesPerPixel
 		return h, nil
 	}
-	if id < 4 {
-		if !pvrtc.ValidDimensions(h.width, h.height) {
+	if id <= 5 {
+		switch id {
+		case 0, 1:
+			h.pvFormat = pvrtc.V1_2BPP
+		case 2, 3:
+			h.pvFormat = pvrtc.V1_4BPP
+		case 4:
+			h.pvFormat = pvrtc.V2_2BPP
+		case 5:
+			h.pvFormat = pvrtc.V2_4BPP
+		}
+		if !h.pvFormat.ValidDimensions(h.width, h.height) {
 			return h, errors.New("PVRTC1 dimensions must be powers of two")
 		}
-		h.pvWidth = 4
-		if id < 2 {
-			h.pvWidth = 8
-		}
-		h.opaque = id%2 == 0
-		h.name = fmt.Sprintf("PVRTC1 %dbpp", 16/h.pvWidth)
-		cols, rows := pvrtc.WordGrid(h.width, h.height, h.pvWidth)
+		h.name = h.pvFormat.String()
+		h.opaque = id == 0 || id == 2
+		cols, rows := h.pvFormat.WordGrid(h.width, h.height)
 		h.baseSize = 8 * cols * rows
 		return h, nil
 	}
@@ -231,8 +237,8 @@ func (h powerHeader) decodeBC6H(data []byte, flipX, flipY bool) *BC6HImage {
 func (h powerHeader) decodeNRGBA(data []byte, flipX, flipY bool) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, h.width, h.height))
 	switch {
-	case h.pvWidth != 0:
-		decodePVRTC(img, data, h.pvWidth, h.opaque)
+	case h.pvFormat != 0:
+		decodePVRTC(img, data, h.pvFormat, h.opaque)
 	case h.bc != "":
 		decode := texturebc.RGBADecoder(h.bc)
 		var block [16][4]byte

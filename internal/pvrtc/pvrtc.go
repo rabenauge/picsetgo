@@ -1,4 +1,4 @@
-// Package pvrtc decodes PowerVR PVRTC1 surfaces.
+// Package pvrtc decodes PowerVR PVRTC1 and PVRTC2 surfaces.
 package pvrtc
 
 import (
@@ -12,6 +12,7 @@ type pvWord struct {
 	colors [2][4]int // 5-bit RGB and 4-bit alpha, before interpolation
 	mod    uint32
 	mode   bool
+	hard   bool
 }
 
 func pvEndpoint(c uint16, first bool) [4]int {
@@ -128,16 +129,16 @@ func ValidDimensions(w, h int) bool {
 	return w > 0 && h > 0 && w&(w-1) == 0 && h&(h-1) == 0
 }
 
-// WordGrid returns the stored grid of 8-byte words, including the minimum
+// wordGridV1 returns the stored grid of 8-byte words, including the minimum
 // 2x2 footprint of small mipmaps. wordWidth is 8 for 2bpp and 4 for 4bpp.
-func WordGrid(w, h, wordWidth int) (int, int) {
+func wordGridV1(w, h, wordWidth int) (int, int) {
 	return max(2, w/wordWidth), max(2, h/4)
 }
 
-// Decode emits texels in stored coordinates. Callers validate dimensions
+// decodeV1 emits texels in stored coordinates. Callers validate dimensions
 // and supply the complete word grid, since interpolation wraps at its edges.
-func Decode(data []byte, w, h, width int, opaque bool, put func(x, y int, pixel [4]byte)) {
-	nx, ny := WordGrid(w, h, width)
+func decodeV1(data []byte, w, h, width int, opaque bool, put func(x, y int, pixel [4]byte)) {
+	nx, ny := wordGridV1(w, h, width)
 	for y := 0; y < h; y += 4 {
 		for x := 0; x < w; x += width {
 			var neighbors pvNeighborhood

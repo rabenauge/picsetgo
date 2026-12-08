@@ -70,7 +70,7 @@
 //
 //   - DXT1 through DXT5
 //   - BC1 through BC7, including BC6H HDR
-//   - PVRTC1
+//   - PVRTC1 and PVRTC2
 //   - Nintendo GX texture formats, including CMPR
 //   - LATC and 3Dc
 //

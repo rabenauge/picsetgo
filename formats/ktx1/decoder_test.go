@@ -264,3 +264,28 @@ func TestPVRTC1Formats(t *testing.T) {
 		}
 	}
 }
+
+func TestPVRTC2Formats(t *testing.T) {
+	// Opaque green in endpoint A. The 7x3 base occupies one or two words,
+	// depending on the bitrate. Its 3x1 mip always fits a single word.
+	word := []byte{0, 0, 0, 0, 0xe0, 0x03, 0, 0x80}
+	for _, tc := range []struct {
+		id    uint32
+		words int
+		srgb  bool
+	}{
+		{0x9137, 1, false}, {0x9138, 2, false}, {0x93f0, 1, true}, {0x93f1, 2, true},
+	} {
+		data := fixture(binary.BigEndian, 0, 0, tc.id, 0x1908, 7, 3, "", bytes.Repeat(word, tc.words), word)
+		img, err := picsetgo.DecodeBySignature(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := img.At(6, 2); got != (color.NRGBA{G: 255, A: 255}) || img.Meta["sRGB"] != tc.srgb {
+			t.Errorf("%#x: pixel %v, sRGB %v", tc.id, got, img.Meta["sRGB"])
+		}
+		if _, err := ktx1.Decode(bytes.NewReader(data[:len(data)-1])); err == nil {
+			t.Error("accepted a truncated mip")
+		}
+	}
+}

@@ -14,7 +14,6 @@ import (
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
-	"github.com/rabenauge/picsetgo/internal/pvrtc"
 )
 
 // Magic is the complete identifier shared by KTX 1.x files.
@@ -28,7 +27,7 @@ func init() { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string { return "ktx1" }
 
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
-	return picsetgo.FormatInfo{Format: "ktx1", Description: "Khronos KTX 1.0 textures with byte, packed 16-bit, BC1–BC7, or PVRTC1 samples",
+	return picsetgo.FormatInfo{Format: "ktx1", Description: "Khronos KTX 1.0 textures with byte, packed 16-bit, BC1–BC7, or PVRTC1/2 samples",
 		Extensions: []string{".ktx"}, MimeTypes: []string{"image/ktx"}}
 }
 
@@ -107,7 +106,7 @@ func parseHeader(data []byte) (header, error) {
 	if err != nil {
 		return h, err
 	}
-	if h.format.pvrtcWidth != 0 && !pvrtc.ValidDimensions(h.width, h.height) {
+	if h.format.pvFormat != 0 && !h.format.pvFormat.ValidDimensions(h.width, h.height) {
 		return h, errors.New("KTX1 PVRTC1 dimensions must be powers of two")
 	}
 	if word(56) > uint32(bits.Len(uint(max(h.width, h.height)))) {

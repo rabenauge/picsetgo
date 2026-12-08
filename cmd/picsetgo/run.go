@@ -27,7 +27,7 @@ var decodeDDSMipmap func(r io.Reader, level int) (*picsetgo.Image, error)
 // The KTX2 CLI file supplies these functions when KTX2 is included in the build.
 var matchKTX2Texture func([]byte) bool
 var decodeKTX2Mipmap func(r io.Reader, level int) (*picsetgo.Image, error)
-var ktx2EncodeOptions func(mipmaps int) any
+var ktx2EncodeOptions func(mipmaps, pvrtc2BPP int) any
 
 // The TIM CLI file supplies the bit-depth option in builds including TIM.
 var timEncodeOptions func(string) (any, error)
@@ -62,13 +62,14 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			return err
 		})
 	}
-	var mipLevel, textureIndex, tplMipmaps, ktx2Mipmaps int
+	var mipLevel, textureIndex, tplMipmaps, ktx2Mipmaps, pvrtc2BPP int
 	var tplPixel, tplPalette, textureUsage string
 	if decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
 		flags.IntVar(&mipLevel, "mip-level", 0, "BLP, DDS, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
 	}
 	if ktx2EncodeOptions != nil {
+		flags.IntVar(&pvrtc2BPP, "ktx2-pvrtc2-bpp", 0, "KTX2 PVRTC2 compression in bits per pixel (2 or 4; 0 writes RGBA8)")
 		flags.IntVar(&ktx2Mipmaps, "ktx2-mipmaps", 0, "number of additional mip levels to generate on KTX2 export")
 	}
 	var palettePath string
@@ -139,6 +140,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	if format == "" {
 		format = "png"
+	}
+	if pvrtc2BPP != 0 && (format != "ktx2" || (pvrtc2BPP != 2 && pvrtc2BPP != 4)) {
+		fmt.Fprintln(stderr, "error: -ktx2-pvrtc2-bpp requires KTX2 output and a bitrate of 2 or 4")
+		return 2
 	}
 	if timOptions != nil && format != "tim" {
 		fmt.Fprintln(stderr, "error: -tim-bpp requires TIM output (use -format tim or -o file.tim)")
@@ -255,7 +260,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		options.FormatOptions = &jpeg.Options{Quality: jpegQuality}
 	case "ktx2":
 		if ktx2EncodeOptions != nil {
-			options.FormatOptions = ktx2EncodeOptions(ktx2Mipmaps)
+			options.FormatOptions = ktx2EncodeOptions(ktx2Mipmaps, pvrtc2BPP)
 		}
 	case "tim":
 		options.FormatOptions = timOptions

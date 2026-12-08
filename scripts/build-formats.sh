@@ -84,7 +84,7 @@ case "$command" in
             esac
             case ",$selection," in
                 *,ktx2,*) ;;
-                *) printf ',"cmd/picsetgo/ktx2.go":""' ;;
+                *) printf ',"cmd/picsetgo/ktx2.go":"","cmd/picsetgo-wasm/ktx2.go":""' ;;
             esac
             case ",$selection," in
                 *,tim,*) ;;

@@ -75,6 +75,13 @@ try {
     ui.querySelector("[name=compression]").value = "-1";
     const plain = await save("png");
     assert(plain.blob.size !== png.blob.size, "PNG compression ignored");
+    selectFormat("ktx2");
+    const compression = ui.querySelector("[name=ktx2Compression]");
+    for (const [bpp, vk] of [[2,1000054006], [4,1000054007]]) {
+        compression.value = String(bpp);
+        const texture = await save("ktx2");
+        assert(new DataView(await texture.blob.arrayBuffer()).getUint32(12, true) === vk, "Wrong PVRTC2 output");
+    }
     selectFormat("tim");
     ui.querySelector("[name=depth]").value = "24";
     const tim = await save("tim");

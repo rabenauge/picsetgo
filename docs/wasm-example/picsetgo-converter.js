@@ -22,6 +22,10 @@ template.innerHTML = `
                 <select name="compression"><option value="0">Default</option><option value="-2">Fast</option>
                     <option value="-3">Maximum</option><option value="-1">None</option></select>
             </label>
+            <label data-format="ktx2" hidden>Texture compression
+                <select name="ktx2Compression"><option value="0">Uncompressed RGBA8</option>
+                    <option value="2">PVRTC2 · 2 bpp</option><option value="4">PVRTC2 · 4 bpp</option></select>
+            </label>
             <label data-format="tim" hidden>Color depth
                 <select name="depth"><option value="4">4-bit indexed</option><option value="8">8-bit indexed</option>
                     <option value="16" selected>16-bit RGB555</option><option value="24">24-bit RGB</option></select>
