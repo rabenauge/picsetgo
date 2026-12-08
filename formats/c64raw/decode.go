@@ -5,12 +5,15 @@ package c64raw
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"slices"
 	"strings"
+
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 // Options supplies the information absent from raw graphics memory. Nil Palette
@@ -171,21 +174,16 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 			}
 			cx, cy := cell%40, cell/40
 			sc := screen[cell]
-			for row := 0; row < 8; row++ {
-				bits := data[cell*8+row]
-				if h.ModeID == "hires-bitmap" {
-					for x := 0; x < 8; x++ {
-						index := sc & 15
-						if bits&(0x80>>uint(x)) != 0 {
-							index = sc >> 4
-						}
-						d.Indices[(cy*8+row)*320+cx*8+x] = index
-					}
-				} else {
-					colors := [4]byte{background & 15, sc >> 4, sc & 15, ram[cell] & 15}
-					for x := 0; x < 4; x++ {
-						d.Indices[(cy*8+row)*160+cx*4+x] = colors[(bits>>uint(6-x*2))&3]
-					}
+			glyph := data[cell*8:][:8]
+			if h.ModeID == "hires-bitmap" {
+				for row, bits := range glyph {
+					dst := d.Indices[(cy*8+row)*320+cx*8:]
+					bitplane.PutMonoByte(dst, bits, sc&15, sc>>4)
+				}
+			} else {
+				colors := [4]byte{background & 15, sc >> 4, sc & 15, ram[cell] & 15}
+				for row, bits := range glyph {
+					putMulticolorByte(d.Indices[(cy*8+row)*160+cx*4:], bits, colors)
 				}
 			}
 		}
@@ -216,42 +214,46 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 				glyph &= 63
 				bg = componentByte(backgrounds, int(code>>6), 0)
 			}
-			logicalWidth := 8
+			start := (cell / columns) * 8 * h.Width
 			if h.ModeID == "multicolor-char" {
-				logicalWidth = 4
-			}
-			for row := 0; row < 8; row++ {
-				bits := componentByte(charset, glyph*8+row, 0)
-				for x := 0; x < logicalWidth; x++ {
-					index := bg
-					if logicalWidth == 4 {
-						colors := [4]byte{bg, componentByte(backgrounds, 0, 0), componentByte(backgrounds, 1, 0), foreground & 7}
-						index = colors[(bits>>uint(6-x*2))&3]
-					} else if bits&(0x80>>uint(x)) != 0 {
-						index = foreground & 15
-					}
-					d.Indices[((cell/columns)*8+row)*h.Width+(cell%columns)*logicalWidth+x] = index
+				start += (cell % columns) * 4
+				colors := [4]byte{bg, componentByte(backgrounds, 0, 0), componentByte(backgrounds, 1, 0), foreground & 7}
+				for row := range 8 {
+					bits := componentByte(charset, glyph*8+row, 0)
+					putMulticolorByte(d.Indices[start+row*h.Width:], bits, colors)
+				}
+			} else {
+				start += (cell % columns) * 8
+				for row := range 8 {
+					bits := componentByte(charset, glyph*8+row, 0)
+					bitplane.PutMonoByte(d.Indices[start+row*h.Width:], bits, bg, foreground&15)
 				}
 			}
 		}
 	}
-	for y := 0; y < h.Height; y++ {
+	var rgba [256]uint32
+	for i, c := range palette {
+		rgba[i] = uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 | uint32(c.A)<<24
+	}
+	for i := len(palette); i < len(rgba); i++ {
+		rgba[i] = 0xff000000
+	}
+	for y := range h.Height {
 		if e = ctx.Err(); e != nil {
 			return nil, e
 		}
-		for x := 0; x < h.Width; x++ {
-			at := y*h.Width + x
-			index := d.Indices[at]
-			c := color.NRGBA{A: 255}
-			if int(index) < len(palette) {
-				c = palette[index]
-			}
-			i := at * 4
-			d.Pixels.Pix[i], d.Pixels.Pix[i+1], d.Pixels.Pix[i+2], d.Pixels.Pix[i+3] = c.R, c.G, c.B, c.A
+		dst := d.Pixels.Pix[y*d.Pixels.Stride:][:d.Pixels.Stride]
+		for _, code := range d.Indices[y*h.Width:][:h.Width] {
+			binary.LittleEndian.PutUint32(dst, rgba[code])
+			dst = dst[4:]
 		}
 	}
 	if e = ctx.Err(); e != nil {
 		return nil, e
 	}
 	return d, nil
+}
+
+func putMulticolorByte(dst []byte, bits byte, colors [4]byte) {
+	dst[0], dst[1], dst[2], dst[3] = colors[bits>>6], colors[(bits>>4)&3], colors[(bits>>2)&3], colors[bits&3]
 }

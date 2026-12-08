@@ -5,12 +5,15 @@ package amigaraw
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"math/bits"
 	"slices"
+
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 // Options describes the external information missing from a raw bitmap.
@@ -151,39 +154,34 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 	if h.Mask {
 		stored++
 	}
-	rowOffset := func(p, y int) int {
-		if h.Layout == "plane-major" {
-			return (p*h.Height + y) * rowBytes
-		}
-		return (y*stored + p) * rowBytes
+	rowStride, planeStride := rowBytes*stored, rowBytes
+	if h.Layout == "plane-major" {
+		rowStride, planeStride = rowBytes, rowBytes*h.Height
 	}
-	for y := 0; y < h.Height; y++ {
+	var rgba [256]uint32
+	for i, c := range palette {
+		rgba[i] = uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 | uint32(c.A)<<24
+	}
+	for i := len(palette); i < 1<<h.Planes; i++ {
+		rgba[i] = 0xff000000
+	}
+	for y := range h.Height {
 		if e = ctx.Err(); e != nil {
 			return nil, e
 		}
-		for x := 0; x < h.Width; x++ {
-			index := byte(0)
-			bit := byte(0x80 >> uint(x&7))
-			for p := 0; p < h.Planes; p++ {
-				if data[rowOffset(p, y)+x/8]&bit != 0 {
-					index |= 1 << uint(p)
-				}
+		src := data[y*rowStride:]
+		indices := d.Indices[y*h.Width:][:h.Width]
+		bitplane.DecodeRow(indices, src, planeStride, h.Planes)
+		pixels := d.Pixels.Pix[y*d.Pixels.Stride:][:d.Pixels.Stride]
+		for x, index := range indices {
+			binary.LittleEndian.PutUint32(pixels[x*4:], rgba[index])
+		}
+		if h.Mask {
+			mask := d.Mask[y*h.Width:][:h.Width]
+			bitplane.DecodeMonoRow(mask, src[h.Planes*planeStride:], 0, 1)
+			for x, opaque := range mask {
+				pixels[x*4+3] = 255 * opaque
 			}
-			at := y*h.Width + x
-			d.Indices[at] = index
-			c := color.NRGBA{A: 255}
-			if int(index) < len(palette) {
-				c = palette[index]
-			}
-			if h.Mask {
-				c.A = 0
-				if data[rowOffset(h.Planes, y)+x/8]&bit != 0 {
-					c.A = 255
-					d.Mask[at] = 1
-				}
-			}
-			i := at * 4
-			d.Pixels.Pix[i], d.Pixels.Pix[i+1], d.Pixels.Pix[i+2], d.Pixels.Pix[i+3] = c.R, c.G, c.B, c.A
 		}
 	}
 	if e = ctx.Err(); e != nil {

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/c64hires"
 )
 
 type Decoder struct{}
@@ -23,22 +24,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, errors.New("not a C64 Doodle image")
 	}
 	img := image.NewPaletted(image.Rect(0, 0, 320, 200), doodlePalette())
-	for cy := 0; cy < 25; cy++ {
-		for cx := 0; cx < 40; cx++ {
-			cell := cy*40 + cx
-			screen := data[2+cell]
-			for y := 0; y < 8; y++ {
-				bits := data[1026+cell*8+y]
-				for x := 0; x < 8; x++ {
-					code := screen & 15
-					if bits&(0x80>>x) != 0 {
-						code = screen >> 4
-					}
-					img.Pix[(cy*8+y)*320+cx*8+x] = code
-				}
-			}
-		}
-	}
+	c64hires.Decode(img.Pix, data[1026:9026], data[2:1002])
 	return &picsetgo.Image{Image: img, Format: d.Format(), Meta: map[string]any{"width": 320, "height": 200, "mode": "c64-hires-bitmap", "loadAddress": "$5c00", "hasBorder": false, "borderColor": -1, "c64NativeColorCodes": true, "padding": slices.Clone(data[1002:1026]), "trailer": slices.Clone(data[9026:])}}, nil
 }
 

@@ -6,6 +6,8 @@ import (
 	"image"
 	"image/color"
 	"slices"
+
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
 func (h header) decodeRaster(table, raster []byte) (image.Image, error) {
@@ -18,6 +20,14 @@ func (h header) decodeRaster(table, raster []byte) (image.Image, error) {
 	} else {
 		narrow := image.NewRGBA(bounds)
 		img = narrow
+		if offsets, ok := h.rgbByteOffsets(); ok {
+			for y := range h.height {
+				src := raster[y*h.stride : (y+1)*h.stride]
+				dst := narrow.Pix[y*narrow.Stride : (y+1)*narrow.Stride]
+				rasterconvert.OpaqueRGBRow(dst, src, h.bitsPerPixel/8, offsets[0], offsets[1], offsets[2])
+			}
+			return narrow, nil
+		}
 		setPixel = func(x, y int, c color.RGBA64) {
 			narrow.SetRGBA(x, y, color.RGBA{R: sample8(c.R), G: sample8(c.G), B: sample8(c.B), A: 255})
 		}
@@ -35,6 +45,25 @@ func (h header) decodeRaster(table, raster []byte) (image.Image, error) {
 		}
 	}
 	return img, nil
+}
+
+// A narrow TrueColor or DirectColor raster without a color table can use
+// its color bytes directly when each mask covers one complete byte.
+func (h *header) rgbByteOffsets() (offsets [3]int, ok bool) {
+	if h.visual < trueColor || (h.bitsPerPixel != 24 && h.bitsPerPixel != 32) {
+		return offsets, false
+	}
+	for i, ch := range h.channels {
+		if ch.maximum != 255 || ch.shift%8 != 0 {
+			return offsets, false
+		}
+		offset := ch.shift / 8
+		if h.msbBytes {
+			offset = h.bitsPerPixel/8 - 1 - offset
+		}
+		offsets[i] = offset
+	}
+	return offsets, true
 }
 
 func (h *header) pixel(rows []byte, x int) uint32 {

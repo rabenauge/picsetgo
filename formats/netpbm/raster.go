@@ -1,7 +1,6 @@
 package netpbm
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/binary"
 	"fmt"
@@ -39,14 +38,33 @@ func integerRasterSample(data []byte, size, maxval int) (uint16, error) {
 	return v, nil
 }
 
-func decodePlainRaster(r *bufio.Reader, h SampleHeader) (image.Image, error) {
+func decodePlainRaster(body []byte, h SampleHeader) (image.Image, error) {
 	return renderIntegerRaster(h, func() (uint16, error) {
-		token, err := importToken(r, false, false)
-		if err != nil {
-			return 0, err
+		for len(body) > 0 {
+			if importSpace(body[0], false) {
+				body = body[1:]
+				continue
+			}
+			if body[0] != '#' {
+				break
+			}
+			end := bytes.IndexByte(body, '\n')
+			if end < 0 {
+				return 0, io.EOF
+			}
+			body = body[end+1:]
 		}
-		v, err := strconv.Atoi(token)
-		if err != nil || v < 0 || v > h.MaxSampleValue || (h.magic == "P1" && token != "0" && token != "1") {
+		if len(body) == 0 {
+			return 0, io.EOF
+		}
+		end := 0
+		for end < len(body) && !importSpace(body[end], false) && body[end] != '#' {
+			end++
+		}
+		token := body[:end]
+		body = body[end:]
+		v, err := strconv.Atoi(string(token))
+		if err != nil || v < 0 || v > h.MaxSampleValue || (h.magic == "P1" && len(token) != 1) {
 			return 0, fmt.Errorf("invalid NetPBM sample %q (maxval %d)", token, h.MaxSampleValue)
 		}
 		return uint16(v), nil
@@ -85,6 +103,27 @@ func decodeRawRaster(body []byte, h SampleHeader) (image.Image, error) {
 	}
 	if h.MaxSampleValue == 255 {
 		return decodeByteRaster(body[:length], h), nil
+	}
+
+	// Full-range PGM and PPM need no scaling. Their samples use the same
+	// byte order as Gray16 and RGBA64.
+	if h.MaxSampleValue == 65535 {
+		bounds := image.Rect(0, 0, h.Width, h.Height)
+		switch h.magic {
+		case "P5":
+			img := image.NewGray16(bounds)
+			copy(img.Pix, body[:length])
+			return img, nil
+		case "P6":
+			img := image.NewRGBA64(bounds)
+			for i := 0; i < len(img.Pix); i += 8 {
+				pixel := img.Pix[i:][:8]
+				copy(pixel[:6], body[:6])
+				pixel[6], pixel[7] = 255, 255
+				body = body[6:]
+			}
+			return img, nil
+		}
 	}
 
 	size := h.sampleSize()

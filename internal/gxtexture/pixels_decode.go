@@ -26,13 +26,12 @@ func DecodePixels(format PixelFormat, width, height int, data []byte, palette []
 				decodeCMPRTile(dst, x, y, tile)
 				continue
 			}
-			for ty := 0; ty < min(tileHeight, height-y); ty++ {
-				for tx := 0; tx < min(tileWidth, width-x); tx++ {
-					p, err := decodeTexel(format, tile, ty*tileWidth+tx, palette)
-					if err != nil {
-						return nil, fmt.Errorf("GX pixel (%d,%d): %w", x+tx, y+ty, err)
-					}
-					dst.SetNRGBA(x+tx, y+ty, p)
+			tileCols := min(tileWidth, width-x)
+			for ty := range min(tileHeight, height-y) {
+				offset := (y+ty)*dst.Stride + 4*x
+				row := dst.Pix[offset : offset+4*tileCols]
+				if tx, err := decodeTileRow(format, row, tile, ty*tileWidth, palette); err != nil {
+					return nil, fmt.Errorf("GX pixel (%d,%d): %w", x+tx, y+ty, err)
 				}
 			}
 		}
@@ -40,41 +39,65 @@ func DecodePixels(format PixelFormat, width, height int, data []byte, palette []
 	return dst, nil
 }
 
-func decodeTexel(format PixelFormat, tile []byte, position int, palette []color.NRGBA) (color.NRGBA, error) {
-	var index int
+// The destination contains only visible texels. The source position still
+// uses the full tile width, including any padding at the right edge.
+func decodeTileRow(format PixelFormat, dst, tile []byte, start int, palette []color.NRGBA) (int, error) {
+	writeRow := func(colorAt func(pos int) color.NRGBA) {
+		out := dst
+		for pos := start; len(out) >= 4; pos++ {
+			putPixel(out, colorAt(pos))
+			out = out[4:]
+		}
+	}
+	word := func(pos int) uint16 { return binary.BigEndian.Uint16(tile[2*pos:]) }
 	switch format {
-	case I4:
-		i := expandGX4(texelNibble(tile, position))
-		return intensity(i, i), nil
-	case I8:
-		i := tile[position]
-		return intensity(i, i), nil
-	case IA4:
-		v := tile[position]
-		return intensity(expandGX4(v&0xf), expandGX4(v>>4)), nil
-	case IA8:
-		return DecodeIA8(binary.BigEndian.Uint16(tile[2*position:])), nil
-	case RGB565:
-		return DecodeRGB565(binary.BigEndian.Uint16(tile[2*position:])), nil
-	case RGB5A3:
-		return DecodeRGB5A3(binary.BigEndian.Uint16(tile[2*position:])), nil
 	case RGBA8:
-		// Each tile stores 16 alpha/red pairs followed by 16 green/blue pairs.
-		off := 2 * position
-		return color.NRGBA{R: tile[off+1], G: tile[off+32], B: tile[off+33], A: tile[off]}, nil
-	case C4:
-		index = int(texelNibble(tile, position))
-	case C8:
-		index = int(tile[position])
-	case C14X2:
-		index = int(binary.BigEndian.Uint16(tile[2*position:]) & 0x3fff)
-	default:
-		return color.NRGBA{}, fmt.Errorf("unsupported texel format %s", format)
+		// Each tile stores 16 alpha/red pairs, then 16 green/blue pairs.
+		writeRow(func(pos int) color.NRGBA {
+			o := 2 * pos
+			return color.NRGBA{R: tile[o+1], G: tile[o+32], B: tile[o+33], A: tile[o]}
+		})
+	case IA8:
+		writeRow(func(pos int) color.NRGBA { return DecodeIA8(word(pos)) })
+	case RGB565:
+		writeRow(func(pos int) color.NRGBA { return DecodeRGB565(word(pos)) })
+	case RGB5A3:
+		writeRow(func(pos int) color.NRGBA { return DecodeRGB5A3(word(pos)) })
+	case I4:
+		writeRow(func(pos int) color.NRGBA {
+			v := expandGX4(texelNibble(tile, pos))
+			return intensity(v, v)
+		})
+	case I8:
+		writeRow(func(pos int) color.NRGBA { return intensity(tile[pos], tile[pos]) })
+	case IA4:
+		writeRow(func(pos int) color.NRGBA {
+			v := tile[pos]
+			return intensity(expandGX4(v&15), expandGX4(v>>4))
+		})
+	case C4, C8, C14X2:
+		for x := range len(dst) / 4 {
+			var index int
+			switch format {
+			case C4:
+				index = int(texelNibble(tile, start+x))
+			case C8:
+				index = int(tile[start+x])
+			case C14X2:
+				index = int(word(start+x) & 0x3fff)
+			}
+			if index >= len(palette) {
+				return x, fmt.Errorf("palette index %d outside %d entries", index, len(palette))
+			}
+			putPixel(dst[4*x:], palette[index])
+		}
 	}
-	if index >= len(palette) {
-		return color.NRGBA{}, fmt.Errorf("palette index %d outside %d entries", index, len(palette))
-	}
-	return palette[index], nil
+	return 0, nil
+}
+
+func putPixel(dst []byte, p color.NRGBA) {
+	pixel := dst[:4]
+	pixel[0], pixel[1], pixel[2], pixel[3] = p.R, p.G, p.B, p.A
 }
 
 func texelNibble(tile []byte, position int) uint8 {
@@ -150,11 +173,17 @@ func decodeCMPRTile(dst *image.NRGBA, x, y int, tile []byte) {
 		left, top := x+4*(i%2), y+4*(i/2)
 		block := tile[i*8:]
 		colors := CMPRColors(binary.BigEndian.Uint16(block), binary.BigEndian.Uint16(block[2:]))
-		for row := 0; row < min(4, dst.Rect.Max.Y-top); row++ {
+		width := min(4, dst.Rect.Max.X-left)
+		if width <= 0 {
+			continue
+		}
+		for row := range min(4, dst.Rect.Max.Y-top) {
+			offset := (top+row)*dst.Stride + 4*left
+			out := dst.Pix[offset : offset+4*width]
 			indices := block[4+row]
-			for col := 0; col < min(4, dst.Rect.Max.X-left); col++ {
-				p := colors[indices>>6]
-				dst.SetNRGBA(left+col, top+row, p)
+			for range width {
+				putPixel(out, colors[indices>>6])
+				out = out[4:]
 				indices <<= 2
 			}
 		}

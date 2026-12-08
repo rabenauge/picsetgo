@@ -147,12 +147,18 @@ func renderCMYK(p *decodedPlane, h streamHeader, rect image.Rectangle, mbWidth i
 }
 
 func rgbAt(p *decodedPlane, mbWidth, mbHeight, x, y int, bias int64) (r, g, b int64) {
-	g = nativeSample(p.blocks[0], mbWidth, 4, 4, x, y) + bias
+	index := nativeIndex(mbWidth, 4, 4, x, y)
+	g = p.blocks[0][index] + bias
 	if p.header.channels == 1 {
 		return g, g, g
 	}
-	u := chromaSample(p.blocks[1], p.header, mbWidth, mbHeight, x, y)
-	v := chromaSample(p.blocks[2], p.header, mbWidth, mbHeight, x, y)
+	var u, v int64
+	if p.header.colorFormat == yuv444 {
+		u, v = p.blocks[1][index], p.blocks[2][index]
+	} else {
+		uv := subsampledChroma(p, mbWidth, mbHeight, x, y)
+		u, v = uv.u, uv.v
+	}
 	// Invert the reversible YUV-to-RGB lifting steps (T.832 §9.10.4).
 	t := -u
 	g -= t >> 1
@@ -161,40 +167,51 @@ func rgbAt(p *decodedPlane, mbWidth, mbHeight, x, y int, bias int64) (r, g, b in
 }
 
 func nativeSample(blocks []int64, mbWidth, bw, bh, x, y int) int64 {
-	width, height := bw*4, bh*4
-	mb := (y/height*mbWidth + x/width) * width * height
-	return blocks[mb+sampleIndex(bh, x%width, y%height)]
+	return blocks[nativeIndex(mbWidth, bw, bh, x, y)]
 }
 
-// Chroma is expanded vertically before horizontally, matching the reference
-// decoder for co-sited samples and using the T.832 centering weights otherwise.
-func chromaSample(blocks []int64, h planeHeader, mbWidth, mbHeight, x, y int) int64 {
-	if h.colorFormat == yuv444 {
-		return nativeSample(blocks, mbWidth, 4, 4, x, y)
-	}
-	left, right, weight := upsampleTaps(x, mbWidth*8, h.chromaX)
-	if h.colorFormat == yuv422 {
-		a := nativeSample(blocks, mbWidth, 2, 4, left, y)
+func nativeIndex(mbWidth, bw, bh, x, y int) int {
+	width, height := bw*4, bh*4
+	mb := (y/height*mbWidth + x/width) * width * height
+	return mb + sampleIndex(bh, x%width, y%height)
+}
+
+type chromaPair struct {
+	u, v int64
+}
+
+func (p *decodedPlane) chromaAt(index int) chromaPair {
+	return chromaPair{p.blocks[1][index], p.blocks[2][index]}
+}
+
+func (a chromaPair) interpolate(b chromaPair, weight int) chromaPair {
+	return chromaPair{interpolate(a.u, b.u, weight), interpolate(a.v, b.v, weight)}
+}
+
+// Both chroma planes use the same positions and centering weights.
+// Round the vertical interpolation before the horizontal one (T.832).
+func subsampledChroma(p *decodedPlane, mbWidth, mbHeight, x, y int) chromaPair {
+	left, right, weight := upsampleTaps(x, mbWidth*8, p.header.chromaX)
+	if p.header.colorFormat == yuv422 {
+		a := p.chromaAt(nativeIndex(mbWidth, 2, 4, left, y))
 		if weight == 0 || left == right {
 			return a
 		}
-		b := nativeSample(blocks, mbWidth, 2, 4, right, y)
-		return interpolate(a, b, weight)
+		return a.interpolate(p.chromaAt(nativeIndex(mbWidth, 2, 4, right, y)), weight)
 	}
-	top, bottom, downWeight := upsampleTaps(y, mbHeight*8, h.chromaY)
-	column := func(x int) int64 {
-		a := nativeSample(blocks, mbWidth, 2, 2, x, top)
+	top, bottom, downWeight := upsampleTaps(y, mbHeight*8, p.header.chromaY)
+	column := func(cx int) chromaPair {
+		a := p.chromaAt(nativeIndex(mbWidth, 2, 2, cx, top))
 		if downWeight == 0 || top == bottom {
 			return a
 		}
-		b := nativeSample(blocks, mbWidth, 2, 2, x, bottom)
-		return interpolate(a, b, downWeight)
+		return a.interpolate(p.chromaAt(nativeIndex(mbWidth, 2, 2, cx, bottom)), downWeight)
 	}
 	a := column(left)
 	if weight == 0 || left == right {
 		return a
 	}
-	return interpolate(a, column(right), weight)
+	return a.interpolate(column(right), weight)
 }
 
 func upsampleTaps(index, length, centering int) (primary, neighbor, weight int) {

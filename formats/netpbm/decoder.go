@@ -47,12 +47,12 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, err
 	}
 
+	// The header reader may have prefetched raster bytes.
+	body := data[len(data)-input.Len()-r.Buffered():]
 	var img image.Image
 	if h.ModeID == "plain" {
-		img, err = decodePlainRaster(r, h)
+		img, err = decodePlainRaster(body, h)
 	} else {
-		// The header reader may have prefetched raster bytes.
-		body := data[len(data)-input.Len()-r.Buffered():]
 		img, err = decodeRawRaster(body, h)
 	}
 	if err != nil {

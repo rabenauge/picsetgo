@@ -126,9 +126,27 @@ func render(h header, planes [][]byte, palette color.Palette, alpha bool) (image
 		if !alpha && h.depth == 8 {
 			img := image.NewNRGBA(rect)
 			err := rows(func(_, start, end int) {
-				for i := start; i < end; i++ {
-					at := img.Pix[4*i : 4*i+4]
-					at[0], at[1], at[2], at[3] = planes[0][i], planes[1][i], planes[2][i], 255
+				r, g, b := planes[0][start:end], planes[1][start:end], planes[2][start:end]
+				dst := img.Pix[4*start : 4*end]
+				for x, red := range r {
+					pixel := dst[4*x:][:4]
+					pixel[0], pixel[1], pixel[2], pixel[3] = red, g[x], b[x], 255
+				}
+			})
+			return img, warnings, err
+		}
+		if !alpha && h.depth == 16 {
+			img := image.NewNRGBA64(rect)
+			err := rows(func(_, start, end int) {
+				r, g, b := planes[0][2*start:2*end], planes[1][2*start:2*end], planes[2][2*start:2*end]
+				dst := img.Pix[8*start : 8*end]
+				for i := 0; i < len(r); i += 2 {
+					// PSD and NRGBA64 both store samples most significant byte first.
+					pixel := dst[4*i:][:8]
+					copy(pixel[0:2], r[i:i+2])
+					copy(pixel[2:4], g[i:i+2])
+					copy(pixel[4:6], b[i:i+2])
+					pixel[6], pixel[7] = 255, 255
 				}
 			})
 			return img, warnings, err

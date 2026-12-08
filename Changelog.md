@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Speed up decoding for retro images, game textures and formats such as JPEG XL and OpenEXR by reducing pixel conversions and buffer allocations.
+
 ## picsetgo V 0.6.1
 
 - Added package documentation in `doc.go` covering codec registration, image decoding and encoding, and supported formats. Run `go doc .` from the module root to read it.

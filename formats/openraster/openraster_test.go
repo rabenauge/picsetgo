@@ -6,8 +6,10 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"io"
+	"math"
 	"strings"
 	"testing"
 
@@ -204,5 +206,30 @@ func TestOpenRasterInvalidLayerSource(t *testing.T) {
 	var decodeErr *picsetgo.DecodeError
 	if !errors.As(err, &decodeErr) || decodeErr.Format != "openraster" || !strings.Contains(err.Error(), "missing OpenRaster layer source") {
 		t.Fatalf("unexpected error %v", err)
+	}
+}
+
+func TestClippedLayerMatchesDrawMask(t *testing.T) {
+	r := image.Rect(2, 3, 35, 18)
+	src := image.NewNRGBA64(image.Rect(4, 6, 51, 26))
+	base := image.NewRGBA64(r)
+	for y := range src.Rect.Dy() {
+		for x := range src.Rect.Dx() {
+			src.SetNRGBA64(x+4, y+6, color.NRGBA64{uint16(997 * x), uint16(65535 - 37*y), 0x67ab, uint16((x % 9) * 8191)})
+		}
+	}
+	for i := 0; i < len(base.Pix); i += 8 {
+		copy(base.Pix[i:], []byte{21, 43, 35, 58, 33, 99, 193, 81})
+	}
+	bounds, origin := image.Rect(5, 6, 30, 18), image.Pt(10, 8)
+	for _, opacity := range []float64{0, 0.00001, 0.31415, 0.99999, 1} {
+		got, want := *base, *base
+		got.Pix, want.Pix = bytes.Clone(base.Pix), bytes.Clone(base.Pix)
+		drawLayer(&got, bounds, src, origin, opacity)
+		mask := image.NewUniform(color.Alpha16{A: uint16(math.Round(opacity * 65535))})
+		draw.DrawMask(&want, bounds, src, origin, mask, image.Point{}, draw.Over)
+		if !bytes.Equal(got.Pix, want.Pix) {
+			t.Fatalf("different 16-bit composite at opacity %v", opacity)
+		}
 	}
 }

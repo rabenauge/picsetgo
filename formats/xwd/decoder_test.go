@@ -35,6 +35,30 @@ func TestDecodePackedIndicesUseColorTablePixelValues(t *testing.T) {
 	checkPixels(t, data, 3, 1, []color.RGBA64{green, {R: 0x3456, A: 65535}, green})
 }
 
+func TestByteAlignedTrueColor(t *testing.T) {
+	want := []color.RGBA64{
+		{R: 0x1212, G: 0x3434, B: 0x5656, A: 65535},
+		{R: 0x9a9a, G: 0xbcbc, B: 0xdede, A: 65535},
+	}
+	for _, tc := range []struct {
+		bpp, msb, red, green, blue uint32
+		raster                     []byte
+	}{
+		// 24-bit rows have one byte of padding.
+		{24, 0, 0xff0000, 0xff00, 0xff, []byte{0x56, 0x34, 0x12, 0xff, 0xde, 0xbc, 0x9a, 0xff}},
+		{24, 1, 0xff0000, 0xff00, 0xff, []byte{0x12, 0x34, 0x56, 0xff, 0x9a, 0xbc, 0xde, 0xff}},
+		// The unused byte in a 32-bit pixel may sit between color channels.
+		{32, 0, 0xff, 0xff0000, 0xff000000, []byte{0x12, 0xaa, 0x34, 0x56, 0x9a, 0xbb, 0xbc, 0xde}},
+		{32, 1, 0xff, 0xff0000, 0xff000000, []byte{0x56, 0x34, 0xaa, 0x12, 0xde, 0xbc, 0xbb, 0x9a}},
+	} {
+		h := [25]uint32{2: 2, 3: tc.bpp, 4: 1, 5: 2, 7: tc.msb, 8: 32, 10: 32,
+			11: tc.bpp, 12: 4, 13: 4, 14: tc.red, 15: tc.green, 16: tc.blue}
+		t.Run(fmt.Sprintf("%d-msb%d", tc.bpp, tc.msb), func(t *testing.T) {
+			checkPixels(t, dump(binary.BigEndian, h, nil, tc.raster), 1, 2, want)
+		})
+	}
+}
+
 func TestDecodeXYPlanesWithMixedByteAndBitOrder(t *testing.T) {
 	data := dump(binary.BigEndian, [25]uint32{
 		2: 1, 3: 2, 4: 3, 5: 2, 6: 7, 8: 16, 9: 1, 10: 16, 11: 1, 12: 2, 13: 3,

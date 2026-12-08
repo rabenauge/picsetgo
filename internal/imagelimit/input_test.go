@@ -1,7 +1,9 @@
 package imagelimit
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 )
@@ -22,5 +24,20 @@ func TestReadInputStopsAtFirstExcessByte(t *testing.T) {
 	data, err := readInput(r, limit)
 	if data != nil || !errors.Is(err, ErrInputTooLarge) || r.Len() != 4 {
 		t.Fatalf("readInput = %q, %v; %d bytes left", data, err, r.Len())
+	}
+}
+
+func TestReadInputFromMemoryOwnsRemainder(t *testing.T) {
+	for _, r := range []io.Reader{bytes.NewBufferString("prefixdata"), bytes.NewReader([]byte("prefixdata")), strings.NewReader("prefixdata")} {
+		if _, err := io.CopyN(io.Discard, r, 6); err != nil {
+			t.Fatal(err)
+		}
+		got, err := readInput(r, 4)
+		if b, ok := r.(*bytes.Buffer); ok {
+			b.WriteString("overwrite the backing buffer")
+		}
+		if err != nil || string(got) != "data" {
+			t.Errorf("%T returned %q, %v", r, got, err)
+		}
 	}
 }

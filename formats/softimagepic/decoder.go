@@ -213,24 +213,41 @@ func (p packet) row(src, dst []byte, width, outBPC int) ([]byte, error) {
 			return nil, io.ErrUnexpectedEOF
 		}
 		if dst != nil {
-			samples := src[:encodedSize]
-			for i := range count {
-				pixel := dst[(x+i)*4*outBPC:]
-				for j, ch := range p.channels {
-					sample := samples[j*p.bpc:]
-					pixel[ch*outBPC] = sample[0]
-					if outBPC == 2 {
-						// For 8-bit components, replicate the byte across 16 bits.
-						pixel[ch*2+1] = sample[p.bpc-1]
-					}
-				}
-				if !repeat {
-					samples = samples[sampleSize:]
-				}
-			}
+			p.writeRun(dst[x*4*outBPC:(x+count)*4*outBPC], src[:encodedSize], outBPC, repeat)
 		}
 		src = src[encodedSize:]
 		x += count
 	}
 	return src, nil
+}
+
+// writeRun updates only the channels in this packet. Other packets on the same
+// row can supply the remaining channels or overwrite an earlier channel.
+func (p packet) writeRun(dst, src []byte, outBPC int, repeat bool) {
+	step := len(p.channels) * p.bpc
+	if len(p.channels) == 4 && p.bpc == outBPC {
+		n := copy(dst, src)
+		for n < len(dst) {
+			n += copy(dst[n:], dst[:n])
+		}
+		return
+	}
+	if repeat {
+		step = 0
+	}
+	for i, ch := range p.channels {
+		s := i * p.bpc
+		if outBPC == 1 {
+			for j := ch; j < len(dst); j += 4 {
+				dst[j] = src[s]
+				s += step
+			}
+		} else {
+			// Replicate an 8-bit channel, or retain both bytes of a 16-bit channel.
+			for j := ch * 2; j < len(dst); j += 8 {
+				dst[j], dst[j+1] = src[s], src[s+p.bpc-1]
+				s += step
+			}
+		}
+	}
 }

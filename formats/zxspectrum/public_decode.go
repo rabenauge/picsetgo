@@ -2,6 +2,7 @@ package zxspectrum
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 )
@@ -38,26 +39,20 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 			d.FlashCells++
 		}
 	}
-	for y := 0; y < height; y++ {
+	var rgba [16]uint32
+	for i, c := range d.Palette {
+		rgba[i] = uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 | uint32(c.A)<<24
+	}
+	for y := range height {
 		if e = ctx.Err(); e != nil {
 			return nil, e
 		}
-		for xb := 0; xb < width/8; xb++ {
-			bits := d.Bitmap[bitmapOffset(y, xb)]
-			a := d.Attributes[attributeOffset(y, xb)]
-			bright := (a >> 6) & 1
-			ink, paper := (a&7)+bright*8, ((a>>3)&7)+bright*8
-			for bit := 0; bit < 8; bit++ {
-				code := paper
-				if bits&(0x80>>bit) != 0 {
-					code = ink
-				}
-				at := y*width + xb*8 + bit
-				d.Indices[at] = code
-				c := d.Palette[code]
-				p := d.Pixels.Pix[at*4 : at*4+4]
-				p[0], p[1], p[2], p[3] = c.R, c.G, c.B, 255
-			}
+		indices := d.Indices[y*width:][:width]
+		renderIndexRow(indices, d.Bitmap, d.Attributes, y, false)
+		pixels := d.Pixels.Pix[y*d.Pixels.Stride:][:width*4]
+		for _, code := range indices {
+			binary.LittleEndian.PutUint32(pixels, rgba[code])
+			pixels = pixels[4:]
 		}
 	}
 	if e = ctx.Err(); e != nil {

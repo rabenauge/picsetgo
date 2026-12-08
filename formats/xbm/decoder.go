@@ -3,6 +3,7 @@ package xbm
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 )
@@ -96,9 +98,16 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 			}
 			// X10 packs words per row. Bits past the row width, including
 			// the high padding byte of a short word, do not carry over.
-			for bit := range min(h.bitsPerValue, h.width-x) {
-				if value&(1<<bit) == 0 {
-					row[x+bit] = 255
+			for bit := 0; bit < min(h.bitsPerValue, h.width-x); bit += 8 {
+				// XBM draws the low bit first, with set bits black.
+				white := bitplane.Expand(^byte(value>>bit)) * 255
+				dst := row[x+bit:]
+				if len(dst) >= 8 {
+					binary.BigEndian.PutUint64(dst, white)
+				} else {
+					var tail [8]byte
+					binary.BigEndian.PutUint64(tail[:], white)
+					copy(dst, tail[:])
 				}
 			}
 			remaining = rest
@@ -311,7 +320,9 @@ func validIntegerSuffix(s string) bool {
 
 func skipSpaceAndComments(data []byte) []byte {
 	for {
-		data = bytes.TrimLeft(data, " \t\n\r\f\v")
+		for len(data) > 0 && (data[0] == ' ' || data[0] >= '\t' && data[0] <= '\r') {
+			data = data[1:]
+		}
 		switch {
 		case bytes.HasPrefix(data, []byte("/*")):
 			end := bytes.Index(data[2:], []byte("*/"))

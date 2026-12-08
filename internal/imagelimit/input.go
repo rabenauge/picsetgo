@@ -1,9 +1,11 @@
 package imagelimit
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 var ErrInputTooLarge = fmt.Errorf("picsetgo: input exceeds the %d MiB size limit", MaxBytes>>20)
@@ -45,6 +47,36 @@ func ReadInput(r io.Reader) ([]byte, error) {
 func readInput(r io.Reader, limit int) ([]byte, error) {
 	if r == nil {
 		return nil, errors.New("picsetgo: nil reader")
+	}
+	// These in-memory readers know their exact remaining length. Allocate
+	// owned storage once while preserving the stream's final position.
+	var size int
+	switch src := r.(type) {
+	case *bytes.Reader:
+		size = src.Len()
+	case *bytes.Buffer:
+		if src.Len() <= limit {
+			b := append([]byte{}, src.Bytes()...)
+			src.Reset()
+			return b, nil
+		}
+		size = src.Len()
+	case *strings.Reader:
+		size = src.Len()
+	default:
+		size = -1
+	}
+	if size >= 0 {
+		if size > limit {
+			_, err := io.CopyN(io.Discard, r, int64(limit)+1)
+			if err != nil {
+				return nil, err
+			}
+			return nil, ErrInputTooLarge
+		}
+		b := make([]byte, size)
+		_, err := io.ReadFull(r, b)
+		return b, err
 	}
 	data, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
 	if err != nil {

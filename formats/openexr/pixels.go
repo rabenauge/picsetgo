@@ -11,7 +11,8 @@ import (
 
 // readPixels consumes validated offsets. Scanlines and level-zero tiles appear
 // first in the table, regardless of the physical order of chunks in the file.
-func readPixels(data []byte, headerBytes int, h *header, planes map[string][]float32) error {
+func readPixels(data []byte, headerBytes int, h *header, planes map[string][]float32) (int, error) {
+	nonfinite := 0
 	width, height, _ := windowSize(h.dataWindow)
 	chunkWidth, chunkHeight := width, h.compression.ScanlinesPerChunk()
 	headerSize := 8
@@ -29,7 +30,7 @@ func readPixels(data []byte, headerBytes int, h *header, planes map[string][]flo
 			packed := data[offset+headerSize : offset+headerSize+size]
 			raw, planar, err := unpackChunk(packed, h, w, ht, int(h.dataWindow.Min.X)+x, int(h.dataWindow.Min.Y)+y)
 			if err != nil {
-				return err
+				return 0, err
 			}
 			rowBytes := 0
 			for _, ch := range h.channels {
@@ -44,15 +45,24 @@ func readPixels(data []byte, headerBytes int, h *header, planes map[string][]flo
 						if planar {
 							src = channelOffset*ht + row*w*stride
 						}
-						for col := 0; col < w; col++ {
-							sample := raw[src+col*stride:]
-							var v float32
-							if ch.Type == pixelHalf {
-								v = half.FromBits(binary.LittleEndian.Uint16(sample)).Float32()
-							} else {
-								v = math.Float32frombits(binary.LittleEndian.Uint32(sample))
+						out := dst[(y+row)*width+x:][:w]
+						samples := raw[src:][:w*stride]
+						if ch.Type == pixelHalf {
+							for col := range out {
+								bits := binary.LittleEndian.Uint16(samples[2*col:])
+								out[col] = half.FromBits(bits).Float32()
+								if bits&0x7c00 == 0x7c00 {
+									nonfinite++
+								}
 							}
-							dst[(y+row)*width+x+col] = v
+						} else {
+							for col := range out {
+								bits := binary.LittleEndian.Uint32(samples[4*col:])
+								out[col] = math.Float32frombits(bits)
+								if bits&0x7f800000 == 0x7f800000 {
+									nonfinite++
+								}
+							}
 						}
 					}
 				}
@@ -60,7 +70,7 @@ func readPixels(data []byte, headerBytes int, h *header, planes map[string][]flo
 			}
 		}
 	}
-	return nil
+	return nonfinite, nil
 }
 
 // All codecs except PIZ return row/channel/pixel order. PIZ returns channel

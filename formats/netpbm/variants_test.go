@@ -22,6 +22,7 @@ func TestNetPBMImportAdditionalVariants(t *testing.T) {
 	}{
 		{"raw16.pgm", "pgm", nil, 3, color.Gray16Model, color.Gray16{Y: 0x1234}},
 		{"raw16.ppm", "ppm", []byte("P6\n2 1\n1023\n\x00\x00\x00\x00\x00\x00\x00\x01\x02\x00\x03\xff"), 2, color.RGBA64Model, color.RGBA64{R: 64, G: 32799, B: 65535, A: 65535}},
+		{"full-range.ppm", "ppm", []byte("P6\n2 1\n65535\n\xff\x00\x00\x01\x02\x03\x12\x34\x56\x78\x9a\xbc"), 2, color.RGBA64Model, color.RGBA64{R: 0x1234, G: 0x5678, B: 0x9abc, A: 0xffff}},
 		{"grayscale_alpha.pam", "pam", nil, 2, color.NRGBA64Model, color.NRGBA64{R: 65535, G: 65535, B: 65535}},
 		{"blackandwhite_alpha.pam", "pam", nil, 2, color.NRGBAModel, color.NRGBA{R: 255, G: 255, B: 255}},
 		{"gray-le.pfm", "pfm", nil, 1, color.NRGBAModel, nil},

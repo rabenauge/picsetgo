@@ -7,6 +7,7 @@ import (
 	"image/color"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 const (
@@ -68,32 +69,26 @@ func render(data []byte, flashPhase bool) *image.Paletted {
 	pal := spectrumPalette()
 	img := image.NewPaletted(image.Rect(0, 0, width, height), pal)
 
-	for y := 0; y < height; y++ {
-		for xByte := 0; xByte < width/8; xByte++ {
-			b := data[bitmapOffset(y, xByte)]
-			attr := data[bitmapSize+attributeOffset(y, xByte)]
-
-			ink := attr & 0x07
-			paper := (attr >> 3) & 0x07
-			if attr&0x40 != 0 {
-				ink += 8
-				paper += 8
-			}
-			if flashPhase && attr&0x80 != 0 {
-				ink, paper = paper, ink
-			}
-
-			for bit := 0; bit < 8; bit++ {
-				idx := paper
-				if b&(1<<uint(7-bit)) != 0 {
-					idx = ink
-				}
-				img.SetColorIndex(xByte*8+bit, y, idx)
-			}
-		}
+	for y := range height {
+		renderIndexRow(img.Pix[y*img.Stride:][:width], data[:bitmapSize], data[bitmapSize:], y, flashPhase)
 	}
-
 	return img
+}
+
+func renderIndexRow(dst, bitmap, attributes []byte, y int, flashPhase bool) {
+	row := bitmap[bitmapOffset(y, 0):][:width/8]
+	attrs := attributes[attributeOffset(y, 0):][:width/8]
+	for x, bits := range row {
+		attr := attrs[x]
+		bright := (attr >> 3) & 8
+		ink := (attr & 7) | bright
+		paper := (attr >> 3) & 15
+		if flashPhase && attr&0x80 != 0 {
+			ink, paper = paper, ink
+		}
+		bitplane.PutMonoByte(dst, bits, paper, ink)
+		dst = dst[8:]
+	}
 }
 
 func bitmapOffset(y, xByte int) int {

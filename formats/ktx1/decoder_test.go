@@ -82,6 +82,21 @@ func TestUncompressedChannels(t *testing.T) {
 	}
 }
 
+func TestRGBAOwnsFlippedRow(t *testing.T) {
+	data := fixture(binary.LittleEndian, 0x1401, 0x1908, 0x8058, 0x1908, 3, 1,
+		"KTXorientation\x00S=l,T=d", []byte{1, 2, 3, 0, 4, 5, 6, 128, 7, 8, 9, 255})
+	img, err := (ktx1.Decoder{}).Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear(data)
+	for x, want := range []color.NRGBA{{7, 8, 9, 255}, {4, 5, 6, 128}, {1, 2, 3, 0}} {
+		if got := img.At(x, 0); got != want {
+			t.Errorf("pixel %d = %v, want %v", x, got, want)
+		}
+	}
+}
+
 func TestBlockFormats(t *testing.T) {
 	for _, tc := range []struct {
 		internal, base uint32

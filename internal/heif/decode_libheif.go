@@ -242,8 +242,18 @@ func DecodeWithLimits(data []byte, format string, limits DecodeOptions) (*picset
 	}
 	if C.heif_image_is_premultiplied_alpha(decoded) != 0 {
 		for i := 0; i < len(out.Pix); i += 4 {
-			c := color.NRGBAModel.Convert(color.RGBA{R: out.Pix[i], G: out.Pix[i+1], B: out.Pix[i+2], A: out.Pix[i+3]}).(color.NRGBA)
-			out.Pix[i], out.Pix[i+1], out.Pix[i+2] = c.R, c.G, c.B
+			p := out.Pix[i:][:4]
+			switch a := uint32(p[3]); a {
+			case 255:
+				continue
+			case 0:
+				clear(p[:3])
+			default:
+				// Match color.NRGBAModel: unassociate at 16 bits before taking the high byte.
+				for c := range 3 {
+					p[c] = byte((uint32(p[c]) * 65535 / a) >> 8)
+				}
+			}
 		}
 	}
 	result := &picsetgo.Image{

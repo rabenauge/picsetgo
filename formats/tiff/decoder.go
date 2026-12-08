@@ -113,29 +113,36 @@ func replacementTIFFDirectory(directory []byte, order binary.ByteOrder, fileSize
 		return nil, nil
 	}
 	end := countSize + count*entrySize
+	// Most classic TIFFs have a sorted IFD and explicit strip byte counts.
+	// Avoid building the repair map and replacement entries for those files.
+	sorted, hasStripCountsOrTiles := true, false
+	var last uint16
+	for i := countSize; i < end; i += entrySize {
+		tag := order.Uint16(directory[i:])
+		if i != countSize && tag <= last {
+			sorted = false
+			break
+		}
+		hasStripCountsOrTiles = hasStripCountsOrTiles || tag == 279 || tag == 324 || tag == 325
+		last = tag
+	}
+	if sorted && hasStripCountsOrTiles {
+		return nil, nil
+	}
 	entries := make([][]byte, 0, count+1)
 	tags := make(map[uint16][]byte, count)
-	unsorted := false
-	var previous uint16
 	for i := 0; i < count; i++ {
 		start := countSize + i*entrySize
 		entry := directory[start : start+entrySize]
 		tag := order.Uint16(entry[:2])
-		if i > 0 && tag <= previous {
-			if tag == previous {
-				return nil, nil
-			}
-			unsorted = true
-		}
 		if _, exists := tags[tag]; exists {
 			return nil, nil
 		}
 		tags[tag] = entry
 		entries = append(entries, entry)
-		previous = tag
 	}
 	var warnings []string
-	if unsorted {
+	if !sorted {
 		warnings = append(warnings, "TIFF tags in the first image directory are out of order; sorted them before decoding")
 	}
 	if _, hasCount := tags[279]; !hasCount {

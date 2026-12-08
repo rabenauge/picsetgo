@@ -12,6 +12,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	planar "github.com/rabenauge/picsetgo/formats/amigaplanar"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -877,10 +878,8 @@ func renderPaletted(p *parsed, pal color.Palette, indexed *image.Paletted, rowBy
 		if err != nil {
 			return nil, err
 		}
-		for x := 0; x < int(p.head.W); x++ {
-			idx := pixelBits(row, 0, rowBytes, planes, x)
-			indexed.SetColorIndex(x, y, uint8(idx))
-		}
+		dst := indexed.Pix[y*indexed.Stride:][:int(p.head.W)]
+		bitplane.DecodeRow(dst, row, rowBytes, planes)
 	}
 	return indexed, nil
 }

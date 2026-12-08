@@ -83,6 +83,32 @@ func TestSharedBigEndianRLERows(t *testing.T) {
 	}
 }
 
+func TestRGBA16PlaneOrder(t *testing.T) {
+	// Each row and channel has distinct high and low bytes. SGI stores the bottom row first.
+	top := []color.NRGBA64{{0x1234, 0x5678, 0x9abc, 0}, {0x1122, 0x3344, 0x5566, 0x7788}}
+	bottom := []color.NRGBA64{{0x2143, 0x6587, 0xa9cb, 0xdef0}, {0xabcd, 0xef01, 0x2345, 0x6789}}
+	data := header(0, 2, 3, 2, 2, 4)
+	for channel := range 4 {
+		for _, row := range [][]color.NRGBA64{bottom, top} {
+			for _, c := range row {
+				component := [4]uint16{c.R, c.G, c.B, c.A}
+				data = binary.BigEndian.AppendUint16(data, component[channel])
+			}
+		}
+	}
+	img, err := (Decoder{}).Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y, row := range [][]color.NRGBA64{top, bottom} {
+		for x, want := range row {
+			if got := img.At(x, y); got != want {
+				t.Fatalf("pixel (%d,%d) = %v, want %v", x, y, got, want)
+			}
+		}
+	}
+}
+
 func TestMalformed(t *testing.T) {
 	row := func(off, n uint32, encoded ...byte) []byte {
 		b := header(1, 1, 2, 2, 1, 1)

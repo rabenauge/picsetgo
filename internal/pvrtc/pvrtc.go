@@ -50,7 +50,7 @@ func MortonIndex(x, y, nx, ny int) int {
 
 var pvWeights = [4]int{0, 3, 5, 8}
 
-func (w pvWord) storedWeight(x, y, width int) int {
+func (w *pvWord) storedWeight(x, y, width int) int {
 	pos := y*width + x
 	if width == 4 {
 		return pvWeights[w.mod>>(2*pos)&3]
@@ -69,7 +69,7 @@ func (w pvWord) storedWeight(x, y, width int) int {
 type pvNeighborhood [3][3]pvWord
 
 func (n *pvNeighborhood) weight(x, y, width int) (weight int, punch bool) {
-	w := n[1][1]
+	w := &n[1][1]
 	if width == 4 && w.mode {
 		code := w.mod >> (2 * (4*y + x)) & 3
 		return [4]int{0, 4, 4, 8}[code], code == 2
@@ -102,10 +102,8 @@ func (n *pvNeighborhood) pixel(x, y, width int, opaque bool) [4]byte {
 	for ch := range out {
 		var ends [2]int
 		for side := range ends {
-			sum := 0
-			for i, w := range corners {
-				sum += factors[i] * w.colors[side][ch]
-			}
+			sum := factors[0]*corners[0].colors[side][ch] + factors[1]*corners[1].colors[side][ch] +
+				factors[2]*corners[2].colors[side][ch] + factors[3]*corners[3].colors[side][ch]
 			if width == 8 {
 				sum >>= 1
 			}

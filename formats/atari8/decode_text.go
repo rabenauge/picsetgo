@@ -1,10 +1,20 @@
 package atari8
 
-import "context"
+import (
+	"context"
+
+	"github.com/rabenauge/picsetgo/internal/bitplane"
+)
 
 func decodeText(ctx context.Context, d *Decoded, m Mode) error {
 	columns, rows := d.Width/d.GlyphWidth, d.Height/d.GlyphHeight
 	colored := m.ID == "antic-6-text" || m.ID == "antic-7-text"
+	var colors [4]byte
+	copy(colors[:], d.Native.Registers)
+	altColors := colors
+	altColors[3] = registerAt(d.Native.Registers, 4)
+	background := colors[0]
+	canInvert := m.ID == "antic-2-text" || m.ID == "antic-3-text"
 	for cy := 0; cy < rows; cy++ {
 		if e := ctx.Err(); e != nil {
 			return e
@@ -19,13 +29,18 @@ func decodeText(ctx context.Context, d *Decoded, m Mode) error {
 				code = d.Native.Screen[position]
 			}
 			glyph := int(code & 127)
-			foreground := registerAt(d.Native.Registers, 1)
+			foreground := colors[1]
 			if colored {
 				glyph = int(code & 63)
 				slot := 1 + int(code>>6)
 				if slot < len(d.Native.Registers) {
 					foreground = d.Native.Registers[slot]
 				}
+			}
+			inverse := canInvert && code&128 != 0
+			glyphColors := colors[:]
+			if code&128 != 0 {
+				glyphColors = altColors[:]
 			}
 			for py := 0; py < d.GlyphHeight; py++ {
 				sourceRow := py * 8 / d.GlyphHeight
@@ -37,24 +52,14 @@ func decodeText(ctx context.Context, d *Decoded, m Mode) error {
 					sourceRow = min(7, max(0, py-shift))
 				}
 				bits := d.Native.Charset[glyph*8+sourceRow]
-				for px := 0; px < d.GlyphWidth; px++ {
-					var color byte
-					if m.BitsPerPixel == 2 {
-						value := int((bits >> uint(6-px*2)) & 3)
-						if value == 3 && code&128 != 0 {
-							color = registerAt(d.Native.Registers, 4)
-						} else {
-							color = registerAt(d.Native.Registers, value)
-						}
-					} else {
-						set := bits&(128>>uint(px)) != 0
-						inverse := (m.ID == "antic-2-text" || m.ID == "antic-3-text") && code&128 != 0
-						color = registerAt(d.Native.Registers, 0)
-						if set != inverse {
-							color = foreground
-						}
+				offset := (cy*d.GlyphHeight+py)*d.Width + cx*d.GlyphWidth
+				if m.BitsPerPixel == 2 {
+					writeMulticolor(d.Indices[offset:], bits, glyphColors)
+				} else {
+					if inverse {
+						bits = ^bits
 					}
-					d.Indices[(cy*d.GlyphHeight+py)*d.Width+cx*d.GlyphWidth+px] = color
+					bitplane.PutMonoByte(d.Indices[offset:], bits, background, foreground)
 				}
 			}
 		}

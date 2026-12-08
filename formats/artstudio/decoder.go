@@ -9,6 +9,7 @@ import (
 	"image/color"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/c64hires"
 )
 
 const (
@@ -69,25 +70,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 
 	img := image.NewPaletted(image.Rect(0, 0, 320, 200), c64Palette())
-	for y := 0; y < 200; y++ {
-		cellY := y / 8
-		rowInCell := y % 8
-		for cellX := 0; cellX < 40; cellX++ {
-			cell := cellY*40 + cellX
-			b := bitmap[cell*8+rowInCell]
-			colors := screen[cell]
-			background := colors & 0x0f
-			foreground := colors >> 4
-
-			for bit := 0; bit < 8; bit++ {
-				col := background
-				if b&(1<<uint(7-bit)) != 0 {
-					col = foreground
-				}
-				img.SetColorIndex(cellX*8+bit, y, col)
-			}
-		}
-	}
+	c64hires.Decode(img.Pix, bitmap, screen)
 
 	meta := map[string]any{
 		"width":       320,

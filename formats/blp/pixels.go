@@ -1,6 +1,7 @@
 package blp
 
 import (
+	"encoding/binary"
 	"fmt"
 	"image"
 
@@ -48,8 +49,12 @@ func decodeRaster(encoding string, palette, payload []byte, width, height, alpha
 	case "Paletted":
 		count := width * height
 		alpha := payload[count:]
+		var colors [256]uint32
+		for i := range colors {
+			p := palette[4*i:]
+			colors[i] = uint32(p[2]) | uint32(p[1])<<8 | uint32(p[0])<<16
+		}
 		for i, index := range payload[:count] {
-			p := palette[int(index)*4:]
 			a := byte(255)
 			switch alphaDepth {
 			case 1:
@@ -60,7 +65,7 @@ func decodeRaster(encoding string, palette, payload []byte, width, height, alpha
 				a = alpha[i]
 			}
 			dst := img.Pix[i*4 : i*4+4]
-			dst[0], dst[1], dst[2], dst[3] = p[2], p[1], p[0], a
+			binary.LittleEndian.PutUint32(dst, colors[index]|uint32(a)<<24)
 		}
 	case "BGRA":
 		for i := 0; i < size; i += 4 {
@@ -90,13 +95,14 @@ func decodeBlocks(img *image.NRGBA, encoding string, data []byte, alphaDepth int
 			decode(data[:blockSize], &texels)
 			data = data[blockSize:]
 			for dy := range min(4, height-y) {
-				dst := img.Pix[img.PixOffset(x, y+dy):]
-				for dx := range min(4, width-x) {
+				cols := min(4, width-x)
+				dst := img.Pix[(y+dy)*img.Stride+4*x:][:4*cols]
+				for dx := range cols {
 					pixel := texels[dy*4+dx]
 					if opaqueDXT1 {
 						pixel[3] = 255
 					}
-					copy(dst[dx*4:], pixel[:])
+					copy(dst[dx*4:dx*4+4], pixel[:])
 				}
 			}
 		}

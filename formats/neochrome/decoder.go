@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 const (
@@ -42,11 +43,10 @@ func (Decoder) Match(data []byte) bool {
 }
 
 type resolution struct {
-	name             string
-	width            int
-	height           int
-	planes           int
-	rowBytesPerPlane int
+	name   string
+	width  int
+	height int
+	planes int
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
@@ -61,7 +61,8 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	palWords := readPaletteWords(data[4:36])
 	palette := neochromePalette(resID, palWords)
-	img := renderScreenMemory(res, palette, data[headerSize:])
+	img := image.NewPaletted(image.Rect(0, 0, res.width, res.height), palette)
+	bitplane.DecodeInterleaved(img.Pix, data[headerSize:], res.planes)
 
 	return &picsetgo.Image{
 		Image:  img,
@@ -82,11 +83,11 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 func resolutionFor(id int) (resolution, error) {
 	switch id {
 	case 0:
-		return resolution{name: "low", width: 320, height: 200, planes: 4, rowBytesPerPlane: 40}, nil
+		return resolution{name: "low", width: 320, height: 200, planes: 4}, nil
 	case 1:
-		return resolution{name: "medium", width: 640, height: 200, planes: 2, rowBytesPerPlane: 80}, nil
+		return resolution{name: "medium", width: 640, height: 200, planes: 2}, nil
 	case 2:
-		return resolution{name: "high", width: 640, height: 400, planes: 1, rowBytesPerPlane: 80}, nil
+		return resolution{name: "high", width: 640, height: 400, planes: 1}, nil
 	default:
 		return resolution{}, fmt.Errorf("unsupported NEOchrome resolution %d", id)
 	}
@@ -118,30 +119,6 @@ func neochromePalette(resID int, words [16]uint16) color.Palette {
 
 func scale3Bit(v uint8) uint8 {
 	return uint8((uint16(v) * 255) / 7)
-}
-
-func renderScreenMemory(res resolution, pal color.Palette, screen []byte) image.Image {
-	img := image.NewPaletted(image.Rect(0, 0, res.width, res.height), pal)
-	rowBytes := res.planes * res.rowBytesPerPlane
-	groups := res.width / 16
-	for y := 0; y < res.height; y++ {
-		rowStart := y * rowBytes
-		for group := 0; group < groups; group++ {
-			groupStart := rowStart + group*res.planes*2
-			for bit := 0; bit < 16; bit++ {
-				idx := uint8(0)
-				mask := uint16(1 << uint(15-bit))
-				for plane := 0; plane < res.planes; plane++ {
-					word := binary.BigEndian.Uint16(screen[groupStart+plane*2 : groupStart+plane*2+2])
-					if word&mask != 0 {
-						idx |= 1 << uint(plane)
-					}
-				}
-				img.SetColorIndex(group*16+bit, y, idx)
-			}
-		}
-	}
-	return img
 }
 
 func neochromeFilename(data []byte) string {

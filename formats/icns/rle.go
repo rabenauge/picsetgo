@@ -18,9 +18,17 @@ func unpackChannels(pix, data []byte, channels []int) error {
 			if count > (len(pix)-offset+3)/4 || bytesRead > len(data) {
 				return errors.New("ICNS color run exceeds its plane or element")
 			}
-			for i := 0; i < count; i++ {
-				pix[offset] = data[i%bytesRead]
-				offset += 4
+			if control >= 128 {
+				value := data[0]
+				for range count {
+					pix[offset] = value
+					offset += 4
+				}
+			} else {
+				for _, value := range data[:count] {
+					pix[offset] = value
+					offset += 4
+				}
 			}
 			data = data[bytesRead:]
 		}

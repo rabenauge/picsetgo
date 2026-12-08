@@ -1,6 +1,7 @@
 package radiance
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -42,6 +43,17 @@ func readScanline(data []byte, width int, pixels []pixel, start, step int) ([]by
 		}
 		rest, err := readComponentRLE(data[4:], width, pixels, start, step)
 		return rest, componentRLE, err
+	}
+	// A complete row with no old-RLE marker can be consumed in bulk.
+	// An unaligned match is harmless: the regular decoder checks pixel boundaries.
+	if len(data) >= 4*width && bytes.Index(data[:4*width], []byte{1, 1, 1}) < 0 {
+		row := data[:4*width]
+		if pixels != nil {
+			for i := range width {
+				pixels[start+i*step] = pixel(row[4*i:])
+			}
+		}
+		return data[4*width:], flatScanline, nil
 	}
 	mode := flatScanline
 	var previous pixel
@@ -97,8 +109,16 @@ func readComponentRLE(data []byte, width int, pixels []pixel, start, step int) (
 			}
 			if code > 128 {
 				if pixels != nil {
-					for i := range count {
-						pixels[start+(x+i)*step][channel] = data[0]
+					value := data[0]
+					if step == 1 {
+						run := pixels[start+x:][:count]
+						for i := range run {
+							run[i][channel] = value
+						}
+					} else {
+						for i := range count {
+							pixels[start+(x+i)*step][channel] = value
+						}
 					}
 				}
 				data = data[1:]
@@ -107,8 +127,15 @@ func readComponentRLE(data []byte, width int, pixels []pixel, start, step int) (
 					return nil, io.ErrUnexpectedEOF
 				}
 				if pixels != nil {
-					for i, sample := range data[:count] {
-						pixels[start+(x+i)*step][channel] = sample
+					if step == 1 {
+						run := pixels[start+x:][:count]
+						for i, sample := range data[:count] {
+							run[i][channel] = sample
+						}
+					} else {
+						for i, sample := range data[:count] {
+							pixels[start+(x+i)*step][channel] = sample
+						}
 					}
 				}
 				data = data[count:]

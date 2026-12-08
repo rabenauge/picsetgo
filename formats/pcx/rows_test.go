@@ -1,10 +1,29 @@
 package pcx
 
 import (
+	"bytes"
 	"image"
 	"runtime"
 	"testing"
 )
+
+func TestDecodePCXRunLengths(t *testing.T) {
+	const maxRun = 63
+	data := makePCXHeader(5, 1, 8, 1, maxRun*(maxRun+1)/2, 1, nil)
+	var want []byte
+	for length := 1; length <= maxRun; length++ {
+		value := byte(255 - length)
+		data = append(data, 0xc0|byte(length), value)
+		want = append(want, bytes.Repeat([]byte{value}, length)...)
+	}
+	img, err := (Decoder{}).Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(img.Image.(*image.Paletted).Pix, want) {
+		t.Fatal("decoded indices differ from the encoded runs")
+	}
+}
 
 func TestIndexedRLEContinuesAcrossRowsAndPadding(t *testing.T) {
 	// Each three-pixel row has one padding byte. The first nonempty run

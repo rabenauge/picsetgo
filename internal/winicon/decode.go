@@ -254,28 +254,29 @@ func decodeDIB(e entry) (image.Image, error) {
 		img = image.NewNRGBA(decoded.Image.Bounds())
 		draw.Draw(img, img.Bounds(), decoded.Image, image.Point{}, draw.Src)
 	}
-	anyAlpha := false
 	if decoded.LegacyAlpha {
+		anyAlpha := false
 		for i := 3; i < len(img.Pix); i += 4 {
 			if img.Pix[i] != 0 {
 				anyAlpha = true
 				break
 			}
 		}
-	}
-	for y := 0; y < e.height; y++ {
-		for x := 0; x < e.width; x++ {
-			c := img.NRGBAAt(x, y)
-			if decoded.LegacyAlpha && !anyAlpha {
-				c.A = 255
+		if !anyAlpha {
+			for i := 3; i < len(img.Pix); i += 4 {
+				img.Pix[i] = 255
 			}
-			if hasMask {
-				line := e.data[decoded.PixelEnd+(e.height-1-y)*maskStride:]
+		}
+	}
+	if hasMask {
+		for y := range e.height {
+			line := e.data[decoded.PixelEnd+(e.height-1-y)*maskStride:][:maskStride]
+			pixels := img.Pix[y*img.Stride:][:e.width*4]
+			for x := range e.width {
 				if line[x/8]&(1<<uint(7-x%8)) != 0 {
-					c.A = 0
+					pixels[4*x+3] = 0
 				}
 			}
-			img.SetNRGBA(x, y, c)
 		}
 	}
 	return img, nil

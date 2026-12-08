@@ -260,12 +260,14 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 
 	img := image.NewNRGBA(image.Rect(0, 0, maxX, maxHeight))
 	for _, run := range runs {
-		for bit := 0; bit < 6; bit++ {
-			if run.bits&(1<<bit) != 0 {
-				y := run.row*6 + bit
-				for x := int(run.start); x < int(run.end); x++ {
-					img.SetNRGBA(x, y, run.col)
-				}
+		for mask := run.bits; mask != 0; mask &= mask - 1 {
+			y := run.row*6 + bits.TrailingZeros8(mask)
+			row := img.Pix[y*img.Stride : (y+1)*img.Stride]
+			span := row[int(run.start)*4 : int(run.end)*4]
+			span[0], span[1], span[2], span[3] = run.col.R, run.col.G, run.col.B, run.col.A
+			// A repeat paints one solid span. Double the painted prefix with each copy.
+			for filled := 4; filled < len(span); {
+				filled += copy(span[filled:], span[:filled])
 			}
 		}
 	}

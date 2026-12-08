@@ -3,6 +3,7 @@ package pngimage
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
@@ -41,14 +42,32 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	return cfg, nil
 }
 
+// FitsHeader reports whether a leading IHDR fits even the largest PNG pixel
+// representation and its two scanlines. The PNG decoder validates the IHDR,
+// CRCs and palette; larger inputs need the color-model-specific Config check.
+func FitsHeader(data []byte) bool {
+	if len(data) < 33 || string(data[:16]) != "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" {
+		return false
+	}
+	w, h := int(binary.BigEndian.Uint32(data[16:20])), int(binary.BigEndian.Uint32(data[20:24]))
+	pixels, err := imagelimit.PixelCount(w, h)
+	if err != nil {
+		return false
+	}
+	_, err = imagelimit.Bytes(pixels+2*w, 8)
+	return err == nil
+}
+
 func Decode(data []byte) (image.Image, error) {
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
 	r := bytes.NewReader(data)
-	if _, err := DecodeConfig(r); err != nil {
-		return nil, err
+	if !FitsHeader(data) {
+		if _, err := DecodeConfig(r); err != nil {
+			return nil, err
+		}
+		r.Reset(data)
 	}
-	r.Reset(data)
 	return png.Decode(r)
 }

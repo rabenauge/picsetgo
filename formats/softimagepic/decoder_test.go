@@ -74,6 +74,24 @@ func TestMixedLongRun(t *testing.T) {
 	}
 }
 
+func TestRGBARepeatWithPartialOverwrite(t *testing.T) {
+	// Repeat a whole 16-bit pixel five times, then replace only blue with
+	// distinct 8-bit values. The zero-alpha pixels retain their RGB samples.
+	data := pic(5, 1, 1, 16, pureRLE, 0xf0, 0, 8, raw, 0x20,
+		5, 0xab, 0xcd, 0x12, 0x34, 0x56, 0x78, 0, 0,
+		0, 1, 2, 3, 4)
+	img, err := (Decoder{}).Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for x := range 5 {
+		want := color.NRGBA64{R: 0xabcd, G: 0x1234, B: uint16(x) * 257}
+		if got := img.At(x, 0); got != want {
+			t.Errorf("pixel %d = %v, want %v", x, got, want)
+		}
+	}
+}
+
 func TestBadHeaders(t *testing.T) {
 	badMarker := pic(1, 1, 0, 8, 0, 0xe0)
 	badMarker[88] = 0

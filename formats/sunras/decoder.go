@@ -11,8 +11,10 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
 // Magic identifies a Sun rasterfile.
@@ -198,39 +200,43 @@ func (h fileHeader) decodeRaster(data []byte, p color.Palette) (image.Image, err
 		}
 		if h.depth <= 8 {
 			dst := pixels[y*h.width : (y+1)*h.width]
-			for x := range dst {
-				var v byte
-				switch h.depth {
-				case 1:
-					v = (row[x/8] >> uint(7-x%8)) & 1
-				case 4:
-					v = (row[x/2] >> uint(4*(1-x%2))) & 15
-				case 8:
-					v = row[x]
+			switch h.depth {
+			case 1:
+				if len(p) == 0 {
+					bitplane.DecodeMonoRow(dst, row, 255, 0)
+				} else {
+					bitplane.DecodeMonoRow(dst, row, 0, 1)
 				}
-				if len(p) > 0 {
+			case 4:
+				scale := byte(1)
+				if len(p) == 0 {
+					scale = 17
+				}
+				for i, pair := range row[:len(dst)/2] {
+					dst[2*i], dst[2*i+1] = (pair>>4)*scale, (pair&15)*scale
+				}
+				if len(dst)%2 != 0 {
+					dst[len(dst)-1] = (row[len(dst)/2] >> 4) * scale
+				}
+			case 8:
+				copy(dst, row)
+			}
+			if len(p) > 0 && len(p) < 1<<h.depth {
+				for _, v := range dst {
 					if int(v) >= len(p) {
 						return nil, fmt.Errorf("sunras: palette index %d outside %d colors", v, len(p))
 					}
-				} else if h.depth == 1 {
-					v = (1 - v) * 255
-				} else if h.depth == 4 {
-					v *= 17
 				}
-				dst[x] = v
 			}
 		} else {
-			dst := pixels[4*y*h.width:]
+			dst := pixels[4*y*h.width : 4*(y+1)*h.width]
 			step := h.depth / 8
-			for x := range h.width {
-				// At depth 32 the unused byte precedes the three color channels.
-				off := x*step + step - 3
-				r, g, b := row[off], row[off+1], row[off+2]
-				if h.kind != 3 {
-					r, b = b, r
-				}
-				dst[4*x], dst[4*x+1], dst[4*x+2], dst[4*x+3] = r, g, b, 255
+			// At depth 32 the unused byte precedes the three color channels.
+			red, blue := step-3, step-1
+			if h.kind != 3 {
+				red, blue = blue, red
 			}
+			rasterconvert.OpaqueRGBRow(dst, row, step, red, step-2, blue)
 		}
 	}
 	if h.kind == 2 && (cursor.remaining != 0 || h.length != 0 && len(cursor.data) != 0) {

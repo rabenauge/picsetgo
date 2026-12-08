@@ -3,6 +3,7 @@
 package koala
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -64,29 +65,21 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	background := data[off+payloadSize-1] & 0x0f
 
 	img := image.NewPaletted(image.Rect(0, 0, 320, 200), c64Palette())
-	for y := 0; y < 200; y++ {
-		row := img.Pix[y*img.Stride : y*img.Stride+320]
-		cellY := y / 8
-		rowInCell := y % 8
-		for cellX := 0; cellX < 40; cellX++ {
-			cell := cellY*40 + cellX
-			b := bitmap[cell*8+rowInCell]
-
-			// In C64 multicolor bitmap mode every two bits describe one double-wide pixel.
-			colors := [4]uint8{
-				background,
-				screen[cell] >> 4,
-				screen[cell] & 0x0f,
-				colorRAM[cell] & 0x0f,
-			}
-
-			for pair := 0; pair < 4; pair++ {
-				shift := uint(6 - pair*2)
-				idx := (b >> shift) & 0x03
-				col := colors[idx]
-				x := cellX*8 + pair*2
-				row[x], row[x+1] = col, col
-			}
+	for cell, sc := range screen {
+		// Repeat each palette index in both bytes of its double-wide pixel.
+		colors := [4]uint16{
+			uint16(background) * 0x0101,
+			uint16(sc>>4) * 0x0101,
+			uint16(sc&15) * 0x0101,
+			uint16(colorRAM[cell]&15) * 0x0101,
+		}
+		start := (cell/40)*8*img.Stride + (cell%40)*8
+		for y, bits := range bitmap[cell*8:][:8] {
+			row := img.Pix[start+y*img.Stride:][:8]
+			binary.LittleEndian.PutUint16(row[0:2], colors[bits>>6])
+			binary.LittleEndian.PutUint16(row[2:4], colors[(bits>>4)&3])
+			binary.LittleEndian.PutUint16(row[4:6], colors[(bits>>2)&3])
+			binary.LittleEndian.PutUint16(row[6:8], colors[bits&3])
 		}
 	}
 

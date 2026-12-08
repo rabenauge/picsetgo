@@ -74,3 +74,15 @@ func TestDecodeRejectsWrongSize(t *testing.T) {
 		t.Fatal("Decode accepted short data")
 	}
 }
+
+func BenchmarkDecodeATASCII(b *testing.B) {
+	data, err := os.ReadFile("../../testimgs/atari8scr/ATASCII.SCR")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for b.Loop() {
+		if _, err := (Decoder{}).Decode(data); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

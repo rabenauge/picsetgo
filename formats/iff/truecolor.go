@@ -3,19 +3,9 @@ package iff
 import (
 	"errors"
 	"image"
-)
 
-// Each byte lane contains the bit for one pixel, leftmost pixel first.
-var spreadPlaneByte = func() [256]uint64 {
-	var table [256]uint64
-	for value := range table {
-		for pixel := range 8 {
-			bit := uint64(value>>uint(7-pixel)) & 1
-			table[value] |= bit << uint(pixel*8)
-		}
-	}
-	return table
-}()
+	"github.com/rabenauge/picsetgo/internal/bitplane"
+)
 
 func renderTrueColor24(p *parsed, rowBytes int, readRow bitmapRows) (image.Image, error) {
 	if p.head.Masking == maskHasTransparent {
@@ -31,16 +21,12 @@ func renderTrueColor24(p *parsed, rowBytes int, readRow bitmapRows) (image.Image
 		dst := img.Pix[y*img.Stride:][:width*4]
 		for x := 0; x < width; x += 8 {
 			column := x / 8
-			var red, green, blue uint64
-			for bit := range 8 {
-				offset := bit*rowBytes + column
-				red |= spreadPlaneByte[row[offset]] << uint(bit)
-				green |= spreadPlaneByte[row[8*rowBytes+offset]] << uint(bit)
-				blue |= spreadPlaneByte[row[16*rowBytes+offset]] << uint(bit)
-			}
+			red := unpackChannel(row[column:], rowBytes)
+			green := unpackChannel(row[8*rowBytes+column:], rowBytes)
+			blue := unpackChannel(row[16*rowBytes+column:], rowBytes)
 			alpha := ^uint64(0)
 			if p.head.Masking == maskHasMask {
-				alpha = spreadPlaneByte[row[24*rowBytes+column]] * 255
+				alpha = bitplane.Expand(row[24*rowBytes+column]) * 255
 			}
 			for range min(8, width-x) {
 				pixel := dst[:4]
@@ -51,4 +37,16 @@ func renderTrueColor24(p *parsed, rowBytes int, readRow bitmapRows) (image.Image
 		}
 	}
 	return img, nil
+}
+
+// Unpack eight consecutive channel values from the eight bitplanes.
+func unpackChannel(planes []byte, stride int) uint64 {
+	return bitplane.Expand(planes[0]) |
+		bitplane.Expand(planes[stride])<<1 |
+		bitplane.Expand(planes[2*stride])<<2 |
+		bitplane.Expand(planes[3*stride])<<3 |
+		bitplane.Expand(planes[4*stride])<<4 |
+		bitplane.Expand(planes[5*stride])<<5 |
+		bitplane.Expand(planes[6*stride])<<6 |
+		bitplane.Expand(planes[7*stride])<<7
 }

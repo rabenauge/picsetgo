@@ -10,6 +10,7 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 )
@@ -123,10 +124,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	for y := range height {
 		row := raster[y*stride:][:stride]
 		pixels := img.Pix[y*img.Stride:][:width]
-		for x := range pixels {
-			bit := (row[x/8] >> (7 - x%8)) & 1
-			pixels[x] = bit * 255
-		}
+		bitplane.DecodeMonoRow(pixels, row, 0, 255)
 	}
 	return &picsetgo.Image{
 		Image:  img,

@@ -8,6 +8,7 @@ import (
 	"image/color"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 const (
@@ -53,16 +54,13 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 			inverse := code&0x80 != 0
 			hasInverse = hasInverse || inverse
 			glyphOffset := int(code&0x7f) * characterHeight
-			for pixelY := 0; pixelY < characterHeight; pixelY++ {
-				bits := atariCharset[glyphOffset+pixelY]
+			offset := characterY*characterHeight*bitmap.Stride + characterX*characterWidth
+			for _, bits := range atariCharset[glyphOffset : glyphOffset+characterHeight] {
 				if inverse {
 					bits = ^bits
 				}
-				for pixelX := 0; pixelX < characterWidth; pixelX++ {
-					if bits&(0x80>>pixelX) != 0 {
-						bitmap.SetColorIndex(characterX*characterWidth+pixelX, characterY*characterHeight+pixelY, 1)
-					}
-				}
+				bitplane.PutMonoByte(bitmap.Pix[offset:], bits, 0, 1)
+				offset += bitmap.Stride
 			}
 		}
 	}

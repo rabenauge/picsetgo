@@ -1,9 +1,12 @@
 package icns
 
 import (
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
+
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
 func isMask(kind string, length int) bool {
@@ -73,24 +76,24 @@ func (e element) decodeRGB(masks maskSet) (image.Image, error) {
 		data = data[4:]
 	}
 
+	mask8, mask1 := masks.alpha(e.width, e.height)
 	if len(data) == len(pix.Pix) {
-		unpackInterleavedRGB(pix.Pix, data, 4)
+		// xRGB stores a reserved byte followed by R, G and B.
+		for i := 0; i < len(data); i += 4 {
+			rgb := binary.LittleEndian.Uint32(data[i:]) >> 8
+			binary.LittleEndian.PutUint32(pix.Pix[i:], rgb|0xff000000)
+		}
+		if mask8 == nil && mask1 == nil {
+			return pix, nil
+		}
 	} else if err := unpackChannels(pix.Pix, data, []int{0, 1, 2}); err != nil {
 		if len(data) != len(pix.Pix)/4*3 {
 			return nil, err
 		}
-		unpackInterleavedRGB(pix.Pix, data, 3)
+		rasterconvert.OpaqueRGBRow(pix.Pix, data, 3, 0, 1, 2)
 	}
-	mask8, mask1 := masks.alpha(e.width, e.height)
 	applyMask(pix.Pix, mask8, mask1)
 	return pix, nil
-}
-
-func unpackInterleavedRGB(pix, data []byte, stride int) {
-	for offset := stride - 3; offset < len(data); offset += stride {
-		i := offset / stride * 4
-		copy(pix[i:i+3], data[offset:offset+3])
-	}
 }
 
 func (e element) decodeIndexed(masks maskSet) (image.Image, error) {
@@ -127,7 +130,7 @@ func (e element) decodeIndexed(masks maskSet) (image.Image, error) {
 			return nil, errors.New("incorrect ICNS 8-bit rendition length")
 		}
 		for i, index := range e.data {
-			setRGB(pix.Pix[i*4:], palette8(index))
+			setRGB(pix.Pix[i*4:], palette8[index])
 		}
 	}
 	applyMask(pix.Pix, mask8, mask1)
@@ -144,7 +147,15 @@ var palette4 = [16]color.RGBA{
 	{192, 192, 192, 255}, {128, 128, 128, 255}, {64, 64, 64, 255}, {0, 0, 0, 255},
 }
 
-func palette8(index uint8) color.RGBA {
+var palette8 = func() [256]color.RGBA {
+	var pal [256]color.RGBA
+	for i := range pal {
+		pal[i] = systemIconColor(byte(i))
+	}
+	return pal
+}()
+
+func systemIconColor(index uint8) color.RGBA {
 	if index < 215 {
 		return color.RGBA{R: 255 - index/36*51, G: 255 - (index/6)%6*51, B: 255 - index%6*51, A: 255}
 	}

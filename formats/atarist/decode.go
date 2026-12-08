@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 // DecodeContext mirrors the actual indexed Atari ST consumers, including palette
@@ -121,8 +123,8 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 	}
 	screen := data[h.screenOffset:h.storedEnd]
 	if h.compressed {
-		planar := make([]byte, 32000)
-		if _, e = unpack(ctx, screen, planar); e != nil {
+		var planar [32000]byte
+		if _, e = unpack(ctx, screen, planar[:]); e != nil {
 			return nil, e
 		}
 		screen = make([]byte, 32000)
@@ -140,39 +142,32 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 				}
 			}
 		}
-	}
-	if _, ok := d.Components["screen"]; !ok {
+		d.Components["screen"] = screen
+	} else if _, ok := d.Components["screen"]; !ok {
 		d.Components["screen"] = slices.Clone(screen[:32000])
 	}
 	d.Indices = make([]byte, h.Width*h.Height)
 	d.Pixels = image.NewNRGBA(image.Rect(0, 0, h.Width, h.Height))
-	offset := 0
+	// Raw screens can supply a partial palette. Missing entries render opaque black.
+	var rgba [16]uint32
+	for i := range rgba {
+		c := color.NRGBA{A: 255}
+		if i < len(d.Palette) {
+			c = d.Palette[i]
+		}
+		rgba[i] = uint32(c.R)<<24 | uint32(c.G)<<16 | uint32(c.B)<<8 | uint32(c.A)
+	}
+	rowBytes := h.Width / 8 * h.Planes
 	for y := 0; y < h.Height; y++ {
 		if e = ctx.Err(); e != nil {
 			return nil, e
 		}
-		for group := 0; group < h.Width/16; group++ {
-			var row [4]uint16
-			for plane := 0; plane < h.Planes; plane++ {
-				row[plane] = binary.BigEndian.Uint16(screen[offset:])
-				offset += 2
-			}
-			for x := 0; x < 16; x++ {
-				code := byte(0)
-				for plane := 0; plane < h.Planes; plane++ {
-					if row[plane]&(0x8000>>x) != 0 {
-						code |= 1 << plane
-					}
-				}
-				i := y*h.Width + group*16 + x
-				d.Indices[i] = code
-				c := color.NRGBA{A: 255}
-				if int(code) < len(d.Palette) {
-					c = d.Palette[code]
-				}
-				p := d.Pixels.Pix[i*4:]
-				p[0], p[1], p[2], p[3] = c.R, c.G, c.B, c.A
-			}
+		indices := d.Indices[y*h.Width : (y+1)*h.Width]
+		bitplane.DecodeInterleaved(indices, screen[y*rowBytes:(y+1)*rowBytes], h.Planes)
+		pixels := d.Pixels.Pix[y*d.Pixels.Stride : (y+1)*d.Pixels.Stride]
+		for _, code := range indices {
+			binary.BigEndian.PutUint32(pixels, rgba[code])
+			pixels = pixels[4:]
 		}
 	}
 	if e = ctx.Err(); e != nil {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -32,26 +31,32 @@ func (Decoder) Match(data []byte) bool {
 
 func (d Decoder) MatchSignature(data []byte) bool { return d.Match(data) }
 
-// readColor uses the reference TIM2 RGB16 expansion (zero-filled low bits),
-// and maps the PS2's full-opacity alpha 0x80 to ordinary eight-bit alpha.
-func readColor(data []byte, kind byte) color.NRGBA {
+// RGB16 uses zero-filled low bits and a one-bit alpha channel on PS2.
+func rgb16Color(v uint16) [4]byte {
+	var alpha byte
+	if v&0x8000 != 0 {
+		alpha = 255
+	}
+	return [4]byte{uint8(v&31) << 3, uint8(v>>5&31) << 3, uint8(v>>10&31) << 3, alpha}
+}
+
+// RGB32 stores full opacity at 0x80.
+func expandAlpha(a byte) byte {
+	return byte(min(int(a)*2, 255))
+}
+
+func readColor(data []byte, kind byte) [4]byte {
 	switch kind {
 	case 1:
-		v := binary.LittleEndian.Uint16(data)
-		alpha := uint8(0)
-		if v&0x8000 != 0 {
-			alpha = 255
-		}
-		return color.NRGBA{R: uint8(v&31) << 3, G: uint8(v>>5&31) << 3, B: uint8(v>>10&31) << 3, A: alpha}
+		return rgb16Color(binary.LittleEndian.Uint16(data))
 	case 2:
-		return color.NRGBA{R: data[0], G: data[1], B: data[2], A: 255}
+		return [4]byte{data[0], data[1], data[2], 255}
 	default: // RGB32; callers validate the color type before reading.
-		alpha := min(int(data[3])*2, 255)
-		return color.NRGBA{R: data[0], G: data[1], B: data[2], A: uint8(alpha)}
+		return [4]byte{data[0], data[1], data[2], expandAlpha(data[3])}
 	}
 }
 
-func (p pictureHeader) palette() ([]color.NRGBA, int, error) {
+func (p pictureHeader) palette() ([][4]byte, int, error) {
 	if p.imageType < 4 {
 		if p.clutType != 0 || p.colors != 0 || p.clutSize != 0 {
 			return nil, 0, errors.New("direct-color TIM2 picture must not contain a CLUT")
@@ -79,7 +84,7 @@ func (p pictureHeader) palette() ([]color.NRGBA, int, error) {
 		return nil, 0, errors.New("truncated TIM2 CLUT data")
 	}
 	clut := p.data[p.headerSize+p.imageSize:]
-	palette := make([]color.NRGBA, paletteSize)
+	palette := make([][4]byte, paletteSize)
 	compound := compoundFlag || (!csm2 && p.imageType == 5)
 	for i := range palette {
 		stored := i
@@ -142,20 +147,34 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, first.width, first.height))
 	pixels := first.data[first.headerSize : first.headerSize+first.imageSize]
-	for y := 0; y < first.height; y++ {
-		for x := 0; x < first.width; x++ {
-			i := y*first.width + x
-			var c color.NRGBA
-			switch first.imageType {
-			case 4:
-				index := pixels[i/2] >> uint(4*(i%2)) & 15
-				c = palette[index]
-			case 5:
-				c = palette[pixels[i]]
-			default:
-				c = readColor(pixels[i*(int(first.imageType)+1):], first.imageType)
-			}
-			img.SetNRGBA(x, y, c)
+	dst := img.Pix
+	switch first.imageType {
+	case 1:
+		for len(dst) > 0 {
+			rgba := rgb16Color(binary.LittleEndian.Uint16(pixels))
+			copy(dst[:4], rgba[:])
+			dst, pixels = dst[4:], pixels[2:]
+		}
+	case 2:
+		for len(dst) > 0 {
+			dst[0], dst[1], dst[2], dst[3] = pixels[0], pixels[1], pixels[2], 255
+			dst, pixels = dst[4:], pixels[3:]
+		}
+	case 3:
+		copy(dst, pixels)
+		for i := 3; i < len(dst); i += 4 {
+			dst[i] = expandAlpha(dst[i])
+		}
+	case 4:
+		for _, packed := range pixels[:len(dst)/8] {
+			copy(dst[:4], palette[packed&15][:])
+			copy(dst[4:8], palette[packed>>4][:])
+			dst = dst[8:]
+		}
+	case 5:
+		for _, index := range pixels[:len(dst)/4] {
+			copy(dst[:4], palette[index][:])
+			dst = dst[4:]
 		}
 	}
 	var warnings []string

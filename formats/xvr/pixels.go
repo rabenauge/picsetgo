@@ -64,12 +64,14 @@ func (h header) decodePixels(data []byte) *image.NRGBA {
 				decode(data[:unit], &texels)
 				data = data[unit:]
 				for dy := range min(4, h.height-y) {
-					for dx := range min(4, h.width-x) {
+					width := min(4, h.width-x)
+					row := dst.Pix[(y+dy)*dst.Stride+4*x:][:4*width]
+					for dx := range width {
 						p := texels[4*dy+dx]
 						if bc != h.format {
 							p = texturebc.Unpremultiply8(p, false)
 						}
-						copy(dst.Pix[dst.PixOffset(x+dx, y+dy):], p[:])
+						copy(row[4*dx:4*dx+4], p[:])
 					}
 				}
 			}
@@ -95,20 +97,27 @@ func (h header) decodePixels(data []byte) *image.NRGBA {
 		for y := range h.height {
 			sx := 0
 			for x := range h.width {
-				dst.SetNRGBA(x, y, h.format.unpack(data[(sx|sy)*unit:]))
+				putPixel(dst.Pix[y*dst.Stride+x*4:], h.format.unpack(data[(sx|sy)*unit:]))
 				sx = (sx - xMask) & xMask
 			}
 			sy = (sy - yMask) & yMask
 		}
 		return dst
 	}
-	for y := range h.height {
-		for x := range h.width {
-			dst.SetNRGBA(x, y, h.format.unpack(data))
-			data = data[unit:]
-		}
+	if h.format == abgr8888 {
+		copy(dst.Pix, data)
+		return dst
+	}
+	for i := 0; i < len(dst.Pix); i += 4 {
+		putPixel(dst.Pix[i:], h.format.unpack(data))
+		data = data[unit:]
 	}
 	return dst
+}
+
+func putPixel(dst []byte, c color.NRGBA) {
+	pixel := dst[:4]
+	pixel[0], pixel[1], pixel[2], pixel[3] = c.R, c.G, c.B, c.A
 }
 
 func (f pixelFormat) unpack(p []byte) color.NRGBA {

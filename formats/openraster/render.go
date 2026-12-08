@@ -1,6 +1,7 @@
 package openraster
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -90,6 +91,36 @@ func layerBounds(layer Layer, canvas image.Rectangle) image.Rectangle {
 }
 
 func drawLayer(dst *image.RGBA64, bounds image.Rectangle, src image.Image, origin image.Point, opacity float64) {
+	if pixels, ok := src.(image.RGBA64Image); ok {
+		const full = 0xffff
+		mask := uint32(math.Round(opacity * full))
+		if mask == 0 {
+			return
+		}
+		for y := range bounds.Dy() {
+			start := dst.PixOffset(bounds.Min.X, bounds.Min.Y+y)
+			row := dst.Pix[start : start+8*bounds.Dx()]
+			for x := range bounds.Dx() {
+				c := pixels.RGBA64At(origin.X+x, origin.Y+y)
+				if c.A == 0 {
+					continue
+				}
+				p := row[x*8:][:8]
+				// Porter-Duff source-over on premultiplied 16-bit channels,
+				// with the same integer rounding as image/draw.
+				remain := full - uint32(c.A)*mask/full
+				blend := func(off int, src uint16) {
+					old := binary.BigEndian.Uint16(p[off:])
+					binary.BigEndian.PutUint16(p[off:], uint16((uint32(old)*remain+uint32(src)*mask)/full))
+				}
+				blend(0, c.R)
+				blend(2, c.G)
+				blend(4, c.B)
+				blend(6, c.A)
+			}
+		}
+		return
+	}
 	if opacity == 1 {
 		draw.Draw(dst, bounds, src, origin, draw.Over)
 		return

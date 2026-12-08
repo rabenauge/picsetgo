@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"image"
+	"sync"
 )
 
 // gav1d returns associated samples as NRGBA without interpreting the
@@ -102,26 +103,45 @@ func eachBox(data []byte, visit func(string, []byte) error) error {
 	return nil
 }
 
+// An 8-bit channel and alpha have only 65536 possible combinations.
+var straight8 = sync.OnceValue(func() *[256][256]byte {
+	table := new([256][256]byte)
+	for a := range table {
+		for v := range table[a] {
+			table[a][v] = byte(straightChannel(uint32(v), uint32(a), 255))
+		}
+	}
+	return table
+})
+
 func straightenAlpha(img image.Image) {
 	switch img := img.(type) {
 	case *image.NRGBA:
-		for y := img.Rect.Min.Y; y < img.Rect.Max.Y; y++ {
-			for x := img.Rect.Min.X; x < img.Rect.Max.X; x++ {
-				c := img.NRGBAAt(x, y)
-				c.R = uint8(straightChannel(uint32(c.R), uint32(c.A), 255))
-				c.G = uint8(straightChannel(uint32(c.G), uint32(c.A), 255))
-				c.B = uint8(straightChannel(uint32(c.B), uint32(c.A), 255))
-				img.SetNRGBA(x, y, c)
+		table := straight8()
+		width := img.Rect.Dx() * 4
+		for y := range img.Rect.Dy() {
+			row := img.Pix[y*img.Stride:][:width]
+			for i := 0; i < width; i += 4 {
+				p := row[i:][:4]
+				if p[3] != 255 {
+					channels := &table[p[3]]
+					p[0], p[1], p[2] = channels[p[0]], channels[p[1]], channels[p[2]]
+				}
 			}
 		}
 	case *image.NRGBA64:
-		for y := img.Rect.Min.Y; y < img.Rect.Max.Y; y++ {
-			for x := img.Rect.Min.X; x < img.Rect.Max.X; x++ {
-				c := img.NRGBA64At(x, y)
-				c.R = uint16(straightChannel(uint32(c.R), uint32(c.A), 65535))
-				c.G = uint16(straightChannel(uint32(c.G), uint32(c.A), 65535))
-				c.B = uint16(straightChannel(uint32(c.B), uint32(c.A), 65535))
-				img.SetNRGBA64(x, y, c)
+		width := img.Rect.Dx() * 8
+		for y := range img.Rect.Dy() {
+			row := img.Pix[y*img.Stride:][:width]
+			for i := 0; i < width; i += 8 {
+				p := row[i:][:8]
+				a := uint32(binary.BigEndian.Uint16(p[6:]))
+				if a != 65535 {
+					for c := 0; c < 6; c += 2 {
+						v := binary.BigEndian.Uint16(p[c:])
+						binary.BigEndian.PutUint16(p[c:], uint16(straightChannel(uint32(v), a, 65535)))
+					}
+				}
 			}
 		}
 	}

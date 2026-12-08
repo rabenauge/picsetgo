@@ -3,19 +3,19 @@ package krita
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"encoding/binary"
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"image"
-	"image/color"
 	"image/png"
 	"io"
 	"slices"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/pngimage"
 )
 
 const (
@@ -101,7 +101,7 @@ func (d Decoder) decodeArchive(r io.ReaderAt, size int64) (*picsetgo.Image, erro
 }
 
 func (d Decoder) decodeCanvas(z *zip.Reader) (*picsetgo.Image, error) {
-	file, cfg, err := inspectProjection(z)
+	file, err := projectionFile(z)
 	if err != nil {
 		return nil, err
 	}
@@ -109,19 +109,35 @@ func (d Decoder) decodeCanvas(z *zip.Reader) (*picsetgo.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", projectionName, err)
 	}
+	// Peek at the first PNG chunk so the usual projection needs only one
+	// pass through the ZIP inflater. Larger images need an exact size check.
+	reader := bufio.NewReader(r)
+	prefix, _ := reader.Peek(33)
+	if !pngimage.FitsHeader(prefix) {
+		_, err := pngimage.DecodeConfig(reader)
+		r.Close()
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", projectionName, err)
+		}
+		r, err = file.Open()
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", projectionName, err)
+		}
+		reader.Reset(r)
+	}
 	defer r.Close()
-	img, err := png.Decode(r)
+	img, err := png.Decode(reader)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", projectionName, err)
 	}
 	// PNG decoding can finish before the ZIP reader checks the member CRC.
-	if _, err := io.Copy(io.Discard, r); err != nil {
+	if _, err := io.Copy(io.Discard, reader); err != nil {
 		return nil, fmt.Errorf("%s: %w", projectionName, err)
 	}
 	return &picsetgo.Image{
 		Image:  img,
 		Format: d.Format(),
-		Meta:   map[string]any{"width": cfg.Width, "height": cfg.Height},
+		Meta:   map[string]any{"width": img.Bounds().Dx(), "height": img.Bounds().Dy()},
 	}, nil
 }
 
@@ -223,42 +239,16 @@ func checkDocumentHeader(z *zip.Reader) error {
 	}
 }
 
-func inspectProjection(z *zip.Reader) (*zip.File, image.Config, error) {
+func projectionFile(z *zip.Reader) (*zip.File, error) {
 	file, err := archiveMember(z, projectionName)
 	if err != nil {
-		return nil, image.Config{}, err
+		return nil, err
 	}
 	if file == nil {
-		return nil, image.Config{}, fmt.Errorf("Krita archive is missing %q", projectionName)
+		return nil, fmt.Errorf("Krita archive is missing %q", projectionName)
 	}
 	if file.UncompressedSize64 > imagelimit.MaxBytes {
-		return nil, image.Config{}, fmt.Errorf("%s: %w", projectionName, imagelimit.ErrInputTooLarge)
+		return nil, fmt.Errorf("%s: %w", projectionName, imagelimit.ErrInputTooLarge)
 	}
-	r, err := file.Open()
-	if err != nil {
-		return nil, image.Config{}, fmt.Errorf("%s: %w", projectionName, err)
-	}
-	defer r.Close()
-	cfg, err := png.DecodeConfig(r)
-	if err != nil {
-		return nil, image.Config{}, fmt.Errorf("%s: %w", projectionName, err)
-	}
-	pixels, err := imagelimit.PixelCount(cfg.Width, cfg.Height)
-	if err != nil {
-		return nil, image.Config{}, fmt.Errorf("%s: %w", projectionName, err)
-	}
-	// Grayscale PNGs can expand to RGBA if a later tRNS chunk adds alpha.
-	bytesPerPixel := 4
-	switch cfg.ColorModel {
-	case color.Gray16Model, color.RGBA64Model, color.NRGBA64Model:
-		bytesPerPixel = 8
-	default:
-		if _, ok := cfg.ColorModel.(color.Palette); ok {
-			bytesPerPixel = 1
-		}
-	}
-	if _, err := imagelimit.Bytes(pixels+2*cfg.Width, bytesPerPixel); err != nil {
-		return nil, image.Config{}, fmt.Errorf("%s: %w", projectionName, err)
-	}
-	return file, cfg, nil
+	return file, nil
 }

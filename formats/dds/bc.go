@@ -89,11 +89,21 @@ func renderBlocks[T byte | uint16](src *surfaceData, w, h, size, channels int, d
 				x := column * 4
 				decode(data[:size], &texels)
 				data = data[size:]
+				width := min(4, w-x)
 				for dy := range min(4, h-y) {
 					offset := ((y+dy)*w + x) * channels
-					for dx := range min(4, w-x) {
-						copy(out[offset:offset+channels], texels[dy*4+dx][:channels])
-						offset += channels
+					dst := out[offset : offset+width*channels]
+					row := texels[dy*4:][:width]
+					if width == 4 && channels == 4 {
+						copy(dst[0:4], row[0][:])
+						copy(dst[4:8], row[1][:])
+						copy(dst[8:12], row[2][:])
+						copy(dst[12:16], row[3][:])
+						continue
+					}
+					for _, pixel := range row {
+						copy(dst[:channels], pixel[:channels])
+						dst = dst[channels:]
 					}
 				}
 				column++

@@ -8,11 +8,12 @@ import (
 	"io"
 	"strings"
 
+	"github.com/klauspost/compress/zstd"
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
-	"github.com/klauspost/compress/zstd"
 )
 
 func (h textureHeader) decodeLevel(r io.Reader, mip mipLevel, display displayMetadata) (image.Image, error) {
@@ -70,6 +71,22 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 	columns, rows := w, height
 	blockExtent := 1
 	f := h.format
+	// Default display metadata preserves packed texels in file order.
+	// Convert each input chunk directly into its part of the output image.
+	if f.bc == "" && f.pvrtcWidth == 0 && display.orientation == "rd" && display.swizzle == "rgba" && !display.premultiplied {
+		var out *image.NRGBA
+		err := readUnitChunks(r, w*height, f.bytes, func(offset int, src []byte) {
+			if out == nil {
+				out = image.NewNRGBA(image.Rect(0, 0, w, height))
+			}
+			n := len(src) / f.bytes
+			rasterconvert.ExpandRGB8(out.Pix[4*offset:4*(offset+n)], src, f.bytes, f.bgr)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
 	var decodeBlock func([]byte, *[16][4]byte)
 	if f.bc != "" {
 		columns, rows = (w+3)/4, (height+3)/4
@@ -218,9 +235,19 @@ func (m displayMetadata) position(x, y, w, h int) (int, int) {
 	return x, y
 }
 
-// readUnits delivers whole texels or blocks from one reusable buffer. Reading
-// a chunk before rendering avoids a pixel allocation on a missing level.
 func readUnits(r io.Reader, count, unitSize int, render func(int, []byte)) error {
+	return readUnitChunks(r, count, unitSize, func(offset int, data []byte) {
+		for len(data) >= unitSize {
+			render(offset, data[:unitSize])
+			data = data[unitSize:]
+			offset++
+		}
+	})
+}
+
+// readUnitChunks delivers whole texels or blocks from one reusable buffer.
+// Reading a chunk before rendering avoids a pixel allocation on a missing level.
+func readUnitChunks(r io.Reader, count, unitSize int, render func(int, []byte)) error {
 	chunkSize := min(count, (32*1024)/unitSize)
 	chunk := make([]byte, chunkSize*unitSize)
 	for offset := 0; offset < count; {
@@ -229,9 +256,7 @@ func readUnits(r io.Reader, count, unitSize int, render func(int, []byte)) error
 		if _, err := io.ReadFull(r, data); err != nil {
 			return err
 		}
-		for i := range units {
-			render(offset+i, data[i*unitSize:(i+1)*unitSize])
-		}
+		render(offset, data)
 		offset += units
 	}
 	return nil

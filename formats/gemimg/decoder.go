@@ -8,6 +8,7 @@ import (
 	"image/color"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 type Decoder struct{}
@@ -57,25 +58,12 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 
 	img := image.NewPaletted(image.Rect(0, 0, width, height), palette)
 	planeRowBytes := ((width + 15) / 16) * 2
-	off := 4 + 48
-	for y := 0; y < height; y++ {
-		planes := [4][]byte{}
-		for p := 0; p < 4; p++ {
-			start := off + p*planeRowBytes
-			planes[p] = data[start : start+planeRowBytes]
-		}
-		off += 4 * planeRowBytes
-
-		for x := 0; x < width; x++ {
-			mask := byte(1 << (7 - uint(x%8)))
-			idx := uint8(0)
-			for p := 0; p < 4; p++ {
-				if planes[p][x/8]&mask != 0 {
-					idx |= 1 << uint(p)
-				}
-			}
-			img.SetColorIndex(x, y, idx)
-		}
+	rowBytes := 4 * planeRowBytes
+	raster := data[52:]
+	for y := range height {
+		row := img.Pix[y*img.Stride:][:width]
+		bitplane.DecodeRow(row, raster[:rowBytes], planeRowBytes, 4)
+		raster = raster[rowBytes:]
 	}
 
 	return &picsetgo.Image{

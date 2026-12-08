@@ -2,9 +2,12 @@ package atari8
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
+
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 type decodePlan struct {
@@ -194,15 +197,18 @@ func DecodeContext(ctx context.Context, data []byte, o Options) (*Decoded, error
 		return nil, e
 	}
 	d.Pixels = image.NewNRGBA(image.Rect(0, 0, d.Width, d.Height))
-	for y := 0; y < d.Height; y++ {
+	var rgba [256]uint32
+	for i, c := range d.Palette {
+		rgba[i] = uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 | uint32(c.A)<<24
+	}
+	for y := range d.Height {
 		if e = ctx.Err(); e != nil {
 			return nil, e
 		}
-		for x := 0; x < d.Width; x++ {
-			at := y*d.Width + x
-			c := d.Palette[d.Indices[at]]
-			q := d.Pixels.Pix[at*4 : at*4+4]
-			q[0], q[1], q[2], q[3] = c.R, c.G, c.B, c.A
+		indices := d.Indices[y*d.Width:][:d.Width]
+		row := d.Pixels.Pix[y*d.Pixels.Stride:][:d.Pixels.Stride]
+		for x, index := range indices {
+			binary.LittleEndian.PutUint32(row[x*4:], rgba[index])
 		}
 	}
 	if e = ctx.Err(); e != nil {
@@ -216,32 +222,45 @@ func registerAt(registers []byte, index int) byte {
 	}
 	return registers[index]
 }
+
+func writeMulticolor(dst []byte, bits byte, colors []byte) {
+	pixel := dst[:4]
+	pixel[0], pixel[1], pixel[2], pixel[3] = colors[bits>>6], colors[(bits>>4)&3], colors[(bits>>2)&3], colors[bits&3]
+}
+
 func decodeBitmap(ctx context.Context, d *Decoded, m Mode) error {
-	for y := 0; y < d.Height; y++ {
+	var colors [16]byte
+	copy(colors[:], d.Native.Registers)
+	background := colors[0]
+	switch m.ID {
+	case "gtia-9":
+		for i := range colors {
+			colors[i] = background&0xf0 | byte(i)
+		}
+	case "gtia-11":
+		for i := range colors {
+			colors[i] = byte(i<<4) | background&0x0f
+		}
+	}
+	for y := range d.Height {
 		if e := ctx.Err(); e != nil {
 			return e
 		}
-		for xb := 0; xb < m.BytesPerLine; xb++ {
-			v := d.Native.Bitmap[y*m.BytesPerLine+xb]
-			if m.Storage == "gtia" {
-				for n := 0; n < 2; n++ {
-					nibble := int((v >> uint(4-n*4)) & 15)
-					code := registerAt(d.Native.Registers, nibble)
-					if m.ID == "gtia-9" {
-						code = registerAt(d.Native.Registers, 0)&240 | byte(nibble)
-					}
-					if m.ID == "gtia-11" {
-						code = byte(nibble<<4) | registerAt(d.Native.Registers, 0)&15
-					}
-					d.Indices[y*d.Width+xb*2+n] = code
-				}
-			} else {
-				pixels := 8 / m.BitsPerPixel
-				mask := byte((1 << uint(m.BitsPerPixel)) - 1)
-				for x := 0; x < pixels; x++ {
-					slot := int((v >> uint((pixels-x-1)*m.BitsPerPixel)) & mask)
-					d.Indices[y*d.Width+xb*pixels+x] = registerAt(d.Native.Registers, slot)
-				}
+		row := d.Native.Bitmap[y*m.BytesPerLine:][:m.BytesPerLine]
+		dst := d.Indices[y*d.Width:][:d.Width]
+		switch m.BitsPerPixel {
+		case 1:
+			for x, bits := range row {
+				bitplane.PutMonoByte(dst[x*8:], bits, colors[0], colors[1])
+			}
+		case 2:
+			for x, bits := range row {
+				writeMulticolor(dst[x*4:], bits, colors[:4])
+			}
+		case 4:
+			for x, bits := range row {
+				pair := dst[x*2:][:2]
+				pair[0], pair[1] = colors[bits>>4], colors[bits&15]
 			}
 		}
 	}

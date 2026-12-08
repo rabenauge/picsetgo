@@ -263,11 +263,17 @@ func decodeLegacy(b []byte) (*picsetgo.Image, error) {
 		decodePVRTC(img, data, h.pvWidth, h.opaque)
 	} else {
 		size := h.format.bpp / 8
+		var xMask, yMask, sy int
+		if h.flags&legacyTwiddle != 0 {
+			xMask, yMask = mortonMasks(h.width, h.height)
+		}
 		for y := range h.height {
+			sx := 0
 			for x := range h.width {
 				pos := y*h.width + x
 				if h.flags&legacyTwiddle != 0 {
-					pos = pvrtc.MortonIndex(x, y, h.width, h.height)
+					pos = sx | sy
+					sx = (sx - xMask) & xMask
 				}
 				value := h.pixelWord(data[pos*size : (pos+1)*size])
 				p := [4]byte{0, 0, 0, 255}
@@ -281,8 +287,10 @@ func decodeLegacy(b []byte) (*picsetgo.Image, error) {
 				if h.luminance {
 					p[1], p[2] = p[0], p[0]
 				}
-				copy(img.Pix[img.PixOffset(x, y):], p[:])
+				offset := (y*h.width + x) * 4
+				copy(img.Pix[offset:offset+4], p[:])
 			}
+			sy = (sy - yMask) & yMask
 		}
 	}
 	if h.flags&legacyFlip != 0 {

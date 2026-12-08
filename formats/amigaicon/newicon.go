@@ -71,7 +71,9 @@ func decodeNewIcon(lines [][]byte) (*image.NRGBA, error) {
 		if int(index) >= len(palette) {
 			return nil, fmt.Errorf("NewIcon pixel index %d exceeds palette", index)
 		}
-		out.SetNRGBA(i%w, i/w, palette[index])
+		c := palette[index]
+		pixel := out.Pix[i*4:][:4]
+		pixel[0], pixel[1], pixel[2], pixel[3] = c.R, c.G, c.B, c.A
 	}
 	return out, nil
 }
@@ -81,6 +83,7 @@ func decodeNewIcon(lines [][]byte) (*image.NRGBA, error) {
 // starts in the following string with no shared padding bits.
 func newIconEntries(lines [][]byte, firstOffset, width, count int) ([]uint16, int, error) {
 	entries := make([]uint16, 0, count)
+	mask := uint16(1<<width) - 1
 	for lineNum, line := range lines {
 		if lineNum == 0 {
 			line = line[firstOffset:]
@@ -106,18 +109,14 @@ func newIconEntries(lines [][]byte, firstOffset, width, count int) ([]uint16, in
 				return nil, 0, fmt.Errorf("invalid encoded byte 0x%02x", encoded)
 			}
 			for range groups {
-				for bit := 6; bit >= 0; bit-- {
-					v := uint16(value>>bit) & 1
-					sample = sample<<1 | v
-					available++
-					if available == width {
-						entries = append(entries, sample)
-						if len(entries) == count {
-							// AROS ignores all remaining bits and encoded groups
-							// in this string, including the rest of a zero run.
-							return entries, lineNum + 1, nil
-						}
-						sample, available = 0, 0
+				sample = sample<<7 | uint16(value)
+				available += 7
+				for available >= width {
+					available -= width
+					entries = append(entries, (sample>>available)&mask)
+					if len(entries) == count {
+						// Ignore remaining groups in this string, including a partial zero run.
+						return entries, lineNum + 1, nil
 					}
 				}
 			}

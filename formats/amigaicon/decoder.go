@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"math/bits"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -157,19 +159,8 @@ func renderOnGadgetCanvas(img *decodedIconImage, gadgetW, gadgetH int) (image.Im
 	}
 
 	out := image.NewRGBA(image.Rect(0, 0, canvasRect.Dx(), canvasRect.Dy()))
-	bg := color.RGBAModel.Convert(iconPalette(img.depth)[0]).(color.RGBA)
-	for y := 0; y < out.Bounds().Dy(); y++ {
-		for x := 0; x < out.Bounds().Dx(); x++ {
-			out.SetRGBA(x, y, bg)
-		}
-	}
-	dstX := img.x - canvasRect.Min.X
-	dstY := img.y - canvasRect.Min.Y
-	for y := 0; y < img.h; y++ {
-		for x := 0; x < img.w; x++ {
-			out.Set(dstX+x, dstY+y, img.img.At(x, y))
-		}
-	}
+	draw.Draw(out, out.Bounds(), image.NewUniform(classicColors[0]), image.Point{}, draw.Src)
+	draw.Draw(out, iconRect.Sub(canvasRect.Min), img.img, img.img.Bounds().Min, draw.Src)
 	return out, nil
 }
 
@@ -235,58 +226,41 @@ func decodeImageAt(data []byte, off int) (*decodedIconImage, error) {
 		return nil, errors.New("truncated icon image data")
 	}
 
-	targetDepth := max(depth, bits.Len8(planePick|planeOnOff))
-	pal := iconPalette(targetDepth)
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	src := data[dataOff : dataOff+need]
 
-	// Intuition Image data stores each bitplane as a full bitmap:
-	// plane 0 row 0..N, then plane 1 row 0..N, etc. Successive source
-	// planes map to the set bits of PlanePick, from lowest to highest.
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			idx := 0
-			sourcePlane := 0
-			for p := 0; p < targetDepth; p++ {
-				bitSet := false
-				if planePick&(1<<uint(p)) != 0 {
-					base := sourcePlane*rowBytes*h + y*rowBytes
-					sourcePlane++
-					b := src[base+x/8]
-					bitSet = b&(0x80>>uint(x&7)) != 0
-				} else {
-					bitSet = planeOnOff&(1<<uint(p)) != 0
-				}
-				if bitSet {
-					idx |= 1 << uint(p)
-				}
+	// Each stored plane drives the next set bit of PlanePick. Unpicked
+	// bits come from PlaneOnOff, independently of the bitmap.
+	base := uint64(planeOnOff&^planePick) * 0x0101010101010101
+	for y := range h {
+		dst := out.Pix[y*out.Stride:][:w*4]
+		for column := 0; len(dst) > 0; column++ {
+			indices := base
+			offset := y*rowBytes + column
+			for pick := planePick; pick != 0; pick &= pick - 1 {
+				indices |= bitplane.Expand(src[offset]) * uint64(pick&-pick)
+				offset += rowBytes * h
 			}
-			out.SetRGBA(x, y, color.RGBAModel.Convert(pal[idx]).(color.RGBA))
+			for range min(8, len(dst)/4) {
+				c := classicColors[indices&7]
+				dst[0], dst[1], dst[2], dst[3] = c.R, c.G, c.B, c.A
+				dst = dst[4:]
+				indices >>= 8
+			}
 		}
 	}
 	return &decodedIconImage{img: out, x: x, y: y, w: w, h: h, depth: depth, offset: off, nextOffset: next}, nil
 }
 
-func iconPalette(depth int) color.Palette {
-	// Classic Workbench-ish defaults. Real icon screen colors are user-configurable;
-	// old .info files generally store indexes, not a private palette.
-	base := []color.Color{
-		color.RGBA{0x95, 0x95, 0x95, 0xff}, // grey background
-		color.RGBA{0x00, 0x00, 0x00, 0xff}, // black
-		color.RGBA{0xff, 0xff, 0xff, 0xff}, // white
-		color.RGBA{0x3b, 0x67, 0xa2, 0xff}, // blue
-		color.RGBA{0xff, 0x88, 0x00, 0xff},
-		color.RGBA{0x00, 0xaa, 0x66, 0xff},
-		color.RGBA{0xaa, 0x33, 0x88, 0xff},
-		color.RGBA{0xff, 0xdd, 0x55, 0xff},
-	}
-	n := 1 << uint(depth)
-	if n < 2 {
-		n = 2
-	}
-	pal := make(color.Palette, n)
-	for i := range pal {
-		pal[i] = base[i%len(base)]
-	}
-	return pal
+// Classic Workbench-ish defaults. Real icon screen colors are user-configurable;
+// old .info files generally store indexes, not a private palette.
+var classicColors = [...]color.RGBA{
+	{0x95, 0x95, 0x95, 0xff}, // grey background
+	{0x00, 0x00, 0x00, 0xff}, // black
+	{0xff, 0xff, 0xff, 0xff}, // white
+	{0x3b, 0x67, 0xa2, 0xff}, // blue
+	{0xff, 0x88, 0x00, 0xff},
+	{0x00, 0xaa, 0x66, 0xff},
+	{0xaa, 0x33, 0x88, 0xff},
+	{0xff, 0xdd, 0x55, 0xff},
 }

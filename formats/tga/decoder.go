@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -219,8 +220,11 @@ func unpackRLE(src []byte, pixelBytes, pixels int) ([]byte, error) {
 			}
 			pixel := src[i : i+pixelBytes]
 			i += pixelBytes
-			for j := 0; j < count; j++ {
-				out = append(out, pixel...)
+			start := len(out)
+			out = out[:start+count*pixelBytes]
+			run := out[start:]
+			for n := copy(run, pixel); n < len(run); {
+				n += copy(run[n:], run[:n])
 			}
 		} else {
 			bytes := count * pixelBytes
@@ -241,80 +245,125 @@ func render(h header, palette color.Palette, raster []byte) (image.Image, string
 	width := int(h.Width)
 	height := int(h.Height)
 	pixelBytes := pixelBytesFor(h)
-	pixels, err := imagelimit.PixelCount(width, height)
-	if err != nil {
-		return nil, "", err
-	}
-
+	rect := image.Rect(0, 0, width, height)
 	switch h.ImageType {
 	case 1, 9:
 		if len(palette) == 0 {
 			return nil, "", errors.New("TGA color-mapped image has no palette")
 		}
-		img := image.NewPaletted(image.Rect(0, 0, width, height), palette)
-		for i := 0; i < pixels; i++ {
-			x, y := orientPixel(i, width, height, h.ImageDescriptor)
-			idx := raster[i*pixelBytes]
-			if int(idx) >= len(palette) {
-				return nil, "", fmt.Errorf("TGA color index %d outside palette size %d", idx, len(palette))
+		img := image.NewPaletted(rect, palette)
+		for y := range height {
+			src := raster[:width]
+			raster = raster[width:]
+			if len(palette) < 256 {
+				for _, idx := range src {
+					if int(idx) >= len(palette) {
+						return nil, "", fmt.Errorf("TGA color index %d outside palette size %d", idx, len(palette))
+					}
+				}
 			}
-			img.SetColorIndex(x, y, idx)
+			start := h.outputRow(y) * img.Stride
+			dst := img.Pix[start : start+width]
+			copy(dst, src)
+			if h.ImageDescriptor&0x10 != 0 {
+				slices.Reverse(dst)
+			}
 		}
 		return img, "indexed-8", nil
-	case 2, 10:
-		img := image.NewNRGBA(image.Rect(0, 0, width, height))
-		for i := 0; i < pixels; i++ {
-			x, y := orientPixel(i, width, height, h.ImageDescriptor)
-			o := i * pixelBytes
-			img.SetNRGBA(x, y, decodeColor(raster[o:o+pixelBytes], h.PixelDepth, h.ImageDescriptor))
+	case 2, 10, 3, 11:
+		gray := h.ImageType == 3 || h.ImageType == 11
+		img := image.NewNRGBA(rect)
+		srcStride := width * pixelBytes
+		for y := range height {
+			start := h.outputRow(y) * img.Stride
+			dst := img.Pix[start : start+img.Stride]
+			src := raster[:srcStride]
+			raster = raster[srcStride:]
+			renderColorRow(dst, src, h, gray)
+		}
+		if gray {
+			return img, grayscaleMode(h.PixelDepth), nil
 		}
 		return img, truecolorMode(h.PixelDepth), nil
-	case 3, 11:
-		img := image.NewNRGBA(image.Rect(0, 0, width, height))
-		for i := 0; i < pixels; i++ {
-			x, y := orientPixel(i, width, height, h.ImageDescriptor)
-			o := i * pixelBytes
-			c := decodeGray(raster[o:o+pixelBytes], h.PixelDepth)
-			img.SetNRGBA(x, y, c)
-		}
-		return img, grayscaleMode(h.PixelDepth), nil
 	default:
 		return nil, "", fmt.Errorf("unsupported TGA image type %d", h.ImageType)
 	}
 }
 
-func orientPixel(i, width, height int, descriptor uint8) (int, int) {
-	x := i % width
-	y := i / width
-	if descriptor&0x10 != 0 {
-		x = width - 1 - x
+func (h header) outputRow(y int) int {
+	if h.ImageDescriptor&0x20 == 0 {
+		return int(h.Height) - 1 - y
 	}
-	if descriptor&0x20 == 0 {
-		y = height - 1 - y
+	return y
+}
+
+func renderColorRow(dst, src []byte, h header, gray bool) {
+	offset, step := 0, 4
+	if h.ImageDescriptor&0x10 != 0 {
+		offset, step = len(dst)-4, -4
 	}
-	return x, y
+	switch {
+	case gray:
+		size := pixelBytesFor(h)
+		for len(src) > 0 {
+			putNRGBA(dst[offset:], decodeGray(src, h.PixelDepth))
+			offset += step
+			src = src[size:]
+		}
+	case h.PixelDepth == 24:
+		for len(src) > 0 {
+			putNRGBA(dst[offset:], decodeBGR(src, 255))
+			offset += step
+			src = src[3:]
+		}
+	case h.PixelDepth == 32:
+		for len(src) > 0 {
+			putNRGBA(dst[offset:], decodeBGR(src, src[3]))
+			offset += step
+			src = src[4:]
+		}
+	default:
+		for len(src) > 0 {
+			putNRGBA(dst[offset:], decodeColor16(src, h.ImageDescriptor))
+			offset += step
+			src = src[2:]
+		}
+	}
+}
+
+func putNRGBA(dst []byte, c color.NRGBA) {
+	pixel := dst[:4]
+	pixel[0], pixel[1], pixel[2], pixel[3] = c.R, c.G, c.B, c.A
 }
 
 func decodeColor(pixel []byte, depth uint8, descriptor uint8) color.NRGBA {
 	switch depth {
 	case 15, 16:
-		v := binary.LittleEndian.Uint16(pixel[:2])
-		a := uint8(255)
-		if descriptor&0x0f != 0 && v&0x8000 == 0 {
-			a = 0
-		}
-		return color.NRGBA{
-			R: scale5(uint8((v >> 10) & 0x1f)),
-			G: scale5(uint8((v >> 5) & 0x1f)),
-			B: scale5(uint8(v & 0x1f)),
-			A: a,
-		}
+		return decodeColor16(pixel, descriptor)
 	case 24:
-		return color.NRGBA{R: pixel[2], G: pixel[1], B: pixel[0], A: 255}
+		return decodeBGR(pixel, 255)
 	case 32:
-		return color.NRGBA{R: pixel[2], G: pixel[1], B: pixel[0], A: pixel[3]}
+		return decodeBGR(pixel, pixel[3])
 	default:
 		return color.NRGBA{A: 255}
+	}
+}
+
+func decodeBGR(pixel []byte, alpha byte) color.NRGBA {
+	return color.NRGBA{R: pixel[2], G: pixel[1], B: pixel[0], A: alpha}
+}
+
+func decodeColor16(pixel []byte, descriptor uint8) color.NRGBA {
+	v := binary.LittleEndian.Uint16(pixel[:2])
+	a := uint8(255)
+	if descriptor&0x0f != 0 && v&0x8000 == 0 {
+		a = 0
+	}
+	return color.NRGBA{
+		R: scale5[(v>>10)&0x1f],
+		G: scale5[(v>>5)&0x1f],
+		B: scale5[v&0x1f],
+		A: a,
 	}
 }
 
@@ -325,9 +374,13 @@ func decodeGray(pixel []byte, depth uint8) color.NRGBA {
 	return color.NRGBA{R: pixel[0], G: pixel[0], B: pixel[0], A: 255}
 }
 
-func scale5(v uint8) uint8 {
-	return uint8((uint16(v) * 255) / 31)
-}
+var scale5 = func() [32]uint8 {
+	var values [32]uint8
+	for i := range values {
+		values[i] = uint8(i * 255 / 31)
+	}
+	return values
+}()
 
 func originName(descriptor uint8) string {
 	horizontal := "left"

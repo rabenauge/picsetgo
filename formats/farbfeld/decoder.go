@@ -2,6 +2,7 @@
 package farbfeld
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -30,8 +31,11 @@ func (Decoder) Match(data []byte) bool {
 	return len(data) >= 8 && string(data[:8]) == "farbfeld"
 }
 
-func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
-	d := Decoder{}
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.decode(data, false)
+}
+
+func (d Decoder) decode(data []byte, owned bool) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not a farbfeld image")
 	}
@@ -59,9 +63,13 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, fmt.Errorf("truncated farbfeld data: got %d bytes, need %d", len(data), expected)
 	}
 
-	img := image.NewNRGBA64(image.Rect(0, 0, width, height))
-	// Farbfeld and NRGBA64.Pix both store straight RGBA16 in big-endian order.
-	copy(img.Pix, data[16:expected])
+	// Farbfeld already has NRGBA64 byte order. Reuse an owned input buffer
+	// when it ends at the raster, so trailing data never stays pinned.
+	pix := data[16:expected:expected]
+	if !owned || expected != len(data) {
+		pix = bytes.Clone(pix)
+	}
+	img := &image.NRGBA64{Pix: pix, Stride: width * 8, Rect: image.Rect(0, 0, width, height)}
 
 	var warnings []string
 	if extra := len(data) - expected; extra > 0 {

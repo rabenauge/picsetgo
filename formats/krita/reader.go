@@ -2,11 +2,13 @@ package krita
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"io"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/pngimage"
 )
 
 // MatchReaderAtPrefix identifies a ZIP candidate. The archive itself supplies
@@ -64,8 +66,20 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	if err != nil {
 		return image.Config{}, err
 	}
-	_, cfg, err := inspectProjection(z)
-	return cfg, err
+	file, err := projectionFile(z)
+	if err != nil {
+		return image.Config{}, err
+	}
+	reader, err := file.Open()
+	if err != nil {
+		return image.Config{}, fmt.Errorf("%s: %w", projectionName, err)
+	}
+	defer reader.Close()
+	cfg, err := pngimage.DecodeConfig(reader)
+	if err != nil {
+		return image.Config{}, fmt.Errorf("%s: %w", projectionName, err)
+	}
+	return cfg, nil
 }
 
 func archiveInput(r io.Reader) (io.ReaderAt, int64, error) {

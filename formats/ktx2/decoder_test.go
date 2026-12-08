@@ -107,6 +107,27 @@ func TestDecodePackedRGBA8(t *testing.T) {
 	}
 }
 
+func TestBGRRasterAcrossInputChunks(t *testing.T) {
+	// BGR texels occupy three bytes. Input chunks can end inside an image row.
+	const w, h = 257, 43
+	raw := make([]byte, w*h*3)
+	for i := range raw {
+		raw[i] = byte(i*73 + i/251)
+	}
+	data := ktxFixture(30, w, h, 3, 0, nil, [][]byte{raw}, nil)
+	img, err := (Decoder{}).Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range w * h {
+		p := raw[3*i:][:3]
+		want := color.NRGBA{p[2], p[1], p[0], 255}
+		if got := img.At(i%w, i/w); got != want {
+			t.Fatalf("pixel %d = %v, want %v", i, got, want)
+		}
+	}
+}
+
 func TestDecodeBC1RGBKeepsOpaqueBlack(t *testing.T) {
 	block := []byte{0, 0, 255, 255, 255, 255, 255, 255}
 	for _, tc := range []struct {

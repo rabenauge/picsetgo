@@ -7,6 +7,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
 
@@ -15,6 +16,7 @@ import (
 type FloatImage = texturebc.FloatImage
 
 const (
+	glUnsignedByte   = 0x1401
 	glRed            = 0x1903
 	glRG             = 0x8227
 	glAlpha          = 0x1906
@@ -126,7 +128,7 @@ func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, 
 			return f, fmt.Errorf("expected zero glType and glFormat for compressed KTX1 format %#x", internal)
 		}
 	} else {
-		if typ != 0x1401 {
+		if typ != glUnsignedByte {
 			return f, fmt.Errorf("unsupported KTX1 glType %#x (expected GL_UNSIGNED_BYTE)", typ)
 		}
 		if external != base && !(external == glBGR && base == glRGB) && !(external == glBGRA && base == glRGBA) {
@@ -149,37 +151,39 @@ func (f pixelFormat) layout(w, h int) (stride, rows int) {
 	return (w*f.bytes + 3) &^ 3, h
 }
 
-func (h header) texel(src []byte) [4]byte {
-	switch h.typ {
-	case glUShort565:
-		v := h.order.Uint16(src)
-		return [4]byte{expand5(v >> 11), expand6((v >> 5) & 63), expand5(v & 31), 255}
-	case glUShort4444:
-		v := h.order.Uint16(src)
-		return [4]byte{byte(v>>12) * 17, byte(v>>8&15) * 17, byte(v>>4&15) * 17, byte(v&15) * 17}
-	case glUShort5551:
-		v := h.order.Uint16(src)
-		return [4]byte{expand5(v >> 11), expand5((v >> 6) & 31), expand5((v >> 1) & 31), byte(v&1) * 255}
+// decodeRow converts one uncompressed row in file order. The input may
+// include alignment padding, which is outside the visible destination width.
+func (h header) decodeRow(dst, src []byte) {
+	if h.typ != glUnsignedByte {
+		for i := 0; i < len(dst); i += 4 {
+			v := h.order.Uint16(src)
+			p := (*[4]byte)(dst[i:])
+			switch h.typ {
+			case glUShort565:
+				*p = [4]byte{expand5(v >> 11), expand6((v >> 5) & 63), expand5(v & 31), 255}
+			case glUShort4444:
+				*p = [4]byte{byte(v>>12) * 17, byte(v>>8&15) * 17, byte(v>>4&15) * 17, byte(v&15) * 17}
+			case glUShort5551:
+				*p = [4]byte{expand5(v >> 11), expand5((v >> 6) & 31), expand5((v >> 1) & 31), byte(v&1) * 255}
+			}
+			src = src[2:]
+		}
+		return
 	}
 	switch h.external {
-	case glRed:
-		return [4]byte{src[0], 0, 0, 255}
-	case glRG:
-		return [4]byte{src[0], src[1], 0, 255}
-	case glAlpha:
-		return [4]byte{0, 0, 0, src[0]}
+	case glRGBA, glRGB, glRed, glRG, glBGRA, glBGR:
+		rasterconvert.ExpandRGB8(dst, src, h.format.bytes, h.external == glBGRA || h.external == glBGR)
 	case glLuminance:
-		return [4]byte{src[0], src[0], src[0], 255}
+		rasterconvert.OpaqueRGBRow(dst, src, 1, 0, 0, 0)
 	case glLuminanceAlpha:
-		return [4]byte{src[0], src[0], src[0], src[1]}
-	case glRGB:
-		return [4]byte{src[0], src[1], src[2], 255}
-	case glBGR:
-		return [4]byte{src[2], src[1], src[0], 255}
-	case glBGRA:
-		return [4]byte{src[2], src[1], src[0], src[3]}
-	default:
-		return [4]byte(src[:4]) // RGBA
+		for x := range len(dst) / 4 {
+			v, a := src[2*x], src[2*x+1]
+			*(*[4]byte)(dst[4*x:]) = [4]byte{v, v, v, a}
+		}
+	case glAlpha:
+		for x := range len(dst) / 4 {
+			*(*[4]byte)(dst[4*x:]) = [4]byte{0, 0, 0, src[x]}
+		}
 	}
 }
 
@@ -225,10 +229,17 @@ func (h header) decodePixels(data []byte, orient string) (image.Image, error) {
 	}
 	if f.bc == "" {
 		for y := range rows {
-			row := data[y*stride:]
-			for x := range h.width {
-				sample := h.texel(row[x*f.bytes:])
-				copy(out.Pix[4*index(x, y):], sample[:])
+			dy := y
+			if orient[6] == 'u' {
+				dy = h.height - 1 - y
+			}
+			row := out.Pix[dy*out.Stride : (dy+1)*out.Stride]
+			h.decodeRow(row, data[y*stride:(y+1)*stride])
+			if orient[2] == 'l' {
+				for i, j := 0, len(row)-4; i < j; i, j = i+4, j-4 {
+					left, right := (*[4]byte)(row[i:]), (*[4]byte)(row[j:])
+					*left, *right = *right, *left
+				}
 			}
 		}
 		return out, nil

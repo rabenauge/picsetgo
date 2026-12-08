@@ -190,23 +190,32 @@ func (h fileHeader) writeRow(pix []byte, y, channel int, row []byte) {
 		return
 	}
 	// SGI and Go store 16-bit samples in big-endian byte order.
-	dst := pix[y*h.width*4*h.bpc:]
-	if h.channels == 2 && channel == 1 {
-		channel = 3
-	}
-	for x := 0; x < h.width; x++ {
-		pixel := dst[x*4*h.bpc:]
-		value := row[x*h.bpc : (x+1)*h.bpc]
-		copy(pixel[channel*h.bpc:], value)
-		if channel != 0 {
-			continue
+	stride := h.width * 4 * h.bpc
+	dst := pix[y*stride : (y+1)*stride]
+	first, last := channel, channel
+	if h.channels == 2 {
+		if channel == 0 {
+			last = 2 // Grayscale supplies all three color components.
+		} else {
+			first, last = 3, 3
 		}
-		if h.channels == 2 {
-			copy(pixel[h.bpc:], value)
-			copy(pixel[2*h.bpc:], value)
-		} else if h.channels == 3 {
-			for i := range h.bpc {
-				pixel[3*h.bpc+i] = 255
+	}
+	for c := first; c <= last; c++ {
+		if h.bpc == 1 {
+			for x, v := range row {
+				dst[4*x+c] = v
+			}
+		} else {
+			for i := 0; i < len(row); i += 2 {
+				offset := 4*i + 2*c
+				copy(dst[offset:offset+2], row[i:i+2])
+			}
+		}
+	}
+	if h.channels == 3 && channel == 0 {
+		for i := 3 * h.bpc; i < len(dst); i += 4 * h.bpc {
+			for j := range h.bpc {
+				dst[i+j] = 255
 			}
 		}
 	}
@@ -236,8 +245,10 @@ func expandRow(dst, src []byte, bpc int) error {
 			if len(src) < bpc {
 				return io.ErrUnexpectedEOF
 			}
-			for i := 0; i < n; i += bpc {
-				copy(dst[i:], src[:bpc])
+			run := dst[:n]
+			copy(run, src[:bpc])
+			for filled := bpc; filled < len(run); {
+				filled += copy(run[filled:], run[:filled])
 			}
 			src = src[bpc:]
 		}

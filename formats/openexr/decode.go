@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/color"
 	"io"
-	"math"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -39,7 +38,8 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 			planes[name] = make([]float32, width*height)
 		}
 	}
-	if err = readPixels(data, len(raw), h, planes); err != nil {
+	nonfinite, err := readPixels(data, len(raw), h, planes)
+	if err != nil {
 		return nil, err
 	}
 	img := &FloatImage{Rect: image.Rect(0, 0, width, height), R: planes[names[0]], G: planes[names[1]], B: planes[names[2]], A: planes[names[3]]}
@@ -57,14 +57,6 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	if td := h.TileDescription(); td != nil && td.Mode != levelOne {
 		warnings = append(warnings, "Only the highest-resolution OpenEXR tile level was imported.")
-	}
-	nonfinite := 0
-	for _, values := range planes {
-		for _, v := range values {
-			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-				nonfinite++
-			}
-		}
 	}
 	if nonfinite > 0 {
 		warnings = append(warnings, fmt.Sprintf("%d non-finite OpenEXR samples are preserved; the preview maps them to zero.", nonfinite))

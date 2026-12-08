@@ -6,7 +6,7 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
-
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
 
@@ -131,11 +131,8 @@ func (h header) readPixels(r io.Reader) (image.Image, error) {
 		if img == nil {
 			img = image.NewNRGBA(rect)
 		}
-		dst := img.Pix[y*img.Stride:]
-		for x := range h.width {
-			pixel := h.format.unpack(row[x*f.unit:])
-			copy(dst[4*x:], pixel[:])
-		}
+		dst := img.Pix[y*img.Stride:][:img.Stride]
+		h.format.unpackRow(dst, row)
 	}
 	return img, nil
 }
@@ -165,52 +162,70 @@ func readBlocks[T byte | uint16](r io.Reader, h header, channels int, decode fun
 	return pix, nil
 }
 
-func (f formatID) unpack(p []byte) [4]byte {
+func (f formatID) unpackRow(dst, src []byte) {
 	switch f {
-	case rgba8888:
-		return [4]byte{p[0], p[1], p[2], p[3]}
+	case rgba8888, bgra8888:
+		rasterconvert.ExpandRGB8(dst, src, 4, f == bgra8888)
 	case abgr8888:
-		return [4]byte{p[3], p[2], p[1], p[0]}
+		for i := 0; i < len(src); i += 4 {
+			binary.LittleEndian.PutUint32(dst[i:], binary.BigEndian.Uint32(src[i:]))
+		}
 	case argb8888:
-		return [4]byte{p[1], p[2], p[3], p[0]}
-	case bgra8888:
-		return [4]byte{p[2], p[1], p[0], p[3]}
-	case rgb888, rgbBluescreen:
-		if f == rgbBluescreen && p[0] == 0 && p[1] == 0 && p[2] == 255 {
-			return [4]byte{}
+		for i := 0; i < len(src); i += 4 {
+			p, q := src[i:][:4], dst[i:][:4]
+			q[0], q[1], q[2], q[3] = p[1], p[2], p[3], p[0]
 		}
-		return [4]byte{p[0], p[1], p[2], 255}
-	case bgr888, bgrx8888, bgrBluescreen:
-		if f == bgrBluescreen && p[2] == 0 && p[1] == 0 && p[0] == 255 {
-			return [4]byte{}
+	case bgrx8888:
+		rasterconvert.OpaqueRGBRow(dst, src, 4, 2, 1, 0)
+	case rgb888, bgr888, rgbBluescreen, bgrBluescreen:
+		rasterconvert.ExpandRGB8(dst, src, 3, f == bgr888 || f == bgrBluescreen)
+		if f == rgbBluescreen || f == bgrBluescreen {
+			for i := 0; i < len(dst); i += 4 {
+				q := dst[i:][:4]
+				if q[0] == 0 && q[1] == 0 && q[2] == 255 {
+					clear(q)
+				}
+			}
 		}
-		return [4]byte{p[2], p[1], p[0], 255}
 	case strataR8:
-		return [4]byte{p[0], 0, 0, 255}
+		rasterconvert.ExpandRGB8(dst, src, 1, false)
 	case i8:
-		return [4]byte{p[0], p[0], p[0], 255}
+		rasterconvert.OpaqueRGBRow(dst, src, 1, 0, 0, 0)
 	case ia88:
-		return [4]byte{p[0], p[0], p[0], p[1]}
+		for x := range len(dst) / 4 {
+			v := src[2*x]
+			*(*[4]byte)(dst[4*x:]) = [4]byte{v, v, v, src[2*x+1]}
+		}
 	case a8:
-		return [4]byte{0, 0, 0, p[0]}
+		for x, a := range src {
+			*(*[4]byte)(dst[4*x:]) = [4]byte{0, 0, 0, a}
+		}
 	case rgb565, bgr565:
-		v := binary.LittleEndian.Uint16(p)
-		r, g, b := expand5(v), expand6(v>>5), expand5(v>>11)
-		if f == bgr565 {
-			r, b = b, r
+		for x := range len(dst) / 4 {
+			v := binary.LittleEndian.Uint16(src[2*x:])
+			r, g, b := expand5(v), expand6(v>>5), expand5(v>>11)
+			if f == bgr565 {
+				r, b = b, r
+			}
+			*(*[4]byte)(dst[4*x:]) = [4]byte{r, g, b, 255}
 		}
-		return [4]byte{r, g, b, 255}
 	case bgrx5551, bgra5551:
-		v := binary.LittleEndian.Uint16(p)
-		a := byte(255)
-		if f == bgra5551 && v&0x8000 == 0 {
-			a = 0
+		for x := range len(dst) / 4 {
+			v := binary.LittleEndian.Uint16(src[2*x:])
+			a := byte(255)
+			if f == bgra5551 && v&0x8000 == 0 {
+				a = 0
+			}
+			*(*[4]byte)(dst[4*x:]) = [4]byte{expand5(v >> 10), expand5(v >> 5), expand5(v), a}
 		}
-		return [4]byte{expand5(v >> 10), expand5(v >> 5), expand5(v), a}
 	case bgra4444:
-		return [4]byte{(p[1] & 15) * 17, (p[0] >> 4) * 17, (p[0] & 15) * 17, (p[1] >> 4) * 17}
+		for x := range len(dst) / 4 {
+			p := src[2*x:][:2]
+			*(*[4]byte)(dst[4*x:]) = [4]byte{(p[1] & 15) * 17, (p[0] >> 4) * 17, (p[0] & 15) * 17, (p[1] >> 4) * 17}
+		}
+	default:
+		panic("unhandled VTF packed pixel format")
 	}
-	panic("unhandled VTF packed pixel format")
 }
 
 func expand5(v uint16) byte { v &= 31; return byte(v<<3 | v>>2) }

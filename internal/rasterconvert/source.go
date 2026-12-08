@@ -1,4 +1,4 @@
-// Package rasterconvert implements bounded deterministic RGB palette conversion.
+// Package rasterconvert implements RGB raster and palette conversion.
 // Callers reserve owned/scratch storage before invoking the synchronous helpers.
 package rasterconvert
 

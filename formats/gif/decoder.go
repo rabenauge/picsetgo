@@ -9,6 +9,7 @@ import (
 	"image/color"
 	stdgif "image/gif"
 	"io"
+	"sync"
 
 	"github.com/rabenauge/picsetgo"
 )
@@ -227,17 +228,11 @@ func (d *tolerantDecoder) readImage() (*image.Paletted, error) {
 		return nil, errors.New("gif: pixel size in decode out of range")
 	}
 	img := image.NewPaletted(image.Rect(left, top, left+width, top+height), palette)
-	blocks := &gifSubBlockReader{r: d.r}
-	lzwReader := lzw.NewReader(blocks, lzw.LSB, int(litWidth))
-	if err := readFull(lzwReader, img.Pix); err != nil {
-		_ = lzwReader.Close()
+	if err := decodeGIFPixels(d.r, img.Pix, int(litWidth)); err != nil {
 		return nil, err
 	}
-	_ = lzwReader.Close()
-	if err := blocks.discardRemaining(); err != nil {
-		return nil, err
-	}
-	if len(palette) < 256 {
+	// LZW dictionary entries expand to literals below 1<<litWidth.
+	if 1<<litWidth > len(palette) {
 		for _, pixel := range img.Pix {
 			if int(pixel) >= len(palette) {
 				return nil, errors.New("gif: invalid pixel value")
@@ -286,31 +281,60 @@ func (d *tolerantDecoder) readByte() (byte, error) {
 	return value, err
 }
 
+type gifLZWDecoder struct {
+	reader lzw.Reader
+	blocks gifSubBlockReader
+}
+
+var gifLZWPool = sync.Pool{New: func() any { return new(gifLZWDecoder) }}
+
+func decodeGIFPixels(src *bytes.Reader, pixels []byte, litWidth int) error {
+	d := gifLZWPool.Get().(*gifLZWDecoder)
+	d.blocks.r = src
+	d.blocks.offset, d.blocks.size = 0, 0
+	d.reader.Reset(&d.blocks, lzw.LSB, litWidth)
+	err := readFull(&d.reader, pixels)
+	_ = d.reader.Close()
+	if err == nil {
+		err = d.blocks.discardRemaining()
+	}
+	d.blocks.r = nil
+	gifLZWPool.Put(d)
+	return err
+}
+
 type gifSubBlockReader struct {
-	r    *bytes.Reader
-	data []byte
+	r            *bytes.Reader
+	block        [255]byte
+	offset, size int
+}
+
+func (r *gifSubBlockReader) readBlock() error {
+	size, err := r.r.ReadByte()
+	if err == io.EOF {
+		return io.ErrUnexpectedEOF
+	}
+	if err != nil {
+		return err
+	}
+	if size == 0 {
+		return io.EOF
+	}
+	if _, err := io.ReadFull(r.r, r.block[:size]); err != nil {
+		return err
+	}
+	r.offset, r.size = 0, int(size)
+	return nil
 }
 
 func (r *gifSubBlockReader) ReadByte() (byte, error) {
-	if len(r.data) == 0 {
-		size, err := r.r.ReadByte()
-		if err == io.EOF {
-			return 0, io.ErrUnexpectedEOF
-		}
-		if err != nil {
-			return 0, err
-		}
-		if size == 0 {
-			return 0, io.EOF
-		}
-		r.data = make([]byte, size)
-		if _, err := io.ReadFull(r.r, r.data); err != nil {
-			r.data = nil
+	if r.offset == r.size {
+		if err := r.readBlock(); err != nil {
 			return 0, err
 		}
 	}
-	value := r.data[0]
-	r.data = r.data[1:]
+	value := r.block[r.offset]
+	r.offset++
 	return value, nil
 }
 
@@ -318,22 +342,17 @@ func (r *gifSubBlockReader) Read(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	value, err := r.ReadByte()
-	if err != nil {
-		return 0, err
+	if r.offset == r.size {
+		if err := r.readBlock(); err != nil {
+			return 0, err
+		}
 	}
-	p[0] = value
-	count := 1
-	for count < len(p) && len(r.data) > 0 {
-		p[count] = r.data[0]
-		r.data = r.data[1:]
-		count++
-	}
-	return count, nil
+	n := copy(p, r.block[r.offset:r.size])
+	r.offset += n
+	return n, nil
 }
 
 func (r *gifSubBlockReader) discardRemaining() error {
-	r.data = nil
 	for {
 		size, err := r.r.ReadByte()
 		if err == io.EOF {

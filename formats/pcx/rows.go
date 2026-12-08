@@ -1,10 +1,13 @@
 package pcx
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
+
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 type rleRaster struct {
@@ -45,16 +48,30 @@ func (r *rleRaster) expand(dst []byte, size int) error {
 		}
 		count := min(r.run, size-pos)
 		if dst != nil {
-			pixels := dst[pos : pos+count]
-			for i := range pixels {
-				pixels[i] = r.value
-			}
+			fillRun(dst[pos:pos+count], r.value)
 		}
 		r.run -= count
 		pos += count
 	}
 	r.written += size
 	return nil
+}
+
+// Fill longer PCX runs eight bytes at a time. The last word may overlap
+// the preceding one when a run ends between word boundaries.
+func fillRun(pixels []byte, value byte) {
+	if len(pixels) < 8 {
+		for i := range pixels {
+			pixels[i] = value
+		}
+		return
+	}
+	word := uint64(value) * 0x0101010101010101
+	binary.LittleEndian.PutUint64(pixels[len(pixels)-8:], word)
+	for len(pixels) > 8 {
+		binary.LittleEndian.PutUint64(pixels, word)
+		pixels = pixels[8:]
+	}
 }
 
 func (r *rleRaster) rows(rowSize, height int, putRow func(int, []byte)) error {
@@ -98,17 +115,7 @@ func (r *rleRaster) decodePlanarIndexed(pal color.Palette, width, height, rowByt
 	img := image.NewPaletted(image.Rect(0, 0, width, height), pal)
 	err := r.rows(planes*rowBytes, height, func(y int, row []byte) {
 		dst := img.Pix[y*img.Stride:][:width]
-		for x := range dst {
-			byteOffset := x / 8
-			mask := byte(1 << uint(7-x%8))
-			var index byte
-			for plane := range planes {
-				if row[plane*rowBytes+byteOffset]&mask != 0 {
-					index |= 1 << uint(plane)
-				}
-			}
-			dst[x] = index
-		}
+		bitplane.DecodeRow(dst, row, rowBytes, planes)
 	})
 	return img, err
 }

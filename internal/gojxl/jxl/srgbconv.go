@@ -41,11 +41,12 @@ func (d *Decoder) SRGBConverter() *srgbConv {
 func newSRGBConv(d *Decoder) *srgbConv {
 	ih := d.Header
 	c := &ih.Colour
-	if ih.XYBEncoded || d.CMYK() != nil {
+	if ih.XYBEncoded || d.CMYK() != nil || (!c.WantICC && c.isSRGB()) {
 		return nil
 	}
-	encF := tfFunc(TFSRGB, 0, ih.ToneMapping.IntensityTarget)
-	sc := &srgbConv{encF: encF, enc: buildTFLUT(encF)}
+	// The sRGB output curve is independent of the source intensity target.
+	tables := sharedTFTables(TFSRGB, 0, 255)
+	sc := &srgbConv{encF: tables.f, enc: tables.lut}
 	var model *ColourModel
 	switch {
 	case c.WantICC:
@@ -62,8 +63,6 @@ func newSRGBConv(d *Decoder) *srgbConv {
 			sc.toRGB = adapt(xyToXYZ(xyD65), xyToXYZ(xyD50)).mul(srgbToXYZ).inv()
 			return sc
 		}
-	case c.isSRGB():
-		return nil
 	case c.ColourSpace <= CSGrey && (c.TransferFunction == TFPQ || c.TransferFunction == TFHLG):
 		lin := *c
 		lin.TransferFunction = TFLinear

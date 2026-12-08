@@ -35,53 +35,50 @@ func (Decoder) Match(data []byte) bool {
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("/* XPM */")) {
 		return true
 	}
-	strs := extractQuotedStrings(data)
-	if len(strs) == 0 {
+	start, end, ok := quotedBounds(string(data))
+	if !ok {
 		return false
 	}
-	fields := strings.Fields(strs[0])
-	if len(fields) >= 4 {
-		if _, err := strconv.Atoi(fields[0]); err == nil {
-			if _, err := strconv.Atoi(fields[1]); err == nil {
-				if _, err := strconv.Atoi(fields[2]); err == nil {
-					if _, err := strconv.Atoi(fields[3]); err == nil {
-						return true
-					}
-				}
-			}
+	count := 0
+	for field := range bytes.FieldsSeq(data[start:end]) {
+		if _, err := strconv.Atoi(string(field)); err != nil {
+			return false
+		}
+		count++
+		if count == 4 {
+			return true
 		}
 	}
 	return false
 }
 
-func extractQuotedStrings(data []byte) []string {
-	out := []string{}
-	s := string(data)
-	var i int
-	for {
-		q := strings.IndexByte(s[i:], '"')
-		if q < 0 {
-			break
-		}
-		start := i + q + 1
-		j := start
-		for j < len(s) {
-			if s[j] == '\\' {
-				j += 2
-				continue
-			}
-			if s[j] == '"' {
-				break
-			}
-			j++
-		}
-		if j >= len(s) {
-			break
-		}
-		out = append(out, s[start:j])
-		i = j + 1
+// quotedBounds finds the contents of the first complete quoted string.
+func quotedBounds(s string) (start, end int, ok bool) {
+	open := strings.IndexByte(s, '"')
+	if open < 0 {
+		return 0, 0, false
 	}
-	return out
+	for i := open + 1; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '"':
+			return open + 1, i, true
+		}
+	}
+	return 0, 0, false
+}
+
+func extractQuotedStrings(data []byte) []string {
+	var out []string
+	for s := string(data); ; {
+		start, end, ok := quotedBounds(s)
+		if !ok {
+			return out
+		}
+		out = append(out, s[start:end])
+		s = s[end+1:]
+	}
 }
 
 func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {

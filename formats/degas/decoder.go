@@ -9,6 +9,7 @@ import (
 	"image/color"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bitplane"
 )
 
 const (
@@ -49,11 +50,10 @@ func (Decoder) Match(data []byte) bool {
 }
 
 type resolution struct {
-	name             string
-	width            int
-	height           int
-	planes           int
-	rowBytesPerPlane int
+	name   string
+	width  int
+	height int
+	planes int
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
@@ -71,7 +71,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	palWords := readPaletteWords(data[2:headerSize])
 	palette := degasPalette(resID, palWords)
 
-	var img image.Image
+	var img *image.Paletted
 	mode := "uncompressed"
 	if compressed {
 		mode = "compressed"
@@ -79,9 +79,11 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		if err := unpackPackBits(data[headerSize:], planar[:]); err != nil {
 			return nil, err
 		}
-		img = renderPlanarRows(res, palette, planar[:])
+		img = image.NewPaletted(image.Rect(0, 0, res.width, res.height), palette)
+		bitplane.DecodePlaneRows(img.Pix, planar[:], res.width, res.planes)
 	} else {
-		img = renderScreenMemory(res, palette, data[headerSize:headerSize+screenDataSize])
+		img = image.NewPaletted(image.Rect(0, 0, res.width, res.height), palette)
+		bitplane.DecodeInterleaved(img.Pix, data[headerSize:headerSize+screenDataSize], res.planes)
 	}
 
 	return &picsetgo.Image{
@@ -102,11 +104,11 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 func resolutionFor(id int) (resolution, error) {
 	switch id {
 	case 0:
-		return resolution{name: "low", width: 320, height: 200, planes: 4, rowBytesPerPlane: 40}, nil
+		return resolution{name: "low", width: 320, height: 200, planes: 4}, nil
 	case 1:
-		return resolution{name: "medium", width: 640, height: 200, planes: 2, rowBytesPerPlane: 80}, nil
+		return resolution{name: "medium", width: 640, height: 200, planes: 2}, nil
 	case 2:
-		return resolution{name: "high", width: 640, height: 400, planes: 1, rowBytesPerPlane: 80}, nil
+		return resolution{name: "high", width: 640, height: 400, planes: 1}, nil
 	default:
 		return resolution{}, fmt.Errorf("unsupported DEGAS resolution %d", id)
 	}
@@ -141,49 +143,6 @@ func degasPalette(resID int, words [16]uint16) color.Palette {
 
 func scale3Bit(v uint8) uint8 {
 	return uint8((uint16(v) * 255) / 7)
-}
-
-func renderScreenMemory(res resolution, pal color.Palette, screen []byte) image.Image {
-	img := image.NewPaletted(image.Rect(0, 0, res.width, res.height), pal)
-	rowBytes := res.planes * res.rowBytesPerPlane
-	groups := res.width / 16
-	for y := 0; y < res.height; y++ {
-		rowStart := y * rowBytes
-		for group := 0; group < groups; group++ {
-			groupStart := rowStart + group*res.planes*2
-			start := y*img.Stride + group*16
-			pixels := img.Pix[start : start+16]
-			for plane := 0; plane < res.planes; plane++ {
-				word := binary.BigEndian.Uint16(screen[groupStart+plane*2:])
-				for i := range pixels {
-					bit := byte(word>>(15-i)) & 1
-					pixels[i] |= bit << plane
-				}
-			}
-		}
-	}
-	return img
-}
-
-func renderPlanarRows(res resolution, pal color.Palette, planar []byte) image.Image {
-	img := image.NewPaletted(image.Rect(0, 0, res.width, res.height), pal)
-	rowBytes := res.planes * res.rowBytesPerPlane
-	for y := 0; y < res.height; y++ {
-		rowStart := y * rowBytes
-		for x := 0; x < res.width; x++ {
-			idx := uint8(0)
-			byteOffset := x / 8
-			mask := byte(1 << uint(7-(x%8)))
-			for plane := 0; plane < res.planes; plane++ {
-				planeStart := rowStart + plane*res.rowBytesPerPlane
-				if planar[planeStart+byteOffset]&mask != 0 {
-					idx |= 1 << uint(plane)
-				}
-			}
-			img.SetColorIndex(x, y, idx)
-		}
-	}
-	return img
 }
 
 func unpackPackBits(src, dst []byte) error {

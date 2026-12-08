@@ -1,9 +1,8 @@
 package jpeg2000
 
 import (
+	"encoding/binary"
 	"image"
-	"image/color"
-	"image/draw"
 
 	codec "github.com/mrjoshuak/go-jpeg2000"
 )
@@ -14,7 +13,14 @@ func render(raw *codec.FloatImage, depth int, associated bool) image.Image {
 	maximum := uint32(1)<<depth - 1
 	sample := func(c, i int) uint16 {
 		v := uint32(max(float32(0), min(p[c][i], float32(maximum))))
-		return uint16((v*65535 + maximum/2) / maximum)
+		switch maximum {
+		case 255:
+			return uint16(v * 257)
+		case 65535:
+			return uint16(v)
+		default:
+			return uint16((v*65535 + maximum/2) / maximum)
+		}
 	}
 	if len(p) == 1 {
 		if depth <= 8 {
@@ -25,18 +31,21 @@ func render(raw *codec.FloatImage, depth int, associated bool) image.Image {
 			return out
 		}
 		out := image.NewGray16(b)
-		for i := range p[0] {
-			out.SetGray16(i%b.Dx(), i/b.Dx(), color.Gray16{Y: sample(0, i)})
+		for i := range min(len(p[0]), b.Dx()*b.Dy()) {
+			binary.BigEndian.PutUint16(out.Pix[2*i:], sample(0, i))
 		}
 		return out
 	}
-	var out draw.Image
+	var out image.Image
+	var pix []byte
 	if depth <= 8 {
-		out = image.NewNRGBA(b)
+		dst := image.NewNRGBA(b)
+		out, pix = dst, dst.Pix
 	} else {
-		out = image.NewNRGBA64(b)
+		dst := image.NewNRGBA64(b)
+		out, pix = dst, dst.Pix
 	}
-	for i := range p[0] {
+	for i := range min(len(p[0]), b.Dx()*b.Dy()) {
 		r := sample(0, i)
 		g, blue, a := r, r, uint16(65535)
 		if len(p) >= 3 {
@@ -45,15 +54,25 @@ func render(raw *codec.FloatImage, depth int, associated bool) image.Image {
 		if len(p) == 2 || len(p) == 4 {
 			a = sample(len(p)-1, i)
 		}
-		c := color.NRGBA64{R: r, G: g, B: blue, A: a}
-		if associated {
-			c = color.NRGBA64Model.Convert(color.RGBA64(c)).(color.NRGBA64)
+		if associated && a != 65535 {
+			if a == 0 {
+				r, g, blue = 0, 0, 0
+			} else {
+				// Match color.NRGBA64Model's full-precision unassociation.
+				r = uint16(uint32(r) * 65535 / uint32(a))
+				g = uint16(uint32(g) * 65535 / uint32(a))
+				blue = uint16(uint32(blue) * 65535 / uint32(a))
+			}
 		}
-		x, y := i%b.Dx(), i/b.Dx()
-		if dst, ok := out.(*image.NRGBA); ok {
-			dst.SetNRGBA(x, y, color.NRGBA{R: uint8(c.R >> 8), G: uint8(c.G >> 8), B: uint8(c.B >> 8), A: uint8(c.A >> 8)})
+		if depth <= 8 {
+			q := pix[i*4:][:4]
+			q[0], q[1], q[2], q[3] = byte(r>>8), byte(g>>8), byte(blue>>8), byte(a>>8)
 		} else {
-			out.(*image.NRGBA64).SetNRGBA64(x, y, c)
+			q := pix[i*8:][:8]
+			binary.BigEndian.PutUint16(q, r)
+			binary.BigEndian.PutUint16(q[2:], g)
+			binary.BigEndian.PutUint16(q[4:], blue)
+			binary.BigEndian.PutUint16(q[6:], a)
 		}
 	}
 	return out

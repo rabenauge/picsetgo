@@ -130,9 +130,12 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 			if px+run > pixelCount {
 				return nil, errors.New("QOI run exceeds image size")
 			}
-			for i := 0; i < run; i++ {
-				writePixel()
+			span := img.Pix[4*px : 4*(px+run)]
+			rgba := uint32(prev.R) | uint32(prev.G)<<8 | uint32(prev.B)<<16 | uint32(prev.A)<<24
+			for i := 0; i < len(span); i += 4 {
+				binary.LittleEndian.PutUint32(span[i:i+4], rgba)
 			}
+			px += run
 		}
 
 		index[qoiIndexPos(prev)] = prev

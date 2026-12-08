@@ -92,12 +92,20 @@ func Decode(data []byte, opts Options) (*Result, error) {
 		for row := 0; row < h.height; row++ {
 			line := data[h.start+row*stride : h.start+(row+1)*stride]
 			y := h.y(row)
-			for x := 0; x < h.width; x++ {
-				index := line[x*h.depth/8] >> uint(8-h.depth-(x*h.depth)%8) & byte((1<<h.depth)-1)
-				if int(index) >= len(h.palette) {
-					return nil, errors.New("DIB palette index out of range")
+			dst := img.Pix[y*img.Stride:][:h.width]
+			if h.depth == 8 {
+				copy(dst, line[:h.width])
+			} else {
+				for x := range dst {
+					dst[x] = line[x*h.depth/8] >> uint(8-h.depth-(x*h.depth)%8) & byte((1<<h.depth)-1)
 				}
-				img.SetColorIndex(x, y, index)
+			}
+			if len(h.palette) < 1<<h.depth {
+				for _, index := range dst {
+					if int(index) >= len(h.palette) {
+						return nil, errors.New("DIB palette index out of range")
+					}
+				}
 			}
 		}
 		result.Image = img
@@ -109,26 +117,44 @@ func Decode(data []byte, opts Options) (*Result, error) {
 		for row := 0; row < h.height; row++ {
 			line := data[h.start+row*stride : h.start+(row+1)*stride]
 			y := h.y(row)
-			for x := 0; x < h.width; x++ {
-				var c color.NRGBA
-				if h.depth == 24 {
-					p := line[x*3:]
-					c = color.NRGBA{R: p[2], G: p[1], B: p[0], A: 255}
-				} else {
-					var v uint32
-					if h.depth == 16 {
-						v = uint32(binary.LittleEndian.Uint16(line[x*2:]))
-					} else {
-						v = binary.LittleEndian.Uint32(line[x*4:])
-					}
-					c = color.NRGBA{R: h.channels[0].value(v), G: h.channels[1].value(v), B: h.channels[2].value(v), A: h.channels[3].value(v)}
-				}
-				img.SetNRGBA(x, y, c)
-			}
+			h.decodeColorRow(img.Pix[y*img.Stride:][:img.Stride], line)
 		}
 		result.Image = img
 	}
 	return result, nil
+}
+
+func (h *header) decodeColorRow(dst, src []byte) {
+	switch {
+	case h.depth == 24:
+		for len(dst) > 0 {
+			dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], 255
+			dst, src = dst[4:], src[3:]
+		}
+	case h.depth == 32 && h.channels[0].mask == 0xff0000 && h.channels[1].mask == 0xff00 &&
+		h.channels[2].mask == 0xff && (h.channels[3].mask == 0 || h.channels[3].mask == 0xff000000):
+		var opaque byte
+		if h.channels[3].mask == 0 {
+			opaque = 255
+		}
+		for len(dst) > 0 {
+			dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]|opaque
+			dst, src = dst[4:], src[4:]
+		}
+	default:
+		for len(dst) > 0 {
+			var v uint32
+			if h.depth == 16 {
+				v = uint32(binary.LittleEndian.Uint16(src))
+				src = src[2:]
+			} else {
+				v = binary.LittleEndian.Uint32(src)
+				src = src[4:]
+			}
+			dst[0], dst[1], dst[2], dst[3] = h.channels[0].value(v), h.channels[1].value(v), h.channels[2].value(v), h.channels[3].value(v)
+			dst = dst[4:]
+		}
+	}
 }
 
 func (h *header) y(row int) int {

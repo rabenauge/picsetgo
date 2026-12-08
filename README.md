@@ -12,6 +12,9 @@ Successful decodes can carry non-fatal compatibility notes in
 `picsetgo.Image.Warnings`, for example when a decoder accepts a non-standard
 file by ignoring trailing image data.
 
+Projects that use `picsetgo` include the [Mischmasch](https://mischmasch.app/)
+file manager and PixelEdith, a pixel art tool.
+
 ## Features
 
 - Generic decoder registry

@@ -1,14 +1,23 @@
 package farbfeld
 
 import (
-	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"image"
 	"io"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
-// Decode reads a farbfeld image. It buffers the input and returns a
-// *picsetgo.Image through the standard image.Image interface, preserving
-// metadata, warnings and any animation frames. The caller owns the reader.
+// Decode reads a Farbfeld raster into an owned 16-bit image.
 func Decode(r io.Reader) (image.Image, error) {
-	return imagereader.Decode(r, Decoder{})
+	data, err := imagelimit.ReadInput(r)
+	if err != nil {
+		return nil, err
+	}
+	d := Decoder{}
+	img, err := d.decode(data, true)
+	if err != nil {
+		return nil, &picsetgo.DecodeError{Format: d.Format(), Err: err}
+	}
+	return img, nil
 }

@@ -83,6 +83,11 @@ func timColor(v uint16) color.NRGBA {
 	return color.NRGBA{R: r<<3 | r>>2, G: g<<3 | g>>2, B: b<<3 | b>>2, A: 255}
 }
 
+type paletteEntry struct {
+	rgba uint32
+	stp  int
+}
+
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	// Direct callers still receive diagnostics for unsupported TIM variants,
 	// even though the registry cannot identify their ambiguous signatures.
@@ -113,7 +118,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	meta := map[string]any{"flags": flags, "hasCLUT": hasCLUT}
 	offset := 8
-	var palette []uint16
+	var palette [256]paletteEntry
 	if hasCLUT {
 		clut, n, err := readBlock(data[offset:])
 		if err != nil {
@@ -130,9 +135,13 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 			if clut.width%paletteSize != 0 {
 				return nil, fmt.Errorf("TIM CLUT width %d must contain complete %d-color palettes", clut.width, paletteSize)
 			}
-			palette = make([]uint16, paletteSize)
-			for i := range palette {
-				palette[i] = binary.LittleEndian.Uint16(clut.pixels[2*i:])
+			for i := range paletteSize {
+				word := binary.LittleEndian.Uint16(clut.pixels[2*i:])
+				c := timColor(word)
+				palette[i].rgba = uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 | uint32(c.A)<<24
+				if word > 0x8000 {
+					palette[i].stp = 1
+				}
 			}
 			paletteCount := clut.width / paletteSize * clut.height
 			meta["paletteCount"], meta["selectedPalette"] = paletteCount, 0
@@ -168,29 +177,40 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	semiTransparentPixels := 0
-	for y := 0; y < height; y++ {
-		row := pixels.pixels[y*rowBytes : (y+1)*rowBytes]
-		for x := 0; x < width; x++ {
-			var c color.NRGBA
-			if mode == 3 {
-				c = color.NRGBA{R: row[x*3], G: row[x*3+1], B: row[x*3+2], A: 255}
-			} else {
-				var v uint16
-				switch mode {
-				case 0:
-					index := (row[x/2] >> uint(4*(x%2))) & 15
-					v = palette[index]
-				case 1:
-					v = palette[row[x]]
-				case 2:
-					v = binary.LittleEndian.Uint16(row[x*2:])
-				}
-				c = timColor(v)
-				if v > 0x8000 {
-					semiTransparentPixels++
-				}
+	dst := img.Pix
+	switch mode {
+	case 0:
+		for _, packed := range pixels.pixels {
+			low, high := palette[packed&15], palette[packed>>4]
+			binary.LittleEndian.PutUint32(dst[:4], low.rgba)
+			binary.LittleEndian.PutUint32(dst[4:8], high.rgba)
+			dst = dst[8:]
+			semiTransparentPixels += low.stp + high.stp
+		}
+	case 1:
+		for _, index := range pixels.pixels {
+			entry := palette[index]
+			binary.LittleEndian.PutUint32(dst[:4], entry.rgba)
+			dst = dst[4:]
+			semiTransparentPixels += entry.stp
+		}
+	case 2:
+		for src := pixels.pixels; len(src) > 0; src = src[2:] {
+			word := binary.LittleEndian.Uint16(src)
+			c := timColor(word)
+			dst[0], dst[1], dst[2], dst[3] = c.R, c.G, c.B, c.A
+			dst = dst[4:]
+			if word > 0x8000 {
+				semiTransparentPixels++
 			}
-			img.SetNRGBA(x, y, c)
+		}
+	case 3:
+		for y := range height {
+			row := pixels.pixels[y*rowBytes:][:width*3]
+			for len(row) > 0 {
+				dst[0], dst[1], dst[2], dst[3] = row[0], row[1], row[2], 255
+				dst, row = dst[4:], row[3:]
+			}
 		}
 	}
 	meta["width"], meta["height"], meta["bitDepth"] = width, height, bitDepth

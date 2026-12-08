@@ -4,7 +4,6 @@ package gim
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"image"
 	"image/color"
 	"io"
@@ -53,28 +52,8 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	img := image.NewNRGBA(image.Rect(0, 0, s.width, s.height))
 	if s.compressed() {
 		s.decodeDXT(img, data[s.base:], p.bo)
-	} else {
-		var pal []byte
-		if s.indexed() {
-			pal = data[p.palette.base:]
-		}
-		for y := 0; y < s.height; y++ {
-			for x := 0; x < s.width; x++ {
-				offset := s.offset(x, y)
-				var c color.NRGBA
-				if s.indexed() {
-					i := s.index(data[s.base+offset:], x)
-					if i >= uint32(p.palette.width*p.palette.height) {
-						return nil, errors.New("GIM index exceeds palette dimensions")
-					}
-					px, py := int(i)%p.palette.width, int(i)/p.palette.width
-					c = p.palette.color(pal[p.palette.offset(px, py):])
-				} else {
-					c = s.color(data[s.base+offset:])
-				}
-				img.SetNRGBA(x, y, c)
-			}
-		}
+	} else if err := p.decodePixels(img, data); err != nil {
+		return nil, err
 	}
 	meta := map[string]any{"width": s.width, "height": s.height, "pixelFormat": s.formatName(), "pixelOrder": s.order, "mipmapCount": s.levels, "frameCount": s.frames, "mipLevel": 0}
 	if s.indexed() {

@@ -378,3 +378,36 @@ func TestPictureAlignmentAndTruncatedExtraPicture(t *testing.T) {
 		t.Fatalf("accepted incomplete second picture: %v,%v", img, err)
 	}
 }
+
+func BenchmarkDecodeTIM2(b *testing.B) {
+	const width, height = 256, 256
+	for _, kind := range []byte{1, 2, 3, 4, 5} {
+		b.Run([]string{"", "RGB16", "RGB24", "RGB32", "indexed4", "indexed8"}[kind], func(b *testing.B) {
+			size, err := rasterBytes(width, height, kind)
+			if err != nil {
+				b.Fatal(err)
+			}
+			pixels := make([]byte, size)
+			for i := range pixels {
+				pixels[i] = byte(i*37 ^ i>>3)
+			}
+			var clutType byte
+			var palette []byte
+			if kind >= 4 {
+				clutType = 3
+				entries := 16
+				if kind == 5 {
+					entries = 256
+				}
+				palette = paletteBytes(clutType, entries)
+			}
+			data := buildFile(16, buildPicture(width, height, kind, clutType, len(palette)/4, pixels, palette, 16))
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := picsetgo.Decode(data); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

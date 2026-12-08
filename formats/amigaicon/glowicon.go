@@ -187,7 +187,8 @@ func decodeGlowImage(data []byte, w, h int, previous []color.NRGBA) (*image.NRGB
 		if flags&1 != 0 && int(index) == transparent {
 			pixel.A = 0
 		}
-		img.SetNRGBA(i%w, i/w, pixel)
+		dst := img.Pix[i*4:][:4]
+		dst[0], dst[1], dst[2], dst[3] = pixel.R, pixel.G, pixel.B, pixel.A
 	}
 	return img, palette, depth, nil
 }
@@ -207,12 +208,13 @@ func glowSamples(data []byte, depth, count int, compression byte) ([]byte, error
 		if n > len(data)*8-bitPos {
 			return 0, errors.New("truncated compressed samples")
 		}
-		var value byte
-		for i := 0; i < n; i++ {
-			value = value<<1 | ((data[bitPos/8] >> uint(7-bitPos%8)) & 1)
-			bitPos++
+		offset, skip := bitPos/8, bitPos%8
+		word := uint16(data[offset]) << 8
+		if skip+n > 8 {
+			word |= uint16(data[offset+1])
 		}
-		return value, nil
+		bitPos += n
+		return byte(word>>uint(16-skip-n)) & byte(1<<n-1), nil
 	}
 	for len(out) < count {
 		control, err := read(8)

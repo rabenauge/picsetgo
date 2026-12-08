@@ -95,46 +95,52 @@ func (r *byteRun1) unpack() ([]byte, error) {
 // expand carries a literal or repeat packet across output spans. A nil
 // destination validates packet lengths without storing the expanded bytes.
 func (r *byteRun1) expand(dst []byte, size int) error {
+	// Keep the packet cursor on the stack to avoid a GC write barrier on
+	// each advance through the input. Save it once for the next span.
+	cursor := *r
+	defer func() { *r = cursor }()
+
 	for pos := 0; pos < size; {
 		switch {
-		case len(r.literal) != 0:
-			count := min(size-pos, len(r.literal))
+		case len(cursor.literal) != 0:
+			count := min(size-pos, len(cursor.literal))
 			if dst != nil {
-				copy(dst[pos:pos+count], r.literal[:count])
+				copy(dst[pos:pos+count], cursor.literal[:count])
 			}
-			r.literal = r.literal[count:]
+			cursor.literal = cursor.literal[count:]
 			pos += count
-		case r.repeat != 0:
-			count := min(size-pos, r.repeat)
+		case cursor.repeat != 0:
+			count := min(size-pos, cursor.repeat)
 			if dst != nil {
 				run := dst[pos : pos+count]
+				value := cursor.value
 				for i := range run {
-					run[i] = r.value
+					run[i] = value
 				}
 			}
-			r.repeat -= count
+			cursor.repeat -= count
 			pos += count
-		case len(r.encoded) == 0:
-			return fmt.Errorf("ByteRun1 output too short: got %d, need %d", r.written+pos, r.expected)
+		case len(cursor.encoded) == 0:
+			return fmt.Errorf("ByteRun1 output too short: got %d, need %d", cursor.written+pos, cursor.expected)
 		default:
-			control := int(int8(r.encoded[0]))
-			r.encoded = r.encoded[1:]
+			control := int(int8(cursor.encoded[0]))
+			cursor.encoded = cursor.encoded[1:]
 			switch {
 			case control >= 0:
 				count := control + 1
-				if count > len(r.encoded) {
+				if count > len(cursor.encoded) {
 					return errors.New("ByteRun1 literal overruns input")
 				}
-				r.literal, r.encoded = r.encoded[:count], r.encoded[count:]
+				cursor.literal, cursor.encoded = cursor.encoded[:count], cursor.encoded[count:]
 			case control > -128:
-				if len(r.encoded) == 0 {
+				if len(cursor.encoded) == 0 {
 					return errors.New("ByteRun1 repeat missing byte")
 				}
-				r.repeat, r.value = 1-control, r.encoded[0]
-				r.encoded = r.encoded[1:]
+				cursor.repeat, cursor.value = 1-control, cursor.encoded[0]
+				cursor.encoded = cursor.encoded[1:]
 			}
 		}
 	}
-	r.written += size
+	cursor.written += size
 	return nil
 }

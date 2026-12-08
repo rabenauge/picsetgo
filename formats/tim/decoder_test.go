@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rabenauge/picsetgo"
 )
 
 func words(values ...uint16) []byte {
@@ -294,6 +296,23 @@ func TestProvidedSamples(t *testing.T) {
 			}
 			if !bytes.Equal(data, before) {
 				t.Fatal("Decode modified sample")
+			}
+		})
+	}
+}
+
+func BenchmarkDecodeTIM(b *testing.B) {
+	for _, name := range []string{"texture.tim", "texture16.tim"} {
+		b.Run(name, func(b *testing.B) {
+			data, err := os.ReadFile(filepath.Join("..", "..", "testimgs", "tim", name))
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := picsetgo.Decode(data); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}

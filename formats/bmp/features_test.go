@@ -103,6 +103,8 @@ func TestBitfields(t *testing.T) {
 		{"wide32", 32, 40, 3, []uint32{0x3fffffff, 0x40000000, 0x80000000}, []byte{0, 0, 0, 0xa0}, color.NRGBA{R: 128, B: 255, A: 255}},
 		{"alpha16", 16, 40, 6, []uint32{0xf00, 0xf0, 0xf, 0xf000}, []byte{0x24, 0x88, 0, 0}, color.NRGBA{R: 136, G: 34, B: 68, A: 136}},
 		{"alpha32", 32, 40, 6, []uint32{0xff, 0xff00, 0xff0000, 0xff000000}, []byte{12, 34, 56, 128}, color.NRGBA{R: 12, G: 34, B: 56, A: 128}},
+		{"BGRA32", 32, 40, 6, []uint32{0xff0000, 0xff00, 0xff, 0xff000000}, []byte{12, 34, 56, 128}, color.NRGBA{R: 56, G: 34, B: 12, A: 128}},
+		{"BGR with 4-bit alpha", 32, 40, 6, []uint32{0xff0000, 0xff00, 0xff, 0xf0000000}, []byte{12, 34, 56, 0x8e}, color.NRGBA{R: 56, G: 34, B: 12, A: 136}},
 		{"alphaV3", 32, 56, 3, []uint32{0xff, 0xff00, 0xff0000, 0xff000000}, []byte{12, 34, 56, 128}, color.NRGBA{R: 12, G: 34, B: 56, A: 128}},
 		{"alphaV4", 32, 108, 6, []uint32{0xff, 0xff00, 0xff0000, 0xff000000}, []byte{12, 34, 56, 128}, color.NRGBA{R: 12, G: 34, B: 56, A: 128}},
 		{"alphaV5", 32, 124, 3, []uint32{0xff, 0xff00, 0xff0000, 0xff000000}, []byte{12, 34, 56, 128}, color.NRGBA{R: 12, G: 34, B: 56, A: 128}},

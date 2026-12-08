@@ -14,6 +14,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
+	"github.com/rabenauge/picsetgo/internal/pvrtc"
 )
 
 // DreamcastLayouts lists the layout bytes that identify a Dreamcast PVRT chunk.
@@ -286,39 +287,29 @@ func dcColor(b []byte, format byte, i, pairBit int) color.NRGBA {
 	}
 }
 
-// dcAxisOffsets interleaves y before x within each square Morton tile.
-// Any remaining high bits of the longer axis select the next square tile.
-func dcAxisOffsets(length, tile, shift int) []int {
-	offsets := make([]int, length)
-	mask := 0
-	for bit := 1; bit < tile; bit *= 2 {
-		mask |= bit * bit << shift
-	}
-	morton := 0
-	for i := range offsets {
-		offsets[i] = (i&^(tile-1))*tile + morton
-		morton = (morton - mask) & mask
-	}
-	return offsets
+// Subtracting an axis mask increments that coordinate in Morton order.
+// On rectangular textures the longer axis occupies the remaining high bits.
+func mortonMasks(width, height int) (xMask, yMask int) {
+	return pvrtc.MortonIndex(width-1, 0, width, height), pvrtc.MortonIndex(0, height-1, width, height)
 }
 
 func (h dcHeader) decodePixels(data []byte, colors []color.NRGBA) (*image.NRGBA, error) {
-	var columns, rows []int
+	var xMask, yMask, sy int
 	pairBit := 1
 	if h.twiddled {
-		tile := min(h.width, h.height)
-		columns = dcAxisOffsets(h.width, tile, 1)
-		rows = dcAxisOffsets(h.height, tile, 0)
-		if tile > 1 {
+		xMask, yMask = mortonMasks(h.width, h.height)
+		if min(h.width, h.height) > 1 {
 			pairBit = 2
 		}
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, h.width, h.height))
 	for y := range h.height {
+		sx := 0
 		for x := range h.width {
 			i := y*h.width + x
 			if h.twiddled {
-				i = columns[x] + rows[y]
+				i = sx | sy
+				sx = (sx - xMask) & xMask
 			}
 			var c color.NRGBA
 			switch h.bpp {
@@ -339,8 +330,11 @@ func (h dcHeader) decodePixels(data []byte, colors []color.NRGBA) (*image.NRGBA,
 				}
 				c = colors[entry]
 			}
-			img.SetNRGBA(x, y, c)
+			offset := y*img.Stride + 4*x
+			pixel := img.Pix[offset : offset+4]
+			pixel[0], pixel[1], pixel[2], pixel[3] = c.R, c.G, c.B, c.A
 		}
+		sy = (sy - yMask) & yMask
 	}
 	return img, nil
 }

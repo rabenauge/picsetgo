@@ -165,3 +165,30 @@ func TestILBMTruecolorGroupsPreserveEveryBitAndClip(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexedILBMGroupsClipToRowWidth(t *testing.T) {
+	const height = 2
+	for planes := 1; planes <= 8; planes++ {
+		for width := 1; width <= 17; width++ {
+			rowBytes := (width + 15) / 16 * 2
+			rowStride := rowBytes * planes
+			body := make([]byte, rowStride*height)
+			want := make([]byte, width*height)
+			for i := range body {
+				body[i] = byte(i*113 + 37)
+			}
+			for y := range height {
+				for x := range width {
+					want[y*width+x] = byte(pixelBits(body, y*rowStride, rowBytes, planes, x))
+				}
+			}
+			got, err := (Decoder{}).Decode(makeILBMForTest(t, width, height, planes, 0, nil, body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got.Image.(*image.Paletted).Pix, want) {
+				t.Fatalf("width %d, planes %d: palette indices differ", width, planes)
+			}
+		}
+	}
+}

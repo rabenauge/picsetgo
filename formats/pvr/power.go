@@ -242,12 +242,16 @@ func (h powerHeader) decodeNRGBA(data []byte, flipX, flipY bool) *image.NRGBA {
 				decode(data[:size], &block)
 				data = data[size:]
 				for dy := range min(4, h.height-y) {
-					for dx := range min(4, h.width-x) {
-						copy(img.Pix[img.PixOffset(x+dx, y+dy):], block[4*dy+dx][:])
+					width := min(4, h.width-x)
+					row := img.Pix[(y+dy)*img.Stride+x*4:][:width*4]
+					for dx := range width {
+						copy(row[dx*4:dx*4+4], block[4*dy+dx][:])
 					}
 				}
 			}
 		}
+	case h.channels == [4]byte{'r', 'g', 'b', 'a'} && !h.packed:
+		copy(img.Pix, data)
 	default:
 		for i := 0; i < len(img.Pix); i += 4 {
 			p := h.unpack(data[:h.bytesPerPixel])
