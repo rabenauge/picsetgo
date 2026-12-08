@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Decode ETC1S and UASTC LDR textures in Basis Universal and KTX2 files.
 - Decode ETC1, ETC2, EAC and ASTC 2D LDR textures, including standalone PKM and ASTC files.
 - Read PVRTC2 textures in PVR v2/v3, KTX1 and KTX2, and export KTX2 at 2 or 4 bpp.
 - Speed up decoding for images

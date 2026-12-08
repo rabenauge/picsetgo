@@ -115,15 +115,23 @@ type mipLevel struct {
 }
 
 type textureHeader struct {
-	vkFormat, scheme uint32
-	format           pixelFormat
-	dfdBytes         int64
-	kvdBytes         int64
-	mips             []mipLevel
+	vkFormat, scheme    uint32
+	format              pixelFormat
+	dfdBytes, kvdBytes  int64
+	sgdOffset, sgdBytes int64
+	basisGlobal         *etc1sGlobal
+	mips                []mipLevel
+}
+
+func (h textureHeader) keyValuesEnd() int64 {
+	return int64(ktxHeaderSize+len(h.mips)*levelIndexSize) + h.dfdBytes + h.kvdBytes
 }
 
 func (h textureHeader) metadataEnd() int64 {
-	return int64(ktxHeaderSize+len(h.mips)*levelIndexSize) + h.dfdBytes + h.kvdBytes
+	if h.sgdBytes != 0 {
+		return h.sgdOffset + h.sgdBytes
+	}
+	return h.keyValuesEnd()
 }
 
 func readHeader(r io.Reader) (textureHeader, error) {
@@ -140,17 +148,17 @@ func readHeader(r io.Reader) (textureHeader, error) {
 	}
 	u32 := func(i int) uint32 { return binary.LittleEndian.Uint32(head[i:]) }
 	h.vkFormat, h.scheme = u32(12), u32(44)
-	if h.scheme == supercompressionBasis {
-		return h, errors.New("unsupported KTX2 BasisLZ supercompression")
-	}
 	if h.scheme > supercompressionZlib {
 		return h, fmt.Errorf("unsupported KTX2 supercompression scheme %d", h.scheme)
 	}
-	if h.vkFormat == 0 {
-		return h, errors.New("unsupported KTX2 VK_FORMAT_UNDEFINED (including Basis Universal UASTC)")
-	}
 	f, ok := vulkanFormats[h.vkFormat]
-	if !ok {
+	if h.vkFormat == 0 {
+		// The DFD distinguishes UASTC 4x4 from other undefined formats.
+		// BasisLZ levels have variable length and no inflated byte count.
+		f = pixelFormat{name: "UNDEFINED", bytes: 16}
+	} else if h.scheme == supercompressionBasis {
+		return h, errors.New("BasisLZ requires KTX2 VK_FORMAT_UNDEFINED")
+	} else if !ok {
 		return h, fmt.Errorf("unsupported KTX2 Vulkan format %d", h.vkFormat)
 	}
 	h.format = f
@@ -180,7 +188,7 @@ func readHeader(r io.Reader) (textureHeader, error) {
 		return h, errors.New("KTX2 PVRTC1 dimensions must be powers of two")
 	}
 	levelCount := u32(40)
-	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && f.compressed()) {
+	if levelCount > uint32(bits.Len(uint(max(width, height)))) || (levelCount == 0 && (f.compressed() || h.vkFormat == 0)) {
 		return h, fmt.Errorf("invalid KTX2 level count %d for %dx%d %s texture", levelCount, width, height, f.name)
 	}
 	h.mips = make([]mipLevel, max(levelCount, 1))
@@ -197,7 +205,16 @@ func readHeader(r io.Reader) (textureHeader, error) {
 		(h.kvdBytes != 0 && (kvdOffset != int64(indexEnd)+h.dfdBytes || h.kvdBytes%4 != 0)) {
 		return h, errors.New("invalid KTX2 key/value data range")
 	}
-	if binary.LittleEndian.Uint64(head[64:]) != 0 || binary.LittleEndian.Uint64(head[72:]) != 0 {
+	sgdOffset, sgdBytes := binary.LittleEndian.Uint64(head[64:]), binary.LittleEndian.Uint64(head[72:])
+	if h.scheme == supercompressionBasis {
+		if sgdBytes > imagelimit.MaxBytes || sgdOffset > imagelimit.MaxBytes-sgdBytes {
+			return h, imagelimit.ErrInputTooLarge
+		}
+		h.sgdOffset, h.sgdBytes = int64(sgdOffset), int64(sgdBytes)
+		if h.sgdOffset != (h.keyValuesEnd()+7)&^7 || h.sgdBytes < int64(20+20*len(h.mips)) {
+			return h, errors.New("invalid KTX2 BasisLZ supercompression global data range")
+		}
+	} else if sgdOffset != 0 || sgdBytes != 0 {
 		return h, errors.New("unexpected KTX2 supercompression global data")
 	}
 	var raw [levelIndexSize]byte
@@ -218,10 +235,13 @@ func readHeader(r io.Reader) (textureHeader, error) {
 		} else if f.mobile != 0 {
 			bw, bh, _ := f.mobile.BlockSize()
 			columns, rows = (w+bw-1)/bw, (hgt+bh-1)/bh
-		} else if f.bc != "" {
+		} else if f.bc != "" || h.vkFormat == 0 {
 			columns, rows = (w+3)/4, (hgt+3)/4
 		}
 		expected := uint64(columns) * uint64(rows) * uint64(f.bytes)
+		if h.scheme == supercompressionBasis {
+			expected = 0
+		}
 		if length == 0 || inflated != expected || (h.scheme == supercompressionNone && length != expected) {
 			return h, fmt.Errorf("invalid KTX2 mipmap %d byte lengths for %dx%d %s", level, w, hgt, f.name)
 		}

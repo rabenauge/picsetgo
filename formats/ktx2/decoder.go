@@ -25,7 +25,7 @@ func (Decoder) Format() string { return "ktx2" }
 
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
-		Format: "ktx2", Description: "Khronos KTX 2.0 textures with BC1–BC7, ETC2, EAC, ASTC LDR, PVRTC1/2 and mipmaps",
+		Format: "ktx2", Description: "Khronos KTX 2.0 textures with BC1–BC7, ETC2, EAC, ASTC LDR, PVRTC1/2, Basis Universal ETC1S/UASTC and mipmaps",
 		Extensions: []string{".ktx2"}, MimeTypes: []string{"image/ktx2"},
 	}
 }
@@ -88,11 +88,17 @@ func decodeMipReader(r io.Reader, level int) (*picsetgo.Image, error) {
 	return decodeMip(r, -1, level)
 }
 
-// DecodeConfig reads the header and level index without reading the raster.
+// DecodeConfig reads the header, level index and, for universal textures,
+// the data format descriptor. It stops before the raster.
 func DecodeConfig(r io.Reader) (image.Config, error) {
 	h, err := readHeader(r)
 	if err != nil {
 		return image.Config{}, err
+	}
+	if h.vkFormat == 0 {
+		if _, err := h.readDescriptor(r); err != nil {
+			return image.Config{}, err
+		}
 	}
 	model := color.NRGBAModel
 	if h.format.hdr() {
@@ -122,6 +128,11 @@ func decodeMip(r io.Reader, size int64, level int) (*picsetgo.Image, error) {
 	display, err := h.readDisplayMetadata(r)
 	if err != nil {
 		return nil, err
+	}
+	if h.scheme == supercompressionBasis {
+		if err := h.readBasisGlobal(r, display.basisChannels); err != nil {
+			return nil, fmt.Errorf("invalid KTX2 BasisLZ global data: %w", err)
+		}
 	}
 	mip := h.mips[level]
 	skip := mip.offset - h.metadataEnd()
@@ -164,6 +175,12 @@ func (h textureHeader) result(img image.Image, level int, display displayMetadat
 		"linearBT709": display.linearBT709,
 		"orientation": display.orientation, "swizzle": display.swizzle,
 		"premultipliedAlpha": display.premultiplied,
+	}
+	if h.vkFormat == 0 {
+		meta["pixelFormat"] = "UASTC"
+		if h.scheme == supercompressionBasis {
+			meta["pixelFormat"] = "ETC1S"
+		}
 	}
 	var warnings []string
 	if h.format.hdr() {

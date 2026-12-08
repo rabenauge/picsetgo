@@ -13,16 +13,25 @@ type displayMetadata struct {
 	orientation, swizzle string
 	premultiplied        bool
 	srgb, linearBT709    bool
+	basisChannels        basisChannels
 }
 
-func (h textureHeader) readDisplayMetadata(r io.Reader) (displayMetadata, error) {
+func (h textureHeader) readDescriptor(r io.Reader) (displayMetadata, error) {
 	m := displayMetadata{orientation: "rd", swizzle: "rgba"}
 	descriptor := &io.LimitedReader{R: r, N: h.dfdBytes}
-	if err := m.readDescriptor(descriptor); err != nil {
+	if err := m.readDescriptor(descriptor, h); err != nil {
 		return m, fmt.Errorf("invalid KTX2 data format descriptor: %w", err)
 	}
 	m.srgb = m.srgb || h.format.srgb
-	m.linearBT709 = m.linearBT709 && strings.Contains(h.format.name, "_UNORM")
+	m.linearBT709 = m.linearBT709 && (h.vkFormat == 0 || strings.Contains(h.format.name, "_UNORM"))
+	return m, nil
+}
+
+func (h textureHeader) readDisplayMetadata(r io.Reader) (displayMetadata, error) {
+	m, err := h.readDescriptor(r)
+	if err != nil {
+		return m, err
+	}
 	keys := &io.LimitedReader{R: r, N: h.kvdBytes}
 	for keys.N > 0 {
 		if err := m.readKeyValue(keys); err != nil {
@@ -32,7 +41,7 @@ func (h textureHeader) readDisplayMetadata(r io.Reader) (displayMetadata, error)
 	return m, nil
 }
 
-func (m *displayMetadata) readDescriptor(r *io.LimitedReader) error {
+func (m *displayMetadata) readDescriptor(r *io.LimitedReader, h textureHeader) error {
 	length := r.N
 	var word [4]byte
 	if _, err := io.ReadFull(r, word[:]); err != nil {
@@ -66,6 +75,16 @@ func (m *displayMetadata) readDescriptor(r *io.LimitedReader) error {
 			m.linearBT709 = basic[1] == 1 && basic[2] == 1
 			m.premultiplied = basic[3]&1 != 0
 			body -= int64(len(basic))
+			if h.vkFormat == 0 {
+				channels, err := readBasisChannels(r, h.scheme, basic, body)
+				if err != nil {
+					return err
+				}
+				m.basisChannels = channels
+				body = 0
+			} else if basic[0] == modelETC1S || basic[0] == modelUASTC {
+				return errors.New("Basis Universal color models require VK_FORMAT_UNDEFINED")
+			}
 			first = false
 		}
 		if _, err := io.CopyN(io.Discard, r, body); err != nil {

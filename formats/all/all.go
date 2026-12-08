@@ -9,6 +9,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/astc"
 	_ "github.com/rabenauge/picsetgo/formats/atari8scr"
 	_ "github.com/rabenauge/picsetgo/formats/avif"
+	_ "github.com/rabenauge/picsetgo/formats/basis"
 	_ "github.com/rabenauge/picsetgo/formats/blp"
 	_ "github.com/rabenauge/picsetgo/formats/bmp"
 	_ "github.com/rabenauge/picsetgo/formats/bti"

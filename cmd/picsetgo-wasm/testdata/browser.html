@@ -96,6 +96,16 @@ try {
     assert(ui.querySelector("img").src === sourcePreview && ui.querySelector("img").naturalWidth === 16, "Export replaced the source preview");
     const gif = await convert(await (await fetch("/sample.gif")).blob(), "motion.gif", "auto");
     assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
+    for (const [file, codec, width, height] of [
+        ["sample.basis", "ETC1S", 13, 9], ["sample.ktx2", "UASTC", 12, 8]
+    ]) {
+        const input = await (await fetch("/" + file)).blob();
+        const exported = await convert(input, file, "png");
+        const img = await createImageBitmap(exported.blob);
+        assert(img.width === width && img.height === height, "Wrong " + codec + " dimensions");
+        img.close();
+        assert(ui.querySelector("tbody").textContent.includes(codec), "Missing " + codec + " metadata");
+    }
     const pkm = new Uint8Array(24);
     pkm.set(new TextEncoder().encode("PKM 20"));
     pkm.set([0,1, 0,4, 0,4, 0,3, 0,2], 6);

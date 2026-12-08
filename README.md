@@ -114,6 +114,7 @@ to refresh the shipped WebAssembly bundle.
 - [GameCube/Wii TPL](#tpl-import-and-export) textures with palettes and mipmaps (`.tpl`)
 - [Wii TEX0, Sega GVR and Sega XVR](#tex0-gvr-and-xvr-import) standalone textures (`.tex0`, `.gvr`, `.xvr`)
 - [Blizzard BLP1 and BLP2](#blp-import) textures with selectable mipmaps (`.blp`)
+- Basis Universal ETC1S and UASTC LDR 4×4 textures with mipmaps (`.basis`, `.ktx2`)
 - Standalone ASTC 2D LDR textures (`.astc`) and PKM 1.0/2.0 ETC/EAC textures (`.pkm`)
 - [Khronos KTX1](#ktx1-vtf-and-bti-import) 2D textures with 8-bit channels, packed 16-bit pixels, BC1–BC7, PVRTC1/2, ETC1/2, EAC or ASTC 2D LDR compression (`.ktx`)
 - [Valve VTF](#ktx1-vtf-and-bti-import) 7.0–7.6 PC textures, including DXT, ATI1N/ATI2N and Titanfall or Strata Source BC formats (`.vtf`)
@@ -209,7 +210,7 @@ make wasm FORMATS=iff
 make serve FORMATS=iff
 ```
 
-`iff` includes ILBM, PBM, ACBM and ANIM. The `blp`, `dds`, `ktx2` and
+`iff` includes ILBM, PBM, ACBM and ANIM. The `basis`, `blp`, `dds`, `ktx2` and
 `tpl` packages support `-mip-level`. Select
 `sixel` for `-preview`, `png` for PNG import, and `jpeg` for JPEG import and export in a selective build. PNG and GIF are built-in outputs. The browser also
 accepts PNG and JPEG as built-in inputs.
@@ -348,7 +349,7 @@ config, format, err := image.DecodeConfig(headerReader)
 ```
 
 `formats/stdimage` also enables all bundled decoders in Picsetgo's own
-registry. Its additional standard registrations are ANI, ASTC, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
+registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
 JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PKM, PVR,
 Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
 IFF ILBM/PBM/ACBM/ANIM. The existing
@@ -2035,6 +2036,20 @@ picsetgo -mip-level 2 -o mip2.png texture.dds
 The DX10 path requires a single 2D texture, a supported typed format and a
 standard alpha mode. [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
 
+## Basis Universal import
+
+Open a single 2D ETC1S or UASTC LDR 4×4 texture from a `.basis` or `.ktx2`
+file in the CLI or WASM demo. Both support alpha and stored mipmaps.
+Pass `-mip-level N` to select a level, with level zero showing the largest
+image. ETC1S textures must include their codebooks.
+
+```sh
+picsetgo -o preview.png texture.basis
+picsetgo -mip-level 2 -o detail.png texture.ktx2
+```
+
+[Decoder source and attribution](internal/basiscodec/NOTICE)
+
 ## Standalone PKM and ASTC import
 
 Open `.pkm` and `.astc` files directly in the WASM demo or convert them with the CLI:
@@ -2125,8 +2140,8 @@ for every stored level, including partial edge blocks. For example:
 picsetgo -ktx2-pvrtc2-bpp 4 -o texture.ktx2 source.png
 ```
 
-The supported layout is a single 2D texture. Basis Universal payloads,
-arrays, cubemaps and volume textures are outside this codec's scope.
+The decoder supports single 2D textures, including BasisLZ-compressed ETC1S
+and UASTC LDR 4×4 stored directly or with Zstandard or zlib compression.
 
 ## TPL import and export
 

@@ -17,6 +17,10 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
+// The Basis CLI file supplies these functions when Basis is included.
+var matchBasisTexture func([]byte) bool
+var decodeBasisMipmap func(io.Reader, int) (*picsetgo.Image, error)
+
 // The BLP CLI file supplies these functions when BLP is included in the build.
 var matchBLPTexture func([]byte) bool
 var decodeBLPMipmap func(r io.Reader, level int) (*picsetgo.Image, error)
@@ -64,8 +68,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	var mipLevel, textureIndex, tplMipmaps, ktx2Mipmaps, pvrtc2BPP int
 	var tplPixel, tplPalette, textureUsage string
-	if decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
-		flags.IntVar(&mipLevel, "mip-level", 0, "BLP, DDS, KTX2, or TPL mip level (0 is the largest image)")
+	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
+		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, DDS, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
 	}
 	if ktx2EncodeOptions != nil {
@@ -351,7 +355,7 @@ func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, err
 	defer f.Close()
 	var input io.Reader = f
 	var signature []byte
-	if decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
+	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeKTX2Mipmap != nil {
 		var header [12]byte
 		prefix, reader, err := inputWithPrefix(f, header[:])
 		if err != nil {
@@ -365,6 +369,9 @@ func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, err
 	if index != 0 {
 		return nil, errors.New("-texture-index requires a TPL input")
 	}
+	if matchBasisTexture != nil && matchBasisTexture(signature) {
+		return decodeBasisMipmap(input, level)
+	}
 	if matchBLPTexture != nil && matchBLPTexture(signature) {
 		return decodeBLPMipmap(input, level)
 	}
@@ -372,7 +379,7 @@ func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, err
 		return decodeKTX2Mipmap(input, level)
 	}
 	if decodeDDSMipmap == nil {
-		return nil, errors.New("-mip-level requires a BLP, DDS, KTX2, or TPL input supported by this build")
+		return nil, errors.New("-mip-level requires a Basis, BLP, DDS, KTX2, or TPL input supported by this build")
 	}
 	return decodeDDSMipmap(input, level)
 }

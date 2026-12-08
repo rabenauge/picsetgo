@@ -42,6 +42,12 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 	mux.HandleFunc("GET /sample.jp2", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "../../testimgs/jpeg2000/rgba.jp2")
 	})
+	mux.HandleFunc("GET /sample.basis", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "../../formats/basis/testdata/etc1s.basis")
+	})
+	mux.HandleFunc("GET /sample.ktx2", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "../../formats/ktx2/testdata/uastc-rgba.ktx2")
+	})
 	mux.HandleFunc("GET /sample.gif", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "../../testimgs/gif/disposal-transparent.gif")
 	})

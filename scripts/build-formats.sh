@@ -75,6 +75,10 @@ case "$command" in
         {
             printf '{"Replace":{"formats/all/all.go":"%s/all.go"' "$overlay_dir"
             case ",$selection," in
+                *,basis,*) ;;
+                *) printf ',"cmd/picsetgo/basis.go":""' ;;
+            esac
+            case ",$selection," in
                 *,blp,*) ;;
                 *) printf ',"cmd/picsetgo/blp.go":""' ;;
             esac

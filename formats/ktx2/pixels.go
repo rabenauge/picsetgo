@@ -71,6 +71,9 @@ func (h textureHeader) decodeNRGBA(r io.Reader, mip mipLevel, display displayMet
 	if _, err := imagelimit.Bytes(w, height, 4); err != nil {
 		return nil, err
 	}
+	if h.vkFormat == 0 {
+		return h.decodeBasis(r, mip, display)
+	}
 	f := h.format
 	if f.mobile >= texturemobile.ASTC4x4 {
 		return f.decodeASTC(r, w, height, display)
@@ -185,6 +188,12 @@ func (f pixelFormat) decodeASTC(r io.Reader, w, height int, display displayMetad
 	if err != nil {
 		return nil, err
 	}
+	display.applyNRGBA(out)
+	return out, nil
+}
+
+func (display displayMetadata) applyNRGBA(out *image.NRGBA) {
+	w, height := out.Rect.Dx(), out.Rect.Dy()
 	if display.premultiplied || display.swizzle != "rgba" {
 		convert := display.sampleTransform()
 		for y := range height {
@@ -196,7 +205,6 @@ func (f pixelFormat) decodeASTC(r io.Reader, w, height int, display displayMetad
 		}
 	}
 	rasterconvert.FlipNRGBA(out, display.orientation[0] == 'l', display.orientation[1] == 'u')
-	return out, nil
 }
 
 func (m displayMetadata) sampleTransform() func([4]byte) [4]byte {

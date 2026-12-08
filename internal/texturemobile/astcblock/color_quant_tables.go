@@ -151,3 +151,10 @@ var colorScrambledPquantToUquantTables = [...][]uint8{
 	colorScrambledPquantToUquantQ192[:],
 	colorScrambledPquantToUquantQ256[:],
 }
+
+// UnquantizeEndpoint expands an encoded ASTC endpoint to eight bits. quantRange
+// is an ASTC quantization method from 4 (6 levels) through 20 (256 levels),
+// and value is the scrambled integer sequence value within that range.
+func UnquantizeEndpoint(quantRange int, value byte) byte {
+	return colorScrambledPquantToUquantTables[quantRange-int(quant6)][value]
+}
