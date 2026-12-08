@@ -23,40 +23,70 @@ try {
     const submit = ui.querySelector("button[type=submit]");
     const fileInput = ui.querySelector("input[type=file]");
     await until(() => [...select.options].some(o => o.value === "j2k"), "WASM exports did not load");
-    function choose(blob, name, format, palette) {
+    function choose(blob, name, palette) {
         const files = new DataTransfer();
         if (palette) files.items.add(new File([palette], "colors.bin"));
         files.items.add(new File([blob], name));
         fileInput.files = files.files;
         fileInput.dispatchEvent(new Event("change", {bubbles: true}));
-        select.value = format;
-        select.dispatchEvent(new Event("change", {bubbles: true}));
         assert(!ui.querySelector("a[download]").hasAttribute("href"), "Stale download after changing the file");
-        assert(!submit.disabled, "Convert did not become available");
-        submit.click();
     }
-    async function convert(blob, name, format, palette) {
-        choose(blob, name, format, palette);
+    function selectFormat(format) {
+        select.value = format;
+        select.dispatchEvent(new Event("input", {bubbles: true}));
+    }
+    async function save(format) {
+        if (format !== "auto") selectFormat(format);
+        submit.click();
         const link = await until(() => {
             const a = ui.querySelector("a[download]");
             return a?.href.startsWith("blob:") && a;
         }, "Download unavailable");
         return {blob: await (await fetch(link.href)).blob(), filename: link.download};
     }
+    async function convert(blob, name, format, palette) {
+        choose(blob, name, palette);
+        await until(() => !submit.disabled, "Source did not open");
+        return save(format);
+    }
     const jp2 = await (await fetch("/sample.jp2")).blob();
-    choose(new Blob(["unsupported"]), "bad.bin", "auto");
+    choose(new Blob(["unsupported"]), "bad.bin");
     await until(() => ui.querySelector("[role=status].error"), "No error for invalid input");
-    const png = await convert(jp2, "photo.jp2", "auto");
+    choose(jp2, "photo.jp2");
+    await until(() => !submit.disabled && ui.querySelector("img").naturalWidth === 16, "No automatic preview");
+    assert(ui.querySelector(".summary").textContent.includes("JP2 · 16 × 8"), "Missing source format or dimensions");
+    const sourcePreview = ui.querySelector("img").src;
+    const png = await save("auto");
     assert(png.filename.endsWith(".png") && png.blob.type === "image/png", "Wrong PNG download");
     const image = await createImageBitmap(png.blob);
     assert(image.width === 16 && image.height === 8, "Wrong decoded dimensions");
     image.close();
-    const metadata = JSON.parse(ui.querySelector("pre").textContent);
-    assert(metadata.format === "jp2" && metadata.width === 16, "Wrong source metadata");
-    const j2k = await convert(png.blob, "photo.png", "j2k");
+    const rows = [...ui.querySelectorAll("tbody tr")];
+    assert(rows.some(row => row.cells[0].textContent === "format" && row.cells[1].textContent === "jp2"), "Wrong source metadata");
+    selectFormat("jpeg");
+    const quality = ui.querySelector("[name=quality]");
+    assert(!quality.disabled && ui.querySelector("[name=compression]").disabled, "Wrong JPEG controls");
+    quality.value = 25;
+    const low = await save("jpeg");
+    quality.value = 95;
+    const high = await save("jpeg");
+    assert(low.blob.size !== high.blob.size && high.blob.type === "image/jpeg", "JPEG quality ignored");
+    selectFormat("png");
+    ui.querySelector("[name=compression]").value = "-1";
+    const plain = await save("png");
+    assert(plain.blob.size !== png.blob.size, "PNG compression ignored");
+    selectFormat("tim");
+    ui.querySelector("[name=depth]").value = "24";
+    const tim = await save("tim");
+    assert(new Uint8Array(await tim.blob.arrayBuffer())[4] === 3, "Wrong TIM depth");
+    selectFormat("koala");
+    submit.click();
+    await until(() => ui.querySelector("[role=status].error"), "Expected size error for Koala");
+    assert(!submit.disabled && ui.querySelector("img").src === sourcePreview, "Export error discarded the open image");
+    const j2k = await save("j2k");
     const signature = new Uint8Array(await j2k.blob.slice(0, 4).arrayBuffer());
     assert(j2k.filename.endsWith(".j2k") && signature.join(",") === "255,79,255,81", "Wrong J2K signature");
-    assert(ui.querySelector("img").hidden, "J2K should be available as download only");
+    assert(ui.querySelector("img").src === sourcePreview && ui.querySelector("img").naturalWidth === 16, "Export replaced the source preview");
     const gif = await convert(await (await fetch("/sample.gif")).blob(), "motion.gif", "auto");
     assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
     // Minimal 1×1 C4 texture referencing an RGB565 companion palette.

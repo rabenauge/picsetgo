@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/jpeg"
-	_ "image/png"
+	"image/jpeg"
+	"image/png"
 	"maps"
 	"strings"
 	"syscall/js"
@@ -26,12 +26,19 @@ func decodeInput(args []js.Value) (*picsetgo.Image, error) {
 	if len(args) == 0 {
 		return nil, errors.New("error: no input data provided")
 	}
-	data, err := inputBytes(args[0], maxInputBytes)
+	if len(args) == 3 {
+		return decodeSource(args[0], args[2])
+	}
+	return decodeSource(args[0], js.Undefined())
+}
+
+func decodeSource(source, paletteBytes js.Value) (*picsetgo.Image, error) {
+	data, err := inputBytes(source, maxInputBytes)
 	if err != nil {
 		return nil, err
 	}
-	if len(args) == 3 {
-		palette, err := inputBytes(args[2], maxInputBytes-len(data))
+	if !paletteBytes.IsUndefined() {
+		palette, err := inputBytes(paletteBytes, maxInputBytes-len(data))
 		if err != nil {
 			return nil, err
 		}
@@ -132,7 +139,24 @@ func convert(this js.Value, args []js.Value) any {
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
-	format := strings.ToLower(strings.TrimSpace(args[1].String()))
+	return previewOrConvert(img, args[1].String())
+}
+
+func previewOrConvert(img *picsetgo.Image, format string) map[string]any {
+	result, err := encodeResult(img, format, nil)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	metadata, err := metadataJSON(img)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	result["metadata"] = js.Global().Get("JSON").Call("parse", string(metadata))
+	return result
+}
+
+func encodeResult(img *picsetgo.Image, format string, options *picsetgo.EncodeOptions) (map[string]any, error) {
+	format = strings.ToLower(strings.TrimSpace(format))
 	if format == "auto" {
 		format = "png"
 		if len(img.Frames) > 1 {
@@ -141,25 +165,77 @@ func convert(this js.Value, args []js.Value) any {
 	}
 	info, err := picsetgo.ExportFormat(format)
 	if err != nil {
-		return map[string]any{"error": err.Error()}
+		return nil, err
 	}
-	encoded, err := picsetgo.EncodeBytes(img, info.Format, nil)
+	encoded, err := picsetgo.EncodeBytes(img, info.Format, options)
 	if err != nil {
-		return map[string]any{"error": err.Error()}
-	}
-	metadata, err := metadataJSON(img)
-	if err != nil {
-		return map[string]any{"error": "error marshaling JSON: " + err.Error()}
+		return nil, err
 	}
 	output := js.Global().Get("Uint8Array").New(len(encoded))
 	js.CopyBytesToJS(output, encoded)
-	return map[string]any{
-		"bytes":     output,
-		"format":    info.Format,
-		"extension": info.Extensions[0],
-		"mimeType":  info.MimeTypes[0],
-		"metadata":  js.Global().Get("JSON").Call("parse", string(metadata)),
+	return map[string]any{"bytes": output, "format": info.Format, "extension": info.Extensions[0], "mimeType": info.MimeTypes[0]}, nil
+}
+
+// Each converter runs in its own worker and keeps only its current source.
+var openedImage *picsetgo.Image
+
+func openImage(this js.Value, args []js.Value) any {
+	openedImage = nil
+	if len(args) < 1 || len(args) > 2 {
+		return map[string]any{"error": "expected source bytes and optionally a palette"}
 	}
+	palette := js.Undefined()
+	if len(args) == 2 {
+		palette = args[1]
+	}
+	img, err := decodeSource(args[0], palette)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	result := previewOrConvert(img, "auto")
+	if result["error"] == nil {
+		openedImage = img
+	}
+	return result
+}
+
+// The optional TIM package supplies its typed encoder options in selected builds.
+var timOptions func(int) any
+
+func exportOpened(this js.Value, args []js.Value) any {
+	if openedImage == nil {
+		return map[string]any{"error": "Open an image first."}
+	}
+	if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
+		return map[string]any{"error": "expected an output format and optionally its encoder setting"}
+	}
+	format := args[0].String()
+	var opts *picsetgo.EncodeOptions
+	if len(args) == 2 {
+		v := args[1]
+		if v.Type() != js.TypeNumber || v.Float() != float64(v.Int()) {
+			return map[string]any{"error": "expected an integer encoder setting"}
+		}
+		opts = &picsetgo.EncodeOptions{}
+		switch format {
+		case "jpeg":
+			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
+		case "png":
+			opts.FormatOptions = &picsetgo.PNGOptions{CompressionLevel: png.CompressionLevel(v.Int())}
+		case "tim":
+			if timOptions == nil {
+				return map[string]any{"error": "TIM encoder unavailable"}
+			}
+			opts.FormatOptions = timOptions(v.Int())
+		default:
+			return map[string]any{"error": "no encoder setting for this format"}
+		}
+	}
+	result, err := encodeResult(openedImage, format, opts)
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	return result
 }
 
 func exportFormats(this js.Value, args []js.Value) any {
@@ -204,6 +280,9 @@ func registerFunctions() {
 	global := js.Global()
 	global.Set("picsetgoMaxInputBytes", maxInputBytes)
 	global.Set("picsetgoExportFormats", js.FuncOf(exportFormats))
+	global.Set("picsetgoOpen", js.FuncOf(openImage))
+	global.Set("picsetgoExport", js.FuncOf(exportOpened))
+	global.Set("picsetgoClose", js.FuncOf(func(js.Value, []js.Value) any { openedImage = nil; return nil }))
 	global.Set("picsetgoConvert", js.FuncOf(convert))
 	global.Set("picsetgoToImage", js.FuncOf(convertToImage))
 	global.Set("picsetgoGetMeta", js.FuncOf(extractMetadata))

@@ -29,6 +29,8 @@ file manager and PixelEdith, a pixel art tool.
 
 ## Browser converter
 
+[Open the browser converter on GitHub Pages](https://rabenauge.github.io/picsetgo/).
+
 Copy `picsetgo-converter.js`, `picsetgo-converter.css`, `picsetgo-worker.js`,
 `wasm_exec.js` and `picsetgo.wasm` from [the static example](docs/wasm-example/)
 into one directory on your site. Embed the converter wherever the controls should appear:
@@ -40,11 +42,13 @@ into one directory on your site. Embed the converter wherever the controls shoul
 
 Serve the files over HTTP or HTTPS. The component loads its assets from the
 module directory. Serving the binary as `application/wasm` enables streaming
-compilation. A Web Worker decodes each selected image once and returns both
-metadata and encoded bytes. Input files stay in the browser. The component
-creates a local download and previews output types the browser supports.
+compilation. A Web Worker opens the image once, shows its detected format,
+dimensions, metadata and warnings, and keeps the original available for multiple
+downloads. All files stay in the browser. The source preview remains visible
+while you change the output format.
 
-Automatic mode produces PNG for still images and GIF for animations. The
+The initial output is PNG for still images and GIF for animations. Choose
+JPEG quality, PNG compression or PlayStation TIM color depth under **Save as**. The
 format menu lists the registered encoders, including JP2 and J2K. Native
 retro formats have the same palette and dimension requirements as the CLI.
 The browser also opens PSD and PSB composites, including HDR documents.
@@ -56,6 +60,12 @@ the optional native libheif build.
 Run `make wasm` from the repository root to assemble the browser bundle in
 `build/wasm/`. Run `make serve` to build and serve it at `http://127.0.0.1:8080`.
 Use `make serve PORT=8081` to choose a different port.
+
+To publish from a GitHub repository, select **Settings → Pages → Build and deployment
+→ Source → GitHub Actions**. The **Publish browser converter** workflow deploys
+the checked-in example when it changes on `main` and can also be run manually.
+After changing the Go bridge or codecs, run `./docs/wasm-example/build.sh`
+to refresh the shipped WebAssembly bundle.
 
 ## Supported input formats
 

@@ -102,13 +102,14 @@ img {
 a { justify-self: start; overflow-wrap: anywhere; }
 details { border-top: 1px solid #d8dfd5; padding-top: 1rem; min-width: 0; }
 summary { cursor: pointer; font-weight: 600; }
-pre {
-    max-height: 18rem;
-    overflow: auto;
-    padding: 1rem;
-    border-radius: .4rem;
-    background: #eff2ec;
-    font: .86rem/1.5 "IBM Plex Mono", ui-monospace, monospace;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
+
+
+.file-label { padding: 1.15rem; background: #fffefa; border: 1px solid #b9c7bb; border-radius: .85rem; }
+.file-label small { font-weight: 400; color: #415348; }
+h2 { font-size: 1.35rem; margin: 0; overflow-wrap: anywhere; }
+.summary { margin: .25rem 0 0; font: 1rem/1.5 "IBM Plex Mono", monospace; }
+section form { border: 0; border-top: 1px solid #d8dfd5; border-radius: 0; padding: 1.15rem 0 0; }
+details[open] { max-height: 22rem; overflow: auto; }
+table { width: 100%; margin-top: .75rem; border-collapse: collapse; }
+th, td { padding: .4rem .5rem; border-bottom: 1px solid #d8dfd5; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+td { white-space: pre-wrap; font: .9rem/1.5 "IBM Plex Mono", monospace; }

@@ -1,34 +1,37 @@
 const template = document.createElement('template');
 template.innerHTML = `
     <link rel="stylesheet">
-    <form>
-        <label class="file-label">
-            Source image and optional texture palette
-            <input type="file" multiple required disabled>
-        </label>
-        <label>
-            Output format
-            <select disabled>
-                <option value="auto">Automatic · PNG or animated GIF</option>
-            </select>
-        </label>
-        <button type="submit" disabled>Convert</button>
-    </form>
+    <label class="file-label">Open image
+        <input type="file" multiple disabled aria-describedby="palette-help">
+        <small id="palette-help">For indexed textures, select the image and its companion palette together.</small>
+    </label>
     <p role="status" aria-live="polite"></p>
-    <section hidden aria-label="Conversion result">
+    <section hidden aria-label="Source image">
+        <header><h2></h2><p class="summary"></p></header>
+        <img alt="Source image preview">
         <ul aria-label="Decode warnings" hidden></ul>
-        <img alt="Converted image preview" hidden>
-        <a download></a>
-        <details>
-            <summary>Source metadata</summary>
-            <pre></pre>
-        </details>
+        <details><summary>Source metadata</summary><table><tbody></tbody></table></details>
+        <form>
+            <label>Save as
+                <select name="format" disabled></select>
+            </label>
+            <label data-format="jpeg" hidden>Quality (1–100)
+                <input name="quality" type="number" min="1" max="100" step="1" value="75" required>
+            </label>
+            <label data-format="png" hidden>Compression
+                <select name="compression"><option value="0">Default</option><option value="-2">Fast</option>
+                    <option value="-3">Maximum</option><option value="-1">None</option></select>
+            </label>
+            <label data-format="tim" hidden>Color depth
+                <select name="depth"><option value="4">4-bit indexed</option><option value="8">8-bit indexed</option>
+                    <option value="16" selected>16-bit RGB555</option><option value="24">24-bit RGB</option></select>
+            </label>
+            <button type="submit" disabled>Save image</button>
+            <a download hidden></a>
+        </form>
     </section>
 `;
 template.content.querySelector('link').href = new URL('./picsetgo-converter.css', import.meta.url);
-
-const previewTypes = new Set(['image/png', 'image/gif', 'image/jpeg', 'image/webp',
-    'image/bmp', 'image/avif', 'image/x-icon', 'image/vnd.microsoft.icon']);
 
 function downloadName(source, extension) {
     const basename = source.replace(/\.[^.]*$/, '').replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '_')
@@ -51,24 +54,28 @@ export class PicsetgoConverter extends HTMLElement {
         this.preview = root.querySelector('img');
         this.warnings = root.querySelector('ul');
         this.download = root.querySelector('a');
-        this.metadata = root.querySelector('pre');
+        this.metadata = root.querySelector('tbody');
+        this.summary = root.querySelector('.summary');
+        this.settings = [...root.querySelectorAll('[data-format]')];
+        this.form = root.querySelector('form');
         this.requestId = 0;
         this.ready = false;
-
-        root.querySelector('form').addEventListener('submit', event => {
-            event.preventDefault();
-            this.convert();
-        });
-        root.querySelector('form').addEventListener('change', () => {
-            this.requestId++;
-            this.clearResult();
+        this.file.addEventListener('change', () => this.open());
+        this.form.addEventListener('input', () => {
+            this.clearDownload();
             this.setBusy(false);
-            if (this.ready) this.setStatus('');
+            this.setStatus('');
         });
-        this.preview.addEventListener('error', () => {
-            if (!this.objectURL || this.preview.getAttribute('src') !== this.objectURL) return;
-            this.preview.hidden = true;
-            this.setStatus('Conversion complete. Preview unavailable in this browser.');
+        this.form.addEventListener('submit', event => {
+            event.preventDefault();
+            if (this.submit.disabled) return;
+            const format = this.format.value;
+            const settingControl = this.settings.find(label => label.dataset.format === format)?.control;
+            this.clearDownload();
+            this.setBusy(true);
+            this.setStatus('Saving…');
+            this.worker.postMessage({ type: 'export', id: ++this.requestId, format,
+                setting: settingControl ? Number(settingControl.value) : undefined });
         });
     }
 
@@ -83,7 +90,7 @@ export class PicsetgoConverter extends HTMLElement {
                     this.fail(data.error);
                 } else if (data.type === 'ready') {
                     this.maxInputBytes = data.maxInputBytes;
-                    this.format.length = 1;
+                    this.format.length = 0;
                     for (const { format, description } of data.formats) {
                         const option = new Option(format.toUpperCase(), format);
                         option.title = description;
@@ -91,11 +98,13 @@ export class PicsetgoConverter extends HTMLElement {
                     }
                     this.ready = true;
                     this.setBusy(false);
-                    this.setStatus('Ready to convert.');
+                    this.setStatus('');
+                    if (this.file.files.length) this.open();
                 } else if (data.id === this.requestId) {
-                    this.setBusy(false);
                     if (data.type === 'error') this.setStatus(data.error, true);
-                    if (data.type === 'result') this.showResult(data.result);
+                    if (data.type === 'open') this.showSource(data.result);
+                    if (data.type === 'export') this.saveResult(data.result);
+                    this.setBusy(false);
                 }
             };
             worker.onerror = event => {
@@ -128,8 +137,12 @@ export class PicsetgoConverter extends HTMLElement {
     }
 
     setBusy(busy) {
-        this.file.disabled = this.format.disabled = !this.ready || busy;
-        this.submit.disabled = this.file.disabled || !this.file.files.length;
+        this.file.disabled = !this.ready;
+        this.submit.disabled = this.format.disabled = !this.ready || this.result.hidden || busy;
+        for (const label of this.settings) {
+            label.hidden = label.dataset.format !== this.format.value;
+            label.control.disabled = label.hidden || this.submit.disabled;
+        }
     }
 
     setStatus(message, error = false) {
@@ -137,12 +150,15 @@ export class PicsetgoConverter extends HTMLElement {
         this.status.classList.toggle('error', error);
     }
 
-    async convert() {
+    async open() {
         const files = Array.from(this.file.files);
-        if (!files.length || !this.ready || this.submit.disabled) return;
+        if (!this.ready) return;
 
         const id = ++this.requestId;
         this.clearResult();
+        this.worker.postMessage({ type: 'close' });
+        this.setBusy(false);
+        if (!files.length) { this.setStatus(''); return; }
         if (files.length > 2) {
             this.setStatus('Choose one image and optionally its PLT0, GVP or PVP palette.', true);
             return;
@@ -152,7 +168,7 @@ export class PicsetgoConverter extends HTMLElement {
             return;
         }
         this.setBusy(true);
-        this.setStatus('Converting…');
+        this.setStatus('Opening image…');
         try {
             const buffers = await Promise.all(files.map(file => file.arrayBuffer()));
             if (this.requestId !== id) return;
@@ -168,7 +184,7 @@ export class PicsetgoConverter extends HTMLElement {
                 palette = buffers[1 - source];
             }
             this.sourceName = files[source].name;
-            this.worker.postMessage({ id, buffer: buffers[source], palette, format: this.format.value }, buffers);
+            this.worker.postMessage({ type: 'open', id, buffer: buffers[source], palette }, buffers);
         } catch (error) {
             if (this.requestId !== id) return;
             this.setBusy(false);
@@ -176,41 +192,65 @@ export class PicsetgoConverter extends HTMLElement {
         }
     }
 
-    clearResult() {
-        this.preview.removeAttribute('src');
-        this.preview.hidden = true;
+    clearDownload() {
         this.download.removeAttribute('href');
-        if (this.objectURL) URL.revokeObjectURL(this.objectURL);
-        this.objectURL = null;
-        this.metadata.textContent = '';
+        this.download.hidden = true;
+        if (this.downloadURL) URL.revokeObjectURL(this.downloadURL);
+        this.downloadURL = null;
+    }
+
+    clearResult() {
+        this.clearDownload();
+        this.preview.removeAttribute('src');
+        if (this.previewURL) URL.revokeObjectURL(this.previewURL);
+        this.previewURL = null;
+        this.metadata.replaceChildren();
         this.warnings.replaceChildren();
-        this.warnings.hidden = true;
         this.result.hidden = true;
     }
 
-    showResult({ bytes, mimeType, extension, metadata }) {
-        this.objectURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
-        this.download.href = this.objectURL;
+    showSource({ bytes, mimeType, format, metadata }) {
+        this.previewURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+        this.preview.src = this.previewURL;
+        this.result.querySelector('h2').textContent = this.sourceName;
+        const { format: sourceFormat, width, height, meta, warnings } = metadata;
+        const iffFormats = ['ilbm', 'acbm', 'anim'];
+        const info = iffFormats.includes(sourceFormat) ? ['Amiga IFF', sourceFormat.toUpperCase()] : [sourceFormat.toUpperCase()];
+        if (meta.variant && typeof meta.variant === 'string') info.push(meta.variant);
+        info.push(`${width} × ${height} px`);
+        if (meta.planes) info.push(`${meta.planes} ${meta.planes === 1 ? 'bitplane' : 'bitplanes'}`);
+        this.summary.textContent = info.join(' · ');
+        const rows = document.createDocumentFragment();
+        for (const [key, value] of Object.entries({ ...meta, format: sourceFormat, width, height })) {
+            const row = document.createElement('tr');
+            const heading = document.createElement('th');
+            heading.scope = 'row';
+            heading.textContent = key;
+            const cell = document.createElement('td');
+            cell.textContent = typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
+            row.append(heading, cell);
+            rows.append(row);
+        }
+        this.metadata.replaceChildren(rows);
+        for (const warning of warnings || []) {
+            const item = document.createElement('li');
+            item.textContent = warning;
+            this.warnings.append(item);
+        }
+        this.warnings.hidden = !this.warnings.childElementCount;
+        this.format.value = format;
+        this.result.hidden = false;
+        this.setStatus('Image ready.');
+    }
+
+    saveResult({ bytes, mimeType, extension }) {
+        this.downloadURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+        this.download.href = this.downloadURL;
         this.download.download = downloadName(this.sourceName, extension);
         this.download.textContent = `Download ${this.download.download}`;
-        this.metadata.textContent = JSON.stringify(metadata, null, 2);
-        const warnings = metadata.warnings || [];
-        const items = document.createDocumentFragment();
-        for (const message of warnings) {
-            const item = document.createElement('li');
-            item.textContent = `Warning: ${message}`;
-            items.append(item);
-        }
-        this.warnings.replaceChildren(items);
-        this.warnings.hidden = warnings.length === 0;
-        this.result.hidden = false;
-        if (previewTypes.has(mimeType)) {
-            this.preview.hidden = false;
-            this.preview.src = this.objectURL;
-            this.setStatus('Conversion complete.');
-        } else {
-            this.setStatus('Conversion complete. Download the file to view it.');
-        }
+        this.download.hidden = false;
+        this.download.click();
+        this.setStatus('File ready.');
     }
 }
 

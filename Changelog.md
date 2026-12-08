@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Speed up decoding for retro images, game textures and formats such as JPEG XL and OpenEXR by reducing pixel conversions and buffer allocations.
+- Speed up decoding for images
+- Add previews, format and metadata display, export settings and GitHub Pages support to the WASM demo.
 
 ## picsetgo V 0.6.1
 

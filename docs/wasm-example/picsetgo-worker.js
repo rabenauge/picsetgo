@@ -16,7 +16,7 @@ async function loadConverter() {
         : await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
 
     go.run(instance).then(() => fail(new Error('The Go runtime exited.')), fail);
-    if (typeof self.picsetgoConvert !== 'function' ||
+    if (typeof self.picsetgoOpen !== 'function' || typeof self.picsetgoExport !== 'function' ||
         typeof self.picsetgoExportFormats !== 'function') {
         throw new Error('This WASM build does not provide the converter API.');
     }
@@ -32,15 +32,23 @@ function fail(error) {
     self.close();
 }
 
-self.onmessage = ({ data: { id, buffer, palette, format } }) => {
+self.onmessage = ({ data: { type, id, buffer, palette, format, setting } }) => {
     try {
-        const image = new Uint8Array(buffer);
-        const result = palette ? self.picsetgoConvert(image, format, new Uint8Array(palette)) :
-            self.picsetgoConvert(image, format);
-        if (result.error) {
-            throw new Error(result.error);
+        if (type === 'close') {
+            self.picsetgoClose();
+            return;
         }
-        self.postMessage({ type: 'result', id, result }, [result.bytes.buffer]);
+        let result;
+        if (type === 'open') {
+            const source = new Uint8Array(buffer);
+            result = palette ? self.picsetgoOpen(source, new Uint8Array(palette)) : self.picsetgoOpen(source);
+        } else if (type === 'export') {
+            result = setting === undefined ? self.picsetgoExport(format) : self.picsetgoExport(format, setting);
+        } else {
+            throw new Error('Unknown converter operation.');
+        }
+        if (result.error) throw new Error(result.error);
+        self.postMessage({ type, id, result }, [result.bytes.buffer]);
     } catch (error) {
         self.postMessage({ type: 'error', id, error: error.message || String(error) });
     }
