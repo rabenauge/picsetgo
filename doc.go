@@ -55,6 +55,8 @@
 //
 //   - DirectDraw Surface (DDS)
 //   - Khronos KTX1 and KTX2
+//   - Basis Universal (.basis)
+//   - Standalone PKM 1.0 and 2.0 (.pkm) and ASTC (.astc)
 //   - Valve VTF
 //   - Blizzard BLP1 and BLP2
 //   - PlayStation TIM
@@ -71,6 +73,8 @@
 //   - DXT1 through DXT5
 //   - BC1 through BC7, including BC6H HDR
 //   - PVRTC1 and PVRTC2
+//   - ETC1, ETC2, EAC and ASTC 2D LDR
+//   - ETC1S and UASTC LDR 4×4 in single 2D textures (.basis and .ktx2), including mipmaps
 //   - Nintendo GX texture formats, including CMPR
 //   - LATC and 3Dc
 //
