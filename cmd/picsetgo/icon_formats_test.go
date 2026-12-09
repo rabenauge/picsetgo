@@ -18,6 +18,7 @@ func TestCLIIconFormatConversions(t *testing.T) {
 	}{
 		{"xbm", image.Rect(0, 0, 3, 2), color.NRGBA{A: 255}},
 		{"icns", image.Rect(0, 0, 1024, 1024), color.NRGBA{R: 255, A: 128}},
+		{"ico", image.Rect(0, 0, 256, 256), color.NRGBA{R: 255, A: 128}},
 	} {
 		t.Run(tc.format, func(t *testing.T) {
 			dir := t.TempDir()

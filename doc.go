@@ -94,7 +94,7 @@
 //
 // Icons and cursors:
 //
-//   - Windows ICO
+//   - Windows ICO import and multi-size PNG-based export
 //   - Windows CUR
 //   - Windows animated cursors (ANI)
 //   - Apple ICNS

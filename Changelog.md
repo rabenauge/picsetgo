@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export multi-size Windows icons (`.ico`) with transparency, the CLI and the WASM demo.
 - Export lossless or adjustable-quality WebP still images with transparency in Go, the CLI and the WASM demo.
 - Decode ETC1S and UASTC LDR textures in Basis Universal and KTX2 files.
 - Decode ETC1, ETC2, EAC and ASTC 2D LDR textures, including standalone PKM and ASTC files.

@@ -155,6 +155,7 @@ The CLI and [shared export API](#shared-export-api) support:
 - [Amiga IFF ANIM](#amiga-anim-export) indexed animations (`.anim`)
 - [AmigaOS 4 ARGB Workbench icons](#amiga-workbench-icons) (`.info`) with transparency
 - [Apple Icon Image](#xbm-and-apple-icons) (`.icns`) with standard and Retina sizes and transparency
+- [Windows icons](#windows-ico-support-and-limitations) (`.ico`) with seven sizes and transparency
 - [X BitMap](#xbm-and-apple-icons) monochrome X11 images (`.xbm`)
 - [OpenRaster](#openraster-import-and-export) editable raster-layer documents (`.ora`)
 - [PlayStation TIM](#playstation-tim-import-and-export) with 4/8-bit indexed and 16/24-bit direct color (`.tim`)
@@ -1679,7 +1680,14 @@ Not supported:
 
 ## Windows ICO support and limitations
 
-Supported (covered by regression and pixel-level tests):
+Run `picsetgo -o app.ico source.png` to create a Windows icon. In Go, import
+`formats/ico` and call `ico.Encode(w, img)`, or select `"ico"` in the shared
+export API. Each file contains 16, 24, 32, 48, 64, 128 and 256 pixel square
+renditions. The encoder centers the source image, preserves its aspect ratio
+and fills any margins with transparency. It stores each size as a 32-bit RGBA
+PNG for Windows Vista and later.
+
+The decoder supports:
 
 - `.ico` files containing PNG images or DIB images with any of the header
   sizes listed above, including 12-byte CORE headers.

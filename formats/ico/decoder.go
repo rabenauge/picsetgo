@@ -1,4 +1,4 @@
-// Package ico decodes Windows icon files containing PNG or DIB images.
+// Package ico reads Windows icons containing PNG or DIB images and writes PNG-based icons.
 package ico
 
 import (

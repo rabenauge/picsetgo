@@ -355,7 +355,7 @@ func sameFile(out, input string) bool {
 
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "farbfeld", "icns", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "radiance", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
+	case "amigaicon", "anim", "bmp", "farbfeld", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "radiance", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false
