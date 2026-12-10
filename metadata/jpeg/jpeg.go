@@ -1,0 +1,342 @@
+// Package jpeg reads and rewrites descriptive metadata in JPEG marker segments.
+// Pixel scans are copied verbatim. Existing copies of a patched field in EXIF,
+// IPTC/IIM and standard XMP are edited together. New descriptive fields use
+// standard XMP, and Comments use JPEG COM. Reading prefers XMP, IPTC, then EXIF.
+package jpeg
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"slices"
+	"sort"
+	"unicode/utf8"
+
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
+)
+
+// Adapter handles a single JPEG codestream, including progressive scans.
+// Extended XMP packets are available as native data. Descriptive edits to
+// such packets and writes to multi-picture files require offset reconciliation.
+type Adapter struct {
+	// NewFieldStandard selects storage for a previously absent descriptive
+	// field. The default is "XMP". "EXIF" and "IPTC" use their native field
+	// and character limits. Existing copies are always edited in place.
+	NewFieldStandard string
+}
+
+func (Adapter) Capabilities() metadata.Capabilities {
+	c := metadata.Capabilities{Format: "jpeg", CanRead: true, CanRewriteLosslessly: true, Fields: map[metadata.Field]metadata.FieldCapabilities{}}
+	for _, t := range propertyTypes {
+		multi := t.container == "Seq" || t.container == "Bag"
+		c.Fields[t.field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: multi, Multiple: multi}
+	}
+	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
+	return c
+}
+
+func (a Adapter) ValidatePatch(p metadata.Patch) error {
+	switch a.NewFieldStandard {
+	case "", "XMP", "EXIF", "IPTC":
+	default:
+		return fmt.Errorf("%w: JPEG metadata standard %q", metadata.ErrUnsupported, a.NewFieldStandard)
+	}
+	if err := a.Capabilities().Validate(p); err != nil {
+		return err
+	}
+	total, count := 0, 0
+	for _, c := range p {
+		count += 1 + len(c.Values)
+		if count > maxSegments {
+			return fmt.Errorf("%w: too many JPEG changes", metadata.ErrInvalidPatch)
+		}
+		for _, v := range c.Values {
+			if len(v) > appPayloadLimit || total > maxNativeBytes-len(v) {
+				return fmt.Errorf("%w: JPEG metadata size limit", metadata.ErrInvalidPatch)
+			}
+			total += len(v)
+			if c.Field != metadata.Comments {
+				for _, r := range v {
+					if (r < 32 && r != 9 && r != 10 && r != 13) || r == 0xfffe || r == 0xffff {
+						return fmt.Errorf("%w: text cannot be represented in XMP", metadata.ErrInvalidPatch)
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error) {
+	data, err := streamio.ReadAll(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	d, err := parseJPEG(ctx, data)
+	if err != nil {
+		return nil, err
+	}
+	m := &metadata.Metadata{Format: "jpeg", Width: d.width, Height: d.height, Fields: metadata.Fields{}, Warnings: d.warnings}
+	for _, s := range d.segments {
+		name := s.kind
+		if s.id != 0xfe {
+			name = fmt.Sprintf("APP%d", s.id-0xe0)
+		}
+		m.Native = append(m.Native, metadata.NativeBlock{Standard: s.kind, Name: name, Data: bytes.Clone(s.payload)})
+		if s.kind == "COM" {
+			if utf8.Valid(s.payload) {
+				m.Fields[metadata.Comments] = append(m.Fields[metadata.Comments], string(s.payload))
+			} else {
+				m.Warnings = append(m.Warnings, "JPEG COM encoding unknown; see native bytes")
+			}
+		}
+	}
+	for _, standard := range []string{"XMP", "IPTC", "EXIF"} {
+		for _, s := range d.segments {
+			if s.kind != standard {
+				continue
+			}
+			for _, t := range propertyTypes {
+				v, ok := s.fields[t.field]
+				if !ok || len(v) == 0 {
+					continue
+				}
+				if prev, ok := m.Fields[t.field]; ok {
+					if !slices.Equal(prev, v) {
+						m.Warnings = append(m.Warnings, fmt.Sprintf("conflicting %s in %s; see native segments", t.field, standard))
+					}
+				} else {
+					m.Fields[t.field] = v
+				}
+			}
+		}
+	}
+	return m, ctx.Err()
+}
+
+type replacement struct {
+	start, end  int
+	data        []byte
+	markerDelta int
+}
+
+func encodeSegment(id byte, payload []byte) ([]byte, error) {
+	if len(payload) > appPayloadLimit {
+		return nil, fmt.Errorf("%w: JPEG segment exceeds 65533 bytes", metadata.ErrUnsupported)
+	}
+	out := make([]byte, 4, 4+len(payload))
+	out[0], out[1] = 0xff, id
+	binary.BigEndian.PutUint16(out[2:], uint16(len(payload)+2))
+	return append(out, payload...), nil
+}
+
+// Existing COM bytes can use an unknown encoding. Append leaves them intact.
+func (d *document) commentEdits(p metadata.Patch) ([]replacement, error) {
+	var values []string
+	reset := false
+	for _, c := range p {
+		if c.Field != metadata.Comments {
+			continue
+		}
+		if c.Op != metadata.Add {
+			reset = true
+			values = nil
+		}
+		values = append(values, c.Values...)
+	}
+	var edits []replacement
+	pos := d.insert
+	for _, s := range d.segments {
+		if s.kind != "COM" {
+			continue
+		}
+		pos = s.end
+		if reset {
+			edits = append(edits, replacement{start: s.start, end: s.end, markerDelta: -1})
+		}
+	}
+	var added []byte
+	for _, v := range values {
+		b, err := encodeSegment(0xfe, []byte(v))
+		if err != nil {
+			return nil, err
+		}
+		added = append(added, b...)
+	}
+	if len(added) > 0 {
+		edits = append(edits, replacement{pos, pos, added, len(values)})
+	}
+	return edits, nil
+}
+
+func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) ([]replacement, error) {
+	edits, err := d.commentEdits(p)
+	if err != nil {
+		return nil, err
+	}
+	// All existing copies receive the change. Route a previously absent field
+	// to one existing or newly created segment in the chosen standard.
+	if standard == "" {
+		standard = "XMP"
+	}
+	targets := map[metadata.Field][]int{}
+	preferred := -1
+	photoshopSegments := 0
+	var opaque bool
+	for i, s := range d.segments {
+		if s.kind == standard && preferred < 0 {
+			preferred = i
+		}
+		if s.kind == "IPTC" {
+			photoshopSegments++
+		}
+		opaque = opaque || s.opaque
+		for f := range s.fields {
+			targets[f] = append(targets[f], i)
+		}
+	}
+	bySegment := map[int]metadata.Patch{}
+	work := 0
+	for _, ch := range p {
+		if ch.Field == metadata.Comments {
+			continue
+		}
+		if d.extended || opaque {
+			return nil, fmt.Errorf("%w: cannot synchronize opaque JPEG metadata", metadata.ErrUnsupported)
+		}
+		indices := targets[ch.Field]
+		if len(indices) == 0 {
+			if ch.Op == metadata.Remove {
+				continue
+			}
+			indices = []int{preferred}
+			targets[ch.Field] = indices
+		}
+		work += len(indices)
+		if work > maxSegments {
+			return nil, fmt.Errorf("%w: too many JPEG metadata edits", metadata.ErrInvalidPatch)
+		}
+		for _, i := range indices {
+			bySegment[i] = append(bySegment[i], ch)
+		}
+	}
+	allocated := 0
+	for i, changes := range bySegment {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		s := segment{start: d.insert, end: d.insert, id: 0xe1, kind: standard}
+		if standard == "IPTC" {
+			s.id = 0xed
+		}
+		if i >= 0 {
+			s = d.segments[i]
+		}
+		var b []byte
+		switch s.kind {
+		case "EXIF":
+			b, err = rewriteEXIF(s.payload, changes)
+		case "IPTC":
+			if photoshopSegments > 1 {
+				return nil, fmt.Errorf("%w: Photoshop resources spread across APP13 segments", metadata.ErrUnsupported)
+			}
+			b, err = rewriteIPTC(s.payload, changes)
+		case "XMP":
+			var packet []byte
+			if i >= 0 {
+				packet = s.payload[len(xmpHeader):]
+			}
+			if i < 0 {
+				// Changes that cancel each other need no new segment.
+				f, e := (Adapter{}).Capabilities().Apply(nil, changes)
+				if e != nil {
+					return nil, e
+				}
+				if len(f) == 0 {
+					continue
+				}
+			}
+			b, err = rewriteXMP(packet, changes)
+			if err == nil {
+				b = append([]byte(xmpHeader), b...)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Equal(s.payload, b) {
+			continue
+		}
+		allocated += len(b) + 4
+		if allocated > maxNativeBytes+4*maxSegments {
+			return nil, fmt.Errorf("%w: JPEG metadata exceeds rewrite budget", metadata.ErrUnsupported)
+		}
+		b, err = encodeSegment(s.id, b)
+		if err != nil {
+			return nil, err
+		}
+		repl := replacement{start: s.start, end: s.end, data: b}
+		if i < 0 {
+			repl.markerDelta = 1
+		}
+		edits = append(edits, repl)
+	}
+	return edits, nil
+}
+
+func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metadata.Patch) error {
+	if err := a.ValidatePatch(p); err != nil {
+		return err
+	}
+	data, err := streamio.ReadAll(ctx, r)
+	if err != nil {
+		return err
+	}
+	d, err := parseJPEG(ctx, data)
+	if err != nil {
+		return err
+	}
+	if len(p) > 0 && d.mpf {
+		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
+	}
+	edits, err := d.plan(ctx, p, a.NewFieldStandard)
+	if err != nil {
+		return err
+	}
+	sort.SliceStable(edits, func(i, j int) bool {
+		if edits[i].start == edits[j].start {
+			return edits[i].end < edits[j].end
+		}
+		return edits[i].start < edits[j].start
+	})
+	size := int64(len(data))
+	native := int64(0)
+	count := d.markerCount
+	for _, s := range d.segments {
+		native += int64(len(s.payload))
+	}
+	for _, e := range edits {
+		delta := int64(len(e.data)) - int64(e.end-e.start)
+		size += delta
+		native += delta - int64(4*e.markerDelta)
+		count += e.markerDelta
+	}
+	if size > imagelimit.MaxBytes || native > maxNativeBytes || count > maxSegments {
+		return fmt.Errorf("%w: JPEG output exceeds size limit", metadata.ErrUnsupported)
+	}
+	pos := 0
+	for _, e := range edits {
+		if err := streamio.Write(ctx, w, data[pos:e.start]); err != nil {
+			return err
+		}
+		if err := streamio.Write(ctx, w, e.data); err != nil {
+			return err
+		}
+		pos = e.end
+	}
+	return streamio.Write(ctx, w, data[pos:])
+}

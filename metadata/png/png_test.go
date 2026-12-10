@@ -1,0 +1,185 @@
+package png
+
+import (
+	"bytes"
+	"compress/zlib"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	stdpng "image/png"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+func chunk(kind string, data []byte) []byte {
+	b := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
+	b = append(b, kind...)
+	b = append(b, data...)
+	return binary.BigEndian.AppendUint32(b, crc32.ChecksumIEEE(b[4:]))
+}
+
+func compressed(t testing.TB, data []byte) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := zlib.NewWriter(&b)
+	if _, err := w.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func header() []byte {
+	return chunk("IHDR", []byte{0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0})
+}
+
+func pngFile(chunks ...[]byte) []byte {
+	return append([]byte("\x89PNG\r\n\x1a\n"), bytes.Join(chunks, nil)...)
+}
+
+func TestReadEditPNG(t *testing.T) {
+	var reg metadata.Registry
+	if err := reg.Register(Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	title := chunk("tEXt", []byte("Title\x00caf\xe9"))
+	translated := chunk("iTXt", []byte("Title\x00\x00\x00de\x00Titel\x00Übersetzung"))
+	comment := chunk("zTXt", append([]byte("Comment\x00\x00"), compressed(t, []byte("gr\xfc\xdfe"))...))
+	author := chunk("iTXt", append([]byte("Author\x00\x01\x00\x00\x00"), compressed(t, []byte("李"))...))
+	unknown := chunk("tEXt", []byte("Unmapped\x00test"))
+	private := chunk("vpAg", []byte{1, 2, 3})
+	pixels := compressed(t, []byte{0, 255, 1, 2})
+	first, second := chunk("IDAT", pixels[:4]), chunk("IDAT", pixels[4:])
+	actl := chunk("acTL", []byte{0, 0, 0, 2, 0, 0, 0, 0})
+	frame := []byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0}
+	control1 := chunk("fcTL", frame)
+	frame[3] = 1
+	control2 := chunk("fcTL", frame)
+	fdat := chunk("fdAT", append([]byte{0, 0, 0, 2}, pixels...))
+	end := chunk("IEND", nil)
+	input := pngFile(header(), actl, title, translated, comment, author, unknown, private, control1, first, second, control2, fdat, end)
+	m, err := reg.Read(t.Context(), "png", bytes.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := metadata.Fields{metadata.Title: {"café"}, metadata.Comments: {"grüße"}, metadata.Authors: {"李"}}
+	if m.Width != 1 || m.Height != 1 || !reflect.DeepEqual(m.Fields, want) || len(m.Native) != 5 {
+		t.Fatalf("%+v", m)
+	}
+	if !bytes.Equal(m.Native[1].Data, translated[8:len(translated)-4]) {
+		t.Fatal("localized native payload lost")
+	}
+	var out bytes.Buffer
+	if err := reg.Update(t.Context(), "png", bytes.NewReader(input), &out, nil); err != nil || !bytes.Equal(out.Bytes(), input) {
+		t.Fatalf("no-op: %v", err)
+	}
+	out.Reset()
+	p := metadata.Patch{
+		{Op: metadata.Set, Field: metadata.Title, Values: []string{"", "東京"}},
+		{Op: metadata.Add, Field: metadata.Authors, Values: []string{"Zoë"}},
+		{Op: metadata.Remove, Field: metadata.Comments},
+	}
+	if err := reg.Update(t.Context(), "png", bytes.NewReader(input), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	preserved := pngFile(header(), actl, translated, author, unknown, private, control1, first, second, control2, fdat)
+	if !bytes.HasPrefix(out.Bytes(), preserved) {
+		t.Fatal("untargeted PNG/APNG chunks changed or moved")
+	}
+	if _, err := stdpng.Decode(bytes.NewReader(out.Bytes())); err != nil {
+		t.Fatal(err)
+	}
+	got, err := reg.Read(t.Context(), "png", bytes.NewReader(out.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = metadata.Fields{metadata.Title: {"", "東京"}, metadata.Authors: {"李", "Zoë"}}
+	if !reflect.DeepEqual(want, got.Fields) {
+		t.Fatalf("want %v, got %v", want, got.Fields)
+	}
+}
+
+func TestBadInputsProduceNoOutput(t *testing.T) {
+	goodData := chunk("IDAT", compressed(t, []byte{0, 1, 2, 3}))
+	badCRC := slices.Clone(goodData)
+	badCRC[len(badCRC)-1] ^= 1
+	end := chunk("IEND", nil)
+	cases := map[string][][]byte{
+		"truncated":             {header(), goodData, end[:8]},
+		"missing IEND":          {header(), goodData},
+		"bad CRC":               {header(), badCRC, end},
+		"missing IDAT":          {header(), end},
+		"empty image stream":    {header(), chunk("IDAT", nil), end},
+		"duplicate IHDR":        {header(), header(), goodData, end},
+		"trailing":              {header(), goodData, end, {1}},
+		"misordered IDAT":       {header(), goodData, chunk("tEXt", []byte("a\x00")), goodData, end},
+		"oversize length":       {header(), {0xff, 0xff, 0xff, 0xff, 'I', 'D', 'A', 'T', 0, 0, 0, 0}},
+		"bad utf8":              {header(), chunk("iTXt", []byte("Title\x00\x00\x00\x00\x00\xff")), goodData, end},
+		"truncated compression": {header(), chunk("zTXt", []byte("Title\x00\x00xyz")), goodData, end},
+		"missing keyword":       {header(), chunk("tEXt", []byte("Title")), goodData, end},
+	}
+	for name, chunks := range cases {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := (Adapter{}).Rewrite(t.Context(), bytes.NewReader(pngFile(chunks...)), &out, nil); err == nil || out.Len() != 0 {
+				t.Fatal(err, out.Len())
+			}
+		})
+	}
+}
+
+func TestRejectInvalidTextAndBudget(t *testing.T) {
+	a := Adapter{}
+	for _, values := range [][]string{{"a\x00b"}, make([]string, 16385)} {
+		if err := a.ValidatePatch(metadata.Patch{{Op: metadata.Add, Field: metadata.Authors, Values: values}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Fatalf("invalid patch: %v", err)
+		}
+	}
+	tooLarge := string(bytes.Repeat([]byte("x"), maxTextBytes))
+	if err := a.ValidatePatch(metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{tooLarge}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+		t.Fatalf("missing iTXt overhead: %v", err)
+	}
+	value := bytes.Repeat([]byte("x"), 9<<20)
+	big := chunk("zTXt", append([]byte("Comment\x00\x00"), compressed(t, value)...))
+	idat := chunk("IDAT", compressed(t, []byte{0, 1, 2, 3}))
+	end := chunk("IEND", nil)
+	if _, err := a.Read(t.Context(), bytes.NewReader(pngFile(header(), big, big, idat, end))); err == nil {
+		t.Fatal("aggregate inflation accepted")
+	}
+	var out bytes.Buffer
+	p := metadata.Patch{{Op: metadata.Add, Field: metadata.Title, Values: []string{string(value)}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(pngFile(header(), big, idat, end)), &out, p); err == nil || out.Len() != 0 {
+		t.Fatal("oversized result", err)
+	}
+}
+
+// Keep framing and CRCs valid so mutations exercise the text parser itself.
+func FuzzTextRoundTrip(f *testing.F) {
+	pixels := chunk("IDAT", compressed(f, []byte{0, 1, 2, 3}))
+	end := chunk("IEND", nil)
+	f.Add(uint8(0), []byte("Comment\x00caf\xe9"))
+	f.Add(uint8(1), append([]byte("Title\x00\x00"), compressed(f, []byte("compressed"))...))
+	f.Add(uint8(2), []byte("Title\x00\x00\x00el\x00\x00κείμενο"))
+	f.Fuzz(func(t *testing.T, selector uint8, payload []byte) {
+		kind := [...]string{"tEXt", "zTXt", "iTXt"}[selector%3]
+		source := pngFile(header(), chunk(kind, payload), pixels, end)
+		a := Adapter{}
+		_, readErr := a.Read(t.Context(), bytes.NewReader(source))
+		var output bytes.Buffer
+		err := a.Rewrite(t.Context(), bytes.NewReader(source), &output, nil)
+		if (err == nil) != (readErr == nil) {
+			t.Fatalf("Read %v, Rewrite %v", readErr, err)
+		}
+		if err == nil && !bytes.Equal(source, output.Bytes()) {
+			t.Fatal("no-op changed accepted input")
+		}
+		if err != nil && output.Len() != 0 {
+			t.Fatal("wrote an invalid source")
+		}
+	})
+}

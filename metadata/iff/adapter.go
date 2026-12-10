@@ -1,0 +1,230 @@
+// Package iff reads and losslessly rewrites metadata in EA IFF bitmap and
+// ANIM files. Register Adapter{} under "iff". Global fields refer to the
+// outer FORM. Frame indices count direct ILBM FORM children of an ANIM.
+//
+// NAME, AUTH and (c) are single properties. ANNO may repeat. Normalized
+// values use printable ASCII and LF. TEXT has no descriptive-field mapping
+// in these FORM types and is exposed as native data. See the EA IFF 85
+// specification, “Strings, String Chunks, and String Properties”.
+package iff
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+// Adapter operates on IFF chunk envelopes and does not decode pixel data.
+type Adapter struct{}
+
+var chunkIDs = map[metadata.Field]string{
+	metadata.Title: "NAME", metadata.Authors: "AUTH",
+	metadata.Copyright: "(c) ", metadata.Comments: "ANNO",
+}
+
+func (Adapter) Capabilities() metadata.Capabilities {
+	fields := make(map[metadata.Field]metadata.FieldCapabilities, len(chunkIDs))
+	for field := range chunkIDs {
+		multiple := field == metadata.Comments
+		fields[field] = metadata.FieldCapabilities{Read: true, Set: true, Add: multiple, Multiple: multiple, Remove: true}
+	}
+	return metadata.Capabilities{Format: "iff", CanRead: true, CanRewriteLosslessly: true, SupportsFrameMetadata: true, Fields: fields}
+}
+
+func validText[T ~string | ~[]byte](text T) bool {
+	for i := 0; i < len(text); i++ {
+		b := text[i]
+		if b != '\n' && (b < ' ' || b > '~') {
+			return false
+		}
+	}
+	return true
+}
+
+func (a Adapter) ValidatePatch(p metadata.Patch) error {
+	if err := a.Capabilities().Validate(p); err != nil {
+		return err
+	}
+	var total int64
+	var count int
+	for _, change := range p {
+		for _, value := range change.Values {
+			if change.Field != metadata.Comments && len(value) > 255 {
+				return fmt.Errorf("%w: IFF %s property exceeds 255 bytes", metadata.ErrInvalidPatch, change.Field)
+			}
+			count++
+			total += 8 + int64(len(value)) + int64(len(value)%2)
+			if count > maxChunks || total > imagelimit.MaxBytes {
+				return fmt.Errorf("%w: IFF text patch exceeds resource limit", metadata.ErrInvalidPatch)
+			}
+			if !validText(value) {
+				return fmt.Errorf("%w: IFF %s requires printable ASCII or LF", metadata.ErrInvalidPatch, change.Field)
+			}
+		}
+	}
+	return nil
+}
+
+func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
+	d, err := parse(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+	m := &metadata.Metadata{Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
+	if err := readFields(ctx, m, &d.root, m.Fields, nil); err != nil {
+		return nil, err
+	}
+	return m, ctx.Err()
+}
+
+func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields metadata.Fields, frame *int) error {
+	for _, c := range g.chunks {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if c.frame != nil {
+			index := len(m.FrameFields)
+			local := metadata.Fields{}
+			m.FrameFields = append(m.FrameFields, local)
+			if err := readFields(ctx, m, c.frame, local, &index); err != nil {
+				return err
+			}
+			continue
+		}
+		id, data := c.id(), c.data()
+		var field metadata.Field
+		switch id {
+		case "NAME":
+			field = metadata.Title
+		case "AUTH":
+			field = metadata.Authors
+		case "(c) ":
+			field = metadata.Copyright
+		case "ANNO":
+			field = metadata.Comments
+		case "BMHD":
+			if (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0) {
+				m.Width, m.Height = int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:]))
+			}
+		case "TEXT", "CAMG", "CMAP", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
+			// Retain the native technical or unmapped text chunk.
+		default:
+			continue
+		}
+		m.Native = append(m.Native, metadata.NativeBlock{Standard: "IFF", Name: id, Data: bytes.Clone(data), Frame: frame})
+		if field == "" {
+			continue
+		}
+		if field != metadata.Comments {
+			// Later property assignments override earlier values in this scope.
+			delete(fields, field)
+		}
+		if !validText(data) {
+			m.Warnings = append(m.Warnings, fmt.Sprintf("IFF %s contains text outside printable ASCII and LF", id))
+			continue
+		}
+		fields[field] = append(fields[field], string(data))
+	}
+	return nil
+}
+
+func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := a.ValidatePatch(p); err != nil {
+		return err
+	}
+	d, err := parse(ctx, src)
+	if err != nil {
+		return err
+	}
+	for _, change := range p {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		g := &d.root
+		if change.Frame != nil {
+			index := *change.Frame
+			if index >= len(d.frames) {
+				return fmt.Errorf("%w: IFF frame index %d out of range", metadata.ErrInvalidPatch, index)
+			}
+			g = d.frames[index]
+		}
+		before := len(g.chunks)
+		g.apply(change)
+		d.count += len(g.chunks) - before
+		if d.count > maxChunks {
+			return fmt.Errorf("%w: rewritten IFF exceeds chunk limit", metadata.ErrInvalidPatch)
+		}
+	}
+	return d.root.write(ctx, dst)
+}
+
+func (g *group) apply(change metadata.Change) {
+	id := chunkIDs[change.Field]
+	matches := func(c chunk) bool { return c.id() == id }
+	if change.Op == metadata.Remove {
+		g.chunks = slices.DeleteFunc(g.chunks, matches)
+		return
+	}
+	// New values follow the last matching chunk. For a new field insert
+	// before the raster or first frame, so sequential IFF readers see it.
+	firstPayload, lastMatch := len(g.chunks), -1
+	for i, c := range g.chunks {
+		if matches(c) {
+			lastMatch = i
+		}
+		if firstPayload == len(g.chunks) && (c.frame != nil || c.id() == "BODY" || c.id() == "ABIT" || c.id() == "DLTA") {
+			firstPayload = i
+		}
+	}
+	insertAt := firstPayload
+	if lastMatch >= 0 {
+		insertAt = lastMatch + 1
+	}
+	values := change.Values
+	out := make([]chunk, 0, len(g.chunks)+len(values))
+	for i := 0; i <= len(g.chunks); i++ {
+		if i == insertAt {
+			for _, value := range values {
+				out = append(out, textChunk(id, value, chunk{}))
+			}
+			values = nil
+		}
+		if i == len(g.chunks) {
+			break
+		}
+		c := g.chunks[i]
+		if change.Op == metadata.Set && matches(c) {
+			if len(values) == 0 {
+				continue
+			}
+			c = textChunk(id, values[0], c)
+			values = values[1:]
+		}
+		out = append(out, c)
+	}
+	g.chunks = out
+}
+
+func textChunk(id, value string, previous chunk) chunk {
+	if previous.raw != nil && string(previous.data()) == value {
+		return previous
+	}
+	raw := make([]byte, 8+len(value)+len(value)%2)
+	copy(raw, id)
+	binary.BigEndian.PutUint32(raw[4:8], uint32(len(value)))
+	copy(raw[8:], value)
+	if len(value)%2 != 0 && previous.raw != nil && len(previous.data())%2 != 0 {
+		raw[len(raw)-1] = previous.raw[len(previous.raw)-1]
+	}
+	return chunk{raw: raw}
+}

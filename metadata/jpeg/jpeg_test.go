@@ -1,0 +1,204 @@
+package jpeg
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"image"
+	stdjpeg "image/jpeg"
+	"slices"
+	"testing"
+
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+func sourceJPEG(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := stdjpeg.Encode(&b, image.NewGray(image.Rect(0, 0, 9, 7)), nil); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+func segmentBytes(id byte, p []byte) []byte {
+	b := binary.BigEndian.AppendUint16([]byte{0xff, id}, uint16(2+len(p)))
+	return append(b, p...)
+}
+func withSegments(file []byte, segments ...[]byte) []byte {
+	b := bytes.Clone(file[:2])
+	for _, seg := range segments {
+		b = append(b, seg...)
+	}
+	return append(b, file[2:]...)
+}
+func TestJPEGMetadataRoundTrip(t *testing.T) {
+	var r metadata.Registry
+	if err := r.Register(Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	orig := withSegments(sourceJPEG(t), segmentBytes(0xe4, []byte("unknown APP payload")))
+	patch := metadata.Patch{
+		{Op: metadata.Set, Field: metadata.Title, Values: []string{"Ä £ & 😀"}},
+		{Op: metadata.Set, Field: metadata.Authors, Values: []string{"A", "B"}},
+		{Op: metadata.Add, Field: metadata.Comments, Values: []string{"", "note"}},
+	}
+	var out bytes.Buffer
+	if err := r.Update(t.Context(), "jpeg", bytes.NewReader(orig), &out, patch); err != nil {
+		t.Fatal(err)
+	}
+	m, err := r.Read(t.Context(), "jpeg", bytes.NewReader(out.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Width != 9 || m.Height != 7 || !slices.Equal(m.Fields[metadata.Title], patch[0].Values) || !slices.Equal(m.Fields[metadata.Authors], patch[1].Values) || !slices.Equal(m.Fields[metadata.Comments], patch[2].Values) {
+		t.Fatalf("%+v", m)
+	}
+	scan := bytes.Index(orig, []byte{0xff, 0xda})
+	if !bytes.HasSuffix(out.Bytes(), orig[scan:]) || !bytes.Contains(out.Bytes(), segmentBytes(0xe4, []byte("unknown APP payload"))) {
+		t.Fatal("scan or APP payload changed")
+	}
+	var copy bytes.Buffer
+	if err := r.Update(t.Context(), "jpeg", bytes.NewReader(out.Bytes()), &copy, nil); err != nil || !bytes.Equal(copy.Bytes(), out.Bytes()) {
+		t.Fatal("empty patch", err)
+	}
+	if _, err := stdjpeg.Decode(bytes.NewReader(out.Bytes())); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestXMPTranslationsAndUnknownXML(t *testing.T) {
+	x := []byte(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description rdf:about="" xmlns:q="urn:custom" q:id='keep'><dc:title><rdf:Alt><rdf:li xml:lang="x-default">old</rdf:li><rdf:li xml:lang='de'>Titel</rdf:li></rdf:Alt></dc:title><q:other>keep</q:other></rdf:Description></rdf:RDF>`)
+	p := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"new & safe"}}, {Op: metadata.Set, Field: metadata.Software, Values: []string{"editor"}}}
+	out, err := rewriteXMP(x, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"<rdf:li xml:lang='de'>Titel</rdf:li>", "q:id='keep'", "<q:other>keep</q:other>"} {
+		if !bytes.Contains(out, []byte(part)) {
+			t.Fatal(string(out))
+		}
+	}
+	f, err := parseXMP(out)
+	if err != nil || !slices.Equal(f[metadata.Title], p[0].Values) || !slices.Equal(f[metadata.Software], p[1].Values) {
+		t.Fatal(f, err, string(out))
+	}
+}
+func TestJPEGRefusesDamagedAndExtendedEdits(t *testing.T) {
+	a := Adapter{}
+	orig := sourceJPEG(t)
+	patch := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"x"}}}
+	for _, data := range [][]byte{orig[:len(orig)-2], withSegments(orig, segmentBytes(0xe1, []byte("http://ns.adobe.com/xmp/extension/\x00opaque")))} {
+		var out bytes.Buffer
+		if e := a.Rewrite(t.Context(), bytes.NewReader(data), &out, patch); e == nil || out.Len() != 0 {
+			t.Fatal(e, out.Len())
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := a.Read(ctx, bytes.NewReader(orig)); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}
+
+func TestNewFieldStorage(t *testing.T) {
+	for _, standard := range []string{"EXIF", "IPTC", "XMP"} {
+		a := Adapter{NewFieldStandard: standard}
+		patch := metadata.Patch{{Op: metadata.Set, Field: metadata.Description, Values: []string{"caption"}}, {Op: metadata.Remove, Field: metadata.Keywords}}
+		var out bytes.Buffer
+		if err := a.Rewrite(t.Context(), bytes.NewReader(sourceJPEG(t)), &out, patch); err != nil {
+			t.Fatal(err)
+		}
+		m, err := a.Read(t.Context(), &out)
+		if err != nil || len(m.Native) != 1 || m.Native[0].Standard != standard || !slices.Equal(m.Fields[metadata.Description], patch[0].Values) {
+			t.Fatal(standard, m, err)
+		}
+	}
+}
+
+func TestXMPAttributeAndEmptyDefault(t *testing.T) {
+	packet := []byte(`<r:RDF xmlns:r="` + rdfNS + `" xmlns:x="` + xmpNS + `" xmlns:d="` + dcNS + `"><r:Description x:CreatorTool='before' r:about=""/><r:Description><d:title><r:Alt><r:li xml:lang="x-default"/><r:li xml:lang="fr">Titre</r:li></r:Alt></d:title></r:Description></r:RDF>`)
+	p := metadata.Patch{
+		{Op: metadata.Set, Field: metadata.Software, Values: []string{"A&B"}},
+		{Op: metadata.Set, Field: metadata.Title, Values: []string{"T"}},
+	}
+	b, err := rewriteXMP(packet, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := parseXMP(b)
+	if err != nil || !slices.Equal(f[metadata.Title], p[1].Values) || !slices.Equal(f[metadata.Software], p[0].Values) || !bytes.Contains(b, []byte(`<r:li xml:lang="fr">Titre</r:li>`)) {
+		t.Fatal(f, err, string(b))
+	}
+}
+
+func TestCOMAfterScanKeepsStuffedBytesAndRestarts(t *testing.T) {
+	orig := sourceJPEG(t)
+	entropy := []byte{0xff, 0, 0x41, 0xff, 0xd1, 0x22}
+	tail := append(bytes.Clone(entropy), segmentBytes(0xfe, []byte{0xe9})...)
+	tail = append(tail, orig[len(orig)-2:]...)
+	orig = append(bytes.Clone(orig[:len(orig)-2]), tail...)
+	var out bytes.Buffer
+	a := Adapter{}
+	p := metadata.Patch{{Op: metadata.Add, Field: metadata.Comments, Values: []string{"next"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(orig), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	expect := append(bytes.Clone(orig[:len(orig)-2]), segmentBytes(0xfe, []byte("next"))...)
+	expect = append(expect, 0xff, 0xd9)
+	if !bytes.Equal(expect, out.Bytes()) {
+		t.Fatal("modified original entropy or non-UTF-8 comment")
+	}
+	m, err := a.Read(t.Context(), &out)
+	if err != nil || !slices.Equal(m.Fields[metadata.Comments], []string{"next"}) || len(m.Warnings) == 0 {
+		t.Fatal(m, err)
+	}
+}
+
+func FuzzJPEGMetadata(f *testing.F) {
+	var src bytes.Buffer
+	if err := stdjpeg.Encode(&src, image.NewGray(image.Rect(0, 0, 2, 2)), nil); err != nil {
+		f.Fatal(err)
+	}
+	f.Add(src.Bytes())
+	f.Add(withSegments(src.Bytes(), segmentBytes(0xe1, []byte(xmpHeader+`<r:RDF xmlns:r="`+rdfNS+`"/>`))))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		if len(b) > 1<<20 {
+			t.Skip()
+		}
+		a := Adapter{}
+		if _, err := a.Read(t.Context(), bytes.NewReader(b)); err != nil {
+			return
+		}
+		var out bytes.Buffer
+		if err := a.Rewrite(t.Context(), bytes.NewReader(b), &out, nil); err != nil || !bytes.Equal(out.Bytes(), b) {
+			t.Fatal("empty patch changed a readable JPEG", err)
+		}
+	})
+}
+
+func TestNamedXMPSubject(t *testing.T) {
+	packet := []byte(`<r:RDF xmlns:r="` + rdfNS + `" xmlns:x="` + xmpNS + `"><r:Description r:about="urn:test" x:CreatorTool="original"/></r:RDF>`)
+	p := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"same subject"}}, {Op: metadata.Remove, Field: metadata.Software}}
+	b, err := rewriteXMP(packet, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := parseXMP(b)
+	if err != nil || !slices.Equal(f[metadata.Title], p[0].Values) || bytes.Contains(b, []byte("original")) || !bytes.Contains(b, []byte("urn:test")) || bytes.Contains(b, []byte(`rdf:about=""`)) {
+		t.Fatal(f, err, string(b))
+	}
+}
+
+func TestAddingMetadataPreservesLeadingExif(t *testing.T) {
+	a := Adapter{NewFieldStandard: "EXIF"}
+	var first, next bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(sourceJPEG(t)), &first, metadata.Patch{{Op: metadata.Set, Field: metadata.Description, Values: []string{"caption"}}}); err != nil {
+		t.Fatal(err)
+	}
+	n := int(binary.BigEndian.Uint16(first.Bytes()[4:6])) + 4
+	header := bytes.Clone(first.Bytes()[:n])
+	p := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"title"}}, {Op: metadata.Add, Field: metadata.Comments, Values: []string{"comment"}}}
+	if err := (Adapter{}).Rewrite(t.Context(), &first, &next, p); err != nil || !bytes.HasPrefix(next.Bytes(), header) {
+		t.Fatal("moved leading EXIF", err)
+	}
+}

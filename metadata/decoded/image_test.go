@@ -1,0 +1,83 @@
+package decoded_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"slices"
+	"testing"
+
+	"github.com/rabenauge/picsetgo"
+	_ "github.com/rabenauge/picsetgo/formats/iff"
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/decoded"
+)
+
+type hardware struct{}
+
+func (*hardware) SystemName() string     { return "Amiga" }
+func (*hardware) Fields() map[string]any { return map[string]any{"planes": 5} }
+
+func TestFromImagePreservesSources(t *testing.T) {
+	hw := &hardware{}
+	img := &picsetgo.Image{Format: "ilbm", Image: image.NewGray(image.Rect(0, 0, 3, 2)), Hardware: hw,
+		Meta:     map[string]any{"title": "", "author": "R\xe9ne", "annotations": []string{"first", "last"}, "planes": 4},
+		Warnings: []string{"decoder warning"}}
+	m, err := decoded.FromImage(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Format != "ilbm" || m.Width != 3 || m.Height != 2 || !slices.Equal(m.Fields[metadata.Title], []string{""}) ||
+		!slices.Equal(m.Fields[metadata.Comments], []string{"first", "last"}) {
+		t.Fatal(m)
+	}
+	if _, ok := m.Fields[metadata.Authors]; ok {
+		t.Fatal("guessed text encoding")
+	}
+	var author []byte
+	for _, b := range m.Native {
+		if b.Name == "AUTH" {
+			author = b.Data
+		}
+	}
+	if !bytes.Equal(author, []byte("R\xe9ne")) || !json.Valid(m.DecoderFields) ||
+		m.Hardware.System != "Amiga" || string(m.Hardware.Fields) != "{\"planes\":5}" {
+		t.Fatal(m)
+	}
+	if len(m.Warnings) < 1 || m.Warnings[0] != "decoder warning" {
+		t.Fatal(m.Warnings)
+	}
+	img.Meta["annotations"].([]string)[0] = "later"
+	img.Warnings[0] = "later"
+	if m.Fields[metadata.Comments][0] != "first" || m.Warnings[0] != "decoder warning" || img.Hardware != hw {
+		t.Fatal(m)
+	}
+	if _, err := json.Marshal(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFromDecodedILBM(t *testing.T) {
+	img, err := picsetgo.DecodeFile("../../testimgs/amiga/assets/ilbm-11a48fd021304d553cb0.iff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := decoded.FromImage(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.Fields[metadata.Comments], []string{"ABC"}) || m.Format != "ilbm" || m.Hardware.System != "Amiga" {
+		t.Fatalf("unexpected decoded metadata: %+v", m)
+	}
+	out, err := picsetgo.EncodeBytes(img, "ilbm", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := picsetgo.Decode(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(again.Meta["annotations"].([]string), []string{"ABC"}) {
+		t.Fatal(again.Meta)
+	}
+}

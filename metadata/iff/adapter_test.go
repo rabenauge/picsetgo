@@ -1,0 +1,205 @@
+package iff_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/iff"
+)
+
+func chunk(id string, data []byte, pad byte) []byte {
+	p := binary.BigEndian.AppendUint32([]byte(id), uint32(len(data)))
+	p = append(p, data...)
+	if len(data)%2 != 0 {
+		p = append(p, pad)
+	}
+	return p
+}
+
+func form(kind string, chunks ...[]byte) []byte {
+	body := []byte(kind)
+	for _, c := range chunks {
+		body = append(body, c...)
+	}
+	return chunk("FORM", body, 0)
+}
+
+func bitmapHeader() []byte {
+	b := make([]byte, 20)
+	binary.BigEndian.PutUint16(b, 23)
+	binary.BigEndian.PutUint16(b[2:], 4)
+	b[8], b[10] = 2, 1
+	return chunk("BMHD", b, 0)
+}
+
+func registry(t *testing.T) *metadata.Registry {
+	t.Helper()
+	r := new(metadata.Registry)
+	if err := r.Register(iff.Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestVariantsRoundTrip(t *testing.T) {
+	for _, kind := range []string{"ILBM", "ACBM", "PBM "} {
+		t.Run(kind, func(t *testing.T) {
+			id := "BODY"
+			if kind == "ACBM" {
+				id = "ABIT"
+			}
+			raster := chunk(id, []byte{0xa1, 0x7f, 0xb3}, 0x44)
+			unknown := chunk("PRIV", []byte{0, 0xff, 7}, 0xc3)
+			text := chunk("TEXT", []byte{0xe9}, 0xea)
+			annot := chunk("ANNO", []byte{0x80}, 0xaf)
+			comment := chunk("ANNO", []byte("first"), 0xb1)
+			sub := form("TEST", form("ILBM", chunk("NAME", []byte("nested"), 0)))
+			base := form(kind, bitmapHeader(), chunk("NAME", []byte("old"), 0xaa), unknown, annot, comment, text, sub, raster)
+			r := registry(t)
+			ctx := context.Background()
+			var out bytes.Buffer
+			if err := r.Update(ctx, "iff", bytes.NewReader(base), &out, nil); err != nil || !bytes.Equal(base, out.Bytes()) {
+				t.Fatalf("no-op round trip: %v", err)
+			}
+			out.Reset()
+			p := metadata.Patch{
+				{Op: metadata.Remove, Field: metadata.Title},
+				{Op: metadata.Add, Field: metadata.Comments, Values: []string{"extra\nline"}},
+				{Op: metadata.Set, Field: metadata.Authors, Values: []string{""}},
+			}
+			if err := r.Update(ctx, "iff", bytes.NewReader(base), &out, p); err != nil {
+				t.Fatal(err)
+			}
+			want := form(kind, bitmapHeader(), unknown, annot, comment, chunk("ANNO", []byte("extra\nline"), 0), text, sub, chunk("AUTH", nil, 0), raster)
+			if !bytes.Equal(want, out.Bytes()) {
+				t.Fatalf("changed other chunks, size or padding:\n got %x\nwant %x", out.Bytes(), want)
+			}
+			m, err := r.Read(ctx, "iff", &out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Width != 23 || m.Height != 4 || m.Variant != strings.TrimSpace(kind) || len(m.FrameFields) != 0 ||
+				!slices.Equal(m.Fields[metadata.Comments], []string{"first", "extra\nline"}) ||
+				!slices.Equal(m.Fields[metadata.Authors], []string{""}) || len(m.Fields) != 2 || len(m.Warnings) == 0 {
+				t.Fatalf("read: %+v", m)
+			}
+			if len(m.Native) != 6 || m.Native[1].Name != "ANNO" || !bytes.Equal(m.Native[1].Data, []byte{0x80}) ||
+				m.Native[4].Name != "TEXT" || !bytes.Equal(m.Native[4].Data, []byte{0xe9}) {
+				t.Fatalf("native: %+v", m.Native)
+			}
+		})
+	}
+}
+
+func TestAnimationScopes(t *testing.T) {
+	name := func(v string) []byte { return chunk("NAME", []byte(v), 0) }
+	image := chunk("BODY", []byte{2, 1, 9}, 0xbe)
+	delta := chunk("DLTA", []byte{4, 5, 6}, 0xef)
+	af := chunk("ANHD", make([]byte, 40), 0)
+	audio := form("8SVX", name("audio"))
+	frame0 := form("ILBM", bitmapHeader(), name("first"), image)
+	frame1 := form("ILBM", af, name("second"), delta)
+	index := 1
+	data := form("ANIM", name("global"), audio, frame0, frame1)
+	r := registry(t)
+	ctx := context.Background()
+	var out bytes.Buffer
+	err := r.Update(ctx, "iff", bytes.NewReader(data), &out, metadata.Patch{
+		{Op: metadata.Remove, Field: metadata.Title},
+		{Op: metadata.Set, Field: metadata.Title, Frame: &index, Values: []string{"longer title"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := form("ANIM", audio, frame0, form("ILBM", af, name("longer title"), delta))
+	if !bytes.Equal(want, out.Bytes()) {
+		t.Fatalf("got %x, want %x", out.Bytes(), want)
+	}
+	m, err := r.Read(ctx, "iff", &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Width != 23 || m.Height != 4 || len(m.Fields) != 0 || len(m.FrameFields) != 2 ||
+		!slices.Equal(m.FrameFields[0][metadata.Title], []string{"first"}) || !slices.Equal(m.FrameFields[1][metadata.Title], []string{"longer title"}) ||
+		len(m.Native) != 4 || m.Native[0].Frame == nil || *m.Native[0].Frame != 0 || m.Native[3].Frame == nil || *m.Native[3].Frame != 1 {
+		t.Fatalf("read ANIM: %+v", m)
+	}
+}
+
+func TestValidation(t *testing.T) {
+	r := registry(t)
+	for _, v := range []string{"Björk", "a\x00b", "a\rb", "a\tb", strings.Repeat("x", 256)} {
+		p := metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{v}}}
+		if err := r.Validate("iff", p); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Errorf("Validate(%q): %v", v, err)
+		}
+	}
+	ctx := context.Background()
+	input := form("ILBM", bitmapHeader(), chunk("BODY", nil, 0))
+	index := 0
+	var out bytes.Buffer
+	if err := r.Update(ctx, "iff", bytes.NewReader(input), &out, metadata.Patch{{Op: metadata.Remove, Field: metadata.Title, Frame: &index}}); !errors.Is(err, metadata.ErrInvalidPatch) || out.Len() != 0 {
+		t.Fatalf("frame update on still: %v, %d bytes", err, out.Len())
+	}
+	for _, data := range [][]byte{
+		input[:len(input)-1],
+		append(slices.Clone(input), 0),
+		form("ILBM", []byte("BAD")),
+		form("ILBM", []byte("NAME\x00\x00\x00\x01a")),
+		form("ILBM", chunk("BMHD", []byte{1, 2}, 0)),
+		form("ANIM", form("ILBM", []byte("DLTA\xff\xff\xff\xff"))),
+		form("ILBM", form("TEST", []byte("broken"))),
+		form("WAVE"),
+	} {
+		out.Reset()
+		if _, err := r.Read(ctx, "iff", bytes.NewReader(data)); err == nil {
+			t.Errorf("Read accepted %x", data)
+		}
+		if err := r.Update(ctx, "iff", bytes.NewReader(data), &out, nil); err == nil || out.Len() != 0 {
+			t.Errorf("Rewrite(%x): err=%v written=%d", data, err, out.Len())
+		}
+	}
+}
+
+func FuzzIFFNoop(f *testing.F) {
+	f.Add(form("ANIM", form("ILBM", bitmapHeader(), chunk("BODY", []byte{1}, 0x7f))))
+	f.Add(form("ILBM", chunk("ANNO", []byte{0xe9}, 0)))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		ctx := context.Background()
+		a := iff.Adapter{}
+		var out bytes.Buffer
+		if err := a.Rewrite(ctx, bytes.NewReader(data), &out, nil); err != nil {
+			return
+		}
+		if !bytes.Equal(out.Bytes(), data) {
+			t.Fatal("no-op changed input")
+		}
+		if _, err := a.Read(ctx, bytes.NewReader(data)); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestSetRepeatedComments(t *testing.T) {
+	first := chunk("ANNO", []byte("one"), 0xef)
+	other := chunk("DATA", []byte("X"), 0xa5)
+	second := chunk("ANNO", []byte("two"), 0x9a)
+	body := chunk("BODY", []byte{0}, 0x40)
+	base := form("ILBM", bitmapHeader(), first, other, second, body)
+	p := metadata.Patch{{Op: metadata.Set, Field: metadata.Comments, Values: []string{"one", "new", ""}}}
+	var out bytes.Buffer
+	r := registry(t)
+	if err := r.Update(context.Background(), "iff", bytes.NewReader(base), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	want := form("ILBM", bitmapHeader(), first, other, chunk("ANNO", []byte("new"), 0x9a), chunk("ANNO", nil, 0), body)
+	if !bytes.Equal(out.Bytes(), want) {
+		t.Fatal("Set should retain existing positions and available pad bytes")
+	}
+}

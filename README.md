@@ -308,6 +308,84 @@ and the browser converter displays them alongside the result.
 
 ## Library usage
 
+### Metadata API
+
+The optional `github.com/rabenauge/picsetgo/metadata` package uses only the
+Go standard library. Register the adapters your application needs. Reads and
+writes take an explicit format and operate on streams without decoding pixels.
+
+```go
+import (
+    "github.com/rabenauge/picsetgo/metadata"
+    "github.com/rabenauge/picsetgo/metadata/iff"
+    "github.com/rabenauge/picsetgo/metadata/jpeg"
+    "github.com/rabenauge/picsetgo/metadata/png"
+)
+
+var registry metadata.Registry
+for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}} {
+    if err := registry.Register(a); err != nil {
+        return err
+    }
+}
+m, err := registry.Read(ctx, "png", src)
+```
+
+| Registry key | Descriptive metadata | Editing behavior |
+|---|---|---|
+| `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Writes accept printable ASCII and LF. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
+| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
+| `jpeg` | Standard XMP, EXIF IFD0 text, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
+
+JPEG XMP supports Dublin Core title, description, rights, creator and subject,
+plus XMP CreatorTool. Setting a language alternative edits `x-default` and
+preserves translations. Removing the field removes its alternatives. EXIF
+supports description, artist, copyright and software. IPTC supports object
+name, by-line, caption, copyright and keywords. Native length and encoding
+constraints apply to each edited copy. Extended XMP is available as raw data.
+Descriptive edits involving Extended XMP and edits to multi-picture JPEGs
+return an error. EXIF removal drops the tag reference. Old bytes can remain
+in unreferenced TIFF space.
+
+The adapters buffer up to 512 MiB of input and validate container structure
+before writing. PNG additionally verifies chunk CRCs and bounds decompressed
+text. Pixel payloads pass through verbatim. See the [PNG specification](https://www.w3.org/TR/png-3/),
+[XMP specifications](https://developer.adobe.com/xmp/docs/xmp-specifications/) and
+[JPEG marker syntax](https://www.w3.org/Graphics/JPEG/itu-t81.pdf).
+
+For an image already returned by PicSetGo, use
+`github.com/rabenauge/picsetgo/metadata/decoded` to take a snapshot:
+
+```go
+m, err := decoded.FromImage(img)
+if err != nil {
+    return err
+}
+titles, present := m.Fields[metadata.Title] // A present title may be empty.
+```
+
+The snapshot includes decoder fields, public hardware details and warnings.
+For IFF text already exposed by the decoder, it also includes native payload
+bytes. The original image retains its hardware object for subsequent exports.
+
+Adapters advertise operations per field. This PNG patch sets an empty title,
+appends an author and removes the comment field. Supply the original stream
+positioned at the start and a separate output writer.
+
+```go
+patch := metadata.Patch{
+    {Op: metadata.Set, Field: metadata.Title, Values: []string{""}},
+    {Op: metadata.Add, Field: metadata.Authors, Values: []string{"Ada"}},
+    {Op: metadata.Remove, Field: metadata.Comments},
+}
+err := registry.Update(ctx, "png", src, dst, patch)
+```
+
+`Update` checks the whole patch before passing the source and destination
+streams to the writer. Use a separate destination and discard partial output
+if writing fails. Callers can distinguish unsupported operations and invalid
+patches with `errors.Is`.
+
 ### Go `image` compatibility
 
 `*picsetgo.Image` implements `image.Image` directly. Its `Bounds`, `At` and

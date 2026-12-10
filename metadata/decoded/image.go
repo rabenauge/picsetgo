@@ -1,0 +1,109 @@
+// Package decoded adapts existing picsetgo.Image results to the independent
+// metadata model. Importing it does not register additional codecs.
+package decoded
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"unicode/utf8"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+// FromImage snapshots the public metadata of an already decoded image.
+// DecoderFields and Hardware.Fields use the same JSON representation as the
+// decoder's public maps. IFF text exposed by the decoder is carried separately
+// as native bytes, including text that cannot be represented as UTF-8.
+// The decoder can have discarded chunks or collapsed repeated properties.
+// This view does not reconstruct the original container.
+func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
+	if img == nil {
+		return nil, errors.New("metadata: missing decoded image")
+	}
+	b := img.Bounds()
+	m := &metadata.Metadata{
+		Format: img.Format, Width: b.Dx(), Height: b.Dy(),
+		Warnings: slices.Clone(img.Warnings),
+	}
+	if w, ok := img.Meta["width"].(int); ok && w > 0 {
+		m.Width = w
+	}
+	if h, ok := img.Meta["height"].(int); ok && h > 0 {
+		m.Height = h
+	}
+
+	fields := img.Meta
+	switch img.Format {
+	case "pbm":
+		// NetPBM also reports "pbm". Its decoder records type="pbm".
+		if img.Meta["type"] == "pbm" {
+			break
+		}
+		fallthrough
+	case "ilbm", "acbm", "anim":
+		fields = maps.Clone(fields)
+		extractIFFText(m, fields)
+	}
+
+	var err error
+	if m.DecoderFields, err = marshalFields(fields); err != nil {
+		return nil, fmt.Errorf("metadata: decoded %s fields: %w", img.Format, err)
+	}
+	if img.Hardware != nil {
+		hw, err := marshalFields(img.Hardware.Fields())
+		if err != nil {
+			return nil, fmt.Errorf("metadata: hardware fields: %w", err)
+		}
+		m.Hardware = &metadata.HardwareMetadata{System: img.Hardware.SystemName(), Fields: hw}
+	}
+	return m, nil
+}
+
+func marshalFields(fields map[string]any) (json.RawMessage, error) {
+	if len(fields) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(fields)
+}
+
+func extractIFFText(m *metadata.Metadata, fields map[string]any) {
+	for _, prop := range []struct {
+		key, chunk string
+		field      metadata.Field
+	}{
+		{"title", "NAME", metadata.Title},
+		{"author", "AUTH", metadata.Authors},
+		{"copyright", "(c) ", metadata.Copyright},
+		{"annotations", "ANNO", metadata.Comments},
+	} {
+		var values []string
+		if prop.field == metadata.Comments {
+			values, _ = fields[prop.key].([]string)
+		} else if v, ok := fields[prop.key].(string); ok {
+			values = []string{v}
+		}
+		if len(values) == 0 {
+			continue
+		}
+		delete(fields, prop.key)
+		valid := true
+		for _, v := range values {
+			m.Native = append(m.Native, metadata.NativeBlock{Standard: "IFF", Name: prop.chunk, Data: []byte(v)})
+			if !utf8.ValidString(v) {
+				valid = false
+			}
+		}
+		if !valid {
+			m.Warnings = append(m.Warnings, fmt.Sprintf("IFF %q contains non-UTF-8 text; original bytes are available in native metadata", prop.chunk))
+			continue
+		}
+		if m.Fields == nil {
+			m.Fields = make(metadata.Fields)
+		}
+		m.Fields[prop.field] = slices.Clone(values)
+	}
+}
