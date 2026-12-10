@@ -197,8 +197,11 @@ func openXMP(data []byte, limit int) (*xmpPacket, error) {
 			}
 		}
 	}
-	if roots != 1 || p.rdf == nil {
+	if roots != 1 {
 		return nil, errors.New("XMP: expected one XML document with an RDF graph")
+	}
+	if p.rdf == nil {
+		return nil, ErrNotXMP
 	}
 	return p, nil
 }
@@ -308,6 +311,9 @@ func WideXMP(b []byte) bool {
 	}
 	return false
 }
+
+// ErrNotXMP identifies an XML document with no XMP RDF graph.
+var ErrNotXMP = errors.New("XMP: expected one XML document with an RDF graph")
 
 // ParseXMP reads normalized properties while keeping ambiguous values opaque.
 func ParseXMP(data []byte, limit int) (metadata.Fields, error) {

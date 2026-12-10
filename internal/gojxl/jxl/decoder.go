@@ -170,11 +170,7 @@ func NewDecoder(data []byte, limits Limits) (*Decoder, error) {
 		// During decoding the encoded profile, output profile, and a
 		// shuffle buffer can be live at the same time.
 		iccLimit := min(uint64(16<<20), (limits.MaxBytes-d.encodedBytes)/3)
-		encoded, err := readEncodedICC(br, iccLimit)
-		if err != nil {
-			return nil, err
-		}
-		d.ICC, err = unpredictICC(encoded, iccLimit)
+		d.ICC, err = readICCProfile(br, iccLimit)
 		if err != nil {
 			return nil, err
 		}

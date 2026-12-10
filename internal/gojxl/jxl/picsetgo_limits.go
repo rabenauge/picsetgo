@@ -31,6 +31,30 @@ func ReadImageHeader(data []byte) (*ImageHeader, error) {
 	return h, err
 }
 
+// ReadImageMetadata reads the image header and optional original ICC profile
+// from a raw codestream prefix. It stops before the first frame.
+func ReadImageMetadata(data []byte, maxICCBytes uint64) (*ImageHeader, []byte, error) {
+	br := bitio.NewReader(data)
+	h, err := readImageHeader(br)
+	if br.Overflowed() {
+		return nil, nil, io.ErrUnexpectedEOF
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if !h.Colour.WantICC {
+		return h, nil, nil
+	}
+	profile, err := readICCProfile(br, maxICCBytes)
+	if br.Overflowed() || errors.Is(err, bitio.ErrEOF) {
+		return nil, nil, io.ErrUnexpectedEOF
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return h, profile, nil
+}
+
 func checkArea(width, height uint32, maxPixels uint64) error {
 	if width == 0 || height == 0 {
 		return invalid("zero-sized image or frame")

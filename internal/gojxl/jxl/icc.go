@@ -59,6 +59,14 @@ func checkICCPreamble(pre []byte, encSize uint64) error {
 	return nil
 }
 
+func readICCProfile(br *bitio.Reader, maxBytes uint64) ([]byte, error) {
+	encoded, err := readEncodedICC(br, maxBytes)
+	if err != nil {
+		return nil, err
+	}
+	return unpredictICC(encoded, maxBytes)
+}
+
 // readEncodedICC reads the entropy coded (but still "predicted") ICC stream.
 func readEncodedICC(br *bitio.Reader, maxBytes uint64) ([]byte, error) {
 	size := br.U64()
@@ -348,7 +356,7 @@ tagsDone:
 			if err != nil {
 				return nil, err
 			}
-			if uint64(pos)+n > uint64(size) {
+			if n > uint64(size-pos) || n > osize-uint64(len(out)) {
 				return nil, invalid("ICC insert")
 			}
 			out = append(out, enc[pos:pos+int(n)]...)
@@ -358,7 +366,7 @@ tagsDone:
 			if err != nil {
 				return nil, err
 			}
-			if uint64(pos)+n > uint64(size) {
+			if n > uint64(size-pos) || n > osize-uint64(len(out)) {
 				return nil, invalid("ICC shuffle")
 			}
 			buf := append([]byte(nil), enc[pos:pos+int(n)]...)
@@ -399,7 +407,7 @@ tagsDone:
 			if err != nil {
 				return nil, err
 			}
-			if uint64(pos)+n > uint64(size) {
+			if n > uint64(size-pos) || n > osize-uint64(len(out)) {
 				return nil, invalid("ICC predict data")
 			}
 			buf := append([]byte(nil), enc[pos:pos+int(n)]...)

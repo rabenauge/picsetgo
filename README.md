@@ -323,6 +323,7 @@ import (
     "github.com/rabenauge/picsetgo/metadata/heif"
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
+    "github.com/rabenauge/picsetgo/metadata/jpegxl"
     "github.com/rabenauge/picsetgo/metadata/ktx"
     "github.com/rabenauge/picsetgo/metadata/openexr"
     "github.com/rabenauge/picsetgo/metadata/png"
@@ -339,6 +340,7 @@ for _, a := range []metadata.CapabilityProvider{
     psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
     cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
     heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
+    jpegxl.Adapter{},
 } {
     if err := registry.Register(a); err != nil {
         return err
@@ -363,6 +365,7 @@ m, err := registry.Read(ctx, "png", src)
 | `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
 | `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Read-only. |
 | `avif`, `heic`, `heif` | The primary picture's XMP, EXIF IFD0 text, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
+| `jpegxl` | Document-level XMP and EXIF IFD0 text, oriented dimensions and any embedded ICC profile. XML and JUMBF boxes are available in `Native`. | New fields use XMP by default. Use `jpegxl.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. The first metadata edit on a raw codestream wraps it in a JPEG XL container. |
 
 JPEG, WebP, TIFF, Photoshop and HEIF XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
@@ -511,6 +514,17 @@ be recovered from the output, so this operation is unsuitable for privacy
 redaction. EXIF, XMP and ICC data have a combined 16 MiB limit.
 [AVIF specification](https://aomediacodec.github.io/av1-avif/latest-approved.html) ·
 [HEIF specification](https://www.iso.org/standard/87576.html)
+
+JPEG XL inspection reads the original ICC profile from the codestream before
+frame decoding. It prefers XMP to EXIF for descriptive fields and edits
+existing copies of each changed field. Rewrites preserve the stored codestream,
+its fragmentation and other container boxes. Brotli-compressed EXIF, XML and
+JUMBF are exposed as decompressed payloads in `Native`. Changed packets are
+written as ordinary boxes. Edits that could affect opaque XML metadata or
+JPEG bitstream reconstruction return an error. The combined metadata limit is
+16 MiB. [JPEG XL file format](https://www.iso.org/standard/91379.html) ·
+[Go Brotli decoder](https://github.com/andybalholm/brotli) ·
+[Brotli license](internal/gojxl/LICENSE.brotli)
 
 The adapters buffer up to 512 MiB of input and validate container structure
 for rewrites. PNG additionally verifies chunk CRCs and bounds decompressed
