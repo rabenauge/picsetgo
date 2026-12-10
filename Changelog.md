@@ -4,6 +4,7 @@
 
 - Edit descriptive metadata in IFF, PNG, JPEG, WebP, TIFF, PSD/PSB, TGA, GIF and OpenEXR without re-encoding pixels.
 - Read and edit Radiance HDR comments in RGBE and XYZE images without re-encoding pixels.
+- Read and edit descriptive EXIF and XMP in AVIF and HEIC/HEIF still images while preserving encoded image items.
 - Export multi-size Windows icons (`.ico`) with transparency, the CLI and the WASM demo.
 - Export lossless or adjustable-quality WebP still images with transparency in Go, the CLI and the WASM demo.
 - Decode ETC1S and UASTC LDR textures in Basis Universal and KTX2 files.

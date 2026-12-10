@@ -29,6 +29,7 @@ type NativeBlock struct {
 	Frame    *int   `json:"frame,omitempty"` // Zero-based frame, or nil for global metadata.
 	Standard string `json:"standard"`
 	Name     string `json:"name"`
+	Source   string `json:"source,omitempty"`
 	Data     []byte `json:"data"`
 }
 

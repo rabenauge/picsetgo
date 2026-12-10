@@ -318,6 +318,7 @@ writes take an explicit format and operate on streams without decoding pixels.
 import (
     "github.com/rabenauge/picsetgo/metadata"
     "github.com/rabenauge/picsetgo/metadata/gif"
+    "github.com/rabenauge/picsetgo/metadata/heif"
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
     "github.com/rabenauge/picsetgo/metadata/openexr"
@@ -333,6 +334,7 @@ var registry metadata.Registry
 for _, a := range []metadata.CapabilityProvider{
     iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{},
     psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
+    heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
 } {
     if err := registry.Register(a); err != nil {
         return err
@@ -353,8 +355,9 @@ m, err := registry.Read(ctx, "png", src)
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
+| `avif`, `heic`, `heif` | The primary picture's XMP, EXIF IFD0 text, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
 
-JPEG, WebP, TIFF and Photoshop XMP support Dublin Core title, description, rights, creator and subject,
+JPEG, WebP, TIFF, Photoshop and HEIF XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
 preserves translations. Removing the field removes its alternatives. EXIF
 supports description, artist, copyright and software. IPTC supports object
@@ -442,6 +445,24 @@ Rewrites validate the picture framing and the flat, legacy RLE or
 component-RLE scanlines, then copy the raster byte for byte. The image
 decoder validates and applies the values of the color declarations.
 The header limit is 1 MiB and 16,384 lines. [Radiance file format](https://radsite.lbl.gov/radiance/refer/filefmts.pdf#page=29)
+
+The HEIF adapter reads XMP and EXIF items linked to the primary picture and
+prefers XMP when both standards supply a field. It exposes the original item
+bytes and associated ICC profiles in `Native`. Reported dimensions come from
+the primary item's spatial extent before rotation or cropping. The `heif`
+registry key accepts generic HEIF and HEIC brands.
+
+Edits synchronize existing copies of the changed field and preserve encoded
+image items, including alpha and auxiliary images. Image sequences, indexed
+media, unsupported item locations and edits to metadata shared with a
+secondary image return an error. Rewrites append an updated item index and
+metadata payloads to preserve the original media offsets. Each edit can
+increase file size and move the active index farther from the start of the file.
+Removing a field removes it from the active metadata. Earlier bytes can still
+be recovered from the output, so this operation is unsuitable for privacy
+redaction. EXIF, XMP and ICC data have a combined 16 MiB limit.
+[AVIF specification](https://aomediacodec.github.io/av1-avif/latest-approved.html) ·
+[HEIF specification](https://www.iso.org/standard/87576.html)
 
 The adapters buffer up to 512 MiB of input and validate container structure
 for rewrites. PNG additionally verifies chunk CRCs and bounds decompressed
