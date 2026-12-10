@@ -18,6 +18,9 @@ type reader struct {
 }
 
 func (r reader) Read(b []byte) (int, error) {
+	if len(b) == 0 {
+		return 0, r.ctx.Err()
+	}
 	for range 100 {
 		if err := r.ctx.Err(); err != nil {
 			return 0, err
@@ -30,11 +33,16 @@ func (r reader) Read(b []byte) (int, error) {
 	return 0, io.ErrNoProgress
 }
 
+// WithContext checks cancellation between reads and rejects stalled readers.
+func WithContext(ctx context.Context, src io.Reader) io.Reader {
+	return reader{ctx, src}
+}
+
 func ReadAll(ctx context.Context, src io.Reader) ([]byte, error) {
 	if src == nil {
 		return nil, errors.New("metadata: missing input stream")
 	}
-	return imagelimit.ReadInput(reader{ctx, src})
+	return imagelimit.ReadInput(WithContext(ctx, src))
 }
 
 func Write(ctx context.Context, dst io.Writer, data []byte) error {

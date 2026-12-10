@@ -320,6 +320,7 @@ import (
     "github.com/rabenauge/picsetgo/metadata/gif"
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
+    "github.com/rabenauge/picsetgo/metadata/openexr"
     "github.com/rabenauge/picsetgo/metadata/png"
     "github.com/rabenauge/picsetgo/metadata/psd"
     "github.com/rabenauge/picsetgo/metadata/tga"
@@ -328,7 +329,10 @@ import (
 )
 
 var registry metadata.Registry
-for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{}, psd.Adapter{}, tga.Adapter{}, gif.Adapter{}} {
+for _, a := range []metadata.CapabilityProvider{
+    iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{},
+    psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{},
+} {
     if err := registry.Register(a); err != nil {
         return err
     }
@@ -346,6 +350,7 @@ m, err := registry.Read(ctx, "png", src)
 | `psd` | Document-level XMP and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
 | `tga` | Author name, author comment lines and software ID from the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
+| `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 
 JPEG, WebP, TIFF and Photoshop XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
@@ -414,8 +419,19 @@ empty comment. The adapter accepts up to 16,384 comments and
 16 MiB of comment payloads in total. Compressed frames, palettes, timing and
 application extensions pass through byte for byte. [GIF89a specification, section 24](https://www.w3.org/Graphics/GIF/spec-gif89a.txt)
 
+OpenEXR defaults to the first image part. Register `openexr.Adapter{Part: 1}`
+to select the second part. The result reports the data-window dimensions,
+the part type, the selected `PageIndex` and the total `PageCount`. Each
+`Native` block contains the complete serialized header attribute, including
+its name, type, length and payload. Read stops at the end of the headers,
+which have a combined 16 MiB limit. Set `metadata.Comments` or `openexr.Owner`
+to an empty string for a present empty value, or use `Remove` to delete the
+attribute. Edits validate the chunk offset tables and chunk headers.
+[OpenEXR file layout](https://openexr.com/en/latest/OpenEXRFileLayout.html)
+[OpenEXR standard attributes](https://openexr.com/en/latest/StandardAttributes.html)
+
 The adapters buffer up to 512 MiB of input and validate container structure
-before writing. PNG additionally verifies chunk CRCs and bounds decompressed
+for rewrites. PNG additionally verifies chunk CRCs and bounds decompressed
 text. Pixel payloads pass through verbatim. See the [PNG specification](https://www.w3.org/TR/png-3/),
 [XMP specifications](https://developer.adobe.com/xmp/docs/xmp-specifications/) and
 [JPEG marker syntax](https://www.w3.org/Graphics/JPEG/itu-t81.pdf).
