@@ -317,6 +317,7 @@ writes take an explicit format and operate on streams without decoding pixels.
 ```go
 import (
     "github.com/rabenauge/picsetgo/metadata"
+    "github.com/rabenauge/picsetgo/metadata/gif"
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
     "github.com/rabenauge/picsetgo/metadata/png"
@@ -327,7 +328,7 @@ import (
 )
 
 var registry metadata.Registry
-for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{}, psd.Adapter{}, tga.Adapter{}} {
+for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{}, psd.Adapter{}, tga.Adapter{}, gif.Adapter{}} {
     if err := registry.Register(a); err != nil {
         return err
     }
@@ -344,6 +345,7 @@ m, err := registry.Read(ctx, "png", src)
 | `tiff` | Per-page XMP and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create a native text tag. |
 | `psd` | Document-level XMP and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
 | `tga` | Author name, author comment lines and software ID from the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
+| `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 
 JPEG, WebP, TIFF and Photoshop XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
@@ -403,6 +405,14 @@ Existing extensions retain their attribute type and separate software version.
 Nonstandard extension sizes are available as raw data. Legacy interleaved
 images and legacy RLE repeats that span rows support reads and byte-exact
 no-op updates. [Truevision TGA file format specification](https://raw.githubusercontent.com/DEAKSoftware/Truevision-TGA/master/truevision-tga.pdf)
+
+GIF edits keep existing comment positions and append extra values after the
+last text comment. The first comment goes before the first graphic so readers
+can find it when opening the file. Changing the comment list in a GIF87a
+stream promotes it to GIF89a if comments remain. An empty string stores an
+empty comment. The adapter accepts up to 16,384 comments and
+16 MiB of comment payloads in total. Compressed frames, palettes, timing and
+application extensions pass through byte for byte. [GIF89a specification, section 24](https://www.w3.org/Graphics/GIF/spec-gif89a.txt)
 
 The adapters buffer up to 512 MiB of input and validate container structure
 before writing. PNG additionally verifies chunk CRCs and bounds decompressed

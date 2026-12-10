@@ -1,0 +1,198 @@
+// Package gif reads and edits GIF Comment Extensions without decoding frames.
+// Register Adapter{} under "gif" for GIF87a and GIF89a streams.
+package gif
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"slices"
+
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
+)
+
+// Adapter treats each textual Comment Extension as one document-level value.
+// Comments with non-text bytes remain available in Native and survive edits.
+type Adapter struct{}
+
+func (Adapter) Capabilities() metadata.Capabilities {
+	return metadata.Capabilities{Format: "gif", CanRead: true, CanRewriteLosslessly: true,
+		Fields: map[metadata.Field]metadata.FieldCapabilities{metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true}}}
+}
+
+func commentText(b []byte) bool {
+	for _, c := range b {
+		if (c < 0x20 || c > 0x7e) && c != '\t' && c != '\r' && c != '\n' {
+			return false
+		}
+	}
+	return true
+}
+
+func (a Adapter) ValidatePatch(p metadata.Patch) error {
+	if len(p) > maxComments {
+		return fmt.Errorf("%w: too many GIF comment operations", metadata.ErrInvalidPatch)
+	}
+	count, size := 0, 0
+	for _, c := range p {
+		if len(c.Values) > maxComments-count {
+			return fmt.Errorf("%w: too many GIF comment values", metadata.ErrInvalidPatch)
+		}
+		count += len(c.Values)
+		for _, v := range c.Values {
+			if len(v) > maxCommentBytes-size {
+				return fmt.Errorf("%w: GIF patch exceeds comment byte limit", metadata.ErrInvalidPatch)
+			}
+			if !commentText([]byte(v)) {
+				return fmt.Errorf("%w: GIF comments require printable ASCII, tab, CR or LF", metadata.ErrInvalidPatch)
+			}
+			size += len(v)
+		}
+	}
+	return a.Capabilities().Validate(p)
+}
+
+func open(ctx context.Context, src io.Reader) ([]byte, *document, error) {
+	b, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return nil, nil, err
+	}
+	d, err := parse(ctx, b)
+	return b, d, err
+}
+
+func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
+	_, d, err := open(ctx, src)
+	if err != nil {
+		return nil, err
+	}
+	m := &metadata.Metadata{Format: "gif", Variant: d.version, Width: d.width, Height: d.height, Fields: metadata.Fields{}}
+	opaque := 0
+	for _, b := range d.comments {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		m.Native = append(m.Native, metadata.NativeBlock{Standard: "GIF", Name: "Comment", Data: bytes.Clone(b.data)})
+		if commentText(b.data) {
+			m.Fields[metadata.Comments] = append(m.Fields[metadata.Comments], string(b.data))
+		} else {
+			opaque++
+		}
+	}
+	if opaque != 0 {
+		m.Warnings = append(m.Warnings, fmt.Sprintf("GIF: %d non-text comment extension(s) available as native data", opaque))
+	}
+	return m, ctx.Err()
+}
+
+// One logical comment may occupy several 255-byte data sub-blocks.
+// A zero-length terminator alone represents an explicitly empty comment.
+func encodeComment(value string) []byte {
+	b := make([]byte, 0, 3+len(value)+(len(value)+254)/255)
+	b = append(b, 0x21, 0xfe)
+	for len(value) > 0 {
+		n := min(len(value), 255)
+		b = append(b, byte(n))
+		b = append(b, value[:n]...)
+		value = value[n:]
+	}
+	return append(b, 0)
+}
+
+func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := a.ValidatePatch(p); err != nil {
+		return err
+	}
+	data, d, err := open(ctx, src)
+	if err != nil {
+		return err
+	}
+	if len(p) == 0 {
+		return streamio.Write(ctx, dst, data)
+	}
+	var editable []commentBlock
+	var old []string
+	opaqueBytes := 0
+	for _, c := range d.comments {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if commentText(c.data) {
+			editable = append(editable, c)
+			old = append(old, string(c.data))
+		} else {
+			opaqueBytes += len(c.data)
+		}
+	}
+	fields, err := a.Capabilities().Apply(metadata.Fields{metadata.Comments: old}, p)
+	if err != nil {
+		return err
+	}
+	next := fields[metadata.Comments]
+	if slices.Equal(old, next) {
+		return streamio.Write(ctx, dst, data)
+	}
+	count := len(d.comments) - len(editable) + len(next)
+	if count > maxComments {
+		return fmt.Errorf("%w: rewritten GIF exceeds comment count limit", metadata.ErrUnsupported)
+	}
+	size := opaqueBytes
+	for _, v := range next {
+		if len(v) > maxCommentBytes-size {
+			return fmt.Errorf("%w: rewritten GIF exceeds comment byte limit", metadata.ErrUnsupported)
+		}
+		size += len(v)
+	}
+
+	// Copy unchanged spans as-is. Replacements stay at the original positions,
+	// even between a graphic control extension and its target rendering block.
+	header := data[:6]
+	if count != 0 && d.version == "GIF87a" {
+		header = []byte("GIF89a")
+	}
+	parts := [][]byte{header}
+	pos := 6
+	for i, c := range editable {
+		if i < len(next) && next[i] == old[i] {
+			continue
+		}
+		parts = append(parts, data[pos:c.start])
+		if i < len(next) {
+			parts = append(parts, encodeComment(next[i]))
+		}
+		pos = c.end
+	}
+	if len(next) > len(editable) {
+		// Readers commonly collect comments before decoding an image. With
+		// existing comments, append beside the last one to preserve their order.
+		insertAt := d.headerEnd
+		if len(editable) > 0 {
+			insertAt = editable[len(editable)-1].end
+		}
+		parts = append(parts, data[pos:insertAt])
+		for _, value := range next[len(editable):] {
+			parts = append(parts, encodeComment(value))
+		}
+		pos = insertAt
+	}
+	parts = append(parts, data[pos:]) // Includes any opaque bytes after the trailer.
+	total := 0
+	for _, part := range parts {
+		if len(part) > imagelimit.MaxBytes-total {
+			return fmt.Errorf("%w: rewritten GIF exceeds file size limit", metadata.ErrUnsupported)
+		}
+		total += len(part)
+	}
+	for _, part := range parts {
+		if err := streamio.Write(ctx, dst, part); err != nil {
+			return err
+		}
+	}
+	return nil
+}
