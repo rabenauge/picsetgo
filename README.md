@@ -317,10 +317,13 @@ writes take an explicit format and operate on streams without decoding pixels.
 ```go
 import (
     "github.com/rabenauge/picsetgo/metadata"
+    "github.com/rabenauge/picsetgo/metadata/cameraraw"
+    "github.com/rabenauge/picsetgo/metadata/dds"
     "github.com/rabenauge/picsetgo/metadata/gif"
     "github.com/rabenauge/picsetgo/metadata/heif"
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
+    "github.com/rabenauge/picsetgo/metadata/ktx"
     "github.com/rabenauge/picsetgo/metadata/openexr"
     "github.com/rabenauge/picsetgo/metadata/png"
     "github.com/rabenauge/picsetgo/metadata/psd"
@@ -334,6 +337,7 @@ var registry metadata.Registry
 for _, a := range []metadata.CapabilityProvider{
     iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{},
     psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
+    cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
     heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
 } {
     if err := registry.Register(a); err != nil {
@@ -355,6 +359,9 @@ m, err := registry.Read(ctx, "png", src)
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
+| `cameraraw` | Capture information, stored previews and available EXIF, XMP, IPTC and ICC packets from supported Camera RAW families. | Read-only. |
+| `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
+| `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Read-only. |
 | `avif`, `heic`, `heif` | The primary picture's XMP, EXIF IFD0 text, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
 
 JPEG, WebP, TIFF, Photoshop and HEIF XMP support Dublin Core title, description, rights, creator and subject,
@@ -445,6 +452,47 @@ Rewrites validate the picture framing and the flat, legacy RLE or
 component-RLE scanlines, then copy the raster byte for byte. The image
 decoder validates and applies the values of the color declarations.
 The header limit is 1 MiB and 16,384 lines. [Radiance file format](https://radsite.lbl.gov/radiance/refer/filefmts.pdf#page=29)
+
+The Camera RAW adapter uses the existing Camera RAW importer and its
+content detection. It reports the recognized family in `Variant` and
+documented sensor dimensions in `Width` and `Height` when available. `Camera`
+exposes capture fields such as ISO, exposure time in seconds, f-number and
+focal length in millimeters. The original timestamp and its recorded UTC
+offset are separate fields from the same source. `Native` keeps available
+packets from the container and the inspected previews with their source.
+`Previews` lists the previews whose headers
+could be read, largest first, with dimensions, source and orientation when
+known. Contiguous previews with unchanged bytes include a container-relative
+offset and size. Seekable inputs can skip the sensor data. Register
+`cameraraw.Adapter{Family: "3fr"}` when recognition requires a family hint.
+See the [supported Camera RAW layouts](#camera-raw-preview-import).
+
+The KTX adapters expose declared texture dimensions, layer and face counts,
+mipmap dimensions, and OpenGL or Vulkan format identifiers through
+`Metadata.Texture`. Each native block carries the original value bytes
+for one key. KTX2 also exposes the original Data Format Descriptor.
+Use `adapter.WithTextKeys("example.note")` and `ktx.Key("example.note")` to
+edit a vendor text value through the registry. `RewriteKeys` accepts
+byte slices for vendor keys, including zero-length values.
+
+KTX edits keep the stored texels and mipmaps byte for byte. KTX1 preserves
+the file's byte order. KTX2 sorts keys on edits, realigns its data sections
+and updates the offsets in the level index. An existing `KTXwriter` becomes
+`picsetgo` when the patch leaves the writer field implicit. KTX2 rewrites
+cover uncompressed, BasisLZ, Zstandard and ZLIB level layouts with known
+alignment. Header-only reads stop after the key/value section. Reads and
+rewrites limit the metadata sections to 16 MiB.
+[KTX1 specification](https://registry.khronos.org/KTX/specs/1.0/ktxspec.v1.html) ·
+[KTX2 specification](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html)
+
+DDS inspection reads 128 bytes for a legacy file or 148 bytes when the DX10
+header is present. It reports the declared mipmap geometry and stores the
+original header blocks in `Native`. `Texture.DXGIFormat` retains the on-disk
+format ID even when its pixels are outside the decoder's coverage. Legacy
+cubemaps list the flagged faces. For DX10 cubemaps, `ArraySize` counts cubes
+and `FaceCount` is six per cube. The reported geometry comes from the
+headers. [DDS header](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header) ·
+[DDS DX10 header](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10)
 
 The HEIF adapter reads XMP and EXIF items linked to the primary picture and
 prefers XMP when both standards supply a field. It exposes the original item
@@ -770,6 +818,7 @@ preview, err := cameraraw.DecodeThumbnailSize(ctx, file, 256, 256)
 
 - `DecodeContext(ctx, r)` returns a `*picsetgo.Image` with the largest valid preview. `DecodeThumbnail(r)` returns the smallest. A damaged candidate may produce a warning and a fallback to another embedded image. Use `errors.Is(err, cameraraw.ErrNoPreview)` to identify a recognized file without a usable preview.
 - `DecodeConfig(r)` and `DecodeMetadata(r)` inspect headers without decompressing the raster. Config reports the preferred header's dimensions. A failure later in the compressed pixel data can cause full decode to select a different size. Each call starts at the reader's current position.
+- `InspectMetadata(ctx, r, family)` also reports the headers of all available previews and any inspection warnings. Pass an empty family for automatic recognition.
 - For an ambiguous camera family, use `DecodeFormat(ctx, r, "3fr")`, `DecodeMetadataFormat(ctx, r, "3fr")`, or `DecodeThumbnailFormat(ctx, r, "3fr", 256, 256)`. A zero-by-zero target on the latter selects the smallest available image.
 - `Image.Format` is `cameraraw`. Metadata includes `rawFormat`, `embeddedPreview`, `previewSource` and `previewEncoding`. `sensorWidth/Height` refer to documented sensor values when available. `previewWidth/Height` describe the stored preview. `width/height` and `Bounds()` describe the returned pixels. Available capture fields include camera, lens, ISO, exposure, aperture, focal length and time. Bounded EXIF, ICC, IPTC and XMP blocks use the same keys as PSD.
 - Pixel coordinates retain the stored orientation. A Mamiya ZD portrait preview, for example, can already be portrait-shaped while carrying orientation 6. A camera's orientation and its embedded JPEG's orientation can differ. The API exposes `orientation` and, when available, `previewOrientation`. The importer performs no additional rotation, mirroring or ICC transform.
@@ -2255,6 +2304,8 @@ picsetgo -mip-level 2 -o mip2.png texture.dds
 
 The DX10 path requires a single 2D texture, a supported typed format and a
 standard alpha mode. [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
+The [DDS metadata adapter](#metadata-api) also inspects array, cubemap and
+volume headers.
 
 ## Basis Universal import
 

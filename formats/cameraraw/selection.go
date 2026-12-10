@@ -85,7 +85,9 @@ func inspect(s *source, d *document) ([]choice, error) {
 				return nil, errors.Join(ErrLimit, err)
 			}
 		}
-		if err == nil && c.kind == "jpeg" && i < initial && c.raster == nil {
+		// Epson previews can need a repaired SOI byte. Their APP segments
+		// still begin at the original file offset just after that marker.
+		if err == nil && c.kind == "jpeg" && i < initial && c.length > 0 {
 			metadata = make(map[string]any)
 			err = jpegResources(s, c, d, metadata, &metadataLeft)
 		}

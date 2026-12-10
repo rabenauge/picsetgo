@@ -55,6 +55,9 @@ func jpegResources(s *source, c candidate, d *document, m map[string]any, left *
 			if ex == nil {
 				continue
 			}
+			for _, warning := range ex.warnings {
+				d.warnings = append(d.warnings, fmt.Sprintf("%s EXIF: %s", c.origin, warning))
+			}
 			if orientation, ok := ex.meta["orientation"].(int); ok {
 				m["previewOrientation"] = orientation
 			}

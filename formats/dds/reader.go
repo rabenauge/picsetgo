@@ -2,12 +2,12 @@ package dds
 
 import (
 	"bytes"
-	"encoding/binary"
 	"errors"
 	"image"
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/ddsfile"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -38,45 +38,11 @@ func DecodeMipLevel(r io.Reader, level int) (*picsetgo.Image, error) {
 }
 
 func readTextureHeader(r io.Reader) (textureHeader, error) {
-	if r == nil {
-		return textureHeader{}, errors.New("picsetgo: nil reader")
-	}
-	var data [dx10PixelOffset]byte
-	n, err := readDDSFull(r, data[:legacyPixelOffset])
+	raw, _, err := ddsfile.ReadHeader(r)
 	if err != nil {
-		if err == io.EOF || err == io.ErrUnexpectedEOF {
-			return parseHeader(data[:n])
-		}
 		return textureHeader{}, err
 	}
-	if (Decoder{}).Match(data[:n]) && binary.LittleEndian.Uint32(data[80:84])&ddpfFourCC != 0 && string(data[84:88]) == "DX10" {
-		m, err := readDDSFull(r, data[n:])
-		n += m
-		if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
-			return textureHeader{}, err
-		}
-	}
-	return parseHeader(data[:n])
-}
-
-// Unlike io.ReadFull, keep a transport error delivered together with the
-// final requested bytes.
-func readDDSFull(r io.Reader, data []byte) (int, error) {
-	n := 0
-	for n < len(data) {
-		count, err := r.Read(data[n:])
-		n += count
-		if err == io.EOF && n == len(data) {
-			return n, nil
-		}
-		if err == io.EOF && n != 0 {
-			return n, io.ErrUnexpectedEOF
-		}
-		if err != nil {
-			return n, err
-		}
-	}
-	return n, nil
+	return decodeHeader(raw)
 }
 
 func decodeMipReader(r io.Reader, level int) (*picsetgo.Image, error) {

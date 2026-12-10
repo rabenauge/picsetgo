@@ -7,11 +7,12 @@ import (
 	"image"
 	"image/color"
 
+	"github.com/rabenauge/picsetgo/internal/ddsfile"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
 
-const dx10PixelOffset = 148
+const dx10PixelOffset = ddsfile.DX10End
 
 type dxgiPixelFormat struct {
 	name   string
@@ -29,16 +30,12 @@ type dx10Header struct {
 
 // parseDX10 is shared with configuration inspection, so unsupported resource
 // layouts and alpha semantics are rejected before any raster allocation.
-func parseDX10(data []byte, width, height int) (dx10Header, error) {
-	var h dx10Header
-	if len(data) < dx10PixelOffset {
-		return h, errors.New("truncated DDS DX10 header")
+func parseDX10(raw ddsfile.Header, width, height int) (dx10Header, error) {
+	dx := raw.DX10
+	h := dx10Header{
+		dxgiFormat: dx.Format, resourceDimension: dx.Dimension, miscFlag: dx.MiscFlag,
+		arraySize: dx.ArraySize, miscFlags2: dx.MiscFlags2,
 	}
-	h.dxgiFormat = binary.LittleEndian.Uint32(data[128:132])
-	h.resourceDimension = binary.LittleEndian.Uint32(data[132:136])
-	h.miscFlag = binary.LittleEndian.Uint32(data[136:140])
-	h.arraySize = binary.LittleEndian.Uint32(data[140:144])
-	h.miscFlags2 = binary.LittleEndian.Uint32(data[144:148])
 	switch h.dxgiFormat {
 	case 71, 72: // DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_BC1_UNORM_SRGB
 		h.compression = "DXT1"
@@ -72,21 +69,18 @@ func parseDX10(data []byte, width, height int) (dx10Header, error) {
 			return h, fmt.Errorf("unsupported DDS DX10 DXGI format %d", h.dxgiFormat)
 		}
 	}
-	switch h.dxgiFormat {
-	case 29, 72, 75, 78, 91, 93, 99:
-		h.sRGB = true
-	}
-	if h.resourceDimension != 3 { // D3D10_RESOURCE_DIMENSION_TEXTURE2D
+	h.sRGB = ddsfile.DXGISRGB(h.dxgiFormat)
+	if h.resourceDimension != ddsfile.Dimension2D {
 		return h, fmt.Errorf("unsupported DDS DX10 resource dimension %d (only 2D textures are supported)", h.resourceDimension)
 	}
-	legacyCaps2 := binary.LittleEndian.Uint32(data[112:116])
-	if h.miscFlag&4 != 0 || legacyCaps2&0xfe00 != 0 {
+	legacyCaps2 := raw.Caps2
+	if h.miscFlag&ddsfile.DX10Cube != 0 || legacyCaps2&(ddsfile.CubeFlag|ddsfile.CubeFaces) != 0 {
 		return h, errors.New("unsupported DDS DX10 cubemap")
 	}
-	if legacyCaps2&0x200000 != 0 {
+	if legacyCaps2&ddsfile.VolumeFlag != 0 {
 		return h, errors.New("unsupported DDS DX10 volume texture")
 	}
-	if binary.LittleEndian.Uint32(data[24:28]) > 1 || binary.LittleEndian.Uint32(data[8:12])&0x800000 != 0 {
+	if raw.Depth > 1 || raw.Flags&ddsfile.DepthFlag != 0 {
 		return h, errors.New("invalid DDS DX10 depth for a 2D texture")
 	}
 	if h.miscFlag != 0 {
@@ -157,6 +151,6 @@ func (h dx10Header) addMetadata(meta map[string]any, hardware *DDSMetadata) {
 	meta["alphaMode"], meta["sRGB"] = alphaMode, h.sRGB
 	hardware.DxgiFormat = fmt.Sprintf("Format %d", h.dxgiFormat)
 	hardware.ResourceDimension = "2D Texture"
-	hardware.AlphaMode = [...]string{"Unknown", "Straight", "Premultiplied", "Opaque"}[alphaMode]
+	hardware.AlphaMode = ddsfile.AlphaMode(h.miscFlags2)
 	hardware.SRGB = h.sRGB
 }

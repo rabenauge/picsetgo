@@ -2,10 +2,11 @@ package cameraraw
 
 import (
 	"bytes"
-	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"context"
 	"errors"
 	"io"
+
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 // ErrLimit indicates that a directory, metadata or preview work budget was exceeded.
@@ -97,10 +98,16 @@ type contextReader struct {
 }
 
 func (r contextReader) Read(p []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
+	for range 100 {
+		if err := r.ctx.Err(); err != nil {
+			return 0, err
+		}
+		n, err := r.Reader.Read(p)
+		if n != 0 || err != nil || len(p) == 0 {
+			return n, err
+		}
 	}
-	return r.Reader.Read(p)
+	return 0, io.ErrNoProgress
 }
 
 func openSource(ctx context.Context, r io.Reader) (*source, error) {
@@ -109,6 +116,14 @@ func openSource(ctx context.Context, r io.Reader) (*source, error) {
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if seek, ok := r.(io.Seeker); ok {
+		if _, hasReadAt := r.(io.ReaderAt); !hasReadAt {
+			r = struct {
+				contextReader
+				io.Seeker
+			}{contextReader{ctx, r}, seek}
+		}
 	}
 	section, err := imagelimit.SeekableSection(r)
 	if err != nil {

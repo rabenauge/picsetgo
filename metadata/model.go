@@ -39,9 +39,73 @@ type HardwareMetadata struct {
 	Fields json.RawMessage `json:"fields,omitempty"`
 }
 
+// CameraMetadata reports capture fields available from the source. EXIF date
+// and offset strings are kept as recorded, with absent values left empty.
+type CameraMetadata struct {
+	Make               string   `json:"make,omitempty"`
+	Model              string   `json:"model,omitempty"`
+	LensModel          string   `json:"lensModel,omitempty"`
+	ISO                int      `json:"iso,omitempty"`
+	ExposureTime       *float64 `json:"exposureTime,omitempty"` // Seconds.
+	FNumber            *float64 `json:"fNumber,omitempty"`
+	FocalLength        *float64 `json:"focalLength,omitempty"` // Millimeters.
+	DateTimeOriginal   string   `json:"dateTimeOriginal,omitempty"`
+	OffsetTimeOriginal string   `json:"offsetTimeOriginal,omitempty"`
+}
+
+// PreviewInfo describes a stored preview inspected without decoding pixels.
+// Offset and Size identify its unchanged byte range when it occupies one.
+type PreviewInfo struct {
+	Format      string `json:"format,omitempty"`
+	Source      string `json:"source,omitempty"`
+	Width       int    `json:"width,omitempty"`
+	Height      int    `json:"height,omitempty"`
+	Orientation int    `json:"orientation,omitempty"`
+	Offset      *int64 `json:"offset,omitempty"` // Relative to the start of the image container.
+	Size        int64  `json:"size,omitempty"`
+}
+
+// TextureLevel holds the texel dimensions of one mipmap level.
+type TextureLevel struct {
+	Width  uint32 `json:"width"`
+	Height uint32 `json:"height,omitempty"`
+	Depth  uint32 `json:"depth,omitempty"`
+}
+
+// TextureMetadata describes the declared GPU texture layout. API-specific
+// format identifiers retain the values stored in the container.
+type TextureMetadata struct {
+	Type                   string         `json:"type,omitempty"`
+	Depth                  uint32         `json:"depth,omitempty"`
+	ArraySize              uint32         `json:"arraySize,omitempty"` // Declared array count, in cubes for cubemaps.
+	FaceCount              uint32         `json:"faceCount,omitempty"` // Faces per array element, or zero when unknown.
+	CubeFaces              []string       `json:"cubeFaces,omitempty"`
+	MipmapCount            uint32         `json:"mipmapCount,omitempty"`
+	MipmapLevels           []TextureLevel `json:"mipmapLevels,omitempty"`
+	GenerateMipmaps        bool           `json:"generateMipmaps,omitempty"`
+	ByteOrder              string         `json:"byteOrder,omitempty"`
+	TypeSize               uint32         `json:"typeSize,omitempty"`
+	GLType                 uint32         `json:"glType,omitempty"`
+	GLFormat               uint32         `json:"glFormat,omitempty"`
+	GLInternalFormat       uint32         `json:"glInternalFormat,omitempty"`
+	GLBaseInternalFormat   uint32         `json:"glBaseInternalFormat,omitempty"`
+	VKFormat               *uint32        `json:"vkFormat,omitempty"`
+	DXGIFormat             *uint32        `json:"dxgiFormat,omitempty"`
+	FourCC                 string         `json:"fourCC,omitempty"`
+	GPUCompression         string         `json:"gpuCompression,omitempty"`
+	BitsPerPixel           uint32         `json:"bitsPerPixel,omitempty"`
+	AlphaMode              string         `json:"alphaMode,omitempty"`
+	SRGB                   bool           `json:"sRGB,omitempty"`
+	SupercompressionScheme *uint32        `json:"supercompressionScheme,omitempty"`
+	BlockWidth             uint16         `json:"blockWidth,omitempty"`
+	BlockHeight            uint16         `json:"blockHeight,omitempty"`
+	BlockDepth             uint16         `json:"blockDepth,omitempty"`
+	BytesPerBlock          uint16         `json:"bytesPerBlock,omitempty"`
+}
+
 // Metadata keeps normalized text, technical information and native sources
 // separate. Unknown dimensions are zero and omitted from JSON. DecoderFields
-// holds additional fields from an already decoded image as a JSON object.
+// holds additional format-specific fields as a JSON object.
 type Metadata struct {
 	Format        string            `json:"format,omitempty"`
 	Variant       string            `json:"variant,omitempty"`
@@ -51,6 +115,9 @@ type Metadata struct {
 	PageIndex     *int              `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
 	PageCount     int               `json:"pageCount,omitempty"`
 	FrameFields   []Fields          `json:"frameFields,omitempty"`
+	Camera        *CameraMetadata   `json:"camera,omitempty"`
+	Previews      []PreviewInfo     `json:"previews,omitempty"`
+	Texture       *TextureMetadata  `json:"texture,omitempty"`
 	Native        []NativeBlock     `json:"native,omitempty"`
 	DecoderFields json.RawMessage   `json:"decoderFields,omitempty"`
 	Hardware      *HardwareMetadata `json:"hardware,omitempty"`

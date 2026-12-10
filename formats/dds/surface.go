@@ -3,6 +3,8 @@ package dds
 import (
 	"image"
 	"io"
+
+	"github.com/rabenauge/picsetgo/internal/ddsfile"
 )
 
 const maxReadChunk = 32 * 1024
@@ -25,7 +27,7 @@ func (src *surfaceData) take(size int) ([]byte, error) {
 		src.scratch = make([]byte, size)
 	}
 	row := src.scratch[:size]
-	_, err := readDDSFull(src.reader, row)
+	_, err := ddsfile.ReadFull(src.reader, row)
 	return row, err
 }
 

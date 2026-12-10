@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
+	"github.com/rabenauge/picsetgo/internal/ddsfile"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
@@ -18,17 +19,6 @@ func blockSize(compression string) (int, error) {
 	default:
 		return 0, fmt.Errorf("unsupported DDS compression %q", compression)
 	}
-}
-
-// Entries select logical R, G and B from the stored BC3 channels.
-// Index 4 supplies zero for the missing blue channel of two-component maps.
-var legacyDXT5Channels = map[string][3]int{
-	"xGBR": {3, 1, 2}, "RXGB": {3, 1, 2},
-	"RxBG": {0, 3, 2}, "GRXB": {0, 3, 2},
-	"RBxG": {0, 3, 1},
-	"xRBG": {1, 3, 2}, "GXRB": {1, 3, 2},
-	"RGxB": {0, 1, 3}, "BRGX": {0, 1, 3},
-	"xGxR": {3, 1, 4}, "A2D5": {3, 1, 4},
 }
 
 func (header textureHeader) decodeCompressed(src *surfaceData, mip mipSurface) (image.Image, error) {
@@ -52,7 +42,7 @@ func (header textureHeader) decodeCompressed(src *surfaceData, mip mipSurface) (
 		return &FloatImage{Rect: image.Rect(0, 0, w, h), Pix: half}, nil
 	}
 	decode := texturebc.RGBADecoder(compression)
-	if channels, ok := legacyDXT5Channels[header.legacyFourCC]; ok {
+	if channels, ok := ddsfile.DXT5Swizzle(header.legacyFourCC); ok {
 		decodeBC3 := decode
 		decode = func(block []byte, texels *[16][4]byte) {
 			decodeBC3(block, texels)

@@ -10,17 +10,18 @@ import (
 	"math/bits"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/ddsfile"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 const (
-	legacyPixelOffset = 128
-	ddpfFourCC        = 0x4
+	legacyPixelOffset = ddsfile.HeaderSize
+	ddpfFourCC        = ddsfile.FourCCFlag
 	ddpfRGB           = 0x40
 	ddpfLuminance     = 0x20000
 	ddpfAlpha         = 0x2
 	ddpfAlphaPixels   = 0x1
-	ddsdPitch         = 0x8
+	ddsdPitch         = ddsfile.PitchFlag
 )
 
 type Decoder struct{}
@@ -39,7 +40,7 @@ func (Decoder) FormatInfo() picsetgo.FormatInfo {
 }
 
 func (Decoder) Match(data []byte) bool {
-	return len(data) >= 4 && string(data[:4]) == "DDS "
+	return len(data) >= len(ddsfile.Magic) && string(data[:len(ddsfile.Magic)]) == ddsfile.Magic
 }
 
 func (d Decoder) MatchSignature(data []byte) bool { return d.Match(data) }
@@ -148,37 +149,30 @@ type textureHeader struct {
 }
 
 func parseHeader(data []byte) (textureHeader, error) {
+	raw, err := ddsfile.ParseHeader(data)
+	if err != nil {
+		return textureHeader{}, err
+	}
+	return decodeHeader(raw)
+}
+
+func decodeHeader(raw ddsfile.Header) (textureHeader, error) {
 	var h textureHeader
-	if !(Decoder{}).Match(data) {
-		return h, errors.New("not a DDS image")
-	}
-	if len(data) < legacyPixelOffset {
-		return h, errors.New("truncated DDS header")
-	}
-	if binary.LittleEndian.Uint32(data[4:8]) != 124 {
-		return h, errors.New("invalid DDS header size")
-	}
-	h.height = int(binary.LittleEndian.Uint32(data[12:16]))
-	h.width = int(binary.LittleEndian.Uint32(data[16:20]))
+	h.width, h.height = int(raw.Width), int(raw.Height)
 	if err := imagelimit.Dimensions(h.width, h.height); err != nil {
 		return h, err
 	}
-	h.mipCount = max(1, binary.LittleEndian.Uint32(data[28:32]))
-	if binary.LittleEndian.Uint32(data[76:80]) != 32 {
-		return h, errors.New("unsupported DDS pixel format size")
-	}
-
+	h.mipCount = max(1, raw.MipmapCount)
 	h.offset = legacyPixelOffset
-	caps2 := binary.LittleEndian.Uint32(data[112:116])
-	h.legacyMultiSurface = caps2&(0xfe00|0x200000) != 0 ||
-		binary.LittleEndian.Uint32(data[8:12])&0x800000 != 0 || binary.LittleEndian.Uint32(data[24:28]) > 1
-	flags := binary.LittleEndian.Uint32(data[80:84])
+	h.legacyMultiSurface = raw.Caps2&(ddsfile.CubeFlag|ddsfile.CubeFaces|ddsfile.VolumeFlag) != 0 ||
+		raw.Flags&ddsfile.DepthFlag != 0 || raw.Depth > 1
+	flags := raw.PixelFlags
 	if flags&ddpfFourCC != 0 {
-		h.compression = string(data[84:88])
+		h.compression = raw.FourCC
 		// Compressonator can store the swizzle in dwPrivateFormatBitCount
 		// alongside the hardware-compatible primary FourCC.
-		secondary := string(data[88:92])
-		if _, ok := legacyDXT5Channels[secondary]; h.compression == "DXT5" && ok {
+		secondary := string(binary.LittleEndian.AppendUint32(nil, raw.BitsPerPixel))
+		if _, ok := ddsfile.DXT5Swizzle(secondary); h.compression == "DXT5" && ok {
 			h.compression = secondary
 		} else if h.compression == "ATI2" && secondary == "A2XY" {
 			h.compression = secondary
@@ -186,7 +180,7 @@ func parseHeader(data []byte) (textureHeader, error) {
 		switch h.compression {
 		case "DX10":
 			var err error
-			h.dx10, err = parseDX10(data, h.width, h.height)
+			h.dx10, err = parseDX10(raw, h.width, h.height)
 			if err != nil {
 				return h, err
 			}
@@ -194,7 +188,7 @@ func parseHeader(data []byte) (textureHeader, error) {
 			h.legacyMultiSurface = false
 			if f := h.dx10.pixels; f.bytes != 0 {
 				h.bitsPerPixel = f.bytes * 8
-				err = h.readPitch(data)
+				err = h.readPitch(raw)
 				return h, err
 			}
 		case "ATI1", "BC4U":
@@ -212,7 +206,7 @@ func parseHeader(data []byte) (textureHeader, error) {
 		case "BC7L", "BC7\x00":
 			h.legacyFourCC, h.compression = h.compression, "BC7"
 		default:
-			if _, ok := legacyDXT5Channels[h.compression]; ok {
+			if _, ok := ddsfile.DXT5Swizzle(h.compression); ok {
 				h.legacyFourCC, h.compression = h.compression, "DXT5"
 			}
 		}
@@ -220,10 +214,8 @@ func parseHeader(data []byte) (textureHeader, error) {
 		h.blockSize, err = blockSize(h.compression)
 		return h, err
 	}
-	h.bitsPerPixel = int(binary.LittleEndian.Uint32(data[88:92]))
-	for i := range h.masks {
-		h.masks[i] = binary.LittleEndian.Uint32(data[92+i*4:])
-	}
+	h.bitsPerPixel = int(raw.BitsPerPixel)
+	h.masks = raw.Masks
 	switch flags & (ddpfRGB | ddpfLuminance | ddpfAlpha) {
 	case ddpfRGB:
 		if h.bitsPerPixel != 24 && h.bitsPerPixel != 32 {
@@ -240,17 +232,17 @@ func parseHeader(data []byte) (textureHeader, error) {
 	default:
 		return h, errors.New("unsupported DDS pixel format flags")
 	}
-	err := h.readPitch(data)
+	err := h.readPitch(raw)
 	return h, err
 }
 
-func (h *textureHeader) readPitch(data []byte) error {
+func (h *textureHeader) readPitch(raw ddsfile.Header) error {
 	rowBytes, err := imagelimit.Bytes(h.width, h.bitsPerPixel/8)
 	if err != nil {
 		return err
 	}
-	if binary.LittleEndian.Uint32(data[8:12])&ddsdPitch != 0 {
-		pitch := uint64(binary.LittleEndian.Uint32(data[20:24]))
+	if raw.Flags&ddsdPitch != 0 {
+		pitch := uint64(raw.PitchOrLinearSize)
 		if pitch < uint64(rowBytes) || pitch > imagelimit.MaxBytes {
 			return fmt.Errorf("invalid DDS pitch %d, need at least %d and at most %d", pitch, rowBytes, imagelimit.MaxBytes)
 		}

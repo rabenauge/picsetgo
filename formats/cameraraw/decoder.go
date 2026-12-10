@@ -200,16 +200,11 @@ func DecodeMetadata(r io.Reader) (map[string]any, error) {
 
 // DecodeMetadataFormat reads metadata with an optional camera-family hint.
 func DecodeMetadataFormat(ctx context.Context, r io.Reader, family string) (map[string]any, error) {
-	s, doc, err := openDocument(ctx, r, strings.TrimPrefix(strings.ToLower(family), "."))
+	doc, choices, err := inspectMetadata(ctx, r, family)
 	if err != nil {
 		return nil, err
 	}
-	choices, err := inspect(s, doc)
-	if err != nil && !errors.Is(err, ErrNoPreview) {
-		return nil, err
-	}
 	if len(choices) > 0 {
-		sortChoices(choices, request{})
 		recordPreview(doc, choices[0])
 	}
 	return doc.meta, nil
