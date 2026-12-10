@@ -10,23 +10,24 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/jpegxrfile"
 )
 
 const (
-	containerMagic = "II\xbc"
-	fileHeaderSize = 8
-	ifdEntrySize   = 12
+	containerMagic = jpegxrfile.Magic
+	fileHeaderSize = jpegxrfile.HeaderSize
+	ifdEntrySize   = jpegxrfile.EntrySize
 
-	tagPixelFormat = 0xbc01
-	tagOrientation = 0xbc02
-	tagWidth       = 0xbc80
-	tagHeight      = 0xbc81
-	tagImageOffset = 0xbcc0
-	tagImageLength = 0xbcc1
-	tagAlphaOffset = 0xbcc2
-	tagAlphaLength = 0xbcc3
-	tagImageBands  = 0xbcc4
-	tagAlphaBands  = 0xbcc5
+	tagPixelFormat = jpegxrfile.PixelFormat
+	tagOrientation = jpegxrfile.Orientation
+	tagWidth       = jpegxrfile.Width
+	tagHeight      = jpegxrfile.Height
+	tagImageOffset = jpegxrfile.ImageOffset
+	tagImageLength = jpegxrfile.ImageLength
+	tagAlphaOffset = jpegxrfile.AlphaOffset
+	tagAlphaLength = jpegxrfile.AlphaLength
+	tagImageBands  = jpegxrfile.ImageBands
+	tagAlphaBands  = jpegxrfile.AlphaBands
 )
 
 // ErrUnsupported indicates a JPEG XR format or coding mode this decoder does not support.
@@ -210,27 +211,14 @@ func (c container) config() image.Config {
 }
 
 func readIFD(source io.ReaderAt, offset, limit int64) (map[uint16]uint32, byteSpan, error) {
-	if offset&1 != 0 || offset < fileHeaderSize || offset+2 > limit {
-		return nil, byteSpan{}, errors.New("invalid JPEG XR IFD offset")
+	dir, err := jpegxrfile.ReadDirectory(source, offset, limit)
+	if err != nil {
+		return nil, byteSpan{}, err
 	}
-	var countBytes [2]byte
-	if _, err := source.ReadAt(countBytes[:], offset); err != nil {
-		return nil, byteSpan{}, fmt.Errorf("JPEG XR IFD entry count: %w", err)
-	}
-	count := int(binary.LittleEndian.Uint16(countBytes[:]))
-	if count == 0 {
-		return nil, byteSpan{}, errors.New("empty JPEG XR IFD")
-	}
-	size := count*ifdEntrySize + 4
-	span := byteSpan{offset, offset + 2 + int64(size)}
-	if span.end > limit {
-		return nil, byteSpan{}, errors.New("JPEG XR IFD extends beyond the input")
-	}
-	entries := make([]byte, size)
-	if _, err := source.ReadAt(entries, offset+2); err != nil {
-		return nil, byteSpan{}, fmt.Errorf("JPEG XR IFD entries: %w", err)
-	}
-	next := int64(binary.LittleEndian.Uint32(entries[count*ifdEntrySize:]))
+	entries := dir.Entries
+	count := len(entries) / ifdEntrySize
+	span := byteSpan{offset, offset + 6 + int64(len(entries))}
+	next := int64(dir.Next)
 	if next != 0 && (next < fileHeaderSize || next&1 != 0 || next+2 > limit || span.overlaps(byteSpan{next, next + 2})) {
 		return nil, byteSpan{}, errors.New("invalid JPEG XR next IFD offset")
 	}

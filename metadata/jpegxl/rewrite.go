@@ -44,64 +44,33 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patc
 }
 
 func (a Adapter) edit(ctx context.Context, out *inspection, patch metadata.Patch) (map[int][]byte, []box, error) {
-	// Add virtual destinations for each packet type missing from the source.
-	packets := out.packets
-	first := make(map[string]int)
-	byField := make(map[metadata.Field][]int)
-	touchesEXIF := false
-	for _, change := range patch {
-		touchesEXIF = touchesEXIF || packet.SupportsEXIFField(change.Field)
+	sources := make([]packet.DescriptiveSource, 0, len(out.packets))
+	for _, p := range out.packets {
+		standard := "XMP"
+		if p.kind == exifBox {
+			standard = "EXIF"
+		}
+		sources = append(sources, packet.DescriptiveSource{Standard: standard, Fields: p.fields, Opaque: p.opaque})
 	}
-	for i, p := range packets {
-		if p.opaque && (p.kind == xmlBox || touchesEXIF) {
-			return nil, nil, fmt.Errorf("%w: cannot edit opaque JPEG XL %s metadata", metadata.ErrUnsupported, p.kind)
-		}
-		if _, ok := first[p.kind]; !ok {
-			first[p.kind] = i
-		}
-		for field := range p.fields {
-			byField[field] = append(byField[field], i)
-		}
-	}
-	for _, kind := range []string{exifBox, xmlBox} {
-		if _, ok := first[kind]; !ok {
-			first[kind] = len(packets)
-			packets = append(packets, textPacket{index: -1, kind: kind})
-		}
-	}
-	pending := make([]metadata.Patch, len(packets))
-	created := make(map[metadata.Field]bool)
-	total := 0
-	for _, change := range patch {
-		targets := byField[change.Field]
-		if len(targets) == 0 && (change.Op != metadata.Remove || created[change.Field]) {
-			kind := xmlBox
-			if a.NewFieldStandard == "EXIF" && packet.SupportsEXIFField(change.Field) {
-				kind = exifBox
-			}
-			targets = []int{first[kind]}
-			created[change.Field] = true
-		}
-		total += len(targets)
-		if total > 4*maxChanges {
-			return nil, nil, fmt.Errorf("%w: too many JPEG XL packet edits", metadata.ErrInvalidPatch)
-		}
-		for _, i := range targets {
-			pending[i] = append(pending[i], change)
-		}
+	plan, err := packet.PlanDescriptiveEdits("JPEG XL", a.NewFieldStandard, sources, patch, 4*maxChanges)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	size := out.size
 	edits := make(map[int][]byte)
 	var added []box
-	for i, changes := range pending {
-		if len(changes) == 0 {
-			continue
-		}
+	for _, edit := range plan {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		p := packets[i]
+		p := textPacket{index: -1, kind: xmlBox}
+		if edit.Index >= 0 {
+			p = out.packets[edit.Index]
+		} else if edit.Standard == "EXIF" {
+			p.kind = exifBox
+		}
+		changes := edit.Changes
 		if p.index < 0 {
 			final, err := a.Capabilities().Apply(nil, changes)
 			if err != nil {

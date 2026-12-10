@@ -9,6 +9,8 @@
 - Inspect DDS texture formats, mipmaps, arrays and cubemap faces from legacy and DX10 headers.
 - Read and edit descriptive EXIF and XMP in AVIF and HEIC/HEIF still images while preserving encoded image items.
 - Read JPEG XL EXIF, XMP and ICC profiles and edit descriptive fields without changing the image codestream.
+- Read JP2 ICC profiles and native metadata, edit JP2 EXIF and XMP without changing codestreams, and inspect raw J2K headers.
+- Read JPEG XR metadata and edit per-image XMP and native descriptive fields without changing the image or alpha codestreams.
 - Export multi-size Windows icons (`.ico`) with transparency, the CLI and the WASM demo.
 - Export lossless or adjustable-quality WebP still images with transparency in Go, the CLI and the WASM demo.
 - Decode ETC1S and UASTC LDR textures in Basis Universal and KTX2 files.

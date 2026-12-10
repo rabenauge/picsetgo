@@ -323,7 +323,9 @@ import (
     "github.com/rabenauge/picsetgo/metadata/heif"
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
+    "github.com/rabenauge/picsetgo/metadata/jpeg2000"
     "github.com/rabenauge/picsetgo/metadata/jpegxl"
+    "github.com/rabenauge/picsetgo/metadata/jpegxr"
     "github.com/rabenauge/picsetgo/metadata/ktx"
     "github.com/rabenauge/picsetgo/metadata/openexr"
     "github.com/rabenauge/picsetgo/metadata/png"
@@ -340,7 +342,7 @@ for _, a := range []metadata.CapabilityProvider{
     psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
     cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
     heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
-    jpegxl.Adapter{},
+    jpegxl.Adapter{}, jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}, jpegxr.Adapter{},
 } {
     if err := registry.Register(a); err != nil {
         return err
@@ -366,6 +368,9 @@ m, err := registry.Read(ctx, "png", src)
 | `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Read-only. |
 | `avif`, `heic`, `heif` | The primary picture's XMP, EXIF IFD0 text, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
 | `jpegxl` | Document-level XMP and EXIF IFD0 text, oriented dimensions and any embedded ICC profile. XML and JUMBF boxes are available in `Native`. | New fields use XMP by default. Use `jpegxl.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. The first metadata edit on a raw codestream wraps it in a JPEG XL container. |
+| `jp2` | XMP and EXIF from UUID boxes, plus ICC profiles, native IPTC, XML and other UUID payloads. | Edit document-level EXIF and XMP. New fields use XMP by default. Use `jpeg2000.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. |
+| `j2k` | Raw JPEG 2000 dimensions, component precisions, signedness and tile dimensions from the SIZ marker. | Read-only. |
+| `jpegxr` | Per-image XMP and native UTF-8 fields in JPEG XR, Windows Media Photo and HD Photo. ICC, IPTC and original EXIF and GPS directory data are available in `Native`. | Set `Page` to select a zero-based directory. New fields use XMP by default. Use `jpegxr.Adapter{NewFieldStandard: "JXR"}` for supported new UTF-8 tags. |
 
 JPEG, WebP, TIFF, Photoshop and HEIF XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
@@ -525,6 +530,24 @@ JPEG bitstream reconstruction return an error. The combined metadata limit is
 16 MiB. [JPEG XL file format](https://www.iso.org/standard/91379.html) ·
 [Go Brotli decoder](https://github.com/andybalholm/brotli) ·
 [Brotli license](internal/gojxl/LICENSE.brotli)
+
+JP2 inspection checks the image header against the first codestream's
+SIZ marker. Reads prefer XMP to EXIF for descriptive fields. Edits synchronize
+existing copies in these two standards. Rewrites preserve ICC profiles,
+other metadata boxes and all stored codestreams. The adapter limits native
+metadata to 16 MiB and restricts editing to JP2 without indexes or
+integrity extensions. [JPEG 2000 core coding system](https://www.itu.int/rec/T-REC-T.800) ·
+[Adobe XMP storage specification](https://dl.photoprism.app/pdf/specifications/20120101-Adobe_XMP_Specification_Part_3.pdf)
+
+JPEG XR reads prefer XMP when both sources supply a field, and edits
+update existing copies of the changed field. EXIF and GPS directory blocks
+and their referenced values retain the original file offsets in `Native`.
+Rewrites append updated image directories. The stored image and alpha
+codestreams retain their original bytes and positions, and opaque data stays
+in place. Repeated edits can increase file size. Old metadata can still be
+recovered from the output, so use a separate redaction process for privacy
+removal. JPEG XR inspection limits native metadata to 16 MiB per image.
+[JPEG XR tag-based file format](https://www.itu.int/rec/T-REC-T.832)
 
 The adapters buffer up to 512 MiB of input and validate container structure
 for rewrites. PNG additionally verifies chunk CRCs and bounds decompressed
