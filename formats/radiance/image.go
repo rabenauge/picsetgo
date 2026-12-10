@@ -24,7 +24,7 @@ func (p *HDRImage) NativeAt(x, y int) (c0, c1, c2 float64) {
 	if !image.Pt(x, y).In(p.bounds) {
 		return
 	}
-	c := p.pixels[y*p.bounds.Dx()+x].samples()
+	c := pixelSamples(p.pixels[y*p.bounds.Dx()+x])
 	return c[0], c[1], c[2]
 }
 
@@ -34,14 +34,14 @@ func (p *HDRImage) RGBAFloat32At(x, y int) (r, g, b, a float32) {
 	if !image.Pt(x, y).In(p.bounds) {
 		return
 	}
-	v := p.pixels[y*p.bounds.Dx()+x].samples()
+	v := pixelSamples(p.pixels[y*p.bounds.Dx()+x])
 	for i := range v {
 		v[i] /= p.header.correction[i]
 	}
 	v = p.linearRGB.apply(v)
 	for i := range v {
 		v[i] /= p.header.exposure
-		if p.header.encoding == xyzeFormat {
+		if p.header.Encoding == xyzeFormat {
 			v[i] /= luminousEfficacy
 		}
 		if math.IsNaN(v[i]) {
@@ -68,9 +68,9 @@ func (p *HDRImage) At(x, y int) color.Color {
 		B: previewSample(blue / luminance), A: 65535}
 }
 
-type pixel [4]byte
+type pixel = [4]byte
 
-func (p pixel) samples() [3]float64 {
+func pixelSamples(p pixel) [3]float64 {
 	if p[3] == 0 {
 		return [3]float64{}
 	}

@@ -107,7 +107,7 @@ func whiteBalance(from, to [3]float64) matrix {
 }
 
 func (h header) toLinearSRGB() matrix {
-	if h.encoding == xyzeFormat {
+	if h.Encoding == xyzeFormat {
 		return xyzToSRGB.mul(whiteBalance(radiancePrimaries.white(), srgbPrimaries.white()))
 	}
 	if h.primaries == srgbPrimaries {

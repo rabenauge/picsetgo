@@ -323,6 +323,7 @@ import (
     "github.com/rabenauge/picsetgo/metadata/openexr"
     "github.com/rabenauge/picsetgo/metadata/png"
     "github.com/rabenauge/picsetgo/metadata/psd"
+    "github.com/rabenauge/picsetgo/metadata/radiance"
     "github.com/rabenauge/picsetgo/metadata/tga"
     "github.com/rabenauge/picsetgo/metadata/tiff"
     "github.com/rabenauge/picsetgo/metadata/webp"
@@ -331,7 +332,7 @@ import (
 var registry metadata.Registry
 for _, a := range []metadata.CapabilityProvider{
     iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{},
-    psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{},
+    psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
 } {
     if err := registry.Register(a); err != nil {
         return err
@@ -351,6 +352,7 @@ m, err := registry.Read(ctx, "png", src)
 | `tga` | Author name, author comment lines and software ID from the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
+| `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
 
 JPEG, WebP, TIFF and Photoshop XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
@@ -429,6 +431,17 @@ to an empty string for a present empty value, or use `Remove` to delete the
 attribute. Edits validate the chunk offset tables and chunk headers.
 [OpenEXR file layout](https://openexr.com/en/latest/OpenEXRFileLayout.html)
 [OpenEXR standard attributes](https://openexr.com/en/latest/StandardAttributes.html)
+
+Radiance reads through the resolution line and reports RGBE or XYZE in
+`Variant`. Native blocks contain the original header lines and line endings,
+including repeated assignments such as `EXPOSURE` and `COLORCORR`. Each
+editable comment is one line of printable ASCII or tabs, up to 2,043 bytes
+for new values. Use an empty string for an empty comment. Comments with
+other bytes and embedded `#?` identifiers remain available in `Native`.
+Rewrites validate the picture framing and the flat, legacy RLE or
+component-RLE scanlines, then copy the raster byte for byte. The image
+decoder validates and applies the values of the color declarations.
+The header limit is 1 MiB and 16,384 lines. [Radiance file format](https://radsite.lbl.gov/radiance/refer/filefmts.pdf#page=29)
 
 The adapters buffer up to 512 MiB of input and validate container structure
 for rewrites. PNG additionally verifies chunk CRCs and bounds decompressed

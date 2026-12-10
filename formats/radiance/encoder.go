@@ -8,6 +8,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/radiancefmt"
 )
 
 type encoder struct{ encoding string }
@@ -53,7 +54,7 @@ func (e encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		return fmt.Errorf("radiance: %w", err)
 	}
 	h := defaultHeader(e.encoding)
-	h.width, h.height = width, height
+	h.Width, h.Height = width, height
 	native, _ := img.Image.(*HDRImage)
 	if native != nil {
 		src := native.header
@@ -70,7 +71,7 @@ func (e encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 	if err := writeHeader(output, h); err != nil {
 		return err
 	}
-	if canUseRLE(width) {
+	if radiancefmt.CanUseRLE(width) {
 		if err := writeRLE(output, bounds, sample); err != nil {
 			return err
 		}
@@ -91,7 +92,7 @@ func (e encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 }
 
 func writeHeader(w io.Writer, h header) error {
-	if _, err := fmt.Fprintf(w, "%s\nFORMAT=%s\n", radianceMagic, h.encoding); err != nil {
+	if _, err := fmt.Fprintf(w, "%s\nFORMAT=%s\n", radianceMagic, h.Encoding); err != nil {
 		return err
 	}
 	if h.exposure != 1 {
@@ -115,14 +116,14 @@ func writeHeader(w io.Writer, h header) error {
 			return err
 		}
 	}
-	_, err := fmt.Fprintf(w, "\n-Y %d +X %d\n", h.height, h.width)
+	_, err := fmt.Fprintf(w, "\n-Y %d +X %d\n", h.Height, h.Width)
 	return err
 }
 
 func exportPixelSampler(img image.Image, native *HDRImage, h header) (func(int, int) (pixel, error), error) {
-	if native != nil && native.header.encoding == h.encoding {
+	if native != nil && native.header.Encoding == h.Encoding {
 		return func(x, y int) (pixel, error) {
-			return native.pixels[y*h.width+x], nil
+			return native.pixels[y*h.Width+x], nil
 		}, nil
 	}
 	fromSRGB, ok := h.toLinearSRGB().inverse()
@@ -134,10 +135,10 @@ func exportPixelSampler(img image.Image, native *HDRImage, h header) (func(int, 
 		// The output retains EXPOSURE. Convert the stored values directly
 		// so that a very small exposure cannot overflow an intermediate.
 		linearSample = func(x, y int) [3]float64 {
-			values := native.pixels[y*h.width+x].samples()
+			values := pixelSamples(native.pixels[y*h.Width+x])
 			for i := range values {
 				values[i] /= native.header.correction[i]
-				if native.header.encoding == xyzeFormat {
+				if native.header.Encoding == xyzeFormat {
 					values[i] /= luminousEfficacy
 				}
 			}
@@ -147,7 +148,7 @@ func exportPixelSampler(img image.Image, native *HDRImage, h header) (func(int, 
 	return func(x, y int) (pixel, error) {
 		values := fromSRGB.apply(linearSample(x, y))
 		for i := range values {
-			if h.encoding == xyzeFormat {
+			if h.Encoding == xyzeFormat {
 				values[i] *= luminousEfficacy
 			}
 			values[i] *= h.correction[i]

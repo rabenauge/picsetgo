@@ -15,9 +15,10 @@ const block = 64 << 10
 type reader struct {
 	ctx context.Context
 	src io.Reader
+	b   [1]byte
 }
 
-func (r reader) Read(b []byte) (int, error) {
+func (r *reader) Read(b []byte) (int, error) {
 	if len(b) == 0 {
 		return 0, r.ctx.Err()
 	}
@@ -33,9 +34,20 @@ func (r reader) Read(b []byte) (int, error) {
 	return 0, io.ErrNoProgress
 }
 
+func (r *reader) ReadByte() (byte, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	if src, ok := r.src.(io.ByteReader); ok {
+		return src.ReadByte()
+	}
+	_, err := io.ReadFull(r, r.b[:])
+	return r.b[0], err
+}
+
 // WithContext checks cancellation between reads and rejects stalled readers.
-func WithContext(ctx context.Context, src io.Reader) io.Reader {
-	return reader{ctx, src}
+func WithContext(ctx context.Context, src io.Reader) *reader {
+	return &reader{ctx: ctx, src: src}
 }
 
 func ReadAll(ctx context.Context, src io.Reader) ([]byte, error) {
