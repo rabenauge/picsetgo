@@ -320,12 +320,14 @@ import (
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
     "github.com/rabenauge/picsetgo/metadata/png"
+    "github.com/rabenauge/picsetgo/metadata/psd"
+    "github.com/rabenauge/picsetgo/metadata/tga"
     "github.com/rabenauge/picsetgo/metadata/tiff"
     "github.com/rabenauge/picsetgo/metadata/webp"
 )
 
 var registry metadata.Registry
-for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{}} {
+for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{}, psd.Adapter{}, tga.Adapter{}} {
     if err := registry.Register(a); err != nil {
         return err
     }
@@ -340,8 +342,10 @@ m, err := registry.Read(ctx, "png", src)
 | `jpeg` | Standard XMP, EXIF IFD0 text, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
 | `webp` | Global XMP and EXIF IFD0 text in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for new IFD0 fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
 | `tiff` | Per-page XMP and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create a native text tag. |
+| `psd` | Document-level XMP and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
+| `tga` | Author name, author comment lines and software ID from the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 
-JPEG, WebP and TIFF XMP support Dublin Core title, description, rights, creator and subject,
+JPEG, WebP, TIFF and Photoshop XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
 preserves translations. Removing the field removes its alternatives. EXIF
 supports description, artist, copyright and software. IPTC supports object
@@ -376,6 +380,29 @@ declaration requiring directories before pixel data support reads and byte-exact
 no-op updates. See the [BigTIFF design](https://libtiff.gitlab.io/libtiff/specification/bigtiff.html),
 [OME-TIFF specification](https://ome-model.readthedocs.io/en/stable/ome-tiff/specification.html)
 and [GDAL layout declaration](https://gdal.org/en/stable/drivers/raster/cog.html#header-ghost-area).
+
+Use the registry key `"psd"` for both Photoshop variants. A read reports
+`Variant` as `"PSD"` or `"PSB"`. The editable fields are title, description,
+authors and keywords. If XMP and IPTC disagree about a field,
+the adapter reports a warning and uses the XMP value as the starting point
+for edits. It updates existing IPTC digests when the IIM data changes.
+An ambiguous source or a stale digest blocks edits that depend on it.
+The 16 MiB metadata budget covers XMP, IPTC, embedded ICC profiles and the
+Photoshop IPTC digest. Other resources, layer and mask data, and the saved
+composite pass through byte for byte. [Adobe Photoshop file format specification](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)
+
+TGA supports raw and RLE color-mapped, truecolor and grayscale images. Supply
+one string per comment line. Empty interior lines are preserved. Use `Remove`
+to clear a field. The first edit that needs an extension adds the standard
+495-byte area and, for original-format images, a TGA 2.0 footer. Palette,
+raster and developer data retain their offsets. A newly created extension
+marks standard declared alpha channels as straight alpha. If an 8-bit alpha
+channel is present in the pixel or palette layout but the header declares
+zero attribute bits, creating the extension requires fully opaque samples.
+Existing extensions retain their attribute type and separate software version.
+Nonstandard extension sizes are available as raw data. Legacy interleaved
+images and legacy RLE repeats that span rows support reads and byte-exact
+no-op updates. [Truevision TGA file format specification](https://raw.githubusercontent.com/DEAKSoftware/Truevision-TGA/master/truevision-tga.pdf)
 
 The adapters buffer up to 512 MiB of input and validate container structure
 before writing. PNG additionally verifies chunk CRCs and bounds decompressed

@@ -217,21 +217,26 @@ type property struct {
 	attrIndex int // -1 for an element
 }
 
-func (p *xmpPacket) properties(typ propertyType) []property {
+func (p *xmpPacket) properties(typ propertyType) ([]property, error) {
 	var found []property
-	for _, desc := range p.descriptions {
-		for i, a := range desc.Attr {
+	for _, subject := range p.rdf.children {
+		before := len(found)
+		for i, a := range subject.Attr {
 			if a.Name == typ.name {
-				found = append(found, property{desc, i})
+				found = append(found, property{subject, i})
 			}
 		}
-		for _, n := range desc.children {
+		for _, n := range subject.children {
 			if n.Name == typ.name {
 				found = append(found, property{n, -1})
 			}
 		}
+		// Only rdf:Description subjects underwent openXMP's identity checks.
+		if len(found) > before && subject.Name != (xml.Name{Space: rdfNS, Local: "Description"}) {
+			return nil, fmt.Errorf("%w: XMP %s on a typed RDF subject", metadata.ErrUnsupported, typ.name.Local)
+		}
 	}
-	return found
+	return found, nil
 }
 
 func plain(n *xmlNode, lang bool) bool {
@@ -312,8 +317,10 @@ func ParseXMP(data []byte, limit int) (metadata.Fields, error) {
 	}
 	out := metadata.Fields{}
 	for _, typ := range propertyTypes {
-		props := p.properties(typ)
-		if len(props) > 0 {
+		props, err := p.properties(typ)
+		if err != nil {
+			out[typ.field] = nil
+		} else if len(props) > 0 {
 			// A nil value still records presence for the writer, so a complex
 			// native property cannot be accidentally shadowed by a new one.
 			out[typ.field], _, _ = props[0].values(typ)
@@ -485,7 +492,10 @@ func RewriteXMP(data []byte, patch metadata.Patch, limit int) ([]byte, error) {
 }
 
 func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]byte, error) {
-	props := p.properties(typ)
+	props, err := p.properties(typ)
+	if err != nil {
+		return nil, err
+	}
 	if len(props) > 1 {
 		return nil, fmt.Errorf("%w: duplicate XMP %s", metadata.ErrUnsupported, typ.name.Local)
 	}

@@ -93,6 +93,39 @@ func TestXMPUnchangedAttributeAtByteLimit(t *testing.T) {
 	}
 }
 
+func TestXMPTypedSubjectProperties(t *testing.T) {
+	const graph = `<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:d="http://purl.org/dc/elements/1.1/" xmlns:q="urn:custom">`
+	for _, tc := range []struct{ name, subjects string }{
+		{"attribute", `<q:Image d:title="Old"/>`},
+		{"element", `<q:Image><d:title>Old</d:title></q:Image>`},
+		{"mixed", `<r:Description d:title="Standard"/><q:Image d:title="Typed"/>`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte(graph + tc.subjects + "</r:RDF>")
+			fields, err := ParseXMP(data, len(data))
+			value, present := fields[metadata.Title]
+			if err != nil || !present || value != nil {
+				t.Errorf("typed title: present=%v, value=%v, error=%v", present, value, err)
+			}
+			patch := metadata.Patch{{Field: metadata.Title, Op: metadata.Set, Values: []string{"New"}}}
+			if _, err := RewriteXMP(data, patch, 4096); !errors.Is(err, metadata.ErrUnsupported) {
+				t.Errorf("editing a typed title: %v", err)
+			}
+		})
+	}
+	typed := `<q:Image r:about="another" q:title="preserve"/>`
+	data := graph + typed + `<r:Description><d:title>Old</d:title></r:Description></r:RDF>`
+	patch := metadata.Patch{{Field: metadata.Title, Op: metadata.Set, Values: []string{"New"}}}
+	got, err := RewriteXMP([]byte(data), patch, 4096)
+	if err != nil || !bytes.Contains(got, []byte(typed)) {
+		t.Fatalf("editing beside an unrelated typed subject: %q, %v", got, err)
+	}
+	fields, err := ParseXMP(got, 4096)
+	if err != nil || !slices.Equal(fields[metadata.Title], []string{"New"}) {
+		t.Fatalf("edited title: %v, %v", fields, err)
+	}
+}
+
 func TestXMPAttributeBudget(t *testing.T) {
 	const prefix = `<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" `
 	const limit = 16 << 20
