@@ -1,4 +1,4 @@
-package jpeg
+package packet
 
 import (
 	"bytes"
@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/rabenauge/picsetgo/metadata"
 )
@@ -33,6 +36,46 @@ var propertyTypes = []propertyType{
 	{metadata.Software, xml.Name{Space: xmpNS, Local: "CreatorTool"}, ""},
 }
 
+// Limit the tree as well as the wire size. A small XML element or attribute
+// occupies considerably more space in the tree than in the source.
+const maxXMLObjects = 1 << 16
+
+// XMPFields returns independent capabilities for the normalized XMP fields.
+func XMPFields() map[metadata.Field]metadata.FieldCapabilities {
+	fields := make(map[metadata.Field]metadata.FieldCapabilities, len(propertyTypes))
+	for _, typ := range propertyTypes {
+		multi := typ.container == "Seq" || typ.container == "Bag"
+		fields[typ.field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: multi, Multiple: multi}
+	}
+	return fields
+}
+
+// XMPFieldOrder visits fields in a stable order for reporting conflicts.
+func XMPFieldOrder() iter.Seq[metadata.Field] {
+	return func(yield func(metadata.Field) bool) {
+		for _, typ := range propertyTypes {
+			if !yield(typ.field) {
+				return
+			}
+		}
+	}
+}
+
+var xmpCapabilities = metadata.Capabilities{Format: "XMP", CanRewriteLosslessly: true, Fields: XMPFields()}
+
+// ValidateXMPText checks the XML 1.0 character repertoire.
+func ValidateXMPText(value string) error {
+	if !utf8.ValidString(value) {
+		return fmt.Errorf("%w: XMP text must be UTF-8", metadata.ErrInvalidPatch)
+	}
+	for _, r := range value {
+		if (r < 32 && r != 9 && r != 10 && r != 13) || r == 0xfffe || r == 0xffff {
+			return fmt.Errorf("%w: text cannot be represented in XMP", metadata.ErrInvalidPatch)
+		}
+	}
+	return nil
+}
+
 // Byte offsets let us change a property without serializing unrelated XML.
 // In particular, namespace prefixes in unknown properties can be significant.
 type xmlNode struct {
@@ -49,8 +92,39 @@ type xmpPacket struct {
 	descriptions []*xmlNode
 }
 
-func openXMP(data []byte) (*xmpPacket, error) {
-	if len(data) > appPayloadLimit {
+// encoding/xml collects every attribute of a start tag before it delivers a
+// token. Check very large tags first so the decoder also stays within budget.
+func oversizedAttributeList(raw []byte) bool {
+	// Even an empty attribute needs a name, an equals sign, two quotes and space.
+	if len(raw) < 5*maxXMLObjects || raw[0] != '<' || strings.ContainsRune("/?!", rune(raw[1])) {
+		return false
+	}
+	var quote byte
+	count := 0
+	for _, b := range raw[1:] {
+		if quote != 0 {
+			if b == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch b {
+		case '>':
+			return false
+		case '"', '\'':
+			quote = b
+		case '=':
+			count++
+			if count >= maxXMLObjects {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func openXMP(data []byte, limit int) (*xmpPacket, error) {
+	if len(data) > limit {
 		return nil, fmt.Errorf("%w: oversized standard XMP", metadata.ErrUnsupported)
 	}
 	p := &xmpPacket{data: data}
@@ -60,20 +134,28 @@ func openXMP(data []byte) (*xmpPacket, error) {
 	var stack []*xmlNode
 	var subject string
 	roots := 0
+	objects := 0
 	for {
 		start := base + int(d.InputOffset())
+		if oversizedAttributeList(data[start:]) {
+			return nil, fmt.Errorf("%w: too many XMP attributes", metadata.ErrUnsupported)
+		}
 		t, err := d.Token()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("JPEG XMP: %w", err)
+			return nil, fmt.Errorf("XMP: %w", err)
 		}
 		end := base + int(d.InputOffset())
 		switch v := t.(type) {
 		case xml.StartElement:
+			objects += 1 + len(v.Attr)
+			if objects > maxXMLObjects {
+				return nil, fmt.Errorf("%w: too many XMP elements or attributes", metadata.ErrUnsupported)
+			}
 			if len(stack) >= 128 {
-				return nil, errors.New("JPEG XMP nesting exceeds limit")
+				return nil, errors.New("XMP nesting exceeds limit")
 			}
 			n := &xmlNode{StartElement: v.Copy(), start: start, openEnd: end}
 			if len(stack) == 0 {
@@ -116,7 +198,7 @@ func openXMP(data []byte) (*xmpPacket, error) {
 		}
 	}
 	if roots != 1 || p.rdf == nil {
-		return nil, errors.New("JPEG XMP: expected one XML document with an RDF graph")
+		return nil, errors.New("XMP: expected one XML document with an RDF graph")
 	}
 	return p, nil
 }
@@ -212,8 +294,19 @@ func (v property) values(typ propertyType) (values []string, def *xmlNode, ok bo
 	return values, def, true
 }
 
-func parseXMP(data []byte) (metadata.Fields, error) {
-	p, err := openXMP(data)
+// WideXMP recognizes UTF-16/32 packets by their BOM or opening XML tag.
+func WideXMP(b []byte) bool {
+	for _, signature := range []string{"\xff\xfe", "\xfe\xff", "\x00\x00\xfe\xff", "<\x00", "\x00<", "\x00\x00\x00<"} {
+		if bytes.HasPrefix(b, []byte(signature)) {
+			return true
+		}
+	}
+	return false
+}
+
+// ParseXMP reads normalized properties while keeping ambiguous values opaque.
+func ParseXMP(data []byte, limit int) (metadata.Fields, error) {
+	p, err := openXMP(data, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -252,13 +345,39 @@ func addContent(data []byte, n *xmlNode, content string, first bool) []byte {
 	return splice(data, n.openEnd-2, n.end, ">"+content+"</"+string(name)+">")
 }
 
-func escape(s string) string {
-	var b strings.Builder
-	xml.EscapeText(&b, []byte(s))
-	return b.String()
+// Escape within the packet budget. Entity expansion can otherwise allocate
+// several times the limit before a finished property is checked.
+type escapedText struct {
+	strings.Builder
+	limit int
 }
 
-func renderProperty(t propertyType, vs []string) string {
+func (b *escapedText) Write(data []byte) (int, error) {
+	if len(data) > b.limit-b.Len() {
+		return 0, fmt.Errorf("%w: XMP values exceed size limit", metadata.ErrUnsupported)
+	}
+	return b.Builder.Write(data)
+}
+
+func escapeValues(values []string, limit int) error {
+	if len(values) > maxXMLObjects {
+		return fmt.Errorf("%w: too many XMP values", metadata.ErrUnsupported)
+	}
+	for i, v := range values {
+		if len(v) > limit {
+			return fmt.Errorf("%w: XMP values exceed size limit", metadata.ErrUnsupported)
+		}
+		b := escapedText{limit: limit}
+		if err := xml.EscapeText(&b, []byte(v)); err != nil {
+			return err
+		}
+		values[i] = b.String()
+		limit -= b.Len()
+	}
+	return nil
+}
+
+func renderProperty(t propertyType, escaped []string) string {
 	prefix := "dc"
 	if t.name.Space == xmpNS {
 		prefix = "xmp"
@@ -267,16 +386,16 @@ func renderProperty(t propertyType, vs []string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<%s xmlns:%s="%s" xmlns:rdf="%s">`, name, prefix, t.name.Space, rdfNS)
 	if t.container == "" {
-		b.WriteString(escape(vs[0]))
+		b.WriteString(escaped[0])
 	} else {
 		fmt.Fprintf(&b, "<rdf:%s>", t.container)
-		for _, s := range vs {
+		for _, s := range escaped {
 			if t.container == "Alt" {
 				b.WriteString(`<rdf:li xml:lang="x-default">`)
 			} else {
 				b.WriteString("<rdf:li>")
 			}
-			b.WriteString(escape(s))
+			b.WriteString(s)
 			b.WriteString("</rdf:li>")
 		}
 		fmt.Fprintf(&b, "</rdf:%s>", t.container)
@@ -319,12 +438,27 @@ func attributeSpan(data []byte, n *xmlNode, index int) (int, int, error) {
 			return start, i, nil
 		}
 	}
-	return 0, 0, errors.New("JPEG XMP: cannot locate RDF attribute")
+	return 0, 0, errors.New("XMP: cannot locate RDF attribute")
 }
 
-func rewriteXMP(data []byte, patch metadata.Patch) ([]byte, error) {
-	if len(data) == 0 {
+// RewriteXMP edits selected properties and preserves unrelated XML verbatim.
+func RewriteXMP(data []byte, patch metadata.Patch, limit int) ([]byte, error) {
+	if err := xmpCapabilities.Validate(patch); err != nil {
+		return nil, err
+	}
+	for _, change := range patch {
+		for _, v := range change.Values {
+			if err := ValidateXMPText(v); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if data == nil {
 		data = []byte(`<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="` + rdfNS + `"><rdf:Description rdf:about=""/></rdf:RDF></x:xmpmeta>`)
+	}
+	p, err := openXMP(data, limit)
+	if err != nil {
+		return nil, err
 	}
 	for _, typ := range propertyTypes {
 		var edits metadata.Patch
@@ -336,22 +470,21 @@ func rewriteXMP(data []byte, patch metadata.Patch) ([]byte, error) {
 		if len(edits) == 0 {
 			continue
 		}
-		p, err := openXMP(data)
+		data, err = p.edit(typ, edits, limit)
 		if err != nil {
 			return nil, err
 		}
-		data, err = p.edit(typ, edits)
+		// The next edit needs fresh offsets. Check the last result as well,
+		// since adding properties can exceed the element or nesting limits.
+		p, err = openXMP(data, limit)
 		if err != nil {
 			return nil, err
-		}
-		if len(data)+len(xmpHeader) > appPayloadLimit {
-			return nil, fmt.Errorf("%w: XMP packet exceeds JPEG segment", metadata.ErrUnsupported)
 		}
 	}
 	return data, nil
 }
 
-func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch) ([]byte, error) {
+func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]byte, error) {
 	props := p.properties(typ)
 	if len(props) > 1 {
 		return nil, fmt.Errorf("%w: duplicate XMP %s", metadata.ErrUnsupported, typ.name.Local)
@@ -366,22 +499,19 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch) ([]byte, error)
 		old = metadata.Fields{typ.field: vals}
 		def = d
 	}
-	f, err := (Adapter{}).Capabilities().Apply(old, patch)
+	f, err := xmpCapabilities.Apply(old, patch)
 	if err != nil {
 		return nil, err
 	}
 	values, keep := f[typ.field]
-	size := 0
-	for _, v := range values {
-		size += len(v)
-		if size > appPayloadLimit {
-			return nil, fmt.Errorf("%w: XMP values exceed JPEG segment", metadata.ErrUnsupported)
-		}
+	if before, present := old[typ.field]; present == keep && slices.Equal(before, values) {
+		return p.data, nil
+	}
+	// Apply returns independent slices; escaping cannot change the patch or source.
+	if err := escapeValues(values, limit); err != nil {
+		return nil, err
 	}
 	if len(props) == 0 {
-		if !keep {
-			return p.data, nil
-		}
 		if len(p.descriptions) > 0 {
 			return addContent(p.data, p.descriptions[0], renderProperty(typ, values), false), nil
 		}
@@ -406,13 +536,13 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch) ([]byte, error)
 	}
 	if typ.container == "Alt" && len(n.children) > 0 {
 		if def == nil {
-			item := `<rdf:li xmlns:rdf="` + rdfNS + `" xml:lang="x-default">` + escape(values[0]) + "</rdf:li>"
+			item := `<rdf:li xmlns:rdf="` + rdfNS + `" xml:lang="x-default">` + values[0] + "</rdf:li>"
 			return addContent(p.data, n.children[0], item, true), nil
 		}
 		if def.openEnd == def.end {
-			return addContent(p.data, def, escape(values[0]), false), nil
+			return addContent(p.data, def, values[0], false), nil
 		}
-		return splice(p.data, def.openEnd, def.closeStart, escape(values[0])), nil
+		return splice(p.data, def.openEnd, def.closeStart, values[0]), nil
 	}
 	return splice(p.data, n.start, n.end, renderProperty(typ, values)), nil
 }

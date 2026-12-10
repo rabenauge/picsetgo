@@ -320,10 +320,12 @@ import (
     "github.com/rabenauge/picsetgo/metadata/iff"
     "github.com/rabenauge/picsetgo/metadata/jpeg"
     "github.com/rabenauge/picsetgo/metadata/png"
+    "github.com/rabenauge/picsetgo/metadata/tiff"
+    "github.com/rabenauge/picsetgo/metadata/webp"
 )
 
 var registry metadata.Registry
-for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}} {
+for _, a := range []metadata.CapabilityProvider{iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{}} {
     if err := registry.Register(a); err != nil {
         return err
     }
@@ -336,8 +338,10 @@ m, err := registry.Read(ctx, "png", src)
 | `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Writes accept printable ASCII and LF. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
 | `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
 | `jpeg` | Standard XMP, EXIF IFD0 text, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
+| `webp` | Global XMP and EXIF IFD0 text in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for new IFD0 fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
+| `tiff` | Per-page XMP and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create a native text tag. |
 
-JPEG XMP supports Dublin Core title, description, rights, creator and subject,
+JPEG, WebP and TIFF XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
 preserves translations. Removing the field removes its alternatives. EXIF
 supports description, artist, copyright and software. IPTC supports object
@@ -346,6 +350,32 @@ constraints apply to each edited copy. Extended XMP is available as raw data.
 Descriptive edits involving Extended XMP and edits to multi-picture JPEGs
 return an error. EXIF removal drops the tag reference. Old bytes can remain
 in unreferenced TIFF space.
+
+WebP reads prefer XMP when both standards contain a field. Conflicting values
+produce a warning and both original packets remain accessible in `Native`.
+The adapter accepts up to 16 MiB of EXIF, XMP and ICC data combined. For
+repeated EXIF or XMP chunks it reads the first, exposes all copies, and
+rejects edits that could leave conflicting copies. UTF-16 and UTF-32 XMP
+packets with a recognized byte order are available as native data. Normalized
+XMP editing uses UTF-8. Transparent images and
+animations keep their compressed image, alpha and frame chunks byte for byte.
+The WebP packet size limit is independent of JPEG's APP1 segment limit.
+[WebP container specification](https://developers.google.com/speed/webp/docs/riff_container)
+
+TIFF defaults to the first page. Register `tiff.Adapter{Page: 1}` to read or edit
+the second page. The result includes its zero-based `PageIndex`, the total
+`PageCount` in the main directory chain and the selected page's dimensions.
+DocumentName, PageName, ICC, IPTC and Photoshop resource tags are available
+as raw blocks in `Native`. When ImageDescription contains an OME-XML or ImageJ
+stack header, the adapter preserves it as native data and uses XMP for captions
+by default. Recognized metadata on the selected page is limited
+to 16 MiB. Edits append replacement directories and retain compressed strips,
+tiles and private data at their original offsets. A removal drops the active
+reference, so previous values can remain in the file. TIFFs with a GDAL
+declaration requiring directories before pixel data support reads and byte-exact
+no-op updates. See the [BigTIFF design](https://libtiff.gitlab.io/libtiff/specification/bigtiff.html),
+[OME-TIFF specification](https://ome-model.readthedocs.io/en/stable/ome-tiff/specification.html)
+and [GDAL layout declaration](https://gdal.org/en/stable/drivers/raster/cog.html#header-ghost-area).
 
 The adapters buffer up to 512 MiB of input and validate container structure
 before writing. PNG additionally verifies chunk CRCs and bounds decompressed

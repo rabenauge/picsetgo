@@ -11,6 +11,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/photoshopresource"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 )
 
 const photoshopID = "Photoshop 3.0\x00"
@@ -120,7 +121,7 @@ func iimTextFields(datasets []iimDataset) (metadata.Fields, bool, error) {
 			if f.id != d.id {
 				continue
 			}
-			if !utf8.Valid(d.data) || (!declaredUTF8 && (!asciiBytes(d.data) || bytes.IndexAny(d.data, "\x0e\x0f\x1b") >= 0)) {
+			if !utf8.Valid(d.data) || (!declaredUTF8 && (!packet.IsASCII(d.data) || bytes.IndexAny(d.data, "\x0e\x0f\x1b") >= 0)) {
 				return nil, false, fmt.Errorf("%w: IPTC %s text encoding", metadata.ErrUnsupported, f.field)
 			}
 			fields[f.field] = append(fields[f.field], string(d.data))
@@ -241,7 +242,7 @@ func editIIM(raw []byte, patch metadata.Patch) ([]byte, error) {
 			if size > appPayloadLimit {
 				return nil, fmt.Errorf("%w: IPTC exceeds APP13 size limit", metadata.ErrUnsupported)
 			}
-			needUTF8 = needUTF8 || !asciiBytes([]byte(v))
+			needUTF8 = needUTF8 || !packet.IsASCII([]byte(v))
 		}
 		datasets = replaceDatasets(datasets, 2, f.id, values)
 	}
@@ -252,7 +253,7 @@ func editIIM(raw []byte, patch metadata.Patch) ([]byte, error) {
 		// Adding a declaration affects even unknown datasets in the application
 		// records. Do not relabel legacy or escape-coded private text.
 		for _, d := range original {
-			if d.record >= 2 && (!asciiBytes(d.data) || bytes.IndexAny(d.data, "\x0e\x0f\x1b") >= 0) {
+			if d.record >= 2 && (!packet.IsASCII(d.data) || bytes.IndexAny(d.data, "\x0e\x0f\x1b") >= 0) {
 				return nil, fmt.Errorf("%w: cannot declare UTF-8 over existing IPTC data", metadata.ErrUnsupported)
 			}
 		}

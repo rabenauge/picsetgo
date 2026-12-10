@@ -47,6 +47,8 @@ type Metadata struct {
 	Width         int               `json:"width,omitempty"`
 	Height        int               `json:"height,omitempty"`
 	Fields        Fields            `json:"fields,omitempty"`
+	PageIndex     *int              `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
+	PageCount     int               `json:"pageCount,omitempty"`
 	FrameFields   []Fields          `json:"frameFields,omitempty"`
 	Native        []NativeBlock     `json:"native,omitempty"`
 	DecoderFields json.RawMessage   `json:"decoderFields,omitempty"`

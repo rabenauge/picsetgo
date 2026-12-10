@@ -13,6 +13,12 @@ import (
 	"github.com/rabenauge/picsetgo/metadata"
 )
 
+const (
+	rdfNS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	dcNS  = "http://purl.org/dc/elements/1.1/"
+	xmpNS = "http://ns.adobe.com/xap/1.0/"
+)
+
 func sourceJPEG(t *testing.T) []byte {
 	t.Helper()
 	var b bytes.Buffer

@@ -16,6 +16,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -30,11 +31,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	c := metadata.Capabilities{Format: "jpeg", CanRead: true, CanRewriteLosslessly: true, Fields: map[metadata.Field]metadata.FieldCapabilities{}}
-	for _, t := range propertyTypes {
-		multi := t.container == "Seq" || t.container == "Bag"
-		c.Fields[t.field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: multi, Multiple: multi}
-	}
+	c := metadata.Capabilities{Format: "jpeg", CanRead: true, CanRewriteLosslessly: true, Fields: packet.XMPFields()}
 	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
 	return c
 }
@@ -60,10 +57,8 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 			}
 			total += len(v)
 			if c.Field != metadata.Comments {
-				for _, r := range v {
-					if (r < 32 && r != 9 && r != 10 && r != 13) || r == 0xfffe || r == 0xffff {
-						return fmt.Errorf("%w: text cannot be represented in XMP", metadata.ErrInvalidPatch)
-					}
+				if err := packet.ValidateXMPText(v); err != nil {
+					return err
 				}
 			}
 		}
@@ -100,17 +95,17 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 			if s.kind != standard {
 				continue
 			}
-			for _, t := range propertyTypes {
-				v, ok := s.fields[t.field]
+			for field := range packet.XMPFieldOrder() {
+				v, ok := s.fields[field]
 				if !ok || len(v) == 0 {
 					continue
 				}
-				if prev, ok := m.Fields[t.field]; ok {
+				if prev, ok := m.Fields[field]; ok {
 					if !slices.Equal(prev, v) {
-						m.Warnings = append(m.Warnings, fmt.Sprintf("conflicting %s in %s; see native segments", t.field, standard))
+						m.Warnings = append(m.Warnings, fmt.Sprintf("conflicting %s in %s; see native segments", field, standard))
 					}
 				} else {
-					m.Fields[t.field] = v
+					m.Fields[field] = v
 				}
 			}
 		}

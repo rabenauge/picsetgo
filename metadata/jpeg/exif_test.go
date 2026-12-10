@@ -82,3 +82,10 @@ func TestEXIFRejectsUnsafeInput(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestEXIFLimitIncludesAPP1Identifier(t *testing.T) {
+	p := metadata.Patch{{Op: metadata.Set, Field: metadata.Description, Values: []string{string(bytes.Repeat([]byte{'a'}, 65503))}}}
+	if _, err := rewriteEXIF(nil, p); !errors.Is(err, metadata.ErrUnsupported) {
+		t.Fatalf("oversized APP1 payload: %v", err)
+	}
+}
