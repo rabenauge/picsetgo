@@ -109,7 +109,47 @@ summary { cursor: pointer; font-weight: 600; }
 h2 { font-size: 1.35rem; margin: 0; overflow-wrap: anywhere; }
 .summary { margin: .25rem 0 0; font: 1rem/1.5 "IBM Plex Mono", monospace; }
 section form { border: 0; border-top: 1px solid #d8dfd5; border-radius: 0; padding: 1.15rem 0 0; }
-details[open] { max-height: 22rem; overflow: auto; }
+.raw[open] { max-height: 22rem; overflow: auto; }
 table { width: 100%; margin-top: .75rem; border-collapse: collapse; }
 th, td { padding: .4rem .5rem; border-bottom: 1px solid #d8dfd5; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 td { white-space: pre-wrap; font: .9rem/1.5 "IBM Plex Mono", monospace; }
+
+section > * { min-width: 0; }
+summary span {
+    display: block;
+    margin: .2rem 0 0 1.1rem;
+    color: #415348;
+    font-weight: 400;
+    font-size: .92rem;
+    overflow-wrap: anywhere;
+}
+dl {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: .45rem 1rem;
+    margin: .8rem 0 0;
+    padding: 1rem;
+    border-radius: .5rem;
+    background: #f3f6f0;
+    font-size: .925rem;
+    overflow-wrap: anywhere;
+}
+dt { font-weight: 600; }
+dd { margin: 0; white-space: pre-line; font-variant-numeric: tabular-nums; }
+.profiles small { display: block; margin-top: .75rem; color: #415348; }
+.assignment, .profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .75rem;
+}
+.profiles button, .assignment { margin-top: .8rem; }
+.profiles button { padding-inline: .85rem; }
+.profile-actions button { background: white; border-color: #94a697; color: #22543f; }
+.profile-actions button:enabled:hover { background: #e6efe7; }
+.assignment input { padding: .5rem; }
+@media (max-width: 32rem) {
+    dl { grid-template-columns: minmax(0, 1fr); gap: .1rem; }
+    dd + dt { margin-top: .5rem; }
+    .profiles button { width: 100%; }
+}

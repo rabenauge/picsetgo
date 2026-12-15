@@ -1,0 +1,192 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"sync"
+	"syscall/js"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/all"
+)
+
+var registry = sync.OnceValues(all.NewRegistry)
+
+type source struct {
+	img                *picsetgo.Image
+	previewError       error
+	info               sourceInfo
+	key, variant, mime string
+	original, profile  []byte
+}
+
+// Keep the decoder's existing JS fields. Binary profiles are transferred
+// separately on demand, never as base64 in the summary.
+type sourceInfo struct {
+	Format         string                  `json:"format"`
+	Width          int                     `json:"width"`
+	Height         int                     `json:"height"`
+	Warnings       []string                `json:"warnings"`
+	Meta           map[string]any          `json:"meta"`
+	Color          *metadata.ColorMetadata `json:"color,omitempty"`
+	HDR            *metadata.HDRMetadata   `json:"hdr,omitempty"`
+	ICCProfileSize int                     `json:"iccProfileSize"`
+	CanWriteICC    bool                    `json:"canWriteICC"`
+}
+
+func readSource(input, palette js.Value) (*source, error) {
+	data, err := inputBytes(input, maxInputBytes)
+	if err != nil {
+		return nil, err
+	}
+	img, decodeErr := decodeSource(data, palette)
+	s := &source{img: img, previewError: decodeErr}
+	s.info.Meta = make(map[string]any)
+	if decodeErr == nil {
+		s.info.Format = img.Format
+		s.info.Width, s.info.Height = img.Bounds().Dx(), img.Bounds().Dy()
+		s.info.Warnings = append(s.info.Warnings, img.Warnings...)
+		maps.Copy(s.info.Meta, img.Meta)
+		if img.Hardware != nil {
+			maps.Copy(s.info.Meta, img.Hardware.Fields())
+		}
+		delete(s.info.Meta, "iccProfile")
+		if img.Format == "gif" {
+			// The logical screen can extend beyond the first frame.
+			if w, ok := img.Meta["width"].(int); ok {
+				s.info.Width = w
+			}
+			if h, ok := img.Meta["height"].(int); ok {
+				s.info.Height = h
+			}
+		}
+	} else if !palette.IsUndefined() {
+		return nil, decodeErr
+	}
+
+	// Read the original container so that conversion and SDR previews cannot
+	// change the reported transfer function, sample type or embedded profile.
+	if err := s.inspect(data); err != nil {
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if !errors.Is(err, metadata.ErrUnsupported) {
+			s.info.Warnings = append(s.info.Warnings, "Metadata: "+err.Error())
+		}
+	}
+	return s, nil
+}
+
+func (s *source) inspect(data []byte) error {
+	r, err := registry()
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	input := bytes.NewReader(data)
+	key, err := all.Detect(ctx, input, int64(len(data)))
+	if err != nil {
+		return err
+	}
+	caps, err := r.Capabilities(key)
+	if err != nil {
+		return err
+	}
+	m, err := r.Read(ctx, key, input)
+	if err != nil {
+		return err
+	}
+	if s.previewError != nil {
+		s.info.Format, s.info.Width, s.info.Height = m.Format, m.Width, m.Height
+		if m.Variant != "" {
+			s.info.Meta["variant"] = m.Variant
+		}
+	}
+	s.info.Warnings = append(s.info.Warnings, m.Warnings...)
+	s.info.HDR = m.HDR
+	if m.Color != nil {
+		color := *m.Color
+		s.profile = color.ICCProfile
+		s.info.ICCProfileSize = len(s.profile)
+		color.ICCProfile = nil
+		s.info.Color = &color
+	}
+	s.info.CanWriteICC = caps.CanWriteICC
+	if caps.CanWriteICC {
+		s.key, s.variant, s.mime = key, m.Variant, m.Technical.MIMEType
+		s.original = data
+	}
+	return nil
+}
+
+func (s *source) withMetadata(result map[string]any) map[string]any {
+	data, err := json.Marshal(s.info)
+	if err != nil {
+		return failure(err.Error())
+	}
+	result["metadata"] = js.Global().Get("JSON").Call("parse", string(data))
+	return result
+}
+
+func profileAction(_ js.Value, args []js.Value) any {
+	if opened == nil {
+		return failure("Open an image first.")
+	}
+	if len(args) < 1 || args[0].Type() != js.TypeString {
+		return failure("Expected an ICC action.")
+	}
+	action := args[0].String()
+	if (action == "set" && len(args) != 2) || (action != "set" && len(args) != 1) {
+		return failure("Invalid ICC arguments.")
+	}
+	if (action == "extract" || action == "remove") && len(opened.profile) == 0 {
+		return failure("No embedded ICC profile.")
+	}
+	if action == "extract" {
+		return binaryOutput(opened.profile, "icc", ".icc", "application/vnd.iccprofile")
+	}
+	if !opened.info.CanWriteICC {
+		return failure("ICC editing is unavailable for this format.")
+	}
+	r, err := registry()
+	if err != nil {
+		return failure(err.Error())
+	}
+	src := bytes.NewReader(opened.original)
+	var dst bytes.Buffer
+	switch action {
+	case "set":
+		profile, err := inputBytes(args[1], metadata.MaxICCSize)
+		if err != nil {
+			return failure(err.Error())
+		}
+		err = r.SetICCProfile(context.Background(), opened.key, src, &dst, profile)
+		if err != nil {
+			return failure(err.Error())
+		}
+	case "remove":
+		if err := r.RemoveICCProfile(context.Background(), opened.key, src, &dst); err != nil {
+			return failure(err.Error())
+		}
+	default:
+		return failure("Unknown ICC action.")
+	}
+	ext := "." + opened.key
+	switch opened.key {
+	case "jpeg":
+		ext = ".jpg"
+	case "jpegxr":
+		ext = ".jxr"
+	case "psd":
+		if opened.variant == "PSB" {
+			ext = ".psb"
+		}
+	}
+	return binaryOutput(dst.Bytes(), opened.key, ext, opened.mime)
+}

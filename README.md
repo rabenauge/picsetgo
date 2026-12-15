@@ -47,6 +47,14 @@ dimensions, metadata and warnings, and keeps the original available for multiple
 downloads. All files stay in the browser. The source preview remains visible
 while you change the output format.
 
+Expand **Color & HDR** for source color coordinates, transfer function,
+sample type and available HDR light levels. The preview's tone mapping is
+listed separately. Under **ICC profile** you can download an embedded
+profile or choose an ICC/ICM file up to 16 MiB. Supported formats also
+offer removal. Profile edits download a copy in the source format without
+re-encoding pixels. Reopen that copy to inspect it. Each operation starts
+from the selected input, including **Save as** conversions.
+
 The initial output is PNG for still images and GIF for animations. Choose
 WebP compression and quality, JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
 format menu lists the registered encoders, including JP2 and J2K. Native
@@ -54,8 +62,9 @@ retro formats have the same palette and dimension requirements as the CLI.
 The browser also opens PSD and PSB composites, including HDR documents.
 Select a
 texture and its companion palette together when importing indexed TEX0,
-external-palette GVR or indexed Dreamcast PVR. The selection can total up to 64 MiB. HEIC requires
-the optional native libheif build.
+external-palette GVR or indexed Dreamcast PVR. The selection can total up to 64 MiB. HEIC metadata
+and ICC operations work in the browser. HEIC previews and conversion
+require the optional native libheif build.
 
 Run `make wasm` from the repository root to assemble the browser bundle in
 `build/wasm/`. Run `make serve` to build and serve it at `http://127.0.0.1:8080`.

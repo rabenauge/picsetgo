@@ -173,6 +173,84 @@ try {
     canvas.drawImage(dcImage, 0, 0);
     dcImage.close();
     assert(canvas.getImageData(0, 0, 1, 1).data.join(",") === "255,0,0,255", "Wrong PVP pixel");
+
+    // Profile actions always operate on the original file, independently of Save as.
+    choose(high.blob, "portrait.jpg");
+    await until(() => !submit.disabled, "JPEG did not open");
+    const profiles = ui.querySelector(".profiles");
+    assert(profiles && !profiles.hidden, "Missing ICC controls");
+    profiles.open = true;
+    const colors = ui.querySelector(".color-panel");
+    colors.open = true;
+    const picker = profiles.querySelector("input");
+    const extract = profiles.querySelector("[data-icc=extract]");
+    const remove = profiles.querySelector("[data-icc=remove]");
+    const assign = profiles.querySelector("[data-icc=set]");
+    function pickICC(bytes) {
+        const files = new DataTransfer();
+        files.items.add(new File([bytes], "test.icc"));
+        picker.files = files.files;
+        picker.dispatchEvent(new Event("change"));
+    }
+    async function profileDownload(button) {
+        button.click();
+        const link = await until(() => {
+            const a = ui.querySelector("a[download]");
+            return a?.href.startsWith("blob:") && a;
+        }, "Missing " + button.dataset.icc + " download");
+        return {name: link.download, blob: await (await fetch(link.href)).blob()};
+    }
+    assert(extract.hidden && remove.hidden && assign.disabled, "Unexpected actions without a profile");
+    pickICC("broken");
+    assign.click();
+    await until(() => ui.querySelector("[role=status].error"), "Invalid profile accepted");
+    const icc = new Uint8Array(132);
+    new DataView(icc.buffer).setUint32(0, icc.length);
+    icc[8] = 4;
+    icc.set(new TextEncoder().encode("mntrRGB XYZ "), 12);
+    icc.set(new TextEncoder().encode("acsp"), 36);
+    pickICC(icc);
+    const tagged = await profileDownload(assign);
+    assert(tagged.name.endsWith(".jpg") && tagged.blob.type === "image/jpeg", "Profile operation converted the source");
+    choose(tagged.blob, "tagged.jpg");
+    await until(() => !submit.disabled && !extract.hidden, "No profile after reopening");
+    assert(!picker.files.length && assign.disabled && !remove.hidden, "Stale profile selection");
+    assert(ui.querySelector(".color").textContent.includes("Perceptual"), "Missing rendering intent");
+    const extracted = await profileDownload(extract);
+    assert(extracted.name.endsWith(".icc") && new Uint8Array(await extracted.blob.arrayBuffer()).join() === icc.join(), "Wrong ICC bytes");
+    icc[67] = 2;
+    pickICC(icc);
+    const replaced = await profileDownload(assign);
+    choose(replaced.blob, "replaced.jpg");
+    await until(() => !submit.disabled && ui.querySelector(".color").textContent.includes("Saturation"), "Replacement not visible");
+    const clean = await profileDownload(remove);
+    assert(new Uint8Array(await clean.blob.arrayBuffer()).join() === new Uint8Array(await high.blob.arrayBuffer()).join(), "JPEG was re-encoded");
+    choose(new Blob(["#?RADIANCE\nEXPOSURE=2\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n", Uint8Array.of(128,128,128,128)]), "scene.hdr");
+    await until(() => !submit.disabled && ui.querySelector(".hdr")?.textContent.includes("Exposure"), "Missing HDR details");
+    assert(profiles.hidden && ui.querySelector(".color").textContent.includes("Linear"), "Stale color information");
+    assert(ui.querySelector(".hdr").textContent.includes("Reinhard"), "Missing preview tone mapping");
+    choose(await (await fetch("/sample-hdr.png")).blob(), "hdr.png");
+    await until(() => !submit.disabled && colors.textContent.includes("MaxCLL"), "No PNG HDR information");
+    for (const value of ["BT.2020", "PQ", "0.708", "0.68", "0.005", "1000 cd/m²", "1200.05 cd/m²", "400 cd/m²"]) {
+        assert(colors.textContent.includes(value), "Missing PNG HDR value " + value);
+    }
+    assert(picker.disabled && profiles.textContent.includes("cICP"), "PNG assignment conflict not explained");
+    ui.host.style.width = "300px";
+    assert(ui.host.scrollWidth <= 300, "Color and profile controls overflow on mobile");
+    ui.host.style.width = "";
+    choose(await (await fetch("/sample.heic")).blob(), "landscape.heic");
+    await until(() => !profiles.hidden && !picker.disabled, "HEIC metadata unavailable without a preview");
+    assert(submit.disabled && ui.querySelector("img").hidden && !ui.querySelector("img").hasAttribute("src"), "Stale preview or export");
+    pickICC(icc);
+    const heic = await profileDownload(assign);
+    assert(heic.name.endsWith(".heic") && heic.blob.type === "image/heic", "HEIC editing unavailable");
+    choose(await (await fetch("/sample.jxl")).blob(), "read-only.jxl");
+    await until(() => !profiles.hidden && !extract.disabled, "No read-only profile");
+    assert(picker.disabled && remove.hidden && assign.disabled, "Editing enabled for JPEG XL");
+    const jxlProfile = await profileDownload(extract);
+    assert(jxlProfile.blob.size > 128 && await jxlProfile.blob.slice(36, 40).text() === "acsp", "Invalid JPEG XL profile");
+    choose(high.blob, "again.jpg");
+    await until(() => !submit.disabled && !ui.querySelector("img").hidden, "Preview not restored");
     await report("ok");
 } catch (error) {
     await report(String(error.stack || error));

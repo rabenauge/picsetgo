@@ -10,33 +10,19 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
-	"maps"
 	"strings"
 	"syscall/js"
 
 	"github.com/rabenauge/picsetgo"
 	_ "github.com/rabenauge/picsetgo/formats/all"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/metadata"
 )
 
 // Allow room in the worker for the input copy, decoded pixels and encoded output.
 const maxInputBytes = 64 << 20
 
-func decodeInput(args []js.Value) (*picsetgo.Image, error) {
-	if len(args) == 0 {
-		return nil, errors.New("error: no input data provided")
-	}
-	if len(args) == 3 {
-		return decodeSource(args[0], args[2])
-	}
-	return decodeSource(args[0], js.Undefined())
-}
-
-func decodeSource(source, paletteBytes js.Value) (*picsetgo.Image, error) {
-	data, err := inputBytes(source, maxInputBytes)
-	if err != nil {
-		return nil, err
-	}
+func decodeSource(data []byte, paletteBytes js.Value) (*picsetgo.Image, error) {
 	if !paletteBytes.IsUndefined() {
 		palette, err := inputBytes(paletteBytes, maxInputBytes-len(data))
 		if err != nil {
@@ -57,7 +43,7 @@ func inputBytes(input js.Value, remaining int) ([]byte, error) {
 		return nil, errors.New("error: empty input")
 	}
 	if size > float64(remaining) {
-		return nil, fmt.Errorf("error: input exceeds the %d MiB file size limit", maxInputBytes>>20)
+		return nil, fmt.Errorf("error: input exceeds the %d byte limit", remaining)
 	}
 	data := make([]byte, int(size))
 	js.CopyBytesToGo(data, input)
@@ -104,56 +90,29 @@ func decodeStandardImage(data []byte) (*picsetgo.Image, error) {
 	return &picsetgo.Image{Image: pixels, Format: format}, nil
 }
 
-func metadataJSON(img *picsetgo.Image) ([]byte, error) {
-	fields := make(map[string]any, len(img.Meta))
-	maps.Copy(fields, img.Meta)
-	if img.Hardware != nil {
-		maps.Copy(fields, img.Hardware.Fields())
-	}
-	bounds := img.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	if img.Format == "gif" {
-		// The GIF logical screen can extend beyond the first frame.
-		if w, ok := img.Meta["width"].(int); ok {
-			width = w
-		}
-		if h, ok := img.Meta["height"].(int); ok {
-			height = h
-		}
-	}
-	return json.Marshal(map[string]any{
-		"format":   img.Format,
-		"width":    width,
-		"height":   height,
-		"warnings": img.Warnings,
-		"meta":     fields,
-	})
-}
-
-// convert returns a transferable byte array and metadata from the same decode.
 func convert(this js.Value, args []js.Value) any {
 	if (len(args) != 2 && len(args) != 3) || args[1].Type() != js.TypeString {
-		return map[string]any{"error": "expected image bytes, an output format and optionally palette bytes"}
+		return failure("expected image bytes, an output format and optionally palette bytes")
 	}
-	img, err := decodeInput(args)
+	palette := js.Undefined()
+	if len(args) == 3 {
+		palette = args[2]
+	}
+	src, err := readSource(args[0], palette)
 	if err != nil {
-		return map[string]any{"error": err.Error()}
+		return failure(err.Error())
 	}
-	return previewOrConvert(img, args[1].String())
+	if src.previewError != nil {
+		return failure(src.previewError.Error())
+	}
+	result, err := encodeResult(src.img, args[1].String(), nil)
+	if err != nil {
+		return failure(err.Error())
+	}
+	return src.withMetadata(result)
 }
 
-func previewOrConvert(img *picsetgo.Image, format string) map[string]any {
-	result, err := encodeResult(img, format, nil)
-	if err != nil {
-		return map[string]any{"error": err.Error()}
-	}
-	metadata, err := metadataJSON(img)
-	if err != nil {
-		return map[string]any{"error": err.Error()}
-	}
-	result["metadata"] = js.Global().Get("JSON").Call("parse", string(metadata))
-	return result
-}
+func failure(message string) map[string]any { return map[string]any{"error": message} }
 
 func encodeResult(img *picsetgo.Image, format string, options *picsetgo.EncodeOptions) (map[string]any, error) {
 	format = strings.ToLower(strings.TrimSpace(format))
@@ -171,30 +130,42 @@ func encodeResult(img *picsetgo.Image, format string, options *picsetgo.EncodeOp
 	if err != nil {
 		return nil, err
 	}
-	output := js.Global().Get("Uint8Array").New(len(encoded))
-	js.CopyBytesToJS(output, encoded)
-	return map[string]any{"bytes": output, "format": info.Format, "extension": info.Extensions[0], "mimeType": info.MimeTypes[0]}, nil
+	return binaryOutput(encoded, info.Format, info.Extensions[0], info.MimeTypes[0]), nil
 }
 
-// Each converter runs in its own worker and keeps only its current source.
-var openedImage *picsetgo.Image
+func binaryOutput(data []byte, format, extension, mime string) map[string]any {
+	output := js.Global().Get("Uint8Array").New(len(data))
+	js.CopyBytesToJS(output, data)
+	return map[string]any{"bytes": output, "format": format, "extension": extension, "mimeType": mime}
+}
+
+// Each worker owns a single immutable source for all downloads.
+var opened *source
 
 func openImage(this js.Value, args []js.Value) any {
-	openedImage = nil
+	opened = nil
 	if len(args) < 1 || len(args) > 2 {
-		return map[string]any{"error": "expected source bytes and optionally a palette"}
+		return failure("expected source bytes and optionally a palette")
 	}
 	palette := js.Undefined()
 	if len(args) == 2 {
 		palette = args[1]
 	}
-	img, err := decodeSource(args[0], palette)
+	src, err := readSource(args[0], palette)
 	if err != nil {
-		return map[string]any{"error": err.Error()}
+		return failure(err.Error())
 	}
-	result := previewOrConvert(img, "auto")
+	var result map[string]any
+	if src.previewError == nil {
+		result, src.previewError = encodeResult(src.img, "auto", nil)
+	}
+	if src.previewError != nil {
+		result = map[string]any{"previewError": src.previewError.Error()}
+		src.img = nil
+	}
+	result = src.withMetadata(result)
 	if result["error"] == nil {
-		openedImage = img
+		opened = src
 	}
 	return result
 }
@@ -203,7 +174,7 @@ func openImage(this js.Value, args []js.Value) any {
 var timOptions, ktx2Options, webpOptions func(int) any
 
 func exportOpened(this js.Value, args []js.Value) any {
-	if openedImage == nil {
+	if opened == nil || opened.img == nil {
 		return map[string]any{"error": "Open an image first."}
 	}
 	if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
@@ -241,7 +212,7 @@ func exportOpened(this js.Value, args []js.Value) any {
 			return map[string]any{"error": "no encoder setting for this format"}
 		}
 	}
-	result, err := encodeResult(openedImage, format, opts)
+	result, err := encodeResult(opened.img, format, opts)
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
@@ -259,7 +230,18 @@ func exportFormats(this js.Value, args []js.Value) any {
 // convertToImage retains the original data URL interface, including GIF for a
 // single GIF frame. The binary interface uses PNG for all still images.
 func convertToImage(this js.Value, args []js.Value) any {
-	img, err := decodeInput(args)
+	if len(args) == 0 {
+		return "error: no input data provided"
+	}
+	data, err := inputBytes(args[0], maxInputBytes)
+	if err != nil {
+		return err.Error()
+	}
+	palette := js.Undefined()
+	if len(args) == 3 {
+		palette = args[2]
+	}
+	img, err := decodeSource(data, palette)
 	if err != nil {
 		return err.Error()
 	}
@@ -275,11 +257,18 @@ func convertToImage(this js.Value, args []js.Value) any {
 }
 
 func extractMetadata(this js.Value, args []js.Value) any {
-	img, err := decodeInput(args)
+	if len(args) == 0 {
+		return "error: no input data provided"
+	}
+	palette := js.Undefined()
+	if len(args) == 3 {
+		palette = args[2]
+	}
+	src, err := readSource(args[0], palette)
 	if err != nil {
 		return err.Error()
 	}
-	data, err := metadataJSON(img)
+	data, err := json.Marshal(src.info)
 	if err != nil {
 		return "error marshaling JSON: " + err.Error()
 	}
@@ -290,9 +279,11 @@ func registerFunctions() {
 	global := js.Global()
 	global.Set("picsetgoMaxInputBytes", maxInputBytes)
 	global.Set("picsetgoExportFormats", js.FuncOf(exportFormats))
+	global.Set("picsetgoICC", js.FuncOf(profileAction))
+	global.Set("picsetgoMaxICCBytes", metadata.MaxICCSize)
 	global.Set("picsetgoOpen", js.FuncOf(openImage))
 	global.Set("picsetgoExport", js.FuncOf(exportOpened))
-	global.Set("picsetgoClose", js.FuncOf(func(js.Value, []js.Value) any { openedImage = nil; return nil }))
+	global.Set("picsetgoClose", js.FuncOf(func(js.Value, []js.Value) any { opened = nil; return nil }))
 	global.Set("picsetgoConvert", js.FuncOf(convert))
 	global.Set("picsetgoToImage", js.FuncOf(convertToImage))
 	global.Set("picsetgoGetMeta", js.FuncOf(extractMetadata))

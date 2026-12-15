@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inspect color and HDR metadata and edit ICC profiles in the WASM demo.
 - Report HDR sample types, light levels, mastering displays and tone mapping.
 - Inspect color declarations and extract, assign or remove ICC profiles without re-encoding pixels.
 - Synchronize EXIF, XMP and native comments and mirror PNG license URLs in text and XMP.

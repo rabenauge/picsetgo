@@ -9,8 +9,28 @@ template.innerHTML = `
     <section hidden aria-label="Source image">
         <header><h2></h2><p class="summary"></p></header>
         <img alt="Source image preview">
-        <ul aria-label="Decode warnings" hidden></ul>
-        <details><summary>Source metadata</summary><table><tbody></tbody></table></details>
+        <ul aria-label="Image warnings" hidden></ul>
+        <details class="color-panel" hidden>
+            <summary>Color &amp; HDR <span></span></summary>
+            <dl class="color"></dl>
+            <dl class="hdr"></dl>
+        </details>
+        <details class="profiles" hidden>
+            <summary>ICC profile <span></span></summary>
+            <div class="profile-actions">
+                <button type="button" data-icc="extract">Download profile</button>
+                <button type="button" data-icc="remove">Save copy without profile</button>
+            </div>
+            <div class="assignment">
+                <label>Choose an ICC or ICM file
+                    <input type="file" accept=".icc,.icm,application/vnd.iccprofile" disabled>
+                </label>
+                <button type="button" data-icc="set" disabled>Save copy with profile</button>
+            </div>
+            <small class="conflict" hidden></small>
+            <small class="profile-help">Profile changes download a copy in the original format. Pixel values stay unchanged. The open image and Save as exports are unaffected.</small>
+        </details>
+        <details class="raw"><summary>Source metadata</summary><table><tbody></tbody></table></details>
         <form>
             <label>Save as
                 <select name="format" disabled></select>
@@ -37,18 +57,31 @@ template.innerHTML = `
                     <option value="16" selected>16-bit RGB555</option><option value="24">24-bit RGB</option></select>
             </label>
             <button type="submit" disabled>Save image</button>
-            <a download hidden></a>
         </form>
+        <a download hidden></a>
     </section>
 `;
 template.content.querySelector('link').href = new URL('./picsetgo-converter.css', import.meta.url);
 
-function downloadName(source, extension) {
+function showFields(list, fields) {
+    list.replaceChildren();
+    for (const [label, value] of Object.entries(fields)) {
+        if (value == null || value === '') continue;
+        const term = document.createElement('dt');
+        const detail = document.createElement('dd');
+        term.textContent = label;
+        detail.textContent = value;
+        list.append(term, detail);
+    }
+    list.hidden = !list.childElementCount;
+}
+
+function downloadName(source, extension, suffix = '') {
     const basename = source.replace(/\.[^.]*$/, '').replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '_')
         .slice(0, 120).replace(/^[. ]+|[. ]+$/g, '');
     const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
     const safeName = reserved.test(basename) ? '_' + basename : basename || 'converted';
-    return safeName + '.' + extension.replace(/[^a-z0-9]/gi, '');
+    return safeName + suffix + '.' + extension.replace(/[^a-z0-9]/gi, '');
 }
 
 export class PicsetgoConverter extends HTMLElement {
@@ -58,7 +91,19 @@ export class PicsetgoConverter extends HTMLElement {
         root.append(template.content.cloneNode(true));
         this.file = root.querySelector('input');
         this.format = root.querySelector('select');
-        this.submit = root.querySelector('button');
+        this.submit = root.querySelector('button[type=submit]');
+        this.colors = root.querySelector('.color-panel');
+        this.profiles = root.querySelector('.profiles');
+        this.profileFile = this.profiles.querySelector('input');
+        this.profileButtons = [...this.profiles.querySelectorAll('button')];
+        this.profileFile.addEventListener('change', () => {
+            this.clearDownload();
+            this.setBusy(false);
+            this.setStatus('');
+        });
+        for (const button of this.profileButtons) {
+            button.addEventListener('click', () => this.profileAction(button.dataset.icc));
+        }
         this.status = root.querySelector('[role="status"]');
         this.result = root.querySelector('section');
         this.preview = root.querySelector('img');
@@ -106,6 +151,7 @@ export class PicsetgoConverter extends HTMLElement {
                     this.fail(data.error);
                 } else if (data.type === 'ready') {
                     this.maxInputBytes = data.maxInputBytes;
+                    this.maxICCBytes = data.maxICCBytes;
                     this.format.length = 0;
                     for (const { format, description } of data.formats) {
                         const option = new Option(format.toUpperCase(), format);
@@ -119,7 +165,7 @@ export class PicsetgoConverter extends HTMLElement {
                 } else if (data.id === this.requestId) {
                     if (data.type === 'error') this.setStatus(data.error, true);
                     if (data.type === 'open') this.showSource(data.result);
-                    if (data.type === 'export') this.saveResult(data.result);
+                    if (data.type === 'export' || data.type === 'icc') this.saveResult(data.result, data.action);
                     this.setBusy(false);
                 }
             };
@@ -154,7 +200,13 @@ export class PicsetgoConverter extends HTMLElement {
 
     setBusy(busy) {
         this.file.disabled = !this.ready;
-        this.submit.disabled = this.format.disabled = !this.ready || this.result.hidden || busy;
+        const disabled = !this.ready || this.result.hidden || busy;
+        this.submit.disabled = this.format.disabled = disabled || this.form.hidden;
+        this.profileFile.disabled = disabled || !this.canWriteICC;
+        for (const button of this.profileButtons) {
+            button.disabled = disabled || button.hidden ||
+                (button.dataset.icc === 'set' && (!this.canWriteICC || !this.profileFile.files.length));
+        }
         for (const label of this.settings) {
             label.hidden = label.dataset.format !== this.format.value ||
                 (label.control.name === 'webpQuality' && this.form.elements.webpMode.value !== 'lossy');
@@ -163,6 +215,9 @@ export class PicsetgoConverter extends HTMLElement {
     }
 
     setStatus(message, error = false) {
+        // Keep feedback near the active controls, outside collapsible panels.
+        const anchor = this.result.hidden ? this.result : this.profiles;
+        anchor.before(this.status);
         this.status.textContent = message;
         this.status.classList.toggle('error', error);
     }
@@ -209,6 +264,29 @@ export class PicsetgoConverter extends HTMLElement {
         }
     }
 
+    async profileAction(action) {
+        const id = ++this.requestId;
+        this.clearDownload();
+        this.setBusy(true);
+        this.setStatus('Preparing download…');
+        try {
+            let buffer;
+            if (action === 'set') {
+                const file = this.profileFile.files[0];
+                if (!file?.size || file.size > this.maxICCBytes) {
+                    throw new Error(`Choose a nonempty profile up to ${this.maxICCBytes / (1024 * 1024)} MiB.`);
+                }
+                buffer = await file.arrayBuffer();
+                if (id !== this.requestId) return;
+            }
+            this.worker.postMessage({ type: 'icc', id, action, buffer }, buffer ? [buffer] : []);
+        } catch (error) {
+            if (id !== this.requestId) return;
+            this.setBusy(false);
+            this.setStatus(error.message, true);
+        }
+    }
+
     clearDownload() {
         this.download.removeAttribute('href');
         this.download.hidden = true;
@@ -221,20 +299,27 @@ export class PicsetgoConverter extends HTMLElement {
         this.preview.removeAttribute('src');
         if (this.previewURL) URL.revokeObjectURL(this.previewURL);
         this.previewURL = null;
+        this.profileFile.value = '';
+        this.canWriteICC = false;
+        this.profiles.hidden = this.colors.hidden = true;
         this.metadata.replaceChildren();
         this.warnings.replaceChildren();
         this.result.hidden = true;
     }
 
-    showSource({ bytes, mimeType, format, metadata }) {
-        this.previewURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
-        this.preview.src = this.previewURL;
+    showSource({ bytes, mimeType, format, metadata, previewError }) {
+        this.form.hidden = this.preview.hidden = !bytes;
+        if (bytes) {
+            this.previewURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+            this.preview.src = this.previewURL;
+        }
+        this.showColor(metadata);
         this.result.querySelector('h2').textContent = this.sourceName;
         const { format: sourceFormat, width, height, meta, warnings } = metadata;
         const iffFormats = ['ilbm', 'acbm', 'anim'];
         const info = iffFormats.includes(sourceFormat) ? ['Amiga IFF', sourceFormat.toUpperCase()] : [sourceFormat.toUpperCase()];
         if (meta.variant && typeof meta.variant === 'string') info.push(meta.variant);
-        info.push(`${width} × ${height} px`);
+        if (width && height) info.push(`${width} × ${height} px`);
         if (meta.planes) info.push(`${meta.planes} ${meta.planes === 1 ? 'bitplane' : 'bitplanes'}`);
         this.summary.textContent = info.join(' · ');
         const rows = document.createDocumentFragment();
@@ -249,21 +334,85 @@ export class PicsetgoConverter extends HTMLElement {
             rows.append(row);
         }
         this.metadata.replaceChildren(rows);
-        for (const warning of warnings || []) {
+        const messages = new Set(warnings || []);
+        if (previewError) {
+            messages.add(sourceFormat === 'heic' ? 'HEIC previews require the native libheif decoder.' : `Preview unavailable. ${previewError}`);
+        }
+        for (const warning of messages) {
             const item = document.createElement('li');
             item.textContent = warning;
             this.warnings.append(item);
         }
         this.warnings.hidden = !this.warnings.childElementCount;
-        this.format.value = format;
+        if (format) this.format.value = format;
         this.result.hidden = false;
-        this.setStatus('Image ready.');
+        this.setStatus(bytes ? 'Image ready.' : 'Metadata ready. Image conversion is unavailable.');
     }
 
-    saveResult({ bytes, mimeType, extension }) {
+    showColor({ format, color = {}, hdr = {}, meta, iccProfileSize, canWriteICC }) {
+        const range = hdr.isHDR === undefined ? '' : hdr.isHDR ? 'HDR' : 'SDR';
+        const highlights = [range, color.colorPrimaries, color.transferFunction, hdr.sampleType].filter(Boolean);
+        this.colors.querySelector('span').textContent = highlights.join(' · ');
+        const intent = ['Perceptual', 'Relative colorimetric', 'Saturation', 'Absolute colorimetric'];
+        const coordinates = point => point && `${point.x}, ${point.y}`;
+        const levels = n => n == null ? null : `${n} cd/m²`;
+        const rgb = p => p && `R  ${coordinates(p.red)}\nG  ${coordinates(p.green)}\nB  ${coordinates(p.blue)}`;
+        const cicp = color.cicp;
+        const master = hdr.masteringDisplay;
+        const tone = hdr.toneMappingParameters;
+        showFields(this.colors.querySelector('.color'), {
+            'ICC profile': color.iccProfileName,
+            'ICC color space': color.iccColorSpace,
+            'Rendering intent': intent[color.renderingIntent],
+            'Color primaries': color.colorPrimaries,
+            'Transfer function': color.transferFunction,
+            'Gamma': color.gamma,
+            'White point (x, y)': coordinates(color.whitePoint),
+            'Primaries (x, y)': rgb(color.chromaticities),
+            'CICP': cicp && `${cicp.primaries} / ${cicp.transfer} / ${cicp.matrix} · ${cicp.fullRange ? 'Full' : 'Limited'} range`
+        });
+        showFields(this.colors.querySelector('.hdr'), {
+            'Dynamic range': range,
+            'Sample type': hdr.sampleType,
+            'Exposure': hdr.exposure,
+            'Color correction (RGB)': hdr.colorCorrection?.join(' · '),
+            'White luminance': levels(hdr.whiteLuminance),
+            'MaxCLL': levels(hdr.maxCLL),
+            'MaxFALL': levels(hdr.maxFALL),
+            'Mastering primaries': rgb(master?.chromaticities),
+            'Mastering white point': coordinates(master?.whitePoint),
+            'Mastering luminance': master && `${master.minLuminance} – ${levels(master.maxLuminance)}`,
+            'Tone mapping': hdr.toneMapping,
+            'Preview tone mapping': meta.preview === 'reinhard-srgb' ? 'Reinhard · sRGB' : null,
+            'Intensity target': levels(tone?.intensityTarget),
+            'Minimum luminance': levels(tone?.minNits),
+            'Linear below': tone && `${tone.linearBelow} ${tone.relativeToMaxDisplay ? '(relative to display peak)' : 'cd/m²'}`
+        });
+        this.colors.hidden = !this.colors.querySelector('dt');
+        // A PNG without an embedded profile can still have an explicit color declaration.
+        const conflict = format === 'png' && !iccProfileSize &&
+            (color.cicp ? 'cICP' : color.renderingIntent != null && 'sRGB');
+        const notice = this.profiles.querySelector('.conflict');
+        notice.hidden = !conflict;
+        notice.textContent = conflict ? `This PNG declares ${conflict}. Assigning an ICC profile would conflict with it.` : '';
+        this.canWriteICC = canWriteICC && !conflict;
+        this.profiles.hidden = !canWriteICC && !iccProfileSize;
+        this.profiles.querySelector('span').textContent = iccProfileSize
+            ? [color.iccProfileName, `${iccProfileSize.toLocaleString()} bytes`].filter(Boolean).join(' · ')
+            : 'None embedded';
+        this.profiles.querySelector('.assignment').hidden = !this.canWriteICC;
+        this.profiles.querySelector('.profile-help').hidden = !this.canWriteICC;
+        this.profiles.querySelector('[data-icc=extract]').hidden = !iccProfileSize;
+        this.profiles.querySelector('[data-icc=remove]').hidden = !canWriteICC || !iccProfileSize;
+        this.profiles.querySelector('[data-icc=set]').textContent = iccProfileSize
+            ? 'Save with replacement' : 'Save copy with profile';
+    }
+
+    saveResult({ bytes, mimeType, extension }, action) {
         this.downloadURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
         this.download.href = this.downloadURL;
-        this.download.download = downloadName(this.sourceName, extension);
+        const suffix = action === 'set' ? '-profiled' : action === 'remove' ? '-untagged' : '';
+        this.download.download = downloadName(this.sourceName, extension, suffix);
         this.download.textContent = `Download ${this.download.download}`;
         this.download.hidden = false;
         this.download.click();

@@ -3,7 +3,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
+	"hash/crc32"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +43,14 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 			return
 		}
 		http.ServeFile(w, r, filepath.Join("../../docs/wasm-example", file))
+	})
+	hdr := hdrPNG(t)
+	mux.HandleFunc("GET /sample-hdr.png", func(w http.ResponseWriter, r *http.Request) { w.Write(hdr) })
+	mux.HandleFunc("GET /sample.jxl", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "../../metadata/jpegxl/testdata/icc.jxl")
+	})
+	mux.HandleFunc("GET /sample.heic", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFile(w, r, "../../internal/heif/testdata/opaque.heic")
 	})
 	mux.HandleFunc("GET /sample.jp2", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "../../testimgs/jpeg2000/rgba.jp2")
@@ -105,4 +118,30 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 		<-exit
 		t.Fatal(ctx.Err())
 	}
+}
+
+// Use different image and mastering primaries to check both value groups.
+func hdrPNG(t *testing.T) []byte {
+	t.Helper()
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	b := pngData.Bytes()[:33:33]
+	be := binary.BigEndian
+	chunk := func(kind string, data []byte) {
+		b = be.AppendUint32(b, uint32(len(data)))
+		start := len(b)
+		b = append(b, kind...)
+		b = append(b, data...)
+		b = be.AppendUint32(b, crc32.ChecksumIEEE(b[start:]))
+	}
+	chunk("cICP", []byte{9, 16, 0, 1})
+	var display []byte
+	for _, v := range []uint16{34000, 16000, 13250, 34500, 7500, 3000, 15635, 16450} {
+		display = be.AppendUint16(display, v)
+	}
+	chunk("mDCV", be.AppendUint32(be.AppendUint32(display, 10000000), 50))
+	chunk("cLLI", be.AppendUint32(be.AppendUint32(nil, 12000500), 4000000))
+	return append(b, pngData.Bytes()[33:]...)
 }

@@ -17,13 +17,14 @@ async function loadConverter() {
 
     go.run(instance).then(() => fail(new Error('The Go runtime exited.')), fail);
     if (typeof self.picsetgoOpen !== 'function' || typeof self.picsetgoExport !== 'function' ||
-        typeof self.picsetgoExportFormats !== 'function') {
+        typeof self.picsetgoICC !== 'function' || typeof self.picsetgoExportFormats !== 'function') {
         throw new Error('This WASM build does not provide the converter API.');
     }
     self.postMessage({
         type: 'ready',
         formats: self.picsetgoExportFormats(),
-        maxInputBytes: self.picsetgoMaxInputBytes
+        maxInputBytes: self.picsetgoMaxInputBytes,
+        maxICCBytes: self.picsetgoMaxICCBytes
     });
 }
 
@@ -32,7 +33,7 @@ function fail(error) {
     self.close();
 }
 
-self.onmessage = ({ data: { type, id, buffer, palette, format, setting } }) => {
+self.onmessage = ({ data: { type, id, buffer, palette, format, setting, action } }) => {
     try {
         if (type === 'close') {
             self.picsetgoClose();
@@ -42,13 +43,15 @@ self.onmessage = ({ data: { type, id, buffer, palette, format, setting } }) => {
         if (type === 'open') {
             const source = new Uint8Array(buffer);
             result = palette ? self.picsetgoOpen(source, new Uint8Array(palette)) : self.picsetgoOpen(source);
+        } else if (type === 'icc') {
+            result = action === 'set' ? self.picsetgoICC(action, new Uint8Array(buffer)) : self.picsetgoICC(action);
         } else if (type === 'export') {
             result = setting === undefined ? self.picsetgoExport(format) : self.picsetgoExport(format, setting);
         } else {
             throw new Error('Unknown converter operation.');
         }
         if (result.error) throw new Error(result.error);
-        self.postMessage({ type, id, result }, [result.bytes.buffer]);
+        self.postMessage({ type, id, result, action }, result.bytes ? [result.bytes.buffer] : []);
     } catch (error) {
         self.postMessage({ type: 'error', id, error: error.message || String(error) });
     }
