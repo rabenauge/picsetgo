@@ -37,7 +37,7 @@ func TestRegistryAnimationComments(t *testing.T) {
 	r := registry(t)
 	caps, err := r.Capabilities("gif")
 	commentCaps := metadata.FieldCapabilities{Read: true, Set: true, Add: true, Remove: true, Multiple: true}
-	if err != nil || len(caps.Fields) != 1 || caps.Fields[metadata.Comments] != commentCaps || caps.SupportsFrameMetadata {
+	if err != nil || !caps.Fields[metadata.PixelAspectRatio].Set || caps.Fields[metadata.Comments] != commentCaps || caps.SupportsFrameMetadata {
 		t.Fatal(caps, err)
 	}
 
@@ -257,5 +257,27 @@ func TestPrivacyAnimation(t *testing.T) {
 	var dst bytes.Buffer
 	if err := registry(t).Sanitize(t.Context(), "gif", bytes.NewReader(data), &dst, metadata.StripMetadata); err != nil || !bytes.Equal(dst.Bytes(), base) {
 		t.Fatal(err)
+	}
+}
+
+func TestGIFPixelAspectRatio(t *testing.T) {
+	r := registry(t)
+	src, err := os.ReadFile("../../testimgs/gif/disposal-opaque.gif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := update(t, r, src, metadata.Patch{{Op: metadata.Set, Field: "pixelAspectRatio", Values: []string{"3:2"}}})
+	if out[12] != 81 || !bytes.Equal(out[13:], src[13:]) {
+		t.Fatal("changed frame data or wrong aspect")
+	}
+	m, err := r.Read(t.Context(), "gif", bytes.NewReader(out))
+	if err != nil || !slices.Equal(m.Fields["pixelAspectRatio"], []string{"3:2"}) {
+		t.Fatal(m, err)
+	}
+	if !bytes.Equal(src, update(t, r, out, metadata.Patch{{Op: metadata.Remove, Field: "pixelAspectRatio"}})) {
+		t.Fatal("removal")
+	}
+	if err = r.Validate("gif", metadata.Patch{{Op: metadata.Set, Field: "pixelAspectRatio", Values: []string{"4:3"}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+		t.Fatal("unrepresentable ratio", err)
 	}
 }

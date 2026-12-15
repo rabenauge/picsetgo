@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
 )
 
 // Truevision TGA 2.0 Extension Area fields 11, 12 and 16. Width includes
@@ -30,6 +33,9 @@ func textCapabilities() metadata.Capabilities {
 	for _, l := range textLayouts {
 		fields[l.field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Multiple: l.rows > 1, Add: l.rows > 1}
 	}
+	for _, field := range []metadata.Field{metadata.Gamma, metadata.PixelAspectRatio, metadata.SoftwareVersion} {
+		fields[field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
+	}
 	return metadata.Capabilities{Format: "tga", SupportedStandards: []string{"TGA"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
@@ -45,6 +51,11 @@ func printableASCII(s string) bool {
 func validateTextPatch(p metadata.Patch) error {
 	if err := textCapabilities().Validate(p); err != nil {
 		return err
+	}
+	for _, c := range p {
+		if _, _, err := numericField(c); err != nil {
+			return err
+		}
 	}
 	for _, l := range textLayouts {
 		rows := 0
@@ -123,6 +134,34 @@ func editFields(ext []byte, p metadata.Patch) ([]byte, error) {
 		return nil, err
 	}
 	var out []byte
+	ensureExtension := func() {
+		if out != nil {
+			return
+		}
+		if ext != nil {
+			out = bytes.Clone(ext)
+			return
+		}
+		out = make([]byte, standardExtensionSize)
+		binary.LittleEndian.PutUint16(out, uint16(len(out)))
+		out[469] = ' '
+	}
+	for _, field := range []metadata.Field{metadata.Gamma, metadata.PixelAspectRatio, metadata.SoftwareVersion} {
+		for _, c := range slices.Backward(p) {
+			if c.Field != field {
+				continue
+			}
+			if c.Op != metadata.Remove || ext != nil {
+				off, value, err := numericField(c)
+				if err != nil {
+					return nil, err
+				}
+				ensureExtension()
+				copy(out[off:], value)
+			}
+			break
+		}
+	}
 	for _, l := range textLayouts {
 		old, readErr := l.read(ext)
 		next := old
@@ -146,15 +185,7 @@ func editFields(ext []byte, p metadata.Patch) ([]byte, error) {
 		if slices.Equal(old, next) {
 			continue
 		}
-		if out == nil {
-			if ext != nil {
-				out = bytes.Clone(ext)
-			} else {
-				out = make([]byte, 495)
-				binary.LittleEndian.PutUint16(out, uint16(len(out)))
-				out[469] = ' ' // Unspecified version letter. Existing version bytes stay native.
-			}
-		}
+		ensureExtension()
 		for i := 0; i < max(len(old), len(next)); i++ {
 			var before, after string
 			if i < len(old) {
@@ -170,5 +201,88 @@ func editFields(ext []byte, p metadata.Patch) ([]byte, error) {
 			}
 		}
 	}
+	if bytes.Equal(out, ext) {
+		return nil, nil
+	}
 	return out, nil
+}
+
+// TGA 2.0 Extension Area fields 17, 19 and 20.
+func readNumbers(ext []byte, fields metadata.Fields) {
+	le := binary.LittleEndian
+	n, letter := le.Uint16(ext[467:]), ext[469]
+	if n != 0 && (letter == 0 || letter == ' ' || versionLetter(letter)) {
+		version := fmt.Sprintf("%d.%02d", n/100, n%100)
+		if versionLetter(letter) {
+			version += string(letter)
+		}
+		fields[metadata.SoftwareVersion] = []string{version}
+	}
+	if x, y := le.Uint16(ext[474:]), le.Uint16(ext[476:]); x != 0 && y != 0 {
+		fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", x, y)}
+	}
+	if n, d := le.Uint16(ext[478:]), le.Uint16(ext[480:]); n != 0 && d != 0 {
+		fields[metadata.Gamma] = []string{fmt.Sprintf("%d/%d", n, d)}
+	}
+}
+
+func versionLetter(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' }
+
+func numericField(c metadata.Change) (int, []byte, error) {
+	var off int
+	var b [4]byte
+	switch c.Field {
+	case metadata.SoftwareVersion:
+		off = 467
+		b[2] = ' '
+	case metadata.PixelAspectRatio:
+		off = 474
+	case metadata.Gamma:
+		off = 478
+	default:
+		return 0, nil, nil
+	}
+	le := binary.LittleEndian
+	if c.Op == metadata.Set {
+		s := c.Values[0]
+		switch c.Field {
+		case metadata.SoftwareVersion:
+			if len(s) > 0 && versionLetter(s[len(s)-1]) {
+				b[2] = s[len(s)-1]
+				s = s[:len(s)-1]
+			}
+			major, minor, _ := strings.Cut(s, ".")
+			n, err := strconv.ParseUint(major+minor, 10, 16)
+			if len(major) < 1 || len(major) > 3 || len(minor) != 2 || err != nil || n == 0 {
+				return 0, nil, fmt.Errorf("%w: TGA software version requires N.NN and an optional letter", metadata.ErrInvalidPatch)
+			}
+			le.PutUint16(b[:], uint16(n))
+		case metadata.PixelAspectRatio:
+			x, y, ok := dimensions.Parse(s, 16)
+			if !ok {
+				return 0, nil, fmt.Errorf("%w: TGA aspect ratio requires two positive 16-bit integers", metadata.ErrInvalidPatch)
+			}
+			le.PutUint16(b[:], uint16(x))
+			le.PutUint16(b[2:], uint16(y))
+		case metadata.Gamma:
+			// Bound input and disallow exponents before constructing an exact fraction.
+			if len(s) > 64 || strings.Trim(s, "0123456789./") != "" {
+				return 0, nil, fmt.Errorf("%w: invalid TGA gamma", metadata.ErrInvalidPatch)
+			}
+			// Rat interprets a leading zero in a fraction as octal.
+			if n, d, fraction := strings.Cut(s, "/"); fraction {
+				s = strings.TrimLeft(n, "0") + "/" + strings.TrimLeft(d, "0")
+			}
+			v, ok := new(big.Rat).SetString(s)
+			if !ok || v.Sign() <= 0 || v.Num().BitLen() > 16 || v.Denom().BitLen() > 16 {
+				return 0, nil, fmt.Errorf("%w: TGA gamma must fit two positive 16-bit integers", metadata.ErrInvalidPatch)
+			}
+			le.PutUint16(b[:], uint16(v.Num().Uint64()))
+			le.PutUint16(b[2:], uint16(v.Denom().Uint64()))
+		}
+	}
+	if off == 467 {
+		return off, b[:3], nil
+	}
+	return off, b[:], nil
 }

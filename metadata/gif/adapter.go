@@ -1,7 +1,7 @@
 // Package gif reads GIF87a and GIF89a metadata under the registry key "gif".
 // [Adapter] reports palette and transparency information and edits textual
-// Comment Extensions without decoding frames. All comments belong to the
-// document, including those between animation frames.
+// Comment Extensions and the pixel aspect ratio without decoding frames.
+// All comments belong to the document, including those between frames.
 package gif
 
 import (
@@ -13,6 +13,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -22,7 +23,22 @@ type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	return metadata.Capabilities{Format: "gif", SupportedStandards: []string{"GIF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
-		Fields: map[metadata.Field]metadata.FieldCapabilities{metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true}}}.Describe()
+		Fields: map[metadata.Field]metadata.FieldCapabilities{
+			metadata.PixelAspectRatio: {Read: true, Set: true, Remove: true},
+			metadata.Comments:         {Read: true, Set: true, Add: true, Remove: true, Multiple: true},
+		},
+	}.Describe()
+}
+
+// GIF89a encodes physical width/height as (byte+15)/64. Zero is unknown.
+func aspectByte(value string) (byte, bool) {
+	x, y, ok := dimensions.Parse(value, 32)
+	n := uint64(x) * 64
+	if !ok || n%uint64(y) != 0 {
+		return 0, false
+	}
+	n /= uint64(y)
+	return byte(n - 15), n >= 16 && n <= 270
 }
 
 func commentText(b []byte) bool {
@@ -47,6 +63,12 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 		for _, v := range c.Values {
 			if len(v) > maxCommentBytes-size {
 				return fmt.Errorf("%w: GIF patch exceeds comment byte limit", metadata.ErrInvalidPatch)
+			}
+			if c.Field == metadata.PixelAspectRatio {
+				if _, ok := aspectByte(v); !ok {
+					return fmt.Errorf("%w: GIF aspect ratio must be exactly representable in 1/64 steps", metadata.ErrInvalidPatch)
+				}
+				continue
 			}
 			if !commentText([]byte(v)) {
 				return fmt.Errorf("%w: GIF comments require printable ASCII, tab, CR or LF", metadata.ErrInvalidPatch)
@@ -77,6 +99,14 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		depth := 1 + int(data[10]&7)
 		m.Technical.PaletteSize = 1 << depth
 		m.Technical.SetChannels(1, depth)
+	}
+	if data[12] != 0 {
+		x, y := int(data[12])+15, 64
+		for x%2 == 0 && y > 1 {
+			x /= 2
+			y /= 2
+		}
+		m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", x, y)}
 	}
 	opaque := 0
 	for _, b := range d.comments {
@@ -123,6 +153,14 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	}
 	if len(p) == 0 {
 		return streamio.Write(ctx, dst, data)
+	}
+	for _, c := range p {
+		if c.Field == metadata.PixelAspectRatio {
+			data[12] = 0
+			if c.Op == metadata.Set {
+				data[12], _ = aspectByte(c.Values[0])
+			}
+		}
 	}
 	var editable []commentBlock
 	var old []string

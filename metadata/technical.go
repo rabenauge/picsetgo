@@ -6,32 +6,47 @@ import (
 	"slices"
 )
 
+const (
+	// DPI is a registry patch shorthand for print resolution in pixels per inch.
+	DPI Field = "dpi"
+	// Gamma is a format-specific transfer declaration. It does not convert pixels.
+	Gamma Field = "gamma"
+)
+
+// Resolution gives the horizontal and vertical print density in pixels per inch.
+type Resolution struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
 // TechnicalMetadata describes the stored image or selected page or part.
 // A nil boolean indicates an unknown property. A non-nil false is explicit.
 // BitDepth is the common sample precision. BitsPerChannel also covers mixed
 // depths. BitsPerPixel is nominal, before compression or chroma subsampling.
 type TechnicalMetadata struct {
-	MIMEType       string   `json:"mimeType,omitempty"`
-	FileSize       int64    `json:"fileSize,omitempty"`
-	FormatVersion  string   `json:"formatVersion,omitempty"`
-	BitDepth       int      `json:"bitDepth,omitempty"`
-	BitsPerChannel []int    `json:"bitsPerChannel,omitempty"`
-	BitsPerPixel   int      `json:"bitsPerPixel,omitempty"`
-	ChannelCount   int      `json:"channelCount,omitempty"`
-	ColorModel     string   `json:"colorModel,omitempty"`
-	PaletteSize    int      `json:"paletteSize,omitempty"`
-	HasAlpha       *bool    `json:"hasAlpha,omitempty"`
-	AlphaMode      string   `json:"alphaMode,omitempty"`
-	Compression    string   `json:"compression,omitempty"`
-	Lossless       *bool    `json:"lossless,omitempty"`
-	ByteOrder      string   `json:"byteOrder,omitempty"`
-	Interlaced     *bool    `json:"interlaced,omitempty"`
-	Gamma          *float64 `json:"gamma,omitempty"`
-	Orientation    int      `json:"orientation,omitempty"`
-	XResolution    *float64 `json:"xResolution,omitempty"`
-	YResolution    *float64 `json:"yResolution,omitempty"`
-	ResolutionUnit int      `json:"resolutionUnit,omitempty"`
-	ColorSpace     int      `json:"colorSpace,omitempty"`
+	MIMEType         string      `json:"mimeType,omitempty"`
+	FileSize         int64       `json:"fileSize,omitempty"`
+	FormatVersion    string      `json:"formatVersion,omitempty"`
+	BitDepth         int         `json:"bitDepth,omitempty"`
+	BitsPerChannel   []int       `json:"bitsPerChannel,omitempty"`
+	BitsPerPixel     int         `json:"bitsPerPixel,omitempty"`
+	ChannelCount     int         `json:"channelCount,omitempty"`
+	ColorModel       string      `json:"colorModel,omitempty"`
+	PaletteSize      int         `json:"paletteSize,omitempty"`
+	HasAlpha         *bool       `json:"hasAlpha,omitempty"`
+	AlphaMode        string      `json:"alphaMode,omitempty"`
+	Compression      string      `json:"compression,omitempty"`
+	Lossless         *bool       `json:"lossless,omitempty"`
+	ByteOrder        string      `json:"byteOrder,omitempty"`
+	Interlaced       *bool       `json:"interlaced,omitempty"`
+	DPI              *Resolution `json:"dpi,omitempty"`
+	PixelAspectRatio *float64    `json:"pixelAspectRatio,omitempty"` // Physical pixel width divided by height.
+	Gamma            *float64    `json:"gamma,omitempty"`
+	Orientation      int         `json:"orientation,omitempty"`
+	XResolution      *float64    `json:"xResolution,omitempty"`
+	YResolution      *float64    `json:"yResolution,omitempty"`
+	ResolutionUnit   int         `json:"resolutionUnit,omitempty"`
+	ColorSpace       int         `json:"colorSpace,omitempty"`
 }
 
 // SetChannelDepths records channel precisions in header order.
@@ -66,7 +81,7 @@ var mimeTypes = map[string]string{
 	"gif": "image/gif", "iff": "image/x-ilbm", "j2k": "image/j2c", "jp2": "image/jp2",
 	"jpeg": "image/jpeg", "jpegxl": "image/jxl", "jpegxr": "image/jxr",
 	"ktx1": "image/ktx", "ktx2": "image/ktx2", "openexr": "image/x-exr",
-	"png": "image/png", "psd": "image/vnd.adobe.photoshop", "radiance": "image/vnd.radiance",
+	"png": "image/png", "psd": "image/vnd.adobe.photoshop", "psb": "image/vnd.adobe.photoshop", "radiance": "image/vnd.radiance",
 	"tga": "image/x-tga", "tiff": "image/tiff", "webp": "image/webp",
 }
 

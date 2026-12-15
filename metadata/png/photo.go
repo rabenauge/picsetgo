@@ -27,11 +27,74 @@ func (p photoPacket) source() packet.DescriptiveSource {
 	return packet.DescriptiveSource{Standard: p.standard, Fields: fields, Opaque: err != nil}
 }
 
-func (d *document) rewritePhotos(ctx context.Context, data []byte, p metadata.Patch) ([]byte, error) {
-	sources := make([]packet.DescriptiveSource, len(d.packets))
+// New shared fields use PNG text. A packet-only field stays in its
+// original packet. Synchronize existing copies from the visible values so
+// Add cannot accidentally discard the first value or perpetuate a conflict.
+func (d *document) splitPatch(ctx context.Context, p metadata.Patch) (regular, photo metadata.Patch, sources []packet.DescriptiveSource, err error) {
+	text := metadata.Fields{}
+	for _, b := range d.blocks {
+		if b.field != "" {
+			text[b.field] = append(text[b.field], b.value)
+		}
+	}
+	sources = make([]packet.DescriptiveSource, len(d.packets))
 	for i, pkt := range d.packets {
+		if err = ctx.Err(); err != nil {
+			return
+		}
 		sources[i] = pkt.source()
 	}
+	embedded := metadata.Fields{}
+	for _, standard := range []string{"XMP", "EXIF"} {
+		for _, s := range sources {
+			if s.Standard != standard {
+				continue
+			}
+			for f, v := range s.Fields {
+				if len(embedded[f]) == 0 {
+					embedded[f] = v
+				}
+			}
+		}
+	}
+	var shared metadata.Patch
+	for _, c := range p {
+		if metadata.ExtendedField(c.Field) {
+			photo = append(photo, c)
+			continue
+		}
+		if _, ok := embedded[c.Field]; ok {
+			shared = append(shared, c)
+			if len(text[c.Field]) == 0 {
+				continue
+			}
+			embedded[c.Field] = text[c.Field]
+		}
+		regular = append(regular, c)
+	}
+	if len(shared) > 0 {
+		final, e := (Adapter{}).Capabilities().Apply(embedded, shared)
+		if e != nil {
+			err = e
+			return
+		}
+		for _, c := range shared {
+			if _, ok := embedded[c.Field]; !ok {
+				continue
+			}
+			delete(embedded, c.Field)
+			c.Values = final[c.Field]
+			c.Op = metadata.Set
+			if len(c.Values) == 0 {
+				c.Op = metadata.Remove
+			}
+			photo = append(photo, c)
+		}
+	}
+	return
+}
+
+func (d *document) rewritePhotos(ctx context.Context, data []byte, p metadata.Patch, sources []packet.DescriptiveSource) ([]byte, error) {
 	edits, err := packet.PlanDescriptiveEdits("PNG", "XMP", sources, p, maxTextChunks)
 	if err != nil || len(edits) == 0 {
 		return data, err

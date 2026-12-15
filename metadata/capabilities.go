@@ -32,6 +32,7 @@ func (c Capabilities) Describe() Capabilities {
 	if c.Fields == nil {
 		c.Fields = map[Field]FieldCapabilities{}
 	}
+	c.SupportsCustomFields = c.SupportsCustomFields || c.Fields[Custom].Set
 	c.SupportedFields = slices.AppendSeq(make([]Field, 0, len(c.Fields)), maps.Keys(c.Fields))
 	slices.Sort(c.SupportedFields)
 	c.SupportedStandards = slices.Clone(c.SupportedStandards)
@@ -60,6 +61,14 @@ func constraint(format string, f Field) FieldConstraints {
 	v := FieldConstraints{Type: "text", Encoding: "UTF-8"}
 	switch format {
 	case "tga":
+		switch f {
+		case PixelAspectRatio:
+			return FieldConstraints{Type: "ratio", Syntax: "width:height, each 1..65535"}
+		case Gamma:
+			return FieldConstraints{Type: "rational", Syntax: "positive decimal or fraction, reduced numerator and denominator each 1..65535"}
+		case SoftwareVersion:
+			return FieldConstraints{Type: "text", Encoding: "ASCII", Syntax: "0.01..655.35 with two decimal places and optional letter"}
+		}
 		v.Encoding = "printable ASCII"
 		v.MaxBytes = 40
 		if f == Comments {
@@ -99,6 +108,9 @@ func constraint(format string, f Field) FieldConstraints {
 		}
 		return v
 	case "gif":
+		if f == PixelAspectRatio {
+			return FieldConstraints{Type: "ratio", Syntax: "width:height, exact multiples of 1/64 from 16/64 through 270/64"}
+		}
 		v.Encoding = "printable ASCII, tab, CR or LF"
 		v.MaxBytes = 16 << 20
 	case "radiance":
@@ -112,12 +124,20 @@ func constraint(format string, f Field) FieldConstraints {
 	case "cameraraw":
 		v.Encoding = "ASCII"
 	case "png":
+		if f == Gamma {
+			return FieldConstraints{Type: "rational", Syntax: "positive file gamma, rounded to 0.00001..21474.83647"}
+		}
 		v.MaxBytes = 16 << 20
 		if f == PixelAspectRatio || f == PixelsPerMeter {
 			return FieldConstraints{Type: "ratio", Syntax: "X:Y, two positive uint32 values"}
 		}
 	}
 	switch f {
+	case DPI:
+		return FieldConstraints{Type: "decimal", Unit: "pixels per inch", Syntax: "positive X or X:Y, registry shorthand for xResolution, yResolution and resolutionUnit"}
+	case Custom:
+		v.Type = "key-value"
+		v.Syntax = "name=value, nonblank name without controls or =, repeated names allowed"
 	case Rating:
 		v.Type = "decimal"
 		v.Syntax = "-1 or 0..5"

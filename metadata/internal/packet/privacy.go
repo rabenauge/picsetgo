@@ -42,7 +42,7 @@ func PrivateName(name string, p metadata.Privacy) bool {
 		return p.Removes(metadata.RemoveThumbnails)
 	case "rights", "copyright", "copyrightnotice", "rightsholder":
 		return p.Removes(metadata.RemovePersonalData) && p&metadata.KeepCopyright == 0
-	case "organization", "projectname", "headline", "category", "supplementalcategories", "website", "label", "imageid", "digitizedat", "createdat", "creator", "author", "xpauthor", "authors", "artist", "owner", "ownername", "cameraownername",
+	case "custom", "organization", "projectname", "headline", "category", "supplementalcategories", "website", "label", "imageid", "digitizedat", "createdat", "creator", "author", "xpauthor", "authors", "artist", "owner", "ownername", "cameraownername",
 		"cameraowner", "byline", "bylinetitle", "authorsposition", "publisher", "contributor", "credit", "source",
 		"contact", "creatorcontactinfo", "email", "url", "address", "phone", "personinimage",
 		"personinimagewdetails", "regioninfo", "regions", "people", "imageuniqueid", "creatorid", "captionwriter",

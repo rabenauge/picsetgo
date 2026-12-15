@@ -170,6 +170,7 @@ func (m *Metadata) WithDetails() *Metadata {
 		return &v
 	}
 	integer := func(f Field) int { i, _ := strconv.Atoi(first(f)); return i }
+	m.Descriptive = describe(m.Fields)
 	var c CameraMetadata
 	if m.Camera != nil {
 		c = *m.Camera
@@ -214,6 +215,10 @@ func (m *Metadata) WithDetails() *Metadata {
 	if v := integer(ColorSpace); v > 0 {
 		tech.ColorSpace = v
 	}
+	if v := number(Gamma); v != nil && *v > 0 {
+		tech.Gamma = v
+	}
+	tech.physicalDetails(m.Fields)
 	if len(m.Fields[Copyright])+len(m.Fields[RightsHolder])+len(m.Fields[License])+len(m.Fields[LicenseURL])+len(m.Fields[RightsUsageTerms]) > 0 {
 		m.Rights = &RightsMetadata{slices.Clone(m.Fields[Copyright]), slices.Clone(m.Fields[RightsHolder]), first(License), first(LicenseURL), first(RightsUsageTerms)}
 	}

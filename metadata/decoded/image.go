@@ -52,6 +52,25 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 	case "ilbm", "acbm", "anim":
 		fields = maps.Clone(fields)
 		extractIFFText(m, fields)
+		mime := "image/x-ilbm"
+		if img.Format == "anim" {
+			mime = "video/x-anim"
+		}
+		m.Technical = &metadata.TechnicalMetadata{MIMEType: mime, ByteOrder: "big"}
+		x, _ := fields["xAspect"].(int)
+		y, _ := fields["yAspect"].(int)
+		if x > 0 && x <= 255 && y > 0 && y <= 255 {
+			if m.Fields == nil {
+				m.Fields = metadata.Fields{}
+			}
+			m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", x, y)}
+		}
+	case "psd", "psb":
+		x, _ := fields["dpiX"].(float64)
+		y, _ := fields["dpiY"].(float64)
+		if x > 0 && y > 0 && x < 65536 && y < 65536 {
+			m.Technical = &metadata.TechnicalMetadata{XResolution: &x, YResolution: &y, ResolutionUnit: 2}
+		}
 	}
 
 	var err error
@@ -65,7 +84,7 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 		}
 		m.Hardware = &metadata.HardwareMetadata{System: img.Hardware.SystemName(), Fields: hw}
 	}
-	return m, nil
+	return m.WithDetails(), nil
 }
 
 func marshalFields(fields map[string]any) (json.RawMessage, error) {

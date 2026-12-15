@@ -67,6 +67,16 @@ func (r *Registry) Register(adapter CapabilityProvider) error {
 		}
 	}
 	c = c.Describe()
+	// Offer a single edit for the three related EXIF/XMP declarations.
+	x, y, unit := c.Fields[XResolution], c.Fields[YResolution], c.Fields[ResolutionUnit]
+	if _, exists := c.Fields[DPI]; !exists && x.Set && y.Set && unit.Set {
+		c.Fields[DPI] = FieldCapabilities{
+			Read:   x.Read && y.Read && unit.Read,
+			Set:    true,
+			Remove: x.Remove && y.Remove && unit.Remove,
+		}
+		c = c.Describe()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.formats[c.Format]; ok {
@@ -125,14 +135,20 @@ func (r *Registry) Read(ctx context.Context, format string, src io.Reader) (*Met
 	return m, err
 }
 
-func (e entry) validate(p Patch) error {
-	if err := e.caps.Validate(p); err != nil {
-		return err
+func (e entry) prepare(p Patch) (Patch, error) {
+	p, err := e.caps.prepare(p)
+	if err != nil {
+		return nil, err
 	}
 	if v, ok := e.adapter.(PatchValidator); ok {
-		return v.ValidatePatch(p)
+		return p, v.ValidatePatch(p)
 	}
-	return nil
+	return p, nil
+}
+
+func (e entry) validate(p Patch) error {
+	_, err := e.prepare(p)
+	return err
 }
 
 // Validate checks the patch including the registered adapter's constraints.
@@ -153,7 +169,8 @@ func (r *Registry) Update(ctx context.Context, format string, src io.Reader, dst
 	if err != nil {
 		return err
 	}
-	if err := e.validate(p); err != nil {
+	p, err = e.prepare(p)
+	if err != nil {
 		return err
 	}
 	if src == nil || dst == nil {

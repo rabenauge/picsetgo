@@ -81,3 +81,17 @@ func TestFromDecodedILBM(t *testing.T) {
 		t.Fatal(again.Meta)
 	}
 }
+
+func TestDecodedPhysicalDimensions(t *testing.T) {
+	img := &picsetgo.Image{Format: "ilbm", Image: image.NewGray(image.Rect(0, 0, 2, 2)), Meta: map[string]any{"xAspect": 3, "yAspect": 2, "title": "Studio"}}
+	m, err := decoded.FromImage(img)
+	if err != nil || m.Descriptive == nil || m.Technical.PixelAspectRatio == nil || *m.Technical.PixelAspectRatio != 1.5 || m.Technical.MIMEType != "image/x-ilbm" {
+		t.Fatal(m, err)
+	}
+	img.Format = "psd"
+	img.Meta = map[string]any{"dpiX": 300.0, "dpiY": 200.0}
+	m, err = decoded.FromImage(img)
+	if err != nil || m.Technical.DPI == nil || m.Technical.DPI.X != 300 || m.Technical.DPI.Y != 200 {
+		t.Fatal(m, err)
+	}
+}

@@ -73,15 +73,23 @@ type Capabilities struct {
 
 // Validate checks the entire patch against the advertised capabilities.
 func (c Capabilities) Validate(p Patch) error {
+	_, err := c.prepare(p)
+	return err
+}
+
+func (c Capabilities) prepare(p Patch) (Patch, error) {
 	if !c.CanRewriteLosslessly {
-		return fmt.Errorf("%w: %q has no lossless metadata writer", ErrUnsupported, c.Format)
+		return nil, fmt.Errorf("%w: %q has no lossless metadata writer", ErrUnsupported, c.Format)
 	}
 	for i, change := range p {
 		if err := c.validateChange(change); err != nil {
-			return fmt.Errorf("%s change %d (%s %q): %w", c.Format, i, change.Op, change.Field, err)
+			return nil, fmt.Errorf("%s change %d (%s %q): %w", c.Format, i, change.Op, change.Field, err)
 		}
 	}
-	return nil
+	if c.Fields[DPI].Set && c.Fields[XResolution].Set && c.Fields[YResolution].Set && c.Fields[ResolutionUnit].Set {
+		return expandDPI(c.Format, p)
+	}
+	return p, nil
 }
 
 func (c Capabilities) validateChange(change Change) error {
@@ -135,7 +143,8 @@ func (c Capabilities) validateChange(change Change) error {
 // Apply returns an independent copy of the normalized fields with the patch
 // applied. Native blocks belong to the source document and are never edited here.
 func (c Capabilities) Apply(fields Fields, p Patch) (Fields, error) {
-	if err := c.Validate(p); err != nil {
+	p, err := c.prepare(p)
+	if err != nil {
 		return nil, err
 	}
 	for _, change := range p {

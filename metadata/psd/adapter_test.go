@@ -310,3 +310,34 @@ func TestResourcePhoto(t *testing.T) {
 	}
 	t.Fatal("missing EXIF")
 }
+
+func TestPhotoshopResolutionResource(t *testing.T) {
+	r := new(metadata.Registry)
+	if err := r.Register(psd.Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	base := swatch(t, "psb")
+	at, end := resourceSpan(base)
+	plain := append(bytes.Clone(base[:at]), 0, 0, 0, 0)
+	plain = append(plain, base[end:]...)
+	dpi := []byte{0, 72, 0, 0, 0, 2, 0, 1, 0, 144, 0, 0, 0, 2, 0, 1}
+	src := withResources(plain, block("8BIM", 1005, dpi))
+	m, err := r.Read(t.Context(), "psd", bytes.NewReader(src))
+	if err != nil || m.Technical.DPI == nil || m.Technical.DPI.X != 72 || m.Technical.DPI.Y != 144 {
+		t.Fatal("missing Photoshop resolution", err)
+	}
+	var out, clean bytes.Buffer
+	if err = r.Update(t.Context(), "psd", bytes.NewReader(src), &out, metadata.Patch{{Op: metadata.Set, Field: "dpi", Values: []string{"300.5:200"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), []byte{1, 44, 128, 0, 0, 2, 0, 1, 0, 200, 0, 0, 0, 2, 0, 1}) || !bytes.HasSuffix(out.Bytes(), base[end:]) {
+		t.Fatal("wrong 16.16 density or changed display units or composite")
+	}
+	if err = r.Update(t.Context(), "psd", &out, &clean, metadata.Patch{{Op: metadata.Remove, Field: "dpi"}}); err != nil {
+		t.Fatal(err)
+	}
+	m, err = r.Read(t.Context(), "psd", &clean)
+	if err != nil || m.Technical.DPI != nil || bytes.Contains(clean.Bytes(), []byte("8BIM\x03\xed")) {
+		t.Fatal("resolution still present", err)
+	}
+}

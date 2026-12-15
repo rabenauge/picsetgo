@@ -8,7 +8,8 @@
 // pixel density in pixels per meter.
 //
 // Extended fields such as rating, capture settings, GPS and rights come
-// from XMP in iTXt and EXIF in eXIf. Reads prefer XMP. Edits update existing
+// from XMP in iTXt and EXIF in eXIf. For shared fields, unlocalized PNG
+// text takes priority, followed by XMP and EXIF. Edits update recognized
 // copies and store new extended fields in XMP.
 package png
 
@@ -19,6 +20,8 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -46,7 +49,7 @@ var mappings = [...]struct {
 	{metadata.Keywords, "Keywords"}, // Custom keyword. Every chunk is one literal value.
 }
 
-// Adapter edits PNG text, pHYs, XMP and eXIf without re-encoding pixels.
+// Adapter edits PNG text, gAMA, pHYs, XMP and eXIf without re-encoding pixels.
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
@@ -59,7 +62,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 			fields[f] = c
 		}
 	}
-	for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter} {
+	for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter, metadata.Gamma} {
 		fields[f] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
 	}
 	return metadata.Capabilities{Format: "png", SupportedStandards: []string{"PNG", "EXIF", "XMP"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
@@ -71,6 +74,14 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 	}
 	count, size := 0, 0
 	for _, c := range p {
+		if c.Field == metadata.Gamma {
+			for _, s := range c.Values {
+				if _, ok := gammaValue(s); !ok {
+					return fmt.Errorf("%w: PNG gamma must fit a positive 31-bit value scaled by 100000", metadata.ErrInvalidPatch)
+				}
+			}
+			continue
+		}
 		if physical(c.Field) {
 			for _, value := range c.Values {
 				if _, _, ok := dimensions.Parse(value, 32); !ok {
@@ -145,9 +156,15 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 				result.Warnings = append(result.Warnings, "PNG: opaque "+standard+" packet")
 				continue
 			}
-			for f, v := range src.Fields {
-				if metadata.ExtendedField(f) && len(result.Fields[f]) == 0 && len(v) > 0 {
+			for f := range packet.XMPFieldOrder() {
+				v := src.Fields[f]
+				if len(v) == 0 {
+					continue
+				}
+				if old := result.Fields[f]; len(old) == 0 {
 					result.Fields[f] = v
+				} else if !slices.Equal(old, v) {
+					result.Warnings = append(result.Warnings, fmt.Sprintf("PNG: conflicting %s in %s, using first value", f, standard))
 				}
 			}
 		}
@@ -166,24 +183,34 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	if err != nil {
 		return err
 	}
-	var photo, regular metadata.Patch
-	for _, c := range p {
-		if metadata.ExtendedField(c.Field) {
-			photo = append(photo, c)
-		} else {
-			regular = append(regular, c)
-		}
-	}
-	p = regular
-	doc, err := parse(ctx, data, len(photo) > 0)
-	if err == nil && len(photo) > 0 {
-		data, err = doc.rewritePhotos(ctx, data, photo)
-		if err == nil {
-			doc, err = parse(ctx, data, false)
-		}
-	}
+	doc, err := parse(ctx, data, len(p) > 0)
 	if err != nil {
 		return err
+	}
+	if len(p) == 0 {
+		return streamio.Write(ctx, dst, data)
+	}
+	if doc.srgb {
+		for _, c := range p {
+			if c.Field == metadata.ColorSpace && c.Op == metadata.Set && c.Values[0] != "1" {
+				return fmt.Errorf("%w: PNG colorSpace conflicts with sRGB", metadata.ErrUnsupported)
+			}
+		}
+	}
+	regular, photo, sources, err := doc.splitPatch(ctx, p)
+	if err != nil {
+		return err
+	}
+	p = regular
+	if len(photo) > 0 {
+		data, err = doc.rewritePhotos(ctx, data, photo, sources)
+		if err != nil {
+			return err
+		}
+		doc, err = parse(ctx, data, false)
+		if err != nil {
+			return err
+		}
 	}
 
 	// Add keeps existing chunks in place, including their encoding. Only Set
@@ -205,6 +232,17 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		additions[c.Field] = append(additions[c.Field], c.Values...)
 	}
 	phys := physicalChunk(additions)
+	if v := additions[metadata.Gamma]; len(v) > 0 {
+		n, _ := gammaValue(v[0])
+		if doc.profile || doc.srgb && n != 45455 {
+			return fmt.Errorf("%w: PNG gamma conflicts with an existing color declaration", metadata.ErrUnsupported)
+		}
+		gamma := binary.BigEndian.AppendUint32(nil, 4)
+		gamma = append(gamma, "gAMA"...)
+		gamma = binary.BigEndian.AppendUint32(gamma, n)
+		gamma = binary.BigEndian.AppendUint32(gamma, crc32.ChecksumIEEE(gamma[4:]))
+		phys = append(gamma, phys...)
+	}
 	totalSize := len(data) + len(phys)
 	var stored, inflated, count int
 	for _, t := range doc.blocks {
@@ -212,7 +250,7 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 			totalSize -= t.end - t.start
 			continue
 		}
-		if physical(t.field) {
+		if physical(t.field) || t.field == metadata.Gamma {
 			continue
 		}
 		stored += t.end - t.start - 12
@@ -274,6 +312,16 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		}
 	}
 	return streamio.Write(ctx, dst, data[end:])
+}
+
+// PNG stores file gamma in units of 1/100000.
+func gammaValue(s string) (uint32, bool) {
+	v, ok := metadata.Number(s)
+	n := math.Round(v * 100000)
+	if !ok || n < 1 || n > math.MaxInt32 {
+		return 0, false
+	}
+	return uint32(n), true
 }
 
 func physical(f metadata.Field) bool {

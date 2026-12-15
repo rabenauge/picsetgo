@@ -278,3 +278,77 @@ func TestPhotoPNGPackets(t *testing.T) {
 		}
 	}
 }
+
+func TestGammaPreservesImageAndChecksColorDeclarations(t *testing.T) {
+	a := Adapter{}
+	palette := chunk("PLTE", []byte{1, 2, 3})
+	pixels := chunk("IDAT", compressed(t, []byte{0, 255, 1, 2}))
+	end := chunk("IEND", nil)
+	input := pngFile(header(), palette, pixels, end)
+	gamma := chunk("gAMA", []byte{0, 0, 0xb1, 0x8f})
+	var out bytes.Buffer
+	patch := metadata.Patch{{Op: metadata.Set, Field: "gamma", Values: []string{"0.45455"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(input), &out, patch); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(out.Bytes(), pngFile(header(), gamma, palette, pixels, end)) {
+		t.Fatal("wrong gAMA value, CRC or position")
+	}
+	m, err := a.Read(t.Context(), bytes.NewReader(out.Bytes()))
+	if err != nil || !slices.Equal(m.Fields["gamma"], []string{"0.45455"}) || m.Technical.Gamma == nil || *m.Technical.Gamma != 0.45455 {
+		t.Fatal(m, err)
+	}
+	var removed bytes.Buffer
+	if err = a.Rewrite(t.Context(), &out, &removed, metadata.Patch{{Op: metadata.Remove, Field: "gamma"}}); err != nil || !bytes.Equal(removed.Bytes(), input) {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"0", "-1", "NaN", "0.000001", "21474.83648"} {
+		if err := a.ValidatePatch(metadata.Patch{{Op: metadata.Set, Field: "gamma", Values: []string{value}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Error(value, err)
+		}
+	}
+	for _, raw := range [][]byte{pngFile(header(), gamma, gamma, pixels, end), pngFile(header(), palette, gamma, pixels, end), pngFile(header(), chunk("gAMA", make([]byte, 4)), pixels, end), pngFile(header(), chunk("sRGB", []byte{0}), pixels, end)} {
+		out.Reset()
+		if err = a.Rewrite(t.Context(), bytes.NewReader(raw), &out, metadata.Patch{{Op: metadata.Set, Field: "gamma", Values: []string{"1"}}}); err == nil || out.Len() != 0 {
+			t.Error("accepted invalid or conflicting gamma")
+		}
+	}
+}
+
+func TestTextAlsoInXMP(t *testing.T) {
+	a := Adapter{}
+	xmp, err := packet.RewriteXMP(nil, metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"embedded"}}, {Op: metadata.Set, Field: metadata.Authors, Values: []string{"A"}}}, 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idat := chunk("IDAT", compressed(t, []byte{0, 15, 30, 45}))
+	src := pngFile(header(), chunk("iTXt", append([]byte("XML:com.adobe.xmp\x00\x00\x00\x00\x00"), xmp...)), chunk("tEXt", []byte("Title\x00preferred")), idat, chunk("IEND", nil))
+	m, err := a.Read(t.Context(), bytes.NewReader(src))
+	if err != nil || len(m.Warnings) == 0 || !slices.Equal(m.Fields[metadata.Title], []string{"preferred"}) || !slices.Equal(m.Fields[metadata.Authors], []string{"A"}) {
+		t.Fatal(m, err)
+	}
+	var out bytes.Buffer
+	p := metadata.Patch{{Op: metadata.Remove, Field: metadata.Title}, {Op: metadata.Add, Field: metadata.Authors, Values: []string{"B"}}}
+	if err = a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), idat) || bytes.Contains(out.Bytes(), []byte("embedded")) {
+		t.Fatal("stale title or changed image")
+	}
+	m, err = a.Read(t.Context(), &out)
+	if err != nil || len(m.Warnings) > 0 || len(m.Fields[metadata.Title]) != 0 || !slices.Equal(m.Fields[metadata.Authors], []string{"A", "B"}) {
+		t.Fatal(m, err)
+	}
+}
+
+func TestNativeSRGBAndStraightAlpha(t *testing.T) {
+	raw := pngFile(chunk("IHDR", []byte{0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0}), chunk("sRGB", []byte{0}), chunk("IDAT", compressed(t, []byte{0, 0, 0, 0, 0})), chunk("IEND", nil))
+	m, err := (Adapter{}).Read(t.Context(), bytes.NewReader(raw))
+	if err != nil || m.Technical.ColorSpace != 1 || m.Technical.AlphaMode != "Straight" {
+		t.Fatal(m, err)
+	}
+	var dst bytes.Buffer
+	if err = (Adapter{}).Rewrite(t.Context(), bytes.NewReader(raw), &dst, metadata.Patch{{Op: metadata.Set, Field: metadata.ColorSpace, Values: []string{"65535"}}}); !errors.Is(err, metadata.ErrUnsupported) || dst.Len() != 0 {
+		t.Fatal("conflicting sRGB", err)
+	}
+}

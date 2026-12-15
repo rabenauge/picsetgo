@@ -180,3 +180,28 @@ func TestCopySelectedPhotoMetadata(t *testing.T) {
 		t.Fatal("invalid selection changed target")
 	}
 }
+
+func TestMetadataCLICustomAndPhysical(t *testing.T) {
+	path, orig := metadataPNG(t)
+	_, stderr, code := runCLI(t, "-set-metadata", "custom=Studio=Nord", "-set-metadata", "dpi=254", "-set-metadata", "gamma=0.45455", path)
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	out, stderr, code := runCLI(t, "-metadata-json", path)
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	var doc struct {
+		Descriptive struct{ Custom map[string][]string }
+		Technical   struct {
+			DPI   struct{ X, Y float64 }
+			Gamma float64
+		}
+	}
+	if json.Unmarshal([]byte(out), &doc) != nil || !slices.Equal(doc.Descriptive.Custom["Studio"], []string{"Nord"}) || doc.Technical.DPI.X != 254 || doc.Technical.DPI.Y != 254 || doc.Technical.Gamma != 0.45455 {
+		t.Fatal(out)
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Contains(b, orig[33:len(orig)-12]) {
+		t.Fatal("pixel data changed", err)
+	}
+}

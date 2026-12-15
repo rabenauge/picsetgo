@@ -2,11 +2,32 @@ package openexr
 
 import (
 	"bytes"
+	"math"
+
 	"github.com/rabenauge/picsetgo/metadata"
 )
 
 func (p partHeader) technical() *metadata.TechnicalMetadata {
-	t := &metadata.TechnicalMetadata{ByteOrder: "little"}
+	t := &metadata.TechnicalMetadata{ByteOrder: "little", FormatVersion: "2"}
+	var xDensity float64
+	for _, a := range p.attrs {
+		if a.kind != "float" || len(a.value) != 4 {
+			continue
+		}
+		n := float64(math.Float32frombits(little.Uint32(a.value)))
+		if !(n > 0) || math.IsInf(n, 0) {
+			continue
+		}
+		switch a.name {
+		case "pixelAspectRatio":
+			t.PixelAspectRatio = &n
+		case "xDensity":
+			xDensity = n
+		}
+	}
+	if xDensity > 0 && t.PixelAspectRatio != nil {
+		t.DPI = &metadata.Resolution{X: xDensity, Y: xDensity * *t.PixelAspectRatio}
+	}
 	names := [...]string{"None", "RLE", "ZIPS", "ZIP", "PIZ", "PXR24", "B44", "B44A", "DWAA", "DWAB", "HTJ2K256", "HTJ2K32"}
 	if int(p.compression) < len(names) {
 		t.Compression = names[p.compression]

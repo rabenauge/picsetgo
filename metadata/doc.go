@@ -33,7 +33,10 @@
 // the same field. Native blocks may include private data and are base64-encoded
 // by encoding/json.
 //
-// Camera, GPS, Rights and Technical provide typed views when available.
+// Descriptive, Camera, GPS, Rights and Technical provide typed views when
+// available. [Custom] stores repeated name=value pairs in PicSetGo XMP.
+// [DescriptiveMetadata] groups their values by name. [TechnicalMetadata]
+// reports DPI in pixels per inch and pixel aspect as width divided by height.
 // GPS coordinates use signed decimal degrees. [TechnicalMetadata] describes
 // the stored image, including sample depths, compression and transparency
 // when known. A nil boolean means unknown. A non-nil false is an explicit
@@ -51,6 +54,9 @@
 // A patch applies changes in order. [Set] replaces all values, [Add] appends
 // to a multi-value field and [Remove] deletes the field. Leave Frame nil in
 // a [Change] for global metadata. Frame indices start at zero.
+// The registry expands [DPI] into native resolution fields before sending
+// a patch to the adapter. Use "300" for equal axes or "300:150" for separate
+// horizontal and vertical densities. [Gamma] changes the declaration only.
 //
 //	patch := metadata.Patch{
 //		{Op: metadata.Set, Field: metadata.Title, Values: []string{"North Sea"}},

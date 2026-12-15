@@ -46,7 +46,7 @@ func (r *Registry) MapToFormat(src Fields, format string, opts TransferOptions) 
 		return plan, fmt.Errorf("%w: choose All or Fields", ErrInvalidPatch)
 	}
 	portable := func(f Field) bool {
-		return slices.Contains(sharedText, f) || ExtendedField(f) && f != Orientation && f != ColorSpace
+		return f == DPI || f == PixelsPerMeter || slices.Contains(sharedText, f) || ExtendedField(f) && f != Orientation && f != ColorSpace
 	}
 	for _, f := range opts.Fields {
 		if !portable(f) {

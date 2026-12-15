@@ -60,6 +60,7 @@ var propertyTypes = []propertyType{
 	{metadata.CopyrightYear, xml.Name{Space: picsetgoNS, Local: "CopyrightYear"}, ""},
 	{metadata.SoftwareVersion, xml.Name{Space: picsetgoNS, Local: "SoftwareVersion"}, ""},
 	{metadata.Organization, xml.Name{Space: picsetgoNS, Local: "Organization"}, ""},
+	{metadata.Custom, xml.Name{Space: picsetgoNS, Local: "Custom"}, "Seq"},
 	{metadata.ProjectName, xml.Name{Space: picsetgoNS, Local: "ProjectName"}, ""},
 	{metadata.CameraMake, xml.Name{Space: tiffNS, Local: "Make"}, ""},
 	{metadata.CameraModel, xml.Name{Space: tiffNS, Local: "Model"}, ""},

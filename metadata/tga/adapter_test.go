@@ -268,3 +268,59 @@ func TestPrivacyExtension(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTGAExtensionNumbers(t *testing.T) {
+	orig := imageFile(true)
+	a := tga.Adapter{}
+	var out, clean bytes.Buffer
+	p := metadata.Patch{
+		{Op: metadata.Set, Field: "softwareVersion", Values: []string{"1.17b"}},
+		{Op: metadata.Set, Field: "pixelAspectRatio", Values: []string{"4:3"}},
+		{Op: metadata.Set, Field: "gamma", Values: []string{"2.2"}},
+	}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(orig), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	ext := out.Bytes()[len(orig):]
+	if !bytes.HasPrefix(out.Bytes(), orig) || !bytes.Equal(ext[467:470], []byte{117, 0, 'b'}) || !bytes.Equal(ext[474:482], []byte{4, 0, 3, 0, 11, 0, 5, 0}) {
+		t.Fatalf("extension: %x", ext[467:482])
+	}
+	m, err := a.Read(t.Context(), bytes.NewReader(out.Bytes()))
+	if err != nil || !slices.Equal(m.Fields["softwareVersion"], []string{"1.17b"}) || !slices.Equal(m.Fields["pixelAspectRatio"], []string{"4:3"}) || m.Technical.Gamma == nil || *m.Technical.Gamma != 2.2 || m.Technical.AlphaMode != "Straight" {
+		t.Fatal(m, err)
+	}
+	for i := range p {
+		p[i].Op = metadata.Remove
+		p[i].Values = nil
+	}
+	if err = a.Rewrite(t.Context(), &out, &clean, p); err != nil {
+		t.Fatal(err)
+	}
+	m, err = a.Read(t.Context(), &clean)
+	if err != nil || len(m.Fields) > 0 || m.Technical.Gamma != nil {
+		t.Fatal(m, err)
+	}
+	for field, v := range map[metadata.Field]string{"gamma": "0.000001", "pixelAspectRatio": "1:65536", "softwareVersion": "655.36"} {
+		if err = a.ValidatePatch(metadata.Patch{{Op: metadata.Set, Field: field, Values: []string{v}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Error(field, err)
+		}
+	}
+}
+
+func TestTGAGammaFractionAndNoop(t *testing.T) {
+	a := tga.Adapter{}
+	orig := imageFile(false)
+	var out bytes.Buffer
+	p := metadata.Patch{{Op: metadata.Set, Field: "gamma", Values: []string{"011/5"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(orig), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	if out.Bytes()[len(orig)+478] != 11 {
+		t.Error("expected decimal numerator")
+	}
+	out.Reset()
+	p = append(p, metadata.Change{Op: metadata.Remove, Field: "gamma"})
+	if err := a.Rewrite(t.Context(), bytes.NewReader(orig), &out, p); err != nil || !bytes.Equal(orig, out.Bytes()) {
+		t.Fatal("net no-op changed image", err)
+	}
+}

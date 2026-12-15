@@ -349,7 +349,7 @@ picsetgo -copy-metadata source.jpg -metadata-fields all -metadata-strict -o resu
 A copy replaces selected values present in the source, then applies explicit
 edits in command order. Unselected target fields and fields missing from the
 source remain unchanged. The selection covers shared text, descriptive
-fields, rights, equipment, capture settings, dates, GPS and EXIF resolution.
+fields, rights, equipment, capture settings, dates, GPS and print resolution.
 Native packets, frames, orientation, color space and pixel layout stay with
 the target. The CLI warns about fields the destination cannot represent and
 fails if none can be copied. `-metadata-strict` aborts on any skipped field.
@@ -357,6 +357,12 @@ File-specific write errors always abort the operation. Ordinary field
 removal can leave old bytes in the file.
 
 ### Additional descriptive fields
+
+`Metadata.Descriptive` and the JSON `descriptive` object group the global
+description, rights, identifiers and dates. Lists retain source order.
+The `fields` map remains the source for exact strings, including explicitly
+empty values and the original order of custom pairs. A missing rating and
+a numeric rating of zero are distinct.
 
 These keys work with XMP-capable adapters. Use `-set-metadata "rating=4.5"`
 or `-add-metadata "category=Travel"` to edit them. A repeated field accepts
@@ -366,6 +372,8 @@ or `-add-metadata "category=Travel"` to edit them. A repeated field accepts
 |---|---|
 | `rating`, `label` | A rating of -1 means rejected, 0 means unrated, and values up to 5 can include fractions. Labels are text. |
 | `category`, `categoryCode`, `language` | Repeated category names, a separate one-to-three character ASCII code and repeated language tags such as `de-DE`. |
+| `custom` | Repeated `name=value` entries in the PicSetGo XMP sequence `Custom`. Names must be nonblank and contain no control characters or equals sign. Values may be empty or contain equals signs. |
+| `modifiedAt` | Modification time in `YYYY:MM:DD HH:MM:SS` form, also included by the descriptive conversion policy. |
 | `subtitle`, `source`, `credit` | Headline, source and credit line. |
 | `contributor`, `publisher` | Repeated names. |
 | `contact`, `website` | Work email and URL in the IPTC creator contact structure. |
@@ -377,16 +385,26 @@ The mappings use [Dublin Core](https://developer.adobe.com/xmp/docs/xmp-namespac
 [Photoshop](https://developer.adobe.com/xmp/docs/xmp-namespaces/photoshop/)
 and [IPTC contact info](https://exiv2.org/tags-xmp-iptc.html).
 The extension namespace is `https://github.com/rabenauge/picsetgo/ns/1.0/`.
-Other programs may ignore those six properties. The existing `authors` and
+Other programs may ignore these extension properties. The existing `authors` and
 `keywords` keys keep their `dc:creator` and `dc:subject` mappings.
 JPEG and Photoshop also update mapped [IPTC/IIM datasets](https://exiv2.org/iptc.html)
 for categories, headline, source, credit, contact and language. Each existing
 copy must fit its native limits.
 
+Set the entire custom list with `-set-metadata`, append entries with
+`-add-metadata` and clear the list with `-remove-metadata custom`. Go callers
+can read all values of one key via `m.Descriptive.Custom["project"]` when
+`m.Descriptive` is present. Personal data removal clears this entire list.
+
+```sh
+picsetgo -set-metadata "custom=project=Coast" -add-metadata "custom=project=Water" -o tagged.jpg photo.jpg
+picsetgo -copy-metadata tagged.jpg -metadata-fields custom -o tagged.png target.png
+```
+
 ### Technical image information
 
 `-metadata-json` and `Metadata.Technical` expose header information without
-decoding pixels. `mimeType` follows the detected format. `fileSize` is the
+decoding pixels. `mimeType` follows the detected format. IFF reports indexed, EHB, HAM6, HAM8 or 24-bit RGB data and reads interlace from CAMG when present. `fileSize` is the
 remaining image size in bytes when known. `formatVersion`, `byteOrder`,
 `compression`, `lossless`, `interlaced` and `gamma` depend on the format.
 An omitted boolean means unknown. A stored value of `false` is explicit.
@@ -399,6 +417,37 @@ An auxiliary alpha image may be separate from the primary channels.
 For multi-page images these properties refer to the selected page or part.
 These header details are read-only and excluded from metadata transfers.
 Use the adapter capabilities to find editable declarations such as orientation.
+
+#### Print resolution, pixel shape and gamma
+
+`technical.dpi` contains `x` and `y` in pixels per inch when both axes and
+their physical unit are known. `technical.pixelAspectRatio` gives pixel
+width divided by height, so twice the horizontal density gives a ratio
+of 0.5. A ratio alone cannot establish DPI.
+
+```sh
+picsetgo -set-metadata dpi=300 -o print.jpg photo.jpg
+picsetgo -set-metadata dpi=300:150 -set-metadata gamma=0.45455 -o print.png source.png
+picsetgo -set-metadata pixelAspectRatio=3:2 -o wide.gif source.gif
+```
+
+The CLI and Go registry accept `dpi` as a shorthand for setting or removing
+`xResolution`, `yResolution` and `resolutionUnit` together. Use `metadata.DPI`
+in a patch or in an explicit field selection. Read the result through
+`Metadata.Technical.DPI`. The registry expands the shorthand before calling
+individual adapters. An existing [JFIF header](https://www.w3.org/Graphics/JPEG/jfif3.pdf)
+requires integer densities from 1 to 65535. Removing the density keeps
+the JFIF aspect ratio. PSD and PSB also update the Photoshop resolution
+resource. PNG writes integer pixels per meter in `pHYs` alongside the more
+precise resolution tags. OpenEXR reports [stored density and pixel shape](https://openexr.com/en/latest/StandardAttributes.html)
+for the selected part.
+
+`gamma` edits a declaration and can affect rendering. Stored pixels remain
+unchanged. [PNG file gamma](https://www.w3.org/TR/png-3/#11gAMA) is rounded
+to five decimal places. The writer rejects new gamma values alongside
+`iCCP` or `cICP` and requires 0.45455 with `sRGB`. TGA stores an exact
+positive fraction with 16-bit components. Conversion policies leave gamma
+to the pixel encoder and report a skipped source gamma when selected.
 
 ### Query metadata capabilities
 
@@ -517,7 +566,7 @@ picsetgo -metadata-policy custom -metadata-fields title,authors -metadata-strict
 | `descriptive` | The seven shared text fields, additional descriptive fields including contacts, rights and license fields, and OpenEXR `owner`. |
 | `technical` | Compatible pixel geometry, density, resolution, ISO, f-number, exposure time, focal length and flash. The destination encoder determines color space, orientation, swizzle, alpha mode and sRGB declarations. |
 | `copyright-only` | Only `copyright`. |
-| `privacy` | Only `title`, `copyright`, `pixelAspectRatio` and `pixelsPerMeter`. Retained text can identify people. This policy cannot guarantee anonymity. |
+| `privacy` | Only `title`, `copyright`, `pixelAspectRatio` and pixel density (`pixelsPerMeter` or its DPI equivalent). Retained text can identify people. This policy cannot guarantee anonymity. |
 | `custom` | The comma-separated field names in `-metadata-fields`. |
 | `strict` | All normalized fields or the supplied `-metadata-fields`. Fail if any selected source field cannot be represented. |
 
@@ -632,12 +681,12 @@ frame count determine which fields can be transferred.
 | Registry key | Descriptive metadata | Editing behavior |
 |---|---|---|
 | `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global text edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Text accepts printable ASCII and LF. Set `pixelAspectRatio` in BMHD (first frame for ANIM), with both values in 1..255. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
-| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. Photo fields use eXIf and XMP. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
+| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. Photo fields use eXIf and XMP. | Each unlocalized chunk supplies one value. Shared fields prefer unlocalized PNG text, then XMP, then EXIF. Edits synchronize recognized copies. New text uses UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
 | `jpeg` | Standard XMP, EXIF text and photo tags, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
 | `webp` | Global XMP and EXIF text and photo tags in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
 | `tiff` | Per-page XMP, EXIF and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create supported native tags. |
 | `psd` | Document-level XMP, EXIF photo tags and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
-| `tga` | Author name, author comment lines and software ID from the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
+| `tga` | Author name, comments, software ID and version, gamma and pixel aspect ratio in the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
@@ -693,7 +742,7 @@ the adapter reports a warning and uses the XMP value as the starting point
 for edits. It updates existing IPTC digests when the IIM data changes.
 An ambiguous source or a stale digest blocks edits that depend on it.
 The 16 MiB metadata budget covers XMP, IPTC, embedded ICC profiles and the
-Photoshop IPTC digest. Other resources, layer and mask data, and the saved
+Photoshop IPTC digest and resolution record. Other resources, layer and mask data, and the saved
 composite pass through byte for byte. [Adobe Photoshop file format specification](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/)
 
 TGA supports raw and RLE color-mapped, truecolor and grayscale images. Supply
@@ -704,11 +753,15 @@ raster and developer data retain their offsets. A newly created extension
 marks standard declared alpha channels as straight alpha. If an 8-bit alpha
 channel is present in the pixel or palette layout but the header declares
 zero attribute bits, creating the extension requires fully opaque samples.
-Existing extensions retain their attribute type and separate software version.
+Existing extensions retain their attribute type. Edit `softwareVersion`
+independently of `software` using two decimal places and an optional letter
+such as `1.17b`. Both components of `pixelAspectRatio` must fit in 1..65535.
 Nonstandard extension sizes are available as raw data. Legacy interleaved
 images and legacy RLE repeats that span rows support reads and byte-exact
 no-op updates. [Truevision TGA file format specification](https://raw.githubusercontent.com/DEAKSoftware/Truevision-TGA/master/truevision-tga.pdf)
 
+GIF accepts `pixelAspectRatio` values exactly representable in steps of
+1/64 from 16/64 through 270/64. Remove the field to mark the ratio unknown.
 GIF edits keep existing comment positions and append extra values after the
 last text comment. The first comment goes before the first graphic so readers
 can find it when opening the file. Changing the comment list in a GIF87a

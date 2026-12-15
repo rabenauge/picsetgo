@@ -16,8 +16,10 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -115,6 +117,27 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 				}
 			}
 		}
+	}
+	for _, s := range d.segments {
+		if !s.jfif() {
+			continue
+		}
+		b := s.payload
+		m.Technical.FormatVersion = fmt.Sprintf("%d.%02d", b[5], b[6])
+		x, y := binary.BigEndian.Uint16(b[8:]), binary.BigEndian.Uint16(b[10:])
+		if x == 0 || y == 0 || b[7] > 2 {
+			continue
+		}
+		// Never mix a partial EXIF/XMP declaration with JFIF axes or units.
+		if len(m.Fields[metadata.XResolution])+len(m.Fields[metadata.YResolution])+len(m.Fields[metadata.ResolutionUnit]) == 0 {
+			m.Technical.PixelAspectRatio = new(float64(y) / float64(x))
+			if b[7] != 0 {
+				m.Fields[metadata.XResolution] = []string{strconv.Itoa(int(x))}
+				m.Fields[metadata.YResolution] = []string{strconv.Itoa(int(y))}
+				m.Fields[metadata.ResolutionUnit] = []string{strconv.Itoa(int(b[7]) + 1)}
+			}
+		}
+		break
 	}
 	return m.WithDetails(), ctx.Err()
 }
@@ -303,6 +326,49 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 	return edits, nil
 }
 
+func (s segment) jfif() bool {
+	return s.id == 0xe0 && len(s.payload) >= 14 && bytes.HasPrefix(s.payload, []byte("JFIF\x00"))
+}
+
+// Keep an existing APP0 declaration in sync with complete resolution edits.
+// JFIF has no absent density pair. Unit zero preserves just the aspect ratio.
+func (d *document) updateJFIF(p metadata.Patch) error {
+	var x, y, unit metadata.Change
+	for _, c := range p {
+		switch c.Field {
+		case metadata.XResolution:
+			x = c
+		case metadata.YResolution:
+			y = c
+		case metadata.ResolutionUnit:
+			unit = c
+		}
+	}
+	if unit.Op == "" || x.Op != unit.Op || y.Op != unit.Op {
+		return nil
+	}
+	for _, s := range d.segments {
+		if !s.jfif() {
+			continue
+		}
+		b := s.payload
+		if unit.Op == metadata.Remove {
+			b[7] = 0
+			continue
+		}
+		a, _ := metadata.Number(x.Values[0])
+		v, _ := metadata.Number(y.Values[0])
+		u, _ := strconv.Atoi(unit.Values[0])
+		if a != math.Trunc(a) || v != math.Trunc(v) || a > 65535 || v > 65535 {
+			return fmt.Errorf("%w: JFIF requires integer densities in 1..65535", metadata.ErrUnsupported)
+		}
+		b[7] = byte(u - 1)
+		binary.BigEndian.PutUint16(b[8:], uint16(a))
+		binary.BigEndian.PutUint16(b[10:], uint16(v))
+	}
+	return nil
+}
+
 func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metadata.Patch) error {
 	if err := a.ValidatePatch(p); err != nil {
 		return err
@@ -317,6 +383,9 @@ func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metada
 	}
 	if len(p) > 0 && d.mpf {
 		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
+	}
+	if err := d.updateJFIF(p); err != nil {
+		return err
 	}
 	edits, err := d.plan(ctx, p, a.NewFieldStandard)
 	if err != nil {

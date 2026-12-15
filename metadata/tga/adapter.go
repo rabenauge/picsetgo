@@ -1,6 +1,7 @@
 // Package tga reads and edits Truevision TGA metadata under the registry
 // key "tga". Specify this key explicitly for legacy files without a footer.
-// [Adapter] can add a TGA 2.0 Extension Area when writing new text.
+// [Adapter] can add a TGA 2.0 Extension Area for text, software version,
+// pixel aspect ratio and gamma.
 //
 // The author and software ID each allow up to 40 printable ASCII characters.
 // Comments allow four lines of up to 80 characters each. Raster data, palette
@@ -71,7 +72,9 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		}
 	}
 	m.Technical = tech
+	tech.FormatVersion = "1.0"
 	if d.hasFooter {
+		tech.FormatVersion = "2.0"
 		m.Variant = "TGA 2.0"
 	}
 	if len(d.id) > 0 {
@@ -83,9 +86,14 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			m.Warnings = append(m.Warnings, fmt.Sprintf("TGA: %d-byte extension area is available as native data", len(d.extension)))
 		} else {
 			m.Fields, m.Warnings = readFields(d.extension)
-			num, den := binary.LittleEndian.Uint16(d.extension[478:]), binary.LittleEndian.Uint16(d.extension[480:])
-			if num != 0 && den != 0 {
-				tech.Gamma = new(float64(num) / float64(den))
+			readNumbers(d.extension, m.Fields)
+			switch d.extension[494] {
+			case 3:
+				tech.AlphaMode = "Straight"
+				tech.HasAlpha = new(true)
+			case 4:
+				tech.AlphaMode = "Premultiplied"
+				tech.HasAlpha = new(true)
 			}
 		}
 	}

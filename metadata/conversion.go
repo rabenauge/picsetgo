@@ -20,7 +20,7 @@ const (
 	// PolicyDescriptive includes text, contact details, rights and the OpenEXR owner.
 	PolicyDescriptive Policy = "descriptive"
 	// PolicyTechnical selects capture settings and image declarations.
-	// The destination encoder controls orientation, color space and texture layout.
+	// The destination encoder controls gamma, orientation, color space and texture layout.
 	PolicyTechnical Policy = "technical"
 	// PolicyCopyrightOnly selects the copyright notice alone.
 	PolicyCopyrightOnly Policy = "copyright-only"
@@ -45,7 +45,7 @@ var sharedText = []Field{Authors, Comments, Copyright, Description, Keywords, So
 
 func technical(f Field) bool {
 	switch f {
-	case XResolution, YResolution, ResolutionUnit, ColorSpace, FocalLength, ISO, FNumber, ExposureTime, Flash, PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
+	case DPI, Gamma, XResolution, YResolution, ResolutionUnit, ColorSpace, FocalLength, ISO, FNumber, ExposureTime, Flash, PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
 		return true
 	}
 	return false
@@ -81,11 +81,11 @@ func (o ConversionOptions) selects(f Field) bool {
 	case PolicyCopyrightOnly:
 		return f == Copyright
 	case PolicyDescriptive:
-		return rightsField(f) || slices.Contains(extraText, f) || slices.Contains(sharedText, f) || f == "owner"
+		return descriptive(f) || f == "owner"
 	case PolicyTechnical:
 		return technical(f)
 	case PolicyPrivacy:
-		return f == Title || f == Copyright || f == PixelAspectRatio || f == PixelsPerMeter
+		return f == Title || f == Copyright || f == PixelAspectRatio || f == PixelsPerMeter || f == DPI
 	case PolicyCustom, PolicyStrict:
 		return len(o.Fields) == 0 || slices.Contains(o.Fields, f)
 	default:
@@ -115,10 +115,11 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 		plan.Skipped = append(plan.Skipped, SkippedField{f, err.Error()})
 		failures = append(failures, fmt.Errorf("%s: %w", f, err))
 	}
+	dpi, conflict := o.transferDPI(src, e.caps)
 	scope := func(fields Fields, frame *int) {
 		var aspectPlanned bool
 		for _, f := range slices.Sorted(maps.Keys(fields)) {
-			if !o.selects(f) {
+			if !o.selects(f) && !(frame == nil && f == DPI && dpi != nil) {
 				continue
 			}
 			if frame != nil && *frame >= len(dst.FrameFields) {
@@ -133,7 +134,7 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 			// Pixel encoders produce their own storage layout. Applying a source
 			// swizzle, orientation or alpha declaration could transform pixels twice.
 			switch f {
-			case ColorSpace, "orientation", "swizzle", "alphaMode", "sRGB":
+			case Gamma, ColorSpace, "orientation", "swizzle", "alphaMode", "sRGB":
 				skip(f, fmt.Errorf("%w: determined by the destination pixel encoder", ErrUnsupported))
 				continue
 			case PixelsPerMeter:
@@ -168,7 +169,21 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 			}
 		}
 	}
-	scope(src.Fields, nil)
+	fields := src.Fields
+	if dpi != nil {
+		if conflict {
+			skip(XResolution, fmt.Errorf("%w: conflicting resolution tags and pixelsPerMeter, using PNG density", ErrUnsupported))
+		}
+		fields = maps.Clone(fields)
+		if fields == nil {
+			fields = Fields{}
+		}
+		fields[DPI] = []string{fmt.Sprintf("%g:%g", dpi.X, dpi.Y)}
+		for _, key := range []Field{XResolution, YResolution, ResolutionUnit, PixelsPerMeter} {
+			delete(fields, key)
+		}
+	}
+	scope(fields, nil)
 	for i, fields := range src.FrameFields {
 		scope(fields, &i)
 	}

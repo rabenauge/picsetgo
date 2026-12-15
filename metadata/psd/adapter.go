@@ -13,7 +13,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
+	"strconv"
 
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
@@ -21,21 +23,24 @@ import (
 )
 
 const (
-	exifID      = 1058
-	exif3ID     = 1059
-	iptcID      = 1028
-	iccID       = 1039
-	xmpID       = 1060
-	digestID    = 1061
-	maxMetadata = 16 << 20 // Aggregate recognized image resource payloads.
+	resolutionID = 1005
+	exifID       = 1058
+	exif3ID      = 1059
+	iptcID       = 1028
+	iccID        = 1039
+	xmpID        = 1060
+	digestID     = 1061
+	maxMetadata  = 16 << 20 // Aggregate recognized image resource payloads.
 )
 
 var resourceNames = map[uint16]struct{ standard, name string }{
-	exifID: {"EXIF", "ExifData1"}, exif3ID: {"EXIF", "ExifData3"},
-	iptcID:   {"IPTC", "IPTC-NAA"},
-	iccID:    {"ICC", "ICCProfile"},
-	xmpID:    {"XMP", "XMP"},
-	digestID: {"Photoshop", "IPTCDigest"},
+	resolutionID: {"Photoshop", "ResolutionInfo"},
+	exifID:       {"EXIF", "ExifData1"},
+	exif3ID:      {"EXIF", "ExifData3"},
+	iptcID:       {"IPTC", "IPTC-NAA"},
+	iccID:        {"ICC", "ICCProfile"},
+	xmpID:        {"XMP", "XMP"},
+	digestID:     {"Photoshop", "IPTCDigest"},
 }
 
 // Adapter reads XMP first and updates existing XMP, EXIF and IPTC copies of
@@ -147,6 +152,16 @@ func open(ctx context.Context, src io.Reader) (*document, *resourceMetadata, err
 			}
 		}
 	}
+	// Both 16.16 densities are in pixels per inch regardless of display units.
+	hasResolution := len(m.fields[metadata.XResolution])+len(m.fields[metadata.YResolution])+len(m.fields[metadata.ResolutionUnit]) > 0
+	if s := m.sources[resolutionID]; s != nil && len(s.data) == 16 && !s.duplicate && !hasResolution {
+		x, y := binary.BigEndian.Uint32(s.data), binary.BigEndian.Uint32(s.data[8:])
+		if x > 0 && y > 0 {
+			m.fields[metadata.XResolution] = []string{strconv.FormatFloat(float64(x)/65536, 'f', -1, 64)}
+			m.fields[metadata.YResolution] = []string{strconv.FormatFloat(float64(y)/65536, 'f', -1, 64)}
+			m.fields[metadata.ResolutionUnit] = []string{"2"}
+		}
+	}
 	return d, m, ctx.Err()
 }
 
@@ -243,6 +258,11 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 			out[id] = next
 		}
 	}
+	if touched[metadata.XResolution] && touched[metadata.YResolution] && touched[metadata.ResolutionUnit] {
+		if err := m.editResolution(out, final); err != nil {
+			return nil, err
+		}
+	}
 	if next, ok := out[iptcID]; ok {
 		if err := m.updateDigests(out, next); err != nil {
 			return nil, err
@@ -259,6 +279,36 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 		return nil, fmt.Errorf("%w: rewritten PSD metadata exceeds 16 MiB", metadata.ErrUnsupported)
 	}
 	return out, ctx.Err()
+}
+
+func (m *resourceMetadata) editResolution(out map[uint16][]byte, final metadata.Fields) error {
+	s := m.sources[resolutionID]
+	if s != nil && (s.duplicate || len(s.data) != 16) {
+		return fmt.Errorf("%w: ambiguous Photoshop resolution", metadata.ErrUnsupported)
+	}
+	if len(final[metadata.XResolution])+len(final[metadata.YResolution])+len(final[metadata.ResolutionUnit]) == 0 {
+		if s != nil {
+			out[resolutionID] = nil
+		}
+		return nil
+	}
+	dpi := final.PrintResolution()
+	if dpi == nil {
+		return fmt.Errorf("%w: incomplete Photoshop print resolution", metadata.ErrUnsupported)
+	}
+	data := []byte{0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1}
+	if s != nil {
+		data = bytes.Clone(s.data)
+	}
+	for i, v := range []float64{dpi.X, dpi.Y} {
+		n := math.Round(v * 65536)
+		if n < 1 || n > math.MaxUint32 {
+			return fmt.Errorf("%w: Photoshop resolution outside 16.16 range", metadata.ErrUnsupported)
+		}
+		binary.BigEndian.PutUint32(data[i*8:], uint32(n))
+	}
+	out[resolutionID] = data
+	return nil
 }
 
 func (m *resourceMetadata) updateDigests(out map[uint16][]byte, next []byte) error {

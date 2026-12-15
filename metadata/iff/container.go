@@ -34,6 +34,7 @@ type group struct {
 }
 
 type document struct {
+	size   int
 	root   group
 	frames []*group
 	count  int
@@ -59,7 +60,7 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 	if declared != int64(len(data)-8) && !externalPad {
 		return nil, errors.New("iff: top-level FORM size does not match input")
 	}
-	d := &document{}
+	d := &document{size: len(data)}
 	if err := d.scan(ctx, data, &d.root, 0); err != nil {
 		return nil, err
 	}

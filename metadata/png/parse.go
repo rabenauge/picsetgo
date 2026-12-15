@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"math"
+	"strconv"
 
 	"github.com/rabenauge/picsetgo/metadata"
 )
@@ -21,11 +22,12 @@ type metadataBlock struct {
 }
 
 type document struct {
-	tech          metadata.TechnicalMetadata
-	width, height int
-	color, depth  byte
-	blocks        []metadataBlock
-	packets       []photoPacket
+	tech                    metadata.TechnicalMetadata
+	hasGamma, srgb, profile bool
+	width, height           int
+	color, depth            byte
+	blocks                  []metadataBlock
+	packets                 []photoPacket
 }
 
 func parse(ctx context.Context, data []byte, readValues bool) (*document, error) {
@@ -90,6 +92,9 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 				return nil, errors.New("png: invalid IHDR parameters")
 			}
 			doc.tech = metadata.TechnicalMetadata{FileSize: int64(len(data)), Compression: "DEFLATE", Lossless: new(true), ByteOrder: "big", Interlaced: new(payload[12] == 1), HasAlpha: new(doc.color == 4 || doc.color == 6)}
+			if *doc.tech.HasAlpha {
+				doc.tech.AlphaMode = "Straight"
+			}
 			doc.tech.ColorModel = map[byte]string{0: "Gray", 2: "RGB", 3: "Indexed", 4: "GrayAlpha", 6: "RGBA"}[doc.color]
 			doc.tech.SetChannels(map[byte]int{0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[doc.color], int(doc.depth))
 		case "eXIf":
@@ -99,9 +104,24 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			}
 			doc.packets = append(doc.packets, photoPacket{pos, end, "EXIF", payload})
 		case "gAMA":
-			if len(payload) == 4 && binary.BigEndian.Uint32(payload) > 0 {
-				doc.tech.Gamma = new(float64(binary.BigEndian.Uint32(payload)) / 100000)
+			if doc.hasGamma || palette || hasIDAT || len(payload) != 4 {
+				return nil, errors.New("png: invalid or misplaced gAMA")
 			}
+			n := binary.BigEndian.Uint32(payload)
+			if n == 0 || n > math.MaxInt32 {
+				return nil, errors.New("png: invalid gamma")
+			}
+			doc.hasGamma = true
+			doc.tech.Gamma = new(float64(n) / 100000)
+			doc.blocks = append(doc.blocks, metadataBlock{start: pos, end: end, field: metadata.Gamma, value: strconv.FormatFloat(*doc.tech.Gamma, 'f', -1, 64)})
+		case "sRGB":
+			if doc.srgb || len(payload) != 1 || payload[0] > 3 || hasIDAT || palette {
+				return nil, errors.New("png: invalid or misplaced sRGB")
+			}
+			doc.srgb = true
+			doc.tech.ColorSpace = 1
+		case "iCCP", "cICP":
+			doc.profile = true
 		case "tRNS":
 			if doc.color == 0 || doc.color == 2 || doc.color == 3 {
 				doc.tech.HasAlpha = new(true)

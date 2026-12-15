@@ -372,3 +372,13 @@ func TestPrivacyHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestOpenEXRPhysicalDimensions(t *testing.T) {
+	h := bytes.Replace(baseHeader(1, 1, 0), attr("pixelAspectRatio", "float", words(0x3f800000)), attr("pixelAspectRatio", "float", words(0x3fc00000)), 1)
+	h = append(h, attr("xDensity", "float", words(0x42c80000))...)
+	src, _, _ := exrFile(0, h, nil, nil)
+	m, err := (openexr.Adapter{}).Read(t.Context(), bytes.NewReader(src))
+	if err != nil || m.Technical.DPI == nil || m.Technical.DPI.X != 100 || m.Technical.DPI.Y != 150 || m.Technical.PixelAspectRatio == nil || *m.Technical.PixelAspectRatio != 1.5 {
+		t.Fatal(m, err)
+	}
+}

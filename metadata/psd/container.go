@@ -246,7 +246,9 @@ func (d *document) rewrite(ctx context.Context, dst io.Writer, changes map[uint1
 			continue
 		}
 		delete(missing, r.id)
-		parts = r.appendReplacement(parts, payload)
+		if r.id != resolutionID || payload != nil {
+			parts = r.appendReplacement(parts, payload)
+		}
 	}
 	if len(d.resources)+len(missing) > maxResourceBlocks {
 		return errors.New("psd: too many rewritten image resources")

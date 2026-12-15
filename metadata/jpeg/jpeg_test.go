@@ -233,3 +233,31 @@ func TestMixedNativePhotoAndRights(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestJFIFDensity(t *testing.T) {
+	var r metadata.Registry
+	if err := r.Register(Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	jfif := []byte{'J', 'F', 'I', 'F', 0, 1, 2, 2, 0, 100, 0, 50, 1, 1, 30, 40, 50}
+	image := sourceJPEG(t)
+	src := withSegments(image, segmentBytes(0xe0, jfif))
+	m, err := r.Read(t.Context(), "jpeg", bytes.NewReader(src))
+	if err != nil || m.Technical.DPI == nil || m.Technical.DPI.X != 254 || m.Technical.DPI.Y != 127 || m.Technical.FormatVersion != "1.02" {
+		t.Fatal(m, err)
+	}
+	var updated, removed bytes.Buffer
+	if err = r.Update(t.Context(), "jpeg", bytes.NewReader(src), &updated, metadata.Patch{{Op: metadata.Set, Field: "dpi", Values: []string{"300:150"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(updated.Bytes(), []byte{1, 1, 44, 0, 150, 1, 1, 30, 40, 50}) || !bytes.HasSuffix(updated.Bytes(), image[2:]) {
+		t.Fatal("JFIF density or payload")
+	}
+	if err = r.Update(t.Context(), "jpeg", &updated, &removed, metadata.Patch{{Op: metadata.Remove, Field: "dpi"}}); err != nil {
+		t.Fatal(err)
+	}
+	m, err = r.Read(t.Context(), "jpeg", &removed)
+	if err != nil || m.Technical.DPI != nil || m.Technical.PixelAspectRatio == nil || *m.Technical.PixelAspectRatio != 0.5 {
+		t.Fatal("removed absolute density must preserve aspect", m, err)
+	}
+}

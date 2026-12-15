@@ -295,3 +295,19 @@ func TestPrivacyANIMScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestIFFTechnicalModes(t *testing.T) {
+	for _, tc := range []struct {
+		planes byte
+		mode   uint32
+		model  string
+	}{{2, 4, "Indexed"}, {6, 0x84, "EHB"}, {6, 0x804, "HAM6"}, {8, 0x804, "HAM8"}} {
+		bmhd := bitmapHeader()
+		bmhd[16] = tc.planes
+		src := form("ILBM", chunk("CAMG", binary.BigEndian.AppendUint32(nil, tc.mode), 0), bmhd)
+		m, err := (iff.Adapter{}).Read(t.Context(), bytes.NewBuffer(src))
+		if err != nil || m.Technical.ColorModel != tc.model || m.Technical.BitDepth != int(tc.planes) || m.Technical.Interlaced == nil || !*m.Technical.Interlaced || m.Technical.FileSize != int64(len(src)) {
+			t.Fatal(tc, m, err)
+		}
+	}
+}

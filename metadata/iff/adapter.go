@@ -90,7 +90,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	m := &metadata.Metadata{Technical: &metadata.TechnicalMetadata{ByteOrder: "big"}, Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
+	m := &metadata.Metadata{Technical: &metadata.TechnicalMetadata{ByteOrder: "big", FileSize: int64(d.size)}, Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
 	if err := readFields(ctx, m, &d.root, m.Fields, nil); err != nil {
 		return nil, err
 	}
@@ -98,6 +98,8 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 }
 
 func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields metadata.Fields, frame *int) error {
+	primary := (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0)
+	var mode uint32
 	for _, c := range g.chunks {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -123,7 +125,7 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 		case "ANNO":
 			field = metadata.Comments
 		case "BMHD":
-			if (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0) {
+			if primary {
 				m.Width, m.Height = int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:]))
 				t := m.Technical
 				t.BitsPerPixel = int(data[8])
@@ -146,7 +148,12 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 			if (frame == nil || *frame == 0) && len(data)%3 == 0 {
 				m.Technical.PaletteSize = len(data) / 3
 			}
-		case "TEXT", "CAMG", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
+		case "CAMG":
+			if primary && len(data) == 4 {
+				mode = binary.BigEndian.Uint32(data)
+				m.Technical.Interlaced = new(mode&4 != 0)
+			}
+		case "TEXT", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
 			// Retain the native technical or unmapped text chunk.
 		default:
 			continue
@@ -164,6 +171,18 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 			continue
 		}
 		fields[field] = append(fields[field], string(data))
+	}
+	if t := m.Technical; primary && t.BitsPerPixel >= 1 && t.BitsPerPixel <= 8 {
+		t.SetChannels(1, t.BitsPerPixel)
+		t.ColorModel = "Indexed"
+		if m.Variant != "PBM" {
+			switch {
+			case mode&0x800 != 0 && (t.BitDepth == 6 || t.BitDepth == 8):
+				t.ColorModel = fmt.Sprintf("HAM%d", t.BitDepth)
+			case mode&0x80 != 0 && t.BitDepth == 6:
+				t.ColorModel = "EHB"
+			}
+		}
 	}
 	return nil
 }
