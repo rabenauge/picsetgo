@@ -1,7 +1,6 @@
 package metadata
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 )
@@ -39,36 +38,19 @@ func (r *Registry) MapToFormat(src Fields, format string, opts TransferOptions) 
 	if !e.caps.CanRewriteLosslessly {
 		return plan, fmt.Errorf("%w: %q has no lossless metadata writer", ErrUnsupported, format)
 	}
-	descriptive := []Field{Authors, Comments, Copyright, Description, Keywords, Software, Title}
 	for _, f := range opts.Fields {
-		if !slices.Contains(descriptive, f) {
+		if !slices.Contains(sharedText, f) {
 			return plan, fmt.Errorf("%w: %q is not a shared descriptive field", ErrUnsupported, f)
 		}
 	}
-	var failures []error
-	for _, f := range descriptive {
-		values, present := src[f]
-		if !present || opts.Fields != nil && !slices.Contains(opts.Fields, f) {
-			continue
-		}
-		change := Change{Op: Set, Field: f, Values: slices.Clone(values)}
-		if err := e.validate(Patch{change}); err != nil {
-			plan.Skipped = append(plan.Skipped, SkippedField{f, err.Error()})
-			failures = append(failures, fmt.Errorf("%s: %w", f, err))
-			continue
-		}
-		plan.Patch = append(plan.Patch, change)
+	fields := opts.Fields
+	if fields == nil {
+		fields = sharedText
 	}
-	if opts.Strict && len(failures) > 0 {
-		plan.Patch = nil
-		return plan, errors.Join(failures...)
+	if len(fields) == 0 {
+		return plan, nil
 	}
-	// An aggregate size limit may still reject individually valid fields.
-	if len(plan.Patch) > 0 {
-		if err := e.validate(plan.Patch); err != nil {
-			plan.Patch = nil
-			return plan, err
-		}
-	}
-	return plan, nil
+	return r.PlanConversion(&Metadata{Fields: src}, &Metadata{Format: format}, ConversionOptions{
+		Policy: PolicyCustom, Fields: fields, Strict: opts.Strict,
+	})
 }

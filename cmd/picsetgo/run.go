@@ -114,7 +114,12 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	if meta.active() {
+	if meta.transfer.Policy != "" || len(meta.transfer.Fields) > 0 {
+		if err := meta.validateConversion(*infoOnly || *infoJSON || *formatsJSON || *exportFormatsJSON || preview && *outPath == ""); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 2
+		}
+	} else if meta.active() {
 		return meta.run(flags, *outPath, stdout, stderr)
 	}
 
@@ -210,17 +215,17 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "warning:", warning)
 	}
 
-	// Prepare meta-map and populate it with existing data
+	// Conversion policies may exclude private fields. Keep the unfiltered
+	// decoder map out of status output for every opt-in policy.
 	metaFields := make(map[string]any)
-	if img.Meta != nil {
+	if meta.transfer.Policy == "" {
 		for k, v := range img.Meta {
 			metaFields[k] = v
 		}
-	}
-	// If structured hardware metadata is available, merge it dynamically here
-	if img.Hardware != nil {
-		for k, v := range img.Hardware.Fields() {
-			metaFields[k] = v
+		if img.Hardware != nil {
+			for k, v := range img.Hardware.Fields() {
+				metaFields[k] = v
+			}
 		}
 	}
 
@@ -253,7 +258,11 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if preview {
 		status = stderr
 	}
-	fmt.Fprintf(status, "format=%s width=%d height=%d meta=%v\n", img.Format, b.Dx(), b.Dy(), metaFields)
+	if meta.transfer.Policy == "" {
+		fmt.Fprintf(status, "format=%s width=%d height=%d meta=%v\n", img.Format, b.Dx(), b.Dy(), metaFields)
+	} else {
+		fmt.Fprintf(status, "format=%s width=%d height=%d\n", img.Format, b.Dx(), b.Dy())
+	}
 	if *infoOnly || (preview && *outPath == "" && strings.TrimSpace(*outFormat) == "") {
 		if preview {
 			return showPreview(stdout, stderr, img.Image)
@@ -318,7 +327,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 	}
-	outBytes, err := picsetgo.EncodeBytes(img, formatInfo.Format, &options)
+	outBytes, err := meta.encode(inPath, img, formatInfo.Format, &options, stderr)
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1

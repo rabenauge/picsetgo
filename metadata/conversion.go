@@ -1,0 +1,184 @@
+package metadata
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
+)
+
+// Policy selects normalized source fields for a newly encoded image.
+type Policy string
+
+const (
+	PolicyPreserve      Policy = "preserve"
+	PolicyNone          Policy = "none"
+	PolicyDescriptive   Policy = "descriptive"
+	PolicyTechnical     Policy = "technical"
+	PolicyCopyrightOnly Policy = "copyright-only"
+	PolicyPrivacy       Policy = "privacy"
+	PolicyCustom        Policy = "custom"
+	PolicyStrict        Policy = "strict"
+)
+
+// ConversionOptions is opt-in. Strict makes any policy fail on a skipped
+// selected field. PolicyStrict selects Preserve or the supplied Fields.
+type ConversionOptions struct {
+	Policy Policy
+	Fields []Field
+	Strict bool
+}
+
+var sharedText = []Field{Authors, Comments, Copyright, Description, Keywords, Software, Title}
+
+func technical(f Field) bool {
+	switch f {
+	case PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
+		return true
+	}
+	return false
+}
+
+// Validate checks the policy before reading or encoding an image.
+func (o ConversionOptions) Validate() error {
+	switch o.Policy {
+	case PolicyCustom:
+		if len(o.Fields) == 0 {
+			return fmt.Errorf("%w: custom requires a field selection", ErrInvalidPatch)
+		}
+	case PolicyStrict:
+	case PolicyNone, PolicyPreserve, PolicyDescriptive, PolicyTechnical, PolicyCopyrightOnly, PolicyPrivacy:
+		if len(o.Fields) != 0 {
+			return fmt.Errorf("%w: field selection requires custom or strict", ErrInvalidPatch)
+		}
+	default:
+		return fmt.Errorf("%w: unknown metadata policy %q", ErrInvalidPatch, o.Policy)
+	}
+	for _, f := range o.Fields {
+		if !slices.Contains(sharedText, f) && !technical(f) && f != "owner" {
+			return fmt.Errorf("%w: unknown conversion field %q", ErrInvalidPatch, f)
+		}
+	}
+	return nil
+}
+
+func (o ConversionOptions) selects(f Field) bool {
+	switch o.Policy {
+	case PolicyNone:
+		return false
+	case PolicyCopyrightOnly:
+		return f == Copyright
+	case PolicyDescriptive:
+		return slices.Contains(sharedText, f) || f == "owner"
+	case PolicyTechnical:
+		return technical(f)
+	case PolicyPrivacy:
+		return f == Title || f == Copyright || f == PixelAspectRatio || f == PixelsPerMeter
+	case PolicyCustom, PolicyStrict:
+		return len(o.Fields) == 0 || slices.Contains(o.Fields, f)
+	default:
+		return true
+	}
+}
+
+// PlanConversion maps normalized fields to a freshly encoded target. Its
+// Format is the registry key and its FrameFields determine which source
+// frames can be addressed. Native packets are never injected into the target.
+// Skipped records selected fields that could not be represented. Deliberate
+// exclusions by policy are not losses for strict validation.
+func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (TransferPlan, error) {
+	var plan TransferPlan
+	if err := o.Validate(); err != nil {
+		return plan, err
+	}
+	if o.Policy == PolicyNone {
+		return plan, nil
+	}
+	if src == nil || dst == nil || dst.Format == "" {
+		return plan, fmt.Errorf("%w: missing conversion source or target", ErrInvalidPatch)
+	}
+	e, lookupErr := r.lookup(dst.Format)
+	var failures []error
+	skip := func(f Field, err error) {
+		plan.Skipped = append(plan.Skipped, SkippedField{f, err.Error()})
+		failures = append(failures, fmt.Errorf("%s: %w", f, err))
+	}
+	scope := func(fields Fields, frame *int) {
+		var aspectPlanned bool
+		for _, f := range slices.Sorted(maps.Keys(fields)) {
+			if !o.selects(f) {
+				continue
+			}
+			if frame != nil && *frame >= len(dst.FrameFields) {
+				skip(f, fmt.Errorf("%w: destination has no frame %d", ErrUnsupported, *frame))
+				continue
+			}
+			if lookupErr != nil {
+				skip(f, lookupErr)
+				continue
+			}
+			c := Change{Op: Set, Field: f, Values: slices.Clone(fields[f]), Frame: frame}
+			// Pixel encoders produce their own storage layout. Applying a source
+			// swizzle, orientation or alpha declaration could transform pixels twice.
+			switch f {
+			case "orientation", "swizzle", "alphaMode", "sRGB":
+				skip(f, fmt.Errorf("%w: determined by the destination pixel encoder", ErrUnsupported))
+				continue
+			case PixelsPerMeter:
+				// A caller can supply both fields even though PNG and IFF
+				// each have a single place for the physical dimensions.
+				if aspectPlanned && (dst.Format == "png" || dst.Format == "iff") {
+					skip(f, fmt.Errorf("%w: destination already uses pixelAspectRatio", ErrUnsupported))
+					continue
+				}
+				if dst.Format == "iff" && len(c.Values) == 1 {
+					// BMHD stores an aspect ratio without an absolute scale.
+					x, y, ok := dimensions.Parse(c.Values[0], 32)
+					if ok {
+						skip(f, fmt.Errorf("%w: IFF cannot store absolute density", ErrUnsupported))
+						c.Field, c.Values = PixelAspectRatio, []string{reducedRatio(y, x)}
+					}
+				}
+			case PixelAspectRatio:
+				if dst.Format == "iff" && len(c.Values) == 1 {
+					if x, y, ok := dimensions.Parse(c.Values[0], 32); ok && (x > 255 || y > 255) {
+						c.Values[0] = reducedRatio(x, y)
+					}
+				}
+			}
+			if err := e.validate(Patch{c}); err != nil {
+				skip(c.Field, err)
+				continue
+			}
+			plan.Patch = append(plan.Patch, c)
+			if c.Field == PixelAspectRatio {
+				aspectPlanned = true
+			}
+		}
+	}
+	scope(src.Fields, nil)
+	for i, fields := range src.FrameFields {
+		scope(fields, &i)
+	}
+	if (o.Strict || o.Policy == PolicyStrict) && len(failures) > 0 {
+		plan.Patch = nil
+		return plan, errors.Join(failures...)
+	}
+	if len(plan.Patch) > 0 {
+		if err := e.validate(plan.Patch); err != nil {
+			plan.Patch = nil
+			return plan, err
+		}
+	}
+	return plan, nil
+}
+
+func reducedRatio(x, y uint32) string {
+	a, b := x, y
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return fmt.Sprintf("%d:%d", x/a, y/a)
+}

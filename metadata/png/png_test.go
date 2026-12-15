@@ -183,3 +183,36 @@ func FuzzTextRoundTrip(f *testing.F) {
 		}
 	})
 }
+
+func TestPhysicalDimensions(t *testing.T) {
+	a := Adapter{}
+	pixels := chunk("IDAT", compressed(t, []byte{0, 255, 1, 2}))
+	end := chunk("IEND", nil)
+	input := pngFile(header(), pixels, end)
+	for _, tc := range []struct {
+		field metadata.Field
+		value string
+		data  []byte
+	}{
+		{"pixelAspectRatio", "10:11", []byte{0, 0, 0, 11, 0, 0, 0, 10, 0}},
+		{"pixelsPerMeter", "3000:6000", []byte{0, 0, 11, 184, 0, 0, 23, 112, 1}},
+	} {
+		var buf bytes.Buffer
+		change := metadata.Change{Op: metadata.Set, Field: tc.field, Values: []string{tc.value}}
+		if err := a.Rewrite(t.Context(), bytes.NewReader(input), &buf, metadata.Patch{change}); err != nil {
+			t.Fatal(err)
+		}
+		expected := pngFile(header(), chunk("pHYs", tc.data), pixels, end)
+		if !bytes.Equal(buf.Bytes(), expected) {
+			t.Fatalf("unexpected PNG %x", buf.Bytes())
+		}
+		m, err := a.Read(t.Context(), bytes.NewReader(expected))
+		if err != nil || !slices.Equal(m.Fields[tc.field], []string{tc.value}) {
+			t.Fatalf("roundtrip: %+v %v", m, err)
+		}
+		buf.Reset()
+		if err := a.Rewrite(t.Context(), bytes.NewReader(expected), &buf, metadata.Patch{{Op: metadata.Remove, Field: tc.field}}); err != nil || !bytes.Equal(buf.Bytes(), input) {
+			t.Fatalf("remove: %v", err)
+		}
+	}
+}

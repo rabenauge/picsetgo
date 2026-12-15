@@ -19,13 +19,15 @@ type metadataOptions struct {
 	format, copyFrom string
 	strict           bool
 	patch            metadata.Patch
+	transfer         metadata.ConversionOptions
 }
 
 func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 	o := new(metadataOptions)
+	o.conversionFlags(fs)
 	fs.BoolVar(&o.text, "metadata", false, "show metadata without decoding pixels")
 	fs.BoolVar(&o.json, "metadata-json", false, "print metadata including native blocks as JSON")
-	fs.BoolVar(&o.strict, "metadata-strict", false, "reject a copy if any shared descriptive field cannot be represented")
+	fs.BoolVar(&o.strict, "metadata-strict", false, "reject a copy or conversion if a selected field cannot be represented")
 	fs.Func("copy-metadata", "copy shared descriptive fields from `source` before edits (edits target unless -o is given)", func(path string) error {
 		if path == "" || o.copyFrom != "" {
 			return fmt.Errorf("expected one metadata source path")

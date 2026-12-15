@@ -1,6 +1,7 @@
 // Package iff reads and losslessly rewrites metadata in EA IFF bitmap and
 // ANIM files. Register Adapter{} under "iff". Global fields refer to the
-// outer FORM. Frame indices count direct ILBM FORM children of an ANIM.
+// outer FORM, except for the global pixel aspect ratio in the first bitmap
+// header. Frame indices count direct ILBM FORM children of an ANIM.
 //
 // NAME, AUTH and (c) are single properties. ANNO may repeat. Normalized
 // values use printable ASCII and LF. TEXT has no descriptive-field mapping
@@ -19,6 +20,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
 )
 
 // Adapter operates on IFF chunk envelopes and does not decode pixel data.
@@ -35,6 +37,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 		multiple := field == metadata.Comments
 		fields[field] = metadata.FieldCapabilities{Read: true, Set: true, Add: multiple, Multiple: multiple, Remove: true}
 	}
+	fields[metadata.PixelAspectRatio] = metadata.FieldCapabilities{Read: true, Set: true}
 	return metadata.Capabilities{Format: "iff", CanRead: true, CanRewriteLosslessly: true, SupportsFrameMetadata: true, Fields: fields}
 }
 
@@ -55,6 +58,15 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 	var total int64
 	var count int
 	for _, change := range p {
+		if change.Field == metadata.PixelAspectRatio {
+			if change.Frame != nil {
+				return fmt.Errorf("%w: IFF pixelAspectRatio is global", metadata.ErrUnsupported)
+			}
+			if _, _, ok := dimensions.Parse(change.Values[0], 8); !ok {
+				return fmt.Errorf("%w: IFF pixelAspectRatio requires width:height in 1..255", metadata.ErrInvalidPatch)
+			}
+			continue
+		}
 		for _, value := range change.Values {
 			if change.Field != metadata.Comments && len(value) > 255 {
 				return fmt.Errorf("%w: IFF %s property exceeds 255 bytes", metadata.ErrInvalidPatch, change.Field)
@@ -112,6 +124,9 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 		case "BMHD":
 			if (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0) {
 				m.Width, m.Height = int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:]))
+				if data[14] != 0 && data[15] != 0 {
+					m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", data[14], data[15])}
+				}
 			}
 		case "TEXT", "CAMG", "CMAP", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
 			// Retain the native technical or unmapped text chunk.
@@ -157,6 +172,23 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 				return fmt.Errorf("%w: IFF frame index %d out of range", metadata.ErrInvalidPatch, index)
 			}
 			g = d.frames[index]
+		}
+		if change.Field == metadata.PixelAspectRatio {
+			if len(d.frames) > 0 {
+				g = d.frames[0]
+			}
+			x, y, _ := dimensions.Parse(change.Values[0], 8)
+			found := false
+			for _, chunk := range g.chunks {
+				if chunk.id() == "BMHD" {
+					chunk.data()[14], chunk.data()[15] = byte(x), byte(y)
+					found = true
+				}
+			}
+			if !found {
+				return fmt.Errorf("%w: IFF scope has no bitmap header", metadata.ErrUnsupported)
+			}
+			continue
 		}
 		before := len(g.chunks)
 		g.apply(change)

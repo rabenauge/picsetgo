@@ -1,0 +1,151 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+func TestCLIConversionPolicies(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "input.iff")
+	if _, msg, code := runCLI(t, "-set-title", "Sea", "-set-author", "Ada", "-set-copyright", "CC", "-set-metadata", "comments=private", "-set-metadata", "pixelAspectRatio=10:11", "-o", input, "../../testimgs/iff/ilbm_1plane_checker.iff"); code != 0 {
+		t.Fatal(msg)
+	}
+	original, err := os.ReadFile(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		policy string
+		args   []string
+		want   metadata.Fields
+	}{
+		{"preserve", nil, metadata.Fields{"title": {"Sea"}, "copyright": {"CC"}, "authors": {"Ada"}, "comments": {"private"}, "pixelAspectRatio": {"10:11"}}},
+		{"descriptive", nil, metadata.Fields{"title": {"Sea"}, "copyright": {"CC"}, "authors": {"Ada"}, "comments": {"private"}}},
+		{"technical", nil, metadata.Fields{"pixelAspectRatio": {"10:11"}}},
+		{"none", nil, nil},
+		{"copyright-only", nil, metadata.Fields{"copyright": {"CC"}}},
+		{"privacy", nil, metadata.Fields{"title": {"Sea"}, "copyright": {"CC"}, "pixelAspectRatio": {"10:11"}}},
+		{"custom", []string{"-metadata-fields", "comments,title"}, metadata.Fields{"title": {"Sea"}, "comments": {"private"}}},
+		{"strict", []string{"-metadata-fields", "title,authors"}, metadata.Fields{"title": {"Sea"}, "authors": {"Ada"}}},
+	} {
+		t.Run(tc.policy, func(t *testing.T) {
+			dst := filepath.Join(dir, tc.policy+".png")
+			args := append([]string{"-metadata-policy", tc.policy}, tc.args...)
+			if _, msg, code := runCLI(t, append(args, "-o", dst, input)...); code != 0 || msg != "" {
+				t.Fatalf("exit %d: %s", code, msg)
+			}
+			m := cliMetadata(t, dst)
+			if !reflect.DeepEqual(m.Fields, tc.want) {
+				t.Fatalf("got %v want %v", m.Fields, tc.want)
+			}
+		})
+	}
+	if b, err := os.ReadFile(input); err != nil || !bytes.Equal(b, original) {
+		t.Fatal("modified input")
+	}
+	// The native IFF encoder also exports text from Image.Meta by default.
+	dst := filepath.Join(dir, "redacted.iff")
+	if _, msg, code := runCLI(t, "-metadata-policy", "none", "-o", dst, input); code != 0 {
+		t.Fatal(msg)
+	}
+	b, err := os.ReadFile(dst)
+	if err != nil || bytes.Contains(b, []byte("private")) || bytes.Contains(b, []byte("Ada")) || bytes.Contains(b, []byte("Sea")) {
+		t.Fatal("metadata leaked through IFF encoder")
+	}
+}
+
+func TestCLIConversionStrictAndWarnings(t *testing.T) {
+	input, _ := metadataPNG(t)
+	if _, msg, code := runCLI(t, "-set-title", "Island", "-set-author", "Björk", "-set-metadata", "description=Water", input); code != 0 {
+		t.Fatal(msg)
+	}
+	dst := filepath.Join(t.TempDir(), "target.iff")
+	if err := os.WriteFile(dst, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"-metadata-policy", "strict"}, {"-metadata-policy", "descriptive", "-metadata-strict"}, {"-metadata-policy", "custom", "-metadata-fields", "authors", "-metadata-strict"}} {
+		if _, msg, code := runCLI(t, append(args, "-o", dst, input)...); code != 1 || !strings.Contains(msg, "authors") {
+			t.Fatalf("strict exit=%d, %s", code, msg)
+		}
+		if b, err := os.ReadFile(dst); err != nil || string(b) != "original" {
+			t.Fatal("strict overwrote target")
+		}
+	}
+	if _, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", dst, input); code != 0 || !strings.Contains(msg, "skipped authors") || !strings.Contains(msg, "skipped description") {
+		t.Fatalf("preserve exit=%d, %s", code, msg)
+	}
+	if got := cliMetadata(t, dst).Fields["title"]; len(got) != 1 || got[0] != "Island" {
+		t.Fatal(got)
+	}
+}
+
+func TestCLIRejectsInvalidConversionFlags(t *testing.T) {
+	input, _ := metadataPNG(t)
+	dst := filepath.Join(t.TempDir(), "out.png")
+	for _, args := range [][]string{
+		{"-metadata-policy", "bogus"}, {"-metadata-policy", "custom"}, {"-metadata-fields", "authors"},
+		{"-metadata-policy", "preserve", "-info"}, {"-metadata-policy", "none", "-set-title", "bad"},
+		{"-metadata-policy", "privacy", "-metadata-fields", "authors"}, {"-metadata-policy", "custom", "-metadata-fields", "title,typo"},
+		{"-metadata-policy", "preserve", "-metadata-json"}, {"-metadata-policy", "custom", "-metadata-fields", "title,"},
+	} {
+		if _, msg, code := runCLI(t, append(args, "-o", dst, input)...); code != 2 {
+			t.Errorf("%v exit %d: %s", args, code, msg)
+		}
+	}
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatal("wrote output for invalid flags")
+	}
+}
+
+func TestCLIPrivacyOmitsSourceSummary(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "input.iff")
+	if _, msg, code := runCLI(t, "-set-author", "SecretName", "-o", input, "../../testimgs/iff/ilbm_1plane_checker.iff"); code != 0 {
+		t.Fatal(msg)
+	}
+	stdout, stderr, code := runCLI(t, "-metadata-policy", "privacy", "-o", filepath.Join(dir, "out.png"), input)
+	if code != 0 || strings.Contains(stdout+stderr, "SecretName") {
+		t.Fatalf("privacy log leaked input: %q %q", stdout, stderr)
+	}
+}
+
+func TestCLIConversionJPEGToWebP(t *testing.T) {
+	input, _ := metadataPNG(t)
+	if _, msg, code := runCLI(t, "-set-title", "Island", "-set-author", "Ada", "-set-metadata", "comments=not supported in WebP", input); code != 0 {
+		t.Fatal(msg)
+	}
+	dir := t.TempDir()
+	jpg := filepath.Join(dir, "result.jpg")
+	webp := filepath.Join(dir, "result.webp")
+	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-jpeg-quality", "80", "-o", jpg, input); code != 0 {
+		t.Fatal(msg)
+	}
+	if _, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", webp, jpg); code != 0 || !strings.Contains(msg, "skipped comments") {
+		t.Fatalf("WebP exit %d %v", code, msg)
+	}
+	m := cliMetadata(t, webp)
+	if !reflect.DeepEqual(m.Fields, metadata.Fields{"title": {"Island"}, "authors": {"Ada"}}) {
+		t.Fatalf("WebP fields: %v", m.Fields)
+	}
+}
+
+func TestCLIConversionFallbackWithoutAdapter(t *testing.T) {
+	src := ppmInput(t)
+	path := filepath.Join(t.TempDir(), "target.png")
+	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-o", path, src); code != 1 {
+		t.Fatalf("strict exit %d: %s", code, msg)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("unexpected output")
+	}
+	if _, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", path, src); code != 0 || !strings.Contains(msg, "source metadata unavailable") {
+		t.Fatalf("exit %d: %s", code, msg)
+	}
+}

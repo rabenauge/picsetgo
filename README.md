@@ -326,7 +326,7 @@ picsetgo -metadata-strict -copy-metadata source.jpg -o result.iff target.iff
 
 **Edits replace the input file unless you specify a separate destination
 with `-o`.** The output always keeps the edited image's format and encoded
-pixel data, regardless of the destination extension. Use metadata flags
+pixel data, regardless of the destination extension. Use metadata edit flags
 separately from conversion, preview and `-info` options.
 
 Use `-set-metadata field=value`, `-add-metadata field=value` and
@@ -343,6 +343,44 @@ fields the destination adapter cannot represent and fails if none can be
 copied. Add `-metadata-strict` to fail on any skipped field. File-specific
 write errors always abort the operation. Removing fields can leave old
 bytes in the file and does not guarantee anonymization.
+
+### Metadata policies during conversion
+
+Use `-metadata-policy` with an image export to choose which source fields
+follow the pixels. Without this option, each encoder keeps its usual behavior.
+Conversion encodes the image again, so pixel quality depends on the encoder.
+
+```sh
+picsetgo -metadata-policy preserve -o output.png input.iff
+picsetgo -metadata-policy privacy -o public.webp photo.jpg
+picsetgo -metadata-policy custom -metadata-fields title,authors -metadata-strict -o credits.png input.iff
+```
+
+| Policy | Source metadata selected |
+|---|---|
+| `preserve` | All compatible normalized fields, including matching animation frames. |
+| `none` | No optional source metadata. The encoder still writes required image and playback data. |
+| `descriptive` | The seven shared text fields and OpenEXR `owner`. |
+| `technical` | Compatible pixel geometry and density. The destination encoder determines orientation, swizzle, alpha mode and sRGB declarations. |
+| `copyright-only` | Only `copyright`. |
+| `privacy` | Only `title`, `copyright`, `pixelAspectRatio` and `pixelsPerMeter`. Retained text can identify people. This policy cannot guarantee anonymity. |
+| `custom` | The comma-separated field names in `-metadata-fields`. |
+| `strict` | All normalized fields or the supplied `-metadata-fields`. Fail if any selected source field cannot be represented. |
+
+The CLI warns about skipped fields. Add `-metadata-strict` to any policy
+to fail before writing the destination on such a loss. Both selection and
+strict checking cover normalized global and frame fields. Raw packets,
+embedded previews and camera records outside those fields are excluded.
+An unavailable source adapter produces a warning in ordinary mode and an
+error in strict mode. OpenRaster re-exports with retained layer names
+support only `preserve` among the explicit policies.
+
+`pixelAspectRatio` is physical pixel width to height, such as `10:11`.
+[IFF BMHD](https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap)
+stores those dimensions directly. [PNG pHYs](https://www.w3.org/TR/png-3/#11pHYs)
+stores horizontal and vertical densities, so the ratio is inverted on disk.
+For PNG `pixelsPerMeter` values such as `6000:3000`, export to IFF retains
+the reduced pixel ratio `1:2` and reports the loss of absolute density.
 
 ## Library usage
 
@@ -396,10 +434,34 @@ Use a separate destination when these attributes must be retained.
 Use `TransferOptions.Fields` to select a subset of shared descriptive fields.
 The writer checks additional constraints of the actual target file.
 
+For an image conversion, import `github.com/rabenauge/picsetgo/metadata/decoded`.
+Given the registry and source metadata `m` above and a decoded image `img`
+from the same source, use the following call for a strict PNG export.
+
+```go
+data, plan, err := decoded.EncodeBytes(ctx, registry, img, "png", decoded.EncodeOptions{
+    Source: m,
+    Transfer: metadata.ConversionOptions{
+        Policy: metadata.PolicyPreserve,
+        Strict: true,
+    },
+})
+if err != nil {
+    return err
+}
+```
+
+`data` holds the converted file. Check `plan.Skipped` for reasons even on a
+strict failure, which returns no bytes. For a custom selection use
+`Policy: metadata.PolicyCustom` and `Fields: []metadata.Field{metadata.Title, metadata.Authors}`.
+To plan changes separately, call `registry.PlanConversion(src, dst, options)`
+with the metadata of a freshly encoded destination. Its format key and
+frame count determine which fields can be transferred.
+
 | Registry key | Descriptive metadata | Editing behavior |
 |---|---|---|
-| `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Writes accept printable ASCII and LF. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
-| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
+| `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global text edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Text accepts printable ASCII and LF. Set `pixelAspectRatio` in BMHD (first frame for ANIM), with both values in 1..255. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
+| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
 | `jpeg` | Standard XMP, EXIF IFD0 text, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
 | `webp` | Global XMP and EXIF IFD0 text in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for new IFD0 fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
 | `tiff` | Per-page XMP and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create a native text tag. |

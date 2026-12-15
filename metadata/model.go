@@ -5,7 +5,7 @@ package metadata
 
 import "encoding/json"
 
-// Field identifies a normalized descriptive text field. Adapters may expose
+// Field identifies a normalized metadata field. Adapters may expose
 // additional keys through Capabilities.Fields.
 type Field string
 
@@ -17,6 +17,10 @@ const (
 	Description Field = "description"
 	Keywords    Field = "keywords"
 	Software    Field = "software"
+	// PixelAspectRatio is physical pixel width:height.
+	PixelAspectRatio Field = "pixelAspectRatio"
+	// PixelsPerMeter is horizontal:vertical pixel density.
+	PixelsPerMeter Field = "pixelsPerMeter"
 )
 
 // Fields holds UTF-8 text in source order. An absent key means unknown or

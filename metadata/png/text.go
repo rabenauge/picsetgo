@@ -22,7 +22,7 @@ func validKeyword(keyword []byte) bool {
 	return true
 }
 
-func readText(kind string, payload []byte, budget int, readValue bool) (t textBlock, err error) {
+func readText(kind string, payload []byte, budget int, readValue bool) (t metadataBlock, err error) {
 	keyword, data, ok := bytes.Cut(payload, []byte{0})
 	if !ok || !validKeyword(keyword) {
 		return t, errors.New("invalid keyword")

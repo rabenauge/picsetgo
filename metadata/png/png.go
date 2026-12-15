@@ -1,4 +1,4 @@
-// Package png reads and rewrites PNG descriptive text without decoding pixels.
+// Package png reads and rewrites PNG text and physical dimensions without decoding pixels.
 // Register Adapter{} with a metadata.Registry under the format name "png".
 //
 // Each unlocalized text chunk supplies one value. Localized iTXt chunks (with
@@ -18,6 +18,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -39,13 +40,16 @@ var mappings = [...]struct {
 	{metadata.Keywords, "Keywords"}, // Custom keyword. Every chunk is one literal value.
 }
 
-// Adapter implements the PNG text reader and lossless writer.
+// Adapter reads and losslessly rewrites PNG text and physical dimensions.
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	fields := make(map[metadata.Field]metadata.FieldCapabilities, len(mappings))
 	for _, m := range mappings {
 		fields[m.field] = metadata.FieldCapabilities{Read: true, Set: true, Add: true, Remove: true, Multiple: true}
+	}
+	for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter} {
+		fields[f] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
 	}
 	return metadata.Capabilities{Format: "png", CanRead: true, CanRewriteLosslessly: true, Fields: fields}
 }
@@ -56,6 +60,14 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 	}
 	count, size := 0, 0
 	for _, c := range p {
+		if physical(c.Field) {
+			for _, value := range c.Values {
+				if _, _, ok := dimensions.Parse(value, 32); !ok {
+					return fmt.Errorf("%w: PNG %s requires two positive 32-bit integers X:Y", metadata.ErrInvalidPatch, c.Field)
+				}
+			}
+			continue
+		}
 		if len(c.Values) > maxTextChunks-count {
 			return fmt.Errorf("%w: too many PNG text values", metadata.ErrInvalidPatch)
 		}
@@ -91,7 +103,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		return nil, err
 	}
 	result := &metadata.Metadata{Format: "png", Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
-	for _, t := range doc.text {
+	for _, t := range doc.blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -128,17 +140,28 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	discard := map[metadata.Field]bool{}
 	additions := metadata.Fields{}
 	for _, c := range p {
+		// Both representations share a single pHYs chunk.
+		if physical(c.Field) && c.Op == metadata.Set {
+			for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter} {
+				discard[f] = true
+				delete(additions, f)
+			}
+		}
 		if c.Op != metadata.Add {
 			discard[c.Field] = true
 			delete(additions, c.Field)
 		}
 		additions[c.Field] = append(additions[c.Field], c.Values...)
 	}
-	totalSize := len(data)
+	phys := physicalChunk(additions)
+	totalSize := len(data) + len(phys)
 	var stored, inflated, count int
-	for _, t := range doc.text {
+	for _, t := range doc.blocks {
 		if discard[t.field] {
 			totalSize -= t.end - t.start
+			continue
+		}
+		if physical(t.field) {
 			continue
 		}
 		stored += t.end - t.start - 12
@@ -160,7 +183,16 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 
 	// Validate the entire source and result size before touching dst.
 	start := 0
-	for _, t := range doc.text {
+	if len(phys) > 0 {
+		start = 8 + 12 + 13 // Signature and IHDR. pHYs must precede IDAT.
+		if err := streamio.Write(ctx, dst, data[:start]); err != nil {
+			return err
+		}
+		if err := streamio.Write(ctx, dst, phys); err != nil {
+			return err
+		}
+	}
+	for _, t := range doc.blocks {
 		if discard[t.field] {
 			if err := streamio.Write(ctx, dst, data[start:t.start]); err != nil {
 				return err
@@ -191,4 +223,30 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		}
 	}
 	return streamio.Write(ctx, dst, data[end:])
+}
+
+func physical(f metadata.Field) bool {
+	return f == metadata.PixelAspectRatio || f == metadata.PixelsPerMeter
+}
+
+func physicalChunk(values metadata.Fields) []byte {
+	for _, field := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter} {
+		if len(values[field]) == 0 {
+			continue
+		}
+		x, y, _ := dimensions.Parse(values[field][0], 32)
+		var b [21]byte
+		b[3] = 9
+		copy(b[4:], "pHYs")
+		if field == metadata.PixelAspectRatio {
+			x, y = y, x
+		} else {
+			b[16] = 1
+		}
+		binary.BigEndian.PutUint32(b[8:], x)
+		binary.BigEndian.PutUint32(b[12:], y)
+		binary.BigEndian.PutUint32(b[17:], crc32.ChecksumIEEE(b[4:17]))
+		return b[:]
+	}
+	return nil
 }

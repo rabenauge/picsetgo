@@ -231,3 +231,53 @@ func TestILBMFinalBodyPadOutsideForm(t *testing.T) {
 		t.Fatal("missing pad accepted")
 	}
 }
+
+func TestAspectRatioEdit(t *testing.T) {
+	r := registry(t)
+	body := chunk("BODY", []byte{1, 2, 3}, 0xab)
+	input := form("ILBM", bitmapHeader(), body)
+	var out bytes.Buffer
+	patch := metadata.Patch{{Op: metadata.Set, Field: "pixelAspectRatio", Values: []string{"10:11"}}}
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(input), &out, patch); err != nil {
+		t.Fatal(err)
+	}
+	want := bytes.Clone(input)
+	want[34], want[35] = 10, 11
+	if !bytes.Equal(want, out.Bytes()) {
+		t.Fatal("unexpected BMHD edit")
+	}
+	m, err := r.Read(t.Context(), "iff", &out)
+	if err != nil || !slices.Equal(m.Fields["pixelAspectRatio"], []string{"10:11"}) {
+		t.Fatalf("roundtrip: %+v %v", m, err)
+	}
+	for _, value := range []string{"0:1", "1:256", "0", "1:-1"} {
+		patch[0].Values[0] = value
+		if err := r.Validate("iff", patch); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Errorf("accepted %q: %v", value, err)
+		}
+	}
+}
+
+func TestANIMAspectRatioIsGlobal(t *testing.T) {
+	r := registry(t)
+	first := form("ILBM", bitmapHeader(), chunk("BODY", []byte{1, 2}, 0))
+	next := form("ILBM", chunk("DLTA", []byte{3, 4}, 0))
+	input := form("ANIM", first, next)
+	var out bytes.Buffer
+	patch := metadata.Patch{{Op: metadata.Set, Field: metadata.PixelAspectRatio, Values: []string{"5:6"}}}
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(input), &out, patch); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasSuffix(out.Bytes(), next) {
+		t.Fatal("modified delta frame")
+	}
+	m, err := r.Read(t.Context(), "iff", &out)
+	if err != nil || !slices.Equal(m.Fields[metadata.PixelAspectRatio], []string{"5:6"}) {
+		t.Fatalf("ANIM aspect ratio: %+v %v", m, err)
+	}
+	frame := 1
+	patch[0].Frame = &frame
+	if err := r.Validate("iff", patch); !errors.Is(err, metadata.ErrUnsupported) {
+		t.Fatalf("accepted frame-specific aspect ratio: %v", err)
+	}
+}

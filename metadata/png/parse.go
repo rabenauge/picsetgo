@@ -13,7 +13,7 @@ import (
 
 const signature = "\x89PNG\r\n\x1a\n"
 
-type textBlock struct {
+type metadataBlock struct {
 	start, end, inflated int
 	field                metadata.Field
 	value                string
@@ -22,7 +22,7 @@ type textBlock struct {
 type document struct {
 	width, height int
 	color, depth  byte
-	text          []textBlock
+	blocks        []metadataBlock
 }
 
 func parse(ctx context.Context, data []byte, readValues bool) (*document, error) {
@@ -30,8 +30,8 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 		return nil, errors.New("png: invalid signature")
 	}
 	var doc document
-	var palette, hasIDAT, endedIDAT bool
-	var stored, inflated, imageBytes int
+	var palette, hasIDAT, endedIDAT, hasPhysical bool
+	var stored, inflated, imageBytes, textCount int
 	for pos := 8; pos < len(data); {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -85,6 +85,22 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			if !validDepth(doc.color, doc.depth) || payload[10] != 0 || payload[11] != 0 || payload[12] > 1 {
 				return nil, errors.New("png: invalid IHDR parameters")
 			}
+		case "pHYs":
+			if hasPhysical || hasIDAT || size != 9 || payload[8] > 1 {
+				return nil, errors.New("png: invalid pHYs chunk")
+			}
+			hasPhysical = true
+			x, y := binary.BigEndian.Uint32(payload), binary.BigEndian.Uint32(payload[4:])
+			if x == 0 || y == 0 {
+				return nil, errors.New("png: invalid pHYs dimensions")
+			}
+			field := metadata.PixelsPerMeter
+			if payload[8] == 0 {
+				// Densities are inversely proportional to physical pixel dimensions.
+				field = metadata.PixelAspectRatio
+				x, y = y, x
+			}
+			doc.blocks = append(doc.blocks, metadataBlock{start: pos, end: end, field: field, value: fmt.Sprintf("%d:%d", x, y)})
 		case "PLTE":
 			if palette || hasIDAT || doc.color == 0 || doc.color == 4 || size == 0 || size > 768 || size%3 != 0 || (doc.color == 3 && size/3 > 1<<doc.depth) {
 				return nil, errors.New("png: invalid PLTE")
@@ -103,7 +119,8 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			return &doc, nil
 		case "tEXt", "zTXt", "iTXt":
 			stored += len(payload)
-			if stored > maxTextBytes || len(doc.text) >= maxTextChunks {
+			textCount++
+			if stored > maxTextBytes || textCount > maxTextChunks {
 				return nil, errors.New("png: text exceeds metadata limits")
 			}
 			t, err := readText(kind, payload, maxTextBytes-inflated, readValues)
@@ -112,7 +129,7 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			}
 			inflated += t.inflated
 			t.start, t.end = pos, end
-			doc.text = append(doc.text, t)
+			doc.blocks = append(doc.blocks, t)
 		default:
 			if kind[0] < 'a' {
 				return nil, fmt.Errorf("png: unknown critical chunk %q", kind)

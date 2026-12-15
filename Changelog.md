@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select metadata during image conversion with `-metadata-policy`, `-metadata-fields` and `-metadata-strict` or the Go APIs `Registry.PlanConversion` and `decoded.EncodeBytes`.
+- Read, edit and convert pixel aspect ratios in IFF and PNG, including absolute pixel density in PNG.
 - Detect metadata formats by content with `metadata/all`, edit files via staged replacement and plan transfers of shared descriptive fields.
 - Inspect, edit and copy metadata from the CLI with `-metadata`, `-metadata-json`, `-set-metadata`, `-add-metadata`, `-remove-metadata` and `-copy-metadata`.
 - Support ILBM files whose FORM size excludes the final BODY padding byte.
