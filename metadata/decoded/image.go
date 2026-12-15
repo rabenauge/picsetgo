@@ -67,11 +67,18 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 		}
 	case "astc", "basis", "blp", "bti", "dds", "gim", "gvr", "ktx1", "ktx2", "pkm", "pvr", "tex0", "tim", "tim2", "tpl", "vtf", "xvr":
 		readTexture(m, fields)
+	case "openexr", "radiance", "jpegxr", "jpegxl":
+		readSampleInfo(m, fields)
 	case "psd", "psb":
+		if profile, ok := fields["iccProfile"].([]byte); ok {
+			m.Color = &metadata.ColorMetadata{ICCProfile: slices.Clone(profile)}
+		}
+		m.Technical = &metadata.TechnicalMetadata{}
+		m.Technical.BitDepth, _ = fields["bitDepth"].(int)
 		x, _ := fields["dpiX"].(float64)
 		y, _ := fields["dpiY"].(float64)
 		if x > 0 && y > 0 && x < 65536 && y < 65536 {
-			m.Technical = &metadata.TechnicalMetadata{XResolution: &x, YResolution: &y, ResolutionUnit: 2}
+			m.Technical.XResolution, m.Technical.YResolution, m.Technical.ResolutionUnit = &x, &y, 2
 		}
 	}
 

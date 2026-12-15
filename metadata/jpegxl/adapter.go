@@ -105,22 +105,7 @@ func (d *document) inspect(ctx context.Context) (*inspection, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	w, hgt := h.OrientedSize()
-	tech := &metadata.TechnicalMetadata{Compression: "JPEG XL", HasAlpha: new(h.AlphaChannel() >= 0), ColorModel: "RGB", Orientation: int(h.Orientation)}
-	depths := []int{int(h.BitDepth.BitsPerSample)}
-	if h.IsGrey() {
-		tech.ColorModel = "Gray"
-	} else {
-		depths = append(depths, depths[0], depths[0])
-	}
-	for _, ch := range h.ExtraChannels {
-		depths = append(depths, int(ch.BitDepth.BitsPerSample))
-	}
-	tech.SetChannelDepths(depths...)
-	info := metadata.Metadata{Technical: tech, Format: "jpegxl", Variant: "codestream", Width: w, Height: hgt, Fields: metadata.Fields{}}
-	if !h.Colour.WantICC {
-		info.Color = encoding(h.Colour)
-	}
+	info := headerMetadata(h)
 	if d.boxes != nil {
 		info.Variant = "container"
 	}
@@ -215,6 +200,32 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	return out.info.WithDetails(), nil
 }
 
+func headerMetadata(h *jxl.ImageHeader) metadata.Metadata {
+	w, hgt := h.OrientedSize()
+	tech := &metadata.TechnicalMetadata{Compression: "JPEG XL", HasAlpha: new(h.AlphaChannel() >= 0), ColorModel: "RGB", Orientation: int(h.Orientation)}
+	hdr := &metadata.HDRMetadata{SampleType: sampleType(h.BitDepth)}
+	tm := h.ToneMapping
+	if tm != (jxl.ToneMapping{IntensityTarget: 255}) {
+		hdr.ToneMappingParameters = &metadata.ToneMappingParameters{IntensityTarget: float64(tm.IntensityTarget), MinNits: float64(tm.MinNits), RelativeToMaxDisplay: tm.RelativeToMaxDisplay, LinearBelow: float64(tm.LinearBelow)}
+	}
+	depths := []int{int(h.BitDepth.BitsPerSample)}
+	if h.IsGrey() {
+		tech.ColorModel = "Gray"
+	} else {
+		depths = append(depths, depths[0], depths[0])
+	}
+	for _, ch := range h.ExtraChannels {
+		hdr.AddSample(sampleType(ch.BitDepth))
+		depths = append(depths, int(ch.BitDepth.BitsPerSample))
+	}
+	tech.SetChannelDepths(depths...)
+	info := metadata.Metadata{HDR: hdr, Technical: tech, Format: "jpegxl", Variant: "codestream", Width: w, Height: hgt, Fields: metadata.Fields{}}
+	if !h.Colour.WantICC {
+		info.Color = encoding(h.Colour)
+	}
+	return info
+}
+
 func encoding(v jxl.ColourEncoding) *metadata.ColorMetadata {
 	c := &metadata.ColorMetadata{RenderingIntent: &v.RenderingIntent}
 	prim := v.Primaries
@@ -244,4 +255,14 @@ func encoding(v jxl.ColourEncoding) *metadata.ColorMetadata {
 		c.WhitePoint = &metadata.Chromaticity{X: .314, Y: .351}
 	}
 	return c
+}
+
+func sampleType(b jxl.BitDepth) metadata.SampleType {
+	if !b.Float {
+		return metadata.SampleInteger
+	}
+	if b.BitsPerSample == 16 && b.ExpBits == 5 {
+		return metadata.SampleHalfFloat
+	}
+	return metadata.SampleFloat
 }

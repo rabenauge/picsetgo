@@ -99,3 +99,36 @@ func (d *document) color(p *directory) *metadata.ColorMetadata {
 	}
 	return &c
 }
+
+// TIFF SampleFormat defaults to unsigned integer for each channel.
+func (d *document) samples(p *directory, t *metadata.TechnicalMetadata) *metadata.HDRMetadata {
+	for _, e := range p.entries {
+		if e.tag != 339 {
+			continue
+		}
+		if e.typ != 3 || e.count == 0 || e.count != uint64(t.ChannelCount) {
+			return nil
+		}
+		var h metadata.HDRMetadata
+		for i := range int(e.count) {
+			switch d.order.Uint16(e.data[2*i:]) {
+			case 1, 2:
+				h.AddSample(metadata.SampleInteger)
+			case 3:
+				depth := t.BitDepth
+				if i < len(t.BitsPerChannel) {
+					depth = t.BitsPerChannel[i]
+				}
+				if depth == 16 {
+					h.AddSample(metadata.SampleHalfFloat)
+				} else {
+					h.AddSample(metadata.SampleFloat)
+				}
+			default:
+				return nil
+			}
+		}
+		return &h
+	}
+	return &metadata.HDRMetadata{SampleType: metadata.SampleInteger}
+}

@@ -391,3 +391,18 @@ func TestColorCoordinates(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestSampleTypes(t *testing.T) {
+	for code, want := range []metadata.SampleType{metadata.SampleInteger, metadata.SampleHalfFloat, metadata.SampleFloat} {
+		header := baseHeader(1, 1, 0)
+		start := bytes.Index(header, []byte("Y\x00")) + 2
+		le.PutUint32(header[start:], uint32(code))
+		header = append(header, attr("whiteLuminance", "float", words(0x42c80000))...)
+		header = append(header, attr("toneMapping", "string", []byte("Filmic"))...)
+		data, _, _ := exrFile(0, header, nil, nil)
+		m, err := (openexr.Adapter{}).Read(t.Context(), bytes.NewReader(data))
+		if err != nil || m.HDR == nil || m.HDR.SampleType != want || m.HDR.WhiteLuminance == nil || *m.HDR.WhiteLuminance != 100 || m.HDR.ToneMapping != "Filmic" {
+			t.Fatal(m, err)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/hdr"
 )
 
 func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, limit int) error {
@@ -48,6 +49,7 @@ func (d *container) inspectProperties(ctx context.Context, m *metadata.Metadata,
 		edit.properties = properties
 		edit.refs = make([]int, len(properties)+1)
 	}
+	hasLight := false
 	seen := make(map[int]bool)
 	totalEntries, totalAssociations := uint64(0), 0
 	for _, child := range children {
@@ -149,6 +151,19 @@ func (d *container) inspectProperties(ctx context.Context, m *metadata.Metadata,
 					}
 					if m.Width == 0 {
 						m.Width, m.Height = int(w), int(h)
+					}
+				case "mdcv", "clli":
+					if m.HDR == nil {
+						m.HDR = &metadata.HDRMetadata{}
+					}
+					if b.kind == "clli" {
+						if hasLight {
+							return fmt.Errorf("%w: duplicate clli", errMalformed)
+						}
+						hasLight = true
+					}
+					if err := hdr.Read(m.HDR, b.kind, b.payload); err != nil {
+						return fmt.Errorf("%w: %v", errMalformed, err)
 					}
 				case "colr":
 					if len(b.payload) < 4 {

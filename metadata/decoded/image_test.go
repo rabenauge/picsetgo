@@ -173,3 +173,27 @@ func TestDecodedTextureFields(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestDecodedHDR(t *testing.T) {
+	img := &picsetgo.Image{Image: image.NewGray(image.Rect(0, 0, 1, 1)), Format: "radiance", Meta: map[string]any{
+		"exposure": 2.0, "colorCorrection": [3]float64{2, 1, 1}, "preview": "reinhard-srgb",
+	}}
+	m, err := decoded.FromImage(img)
+	if err != nil || m.HDR == nil || m.HDR.Exposure == nil || *m.HDR.Exposure != 2 || m.HDR.ToneMapping != "Reinhard" || m.HDR.ColorCorrection == nil || m.HDR.ColorCorrection[0] != 2 {
+		t.Fatal(m, err)
+	}
+	img.Format = "openexr"
+	img.Meta = map[string]any{"channels": map[string]string{"R": "half", "Z": "float"}}
+	m, err = decoded.FromImage(img)
+	if err != nil || m.HDR == nil || m.HDR.SampleType != metadata.SampleMixed || m.HDR.ToneMapping != "" {
+		t.Fatal(m, err)
+	}
+	img.Format = "psd"
+	b := []byte("profile")
+	img.Meta = map[string]any{"bitDepth": 32, "iccProfile": b}
+	m, err = decoded.FromImage(img)
+	b[0] = 'X'
+	if err != nil || m.HDR == nil || m.HDR.SampleType != metadata.SampleFloat || m.Color == nil || string(m.Color.ICCProfile) != "profile" {
+		t.Fatal(m, err)
+	}
+}

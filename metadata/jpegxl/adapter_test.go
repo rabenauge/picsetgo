@@ -13,6 +13,7 @@ import (
 
 	"github.com/andybalholm/brotli"
 	codec "github.com/rabenauge/picsetgo/formats/jpegxl"
+	"github.com/rabenauge/picsetgo/internal/gojxl/jxl"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 )
@@ -281,4 +282,26 @@ func TestPrivacyBoxes(t *testing.T) {
 		t.Fatal("JXL privacy")
 	}
 	read(t, out.Bytes())
+}
+
+func TestHDRHeader(t *testing.T) {
+	h := &jxl.ImageHeader{
+		Colour:      jxl.ColourEncoding{WhitePoint: jxl.WPD65, Primaries: jxl.Prim2100, TransferFunction: jxl.TFPQ},
+		BitDepth:    jxl.BitDepth{Float: true, BitsPerSample: 16, ExpBits: 5},
+		ToneMapping: jxl.ToneMapping{IntensityTarget: 1000, LinearBelow: .5, RelativeToMaxDisplay: true},
+	}
+	info := headerMetadata(h)
+	m := info.WithDetails()
+	if m.HDR == nil || m.HDR.IsHDR == nil || !*m.HDR.IsHDR || m.HDR.SampleType != metadata.SampleHalfFloat || m.HDR.ToneMapping != "" {
+		t.Fatal(m.HDR)
+	}
+	tm := m.HDR.ToneMappingParameters
+	if tm == nil || tm.IntensityTarget != 1000 || tm.LinearBelow != .5 || !tm.RelativeToMaxDisplay {
+		t.Fatal(tm)
+	}
+	h.ExtraChannels = []jxl.ExtraChannelInfo{{BitDepth: jxl.BitDepth{BitsPerSample: 8}}}
+	info = headerMetadata(h)
+	if info.HDR.SampleType != metadata.SampleMixed {
+		t.Fatal(info.HDR)
+	}
 }

@@ -99,7 +99,8 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		m.native[i].Data = bytes.Clone(m.native[i].Data)
 	}
 	page := &d.pages[a.Page]
-	return (&metadata.Metadata{Color: d.color(page), Technical: d.technical(page), Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
+	tech := d.technical(page)
+	return (&metadata.Metadata{HDR: d.samples(page, tech), Color: d.color(page), Technical: tech, Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
 		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, FieldSources: m.origins(), Native: m.native, Warnings: m.warnings}).WithDetails(), nil
 }
 

@@ -373,6 +373,9 @@ func TestKTX2MetadataOnlyLargeTexture(t *testing.T) {
 	if err != nil || m.Width != 8192 || m.Height != 8192 {
 		t.Fatalf("read required texture data or applied the rewrite limit: %+v, %v", m, err)
 	}
+	if m.HDR == nil || m.HDR.SampleType != metadata.SampleHalfFloat {
+		t.Fatal(m.HDR)
+	}
 }
 
 func TestKTX2SwizzleMatchesDeclaredChannels(t *testing.T) {

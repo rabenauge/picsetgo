@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/radiancefmt"
@@ -58,35 +57,23 @@ func (h *header) readColorMetadata(line string) error {
 	value = strings.TrimSpace(value)
 	switch key {
 	case "EXPOSURE":
-		if err := multiplyHeaderValue(&h.exposure, value); err != nil {
+		if err := radiancefmt.Multiply(&h.exposure, value); err != nil {
 			return fmt.Errorf("radiance: EXPOSURE: %w", err)
 		}
 	case "PIXASPECT":
-		if err := multiplyHeaderValue(&h.pixelAspect, value); err != nil {
+		if err := radiancefmt.Multiply(&h.pixelAspect, value); err != nil {
 			return fmt.Errorf("radiance: PIXASPECT: %w", err)
 		}
 	case "COLORCORR":
-		fields := strings.Fields(value)
-		if len(fields) != len(h.correction) {
-			return errors.New("radiance: COLORCORR needs three values")
-		}
-		for i, field := range fields {
-			if err := multiplyHeaderValue(&h.correction[i], field); err != nil {
-				return fmt.Errorf("radiance: COLORCORR: %w", err)
-			}
+		if err := radiancefmt.Correct(&h.correction, value); err != nil {
+			return err
 		}
 	case "PRIMARIES":
-		fields := strings.Fields(value)
-		if len(fields) != len(h.primaries) {
-			return errors.New("radiance: PRIMARIES needs eight values")
+		xy, err := radiancefmt.Primaries(value)
+		if err != nil {
+			return err
 		}
-		for i, field := range fields {
-			v, err := strconv.ParseFloat(field, 64)
-			if err != nil || !finite(v) {
-				return errors.New("radiance: invalid PRIMARIES value")
-			}
-			h.primaries[i] = v
-		}
+		h.primaries = xy
 		// Some ImageMagick versions write zeros for unspecified primaries.
 		if h.primaries == (chromaticities{}) {
 			h.primaries, h.rgbToXYZ, h.hasPrimaries = radiancePrimaries, radianceToXYZ, false
@@ -98,16 +85,6 @@ func (h *header) readColorMetadata(line string) error {
 		}
 		h.rgbToXYZ, h.hasPrimaries = m, true
 	}
-	return nil
-}
-
-func multiplyHeaderValue(total *float64, value string) error {
-	v, err := strconv.ParseFloat(value, 64)
-	product := *total * v
-	if err != nil || product <= 0 || !finite(product) {
-		return errors.New("expected a positive finite factor")
-	}
-	*total = product
 	return nil
 }
 

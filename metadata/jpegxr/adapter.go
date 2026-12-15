@@ -264,6 +264,20 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		Technical: &metadata.TechnicalMetadata{FileSize: int64(len(d.data)), Compression: "JPEG XR", ByteOrder: "little", FormatVersion: fmt.Sprint(d.data[3])}, Format: "jpegxr", Width: w, Height: h, PageIndex: &a.Page, PageCount: len(d.pages),
 		Fields: make(metadata.Fields), Native: s.native, Warnings: s.warnings, DecoderFields: details,
 	}
+	if layout, ok := jpegxrfile.LookupPixelFormat([16]byte(p.guid)); ok {
+		m.Technical.ColorModel = layout.ColorModel()
+		m.HDR = &metadata.HDRMetadata{SampleType: metadata.SampleInteger}
+		switch layout.Depth {
+		case jpegxrfile.Depth16F:
+			m.HDR.SampleType = metadata.SampleHalfFloat
+		case jpegxrfile.Depth32F:
+			m.HDR.SampleType = metadata.SampleFloat
+		}
+		if m.HDR.SampleType != metadata.SampleInteger {
+			m.HDR.IsHDR = new(true)
+			m.Color = &metadata.ColorMetadata{TransferFunction: "Linear"}
+		}
+	}
 	if p.alpha.end > p.alpha.start {
 		m.Technical.HasAlpha = new(true)
 	}

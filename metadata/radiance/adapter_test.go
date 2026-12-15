@@ -232,3 +232,20 @@ func TestColorCoordinates(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestHDRFactors(t *testing.T) {
+	data := "#?RADIANCE\nEXPOSURE=2\nEXPOSURE=3\nCOLORCORR=1 2 0.5\nCOLORCORR=2 3 4\nTONEMAPPING=Reinhard\n" + formatRGBE + "\n-Y 1 +X 1\n"
+	m, err := (radiance.Adapter{}).Read(t.Context(), strings.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := m.HDR
+	if h == nil || h.IsHDR == nil || !*h.IsHDR || h.SampleType != metadata.SampleSharedExponent || h.Exposure == nil || *h.Exposure != 6 || h.ColorCorrection == nil || *h.ColorCorrection != [3]float64{2, 6, 2} || h.ToneMapping != "Reinhard" {
+		t.Fatal(h)
+	}
+	bad := "#?RADIANCE\nEXPOSURE=NaN\nCOLORCORR=1 Inf 2\n" + formatRGBE + "\n-Y 1 +X 1\n"
+	m, err = (radiance.Adapter{}).Read(t.Context(), strings.NewReader(bad))
+	if err != nil || m.HDR.Exposure != nil || m.HDR.ColorCorrection != nil {
+		t.Fatal(m, err)
+	}
+}

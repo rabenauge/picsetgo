@@ -491,6 +491,26 @@ It performs no color conversion. Text edits and merges leave profiles alone.
 Removal drops the active declaration. Containers with offset tables may
 retain old profile bytes in unused space.
 
+#### HDR metadata
+
+`Metadata.HDR` and the CLI's `hdr` section describe the source without
+decoding pixels. `sampleType` distinguishes integer, half float, float,
+shared exponent and mixed samples. `isHDR` is omitted when unknown.
+PQ and HLG signal HDR. The inspector also recognizes HDR formats such as
+Radiance RGBE/XYZE, floating-point OpenEXR and JPEG XR, 32-bit PSD and
+BC6H textures. Integer precision alone does not determine dynamic range.
+
+[PNG](https://www.w3.org/TR/png-3/) and the primary image in AVIF, HEIC
+and HEIF can provide `maxCLL`, `maxFALL` and `masteringDisplay`. Luminance
+uses cd/m². A zero content light level is unknown. The mastering display
+has its own RGB primaries and white point, separate from `color`.
+
+Radiance `exposure` and `colorCorrection` accumulate repeated factors.
+OpenEXR can supply `whiteLuminance`. `toneMapping` names a reported method.
+For `decoded.FromImage` this can describe the decoder's preview. Nondefault
+JPEG XL rendering guidance appears separately in `toneMappingParameters`.
+These read-only fields are excluded from text edits and transfers.
+
 #### Print resolution, pixel shape and gamma
 
 `technical.dpi` contains `x` and `y` in pixels per inch when both axes and

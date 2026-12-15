@@ -48,65 +48,11 @@ type pixelFormat struct {
 }
 
 func lookupPixelFormat(guid [16]byte) (pixelFormat, error) {
-	// T.832 Table A.6 uses the WIC GUID byte order as stored in the file.
-	const wicPrefix = "\x24\xc3\xdd\x6f\x03\x4e\xfe\x4b\xb1\x85\x3d\x77\x76\x8d\xc9"
-	if string(guid[:15]) == wicPrefix {
-		switch guid[15] {
-		case 0x05:
-			return pixelFormat{name: "BlackWhite", depth: depth1White, gray: true}, nil
-		case 0x08:
-			return pixelFormat{name: "8bppGray", depth: depth8, gray: true}, nil
-		case 0x0b:
-			return pixelFormat{name: "16bppGray", depth: depth16, gray: true}, nil
-		case 0x0c:
-			return pixelFormat{name: "24bppBGR", depth: depth8}, nil
-		case 0x0d:
-			return pixelFormat{name: "24bppRGB", depth: depth8}, nil
-		case 0x0e:
-			return pixelFormat{name: "32bppBGR", depth: depth8}, nil
-		case 0x0f:
-			return pixelFormat{name: "32bppBGRA", depth: depth8, alpha: true}, nil
-		case 0x10:
-			return pixelFormat{name: "32bppPBGRA", depth: depth8, alpha: true, premultiplied: true}, nil
-		case 0x11:
-			return pixelFormat{name: "32bppGrayFloat", depth: depth32F, gray: true}, nil
-		case 0x15:
-			return pixelFormat{name: "48bppRGB", depth: depth16}, nil
-		case 0x16:
-			return pixelFormat{name: "64bppRGBA", depth: depth16, alpha: true}, nil
-		case 0x17:
-			return pixelFormat{name: "64bppPRGBA", depth: depth16, alpha: true, premultiplied: true}, nil
-		case 0x19:
-			return pixelFormat{name: "128bppRGBAFloat", depth: depth32F, alpha: true}, nil
-		case 0x1a:
-			return pixelFormat{name: "128bppPRGBAFloat", depth: depth32F, alpha: true, premultiplied: true}, nil
-		case 0x1b:
-			return pixelFormat{name: "128bppRGBFloat", depth: depth32F}, nil
-		case 0x1c:
-			return pixelFormat{name: "32bppCMYK", depth: depth8, cmyk: true}, nil
-		case 0x3a:
-			return pixelFormat{name: "64bppRGBAHalf", depth: depth16F, alpha: true}, nil
-		case 0x3b:
-			return pixelFormat{name: "48bppRGBHalf", depth: depth16F}, nil
-		case 0x3e:
-			return pixelFormat{name: "16bppGrayHalf", depth: depth16F, gray: true}, nil
-		case 0x42:
-			return pixelFormat{name: "64bppRGBHalf", depth: depth16F}, nil
-		}
-	}
-	// The Windows Imaging Component also defines these non-sequential GUIDs.
-	switch string(guid[:]) {
-	case "\x95\x6b\x8c\xd9\xfe\x3e\xd6\x47\xbb\x25\xeb\x17\x48\xab\x0c\xf1":
-		return pixelFormat{name: "32bppRGB", depth: depth8}, nil
-	case "\x2d\xad\xc7\xf5\x8d\x6a\xdd\x43\xa7\xa8\xa2\x99\x35\x26\x1a\xe9":
-		return pixelFormat{name: "32bppRGBA", depth: depth8, alpha: true}, nil
-	case "\x50\xa6\xc4\x3c\x27\xa5\x37\x4d\xa9\x16\x31\x42\xc7\xeb\xed\xba":
-		return pixelFormat{name: "32bppPRGBA", depth: depth8, alpha: true, premultiplied: true}, nil
-	case "\x8f\xd7\xfe\xe3\xdb\xe8\xcf\x4a\x84\xc1\xe9\x7f\x61\x36\xb3\x27":
-		return pixelFormat{name: "96bppRGBFloat", depth: depth32F}, nil
-	default:
+	layout, ok := jpegxrfile.LookupPixelFormat(guid)
+	if !ok {
 		return pixelFormat{}, fmt.Errorf("%w: pixel format GUID %x", ErrUnsupported, guid)
 	}
+	return pixelFormat{name: layout.Name, depth: layout.Depth, gray: layout.Gray, cmyk: layout.CMYK, alpha: layout.Alpha, premultiplied: layout.Premultiplied}, nil
 }
 
 func (p pixelFormat) colorModel() color.Model {

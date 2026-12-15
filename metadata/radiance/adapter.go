@@ -9,9 +9,7 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -173,6 +171,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		variant = "XYZE"
 	}
 	m := &metadata.Metadata{
+		HDR:   &metadata.HDRMetadata{IsHDR: new(true), SampleType: metadata.SampleSharedExponent},
 		Color: &metadata.ColorMetadata{TransferFunction: "Linear"}, Technical: &metadata.TechnicalMetadata{ColorModel: variant, BitsPerPixel: 32, HasAlpha: new(false)}, Format: "radiance", Variant: variant, Width: d.header.Width, Height: d.header.Height,
 		Fields: metadata.Fields{}, Native: make([]metadata.NativeBlock, 0, len(d.lines)-1),
 	}
@@ -188,10 +187,10 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		}
 		if l.kind != radiancefmt.SeparatorLine {
 			name := l.nativeName()
-			if name == "PRIMARIES" {
-				var xy [8]float64
-				if numbers(l.raw, xy[:]) {
-					m.Color.SetChromaticities(xy)
+			if l.kind == radiancefmt.RecordLine {
+				_, value, _ := strings.Cut(l.raw, "=")
+				if err := applyColorRecord(m, name, strings.TrimSpace(value)); err != nil {
+					m.Warnings = append(m.Warnings, err.Error())
 				}
 			}
 			m.Native = append(m.Native, metadata.NativeBlock{Standard: "Radiance", Name: name, Data: []byte(l.raw)})
@@ -343,21 +342,42 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 	return streamio.Write(ctx, dst, raster)
 }
 
-func numbers(line string, out []float64) bool {
-	_, raw, ok := strings.Cut(line, "=")
-	if !ok {
-		return false
-	}
-	parts := strings.Fields(raw)
-	if len(parts) != len(out) {
-		return false
-	}
-	for i, s := range parts {
-		v, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-			return false
+func applyColorRecord(m *metadata.Metadata, name, value string) error {
+	switch name {
+	case "EXPOSURE", "PIXASPECT":
+		target := &m.HDR.Exposure
+		if name == "PIXASPECT" {
+			target = &m.Technical.PixelAspectRatio
 		}
-		out[i] = v
+		v := 1.0
+		if *target != nil {
+			v = **target
+		}
+		if err := radiancefmt.Multiply(&v, value); err != nil {
+			return fmt.Errorf("radiance: %s: %w", name, err)
+		}
+		*target = &v
+	case "COLORCORR":
+		v := [3]float64{1, 1, 1}
+		if m.HDR.ColorCorrection != nil {
+			v = *m.HDR.ColorCorrection
+		}
+		if err := radiancefmt.Correct(&v, value); err != nil {
+			return err
+		}
+		m.HDR.ColorCorrection = &v
+	case "TONEMAPPING", "TONEMAP":
+		if commentText(value) {
+			m.HDR.ToneMapping = value
+		}
+	case "PRIMARIES":
+		xy, err := radiancefmt.Primaries(value)
+		if err != nil {
+			return err
+		}
+		if xy != ([8]float64{}) {
+			m.Color.SetChromaticities(xy)
+		}
 	}
-	return true
+	return nil
 }

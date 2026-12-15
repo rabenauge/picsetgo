@@ -134,7 +134,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	result := &metadata.Metadata{Format: "png", Technical: new(doc.tech), Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
+	result := &metadata.Metadata{Format: "png", HDR: new(doc.hdr), Technical: new(doc.tech), Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
 	if doc.profile || doc.srgb || doc.colors.WhitePoint != nil {
 		result.Color = new(doc.colors)
 	}

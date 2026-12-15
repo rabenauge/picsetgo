@@ -352,3 +352,18 @@ func TestCLIBinaryProfile(t *testing.T) {
 		t.Fatal("image changed")
 	}
 }
+
+func TestCLIColorAndHDR(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "photo.hdr")
+	if err := os.WriteFile(path, []byte("#?RADIANCE\nEXPOSURE=2\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := cliMetadata(t, path)
+	if m.HDR == nil || m.HDR.Exposure == nil || *m.HDR.Exposure != 2 || m.Color == nil || m.Color.TransferFunction != "Linear" {
+		t.Fatal(m)
+	}
+	out, msg, code := runCLI(t, "-metadata", path)
+	if code != 0 || !strings.Contains(out, "hdr=") || !strings.Contains(out, "color=") {
+		t.Fatal(out, msg)
+	}
+}

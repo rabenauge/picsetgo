@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/jpegxrfile"
 )
 
 const (
@@ -18,12 +19,12 @@ const (
 	yuvk        = 4
 	outputCMYK  = 4
 	outputRGB   = 7
-	depth1White = 0
+	depth1White = jpegxrfile.Depth1White
 	depth1Black = 15
-	depth8      = 1
-	depth16     = 2
-	depth16F    = 4
-	depth32F    = 7
+	depth8      = jpegxrfile.Depth8
+	depth16     = jpegxrfile.Depth16
+	depth16F    = jpegxrfile.Depth16F
+	depth32F    = jpegxrfile.Depth32F
 )
 
 const maxComponents = 4

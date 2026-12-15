@@ -7,7 +7,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata"
 )
 
-func (p partHeader) technical() *metadata.TechnicalMetadata {
+func (p partHeader) technical(hdr *metadata.HDRMetadata) *metadata.TechnicalMetadata {
 	t := &metadata.TechnicalMetadata{ByteOrder: "little", FormatVersion: "2"}
 	var xDensity float64
 	for _, a := range p.attrs {
@@ -21,6 +21,8 @@ func (p partHeader) technical() *metadata.TechnicalMetadata {
 		switch a.name {
 		case "pixelAspectRatio":
 			t.PixelAspectRatio = &n
+		case "whiteLuminance":
+			hdr.WhiteLuminance = &n
 		case "xDensity":
 			xDensity = n
 		}
@@ -41,6 +43,7 @@ func (p partHeader) technical() *metadata.TechnicalMetadata {
 		}
 		// Each null-terminated channel name precedes a fixed 16-byte record.
 		var depths []int
+		var samples metadata.HDRMetadata
 		var r, g, b, gray, alpha bool
 		data := a.value
 		for len(data) > 1 {
@@ -50,8 +53,13 @@ func (p partHeader) technical() *metadata.TechnicalMetadata {
 			}
 			switch little.Uint32(raw) {
 			case 1:
+				samples.AddSample(metadata.SampleHalfFloat)
 				depths = append(depths, 16)
-			case 0, 2:
+			case 0:
+				samples.AddSample(metadata.SampleInteger)
+				depths = append(depths, 32)
+			case 2:
+				samples.AddSample(metadata.SampleFloat)
 				depths = append(depths, 32)
 			default:
 				return t
@@ -75,6 +83,10 @@ func (p partHeader) technical() *metadata.TechnicalMetadata {
 		}
 		if len(data) != 1 || data[0] != 0 || len(depths) == 0 {
 			return t
+		}
+		hdr.SampleType = samples.SampleType
+		if hdr.SampleType != metadata.SampleInteger {
+			hdr.IsHDR = new(true)
 		}
 		t.SetChannelDepths(depths...)
 		t.HasAlpha = new(alpha)

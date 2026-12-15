@@ -326,3 +326,22 @@ func TestDirectoryDeclaredIFDsBeforeData(t *testing.T) {
 		}
 	}
 }
+
+func TestFloatingPointSampleFormat(t *testing.T) {
+	for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
+		d := document{order: order}
+		tech := &metadata.TechnicalMetadata{}
+		tech.SetChannelDepths(16, 16)
+		b := make([]byte, 4)
+		order.PutUint16(b, 3)
+		order.PutUint16(b[2:], 3)
+		page := directory{entries: []entry{{tag: 339, typ: 3, count: 2, data: b}}}
+		if h := d.samples(&page, tech); h == nil || h.SampleType != metadata.SampleHalfFloat || h.IsHDR != nil {
+			t.Fatal(h)
+		}
+		order.PutUint16(b, 1)
+		if h := d.samples(&page, tech); h == nil || h.SampleType != metadata.SampleMixed {
+			t.Fatal(h)
+		}
+	}
+}

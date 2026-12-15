@@ -64,6 +64,13 @@
 // The file variants stage edits before replacing a destination. Removing a
 // declaration does not guarantee erasure of old bytes from the container.
 //
+// # Dynamic range
+//
+// [HDRMetadata] reports sample type separately from HDR signaling. A nil
+// IsHDR means that the header does not establish dynamic range. Inspect
+// [MasteringDisplay] separately from the image encoding in [ColorMetadata].
+// Light levels are in cd/m². These declarations are read-only.
+//
 // # Animation timing
 //
 // [AnimationMetadata] describes one traversal in milliseconds and retains

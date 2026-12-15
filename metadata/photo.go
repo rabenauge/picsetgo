@@ -279,6 +279,7 @@ func (m *Metadata) WithDetails() *Metadata {
 	}
 	m.technicalDetails()
 	m.colorDetails()
+	m.hdrDetails()
 	tech := m.Technical
 	if v := integer(Orientation); v > 0 {
 		tech.Orientation = v

@@ -156,3 +156,30 @@ func TestProfileValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestStoredSampleTypes(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path string
+		want metadata.SampleType
+		hdr  bool
+	}{
+		{"../../formats/jpegxr/testdata/grayhalf.jxr", metadata.SampleHalfFloat, true},
+		{"../../formats/jpegxr/testdata/rgbfloat96.jxr", metadata.SampleFloat, true},
+		{"../../formats/jpegxr/testdata/gray-spatial.wdp", metadata.SampleInteger, false},
+		{"../../formats/jpegxl/testdata/gray16.jxl", metadata.SampleInteger, false},
+		{"../../testimgs/psd/swatches.psd", metadata.SampleInteger, false},
+		{"../tiff/testdata/classic-le.tif", metadata.SampleInteger, false},
+	} {
+		m, err := r.ReadFile(t.Context(), "", tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.HDR == nil || m.HDR.SampleType != tc.want || (m.HDR.IsHDR != nil && *m.HDR.IsHDR) != tc.hdr {
+			t.Errorf("%s: %+v", tc.path, m.HDR)
+		}
+	}
+}

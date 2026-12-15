@@ -156,7 +156,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	standard := fmt.Sprintf("KTX%d", d.version)
 	m := &metadata.Metadata{
 		Format: caps.Format, Variant: standard, Width: d.width, Height: d.height,
-		Technical: d.technical(), Texture: &d.texture, Fields: make(metadata.Fields),
+		HDR: d.samples(), Technical: d.technical(), Texture: &d.texture, Fields: make(metadata.Fields),
 	}
 	d.describeFormat()
 	if d.version == Version2 {
@@ -405,4 +405,40 @@ func (d *document) technical() *metadata.TechnicalMetadata {
 		}
 	}
 	return t
+}
+
+// Use the GL type or Vulkan format even when the pixel decoder has no
+// implementation for the declared layout.
+func (d *document) samples() *metadata.HDRMetadata {
+	var h metadata.HDRMetadata
+	if d.version == Version1 {
+		switch d.texture.GLType {
+		case 0x1400, 0x1401, 0x1402, 0x1403, 0x1404, 0x1405:
+			h.SampleType = metadata.SampleInteger
+		case 0x1406, 0x140A:
+			h.SampleType = metadata.SampleFloat
+		case 0x140B:
+			h.SampleType = metadata.SampleHalfFloat
+		}
+	} else {
+		id := *d.texture.VKFormat
+		switch id {
+		case 76, 83, 90, 97: // R16 through RGBA16 SFLOAT
+			h.SampleType = metadata.SampleHalfFloat
+		case 100, 103, 106, 109, 112, 115, 118, 121, 122, 126:
+			h.SampleType = metadata.SampleFloat
+		case 123: // E5B9G9R9_UFLOAT_PACK32
+			h.SampleType = metadata.SampleSharedExponent
+		case 130: // D32_SFLOAT_S8_UINT
+			h.SampleType = metadata.SampleMixed
+		default:
+			if id > 0 && id < 130 {
+				h.SampleType = metadata.SampleInteger
+			}
+		}
+	}
+	if h.SampleType == "" {
+		return nil
+	}
+	return &h
 }

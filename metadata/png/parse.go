@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/hdr"
 )
 
 const signature = "\x89PNG\r\n\x1a\n"
@@ -24,6 +25,7 @@ type metadataBlock struct {
 type document struct {
 	apng
 	colors                  metadata.ColorMetadata
+	hdr                     metadata.HDRMetadata
 	iccStart, iccEnd        int
 	tech                    metadata.TechnicalMetadata
 	hasGamma, srgb, profile bool
@@ -38,7 +40,7 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 		return nil, errors.New("png: invalid signature")
 	}
 	var doc document
-	var palette, hasIDAT, endedIDAT, hasPhysical bool
+	var hasLight, palette, hasIDAT, endedIDAT, hasPhysical bool
 	var exifSize int
 	var stored, inflated, imageBytes, textCount int
 	for pos := 8; pos < len(data); {
@@ -130,6 +132,16 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			doc.srgb = true
 			doc.colors.RenderingIntent = new(uint32(payload[0]))
 			doc.tech.ColorSpace = 1
+		case "mDCV", "cLLI":
+			if hasIDAT || palette || kind == "cLLI" && hasLight {
+				return nil, fmt.Errorf("png: duplicate or misplaced %s", kind)
+			}
+			if kind == "cLLI" {
+				hasLight = true
+			}
+			if err := hdr.Read(&doc.hdr, kind, payload); err != nil {
+				return nil, fmt.Errorf("png: %w", err)
+			}
 		case "iCCP":
 			if doc.iccStart != 0 || palette || hasIDAT || len(payload) > metadata.MaxICCSize+65536 {
 				return nil, errors.New("png: invalid or misplaced iCCP")

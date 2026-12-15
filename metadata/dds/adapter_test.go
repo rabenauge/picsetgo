@@ -286,3 +286,13 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+func TestBC6HMetadata(t *testing.T) {
+	for _, id := range []uint32{95, 96} {
+		b := dx10(header(64, 64, 0, 1, 0, "DX10"), id, 3, 0, 1, 0)
+		m, err := (dds.Adapter{}).Read(t.Context(), bytes.NewReader(b))
+		if err != nil || m.HDR == nil || m.HDR.SampleType != metadata.SampleHalfFloat || m.HDR.IsHDR == nil || !*m.HDR.IsHDR {
+			t.Fatal(m, err)
+		}
+	}
+}

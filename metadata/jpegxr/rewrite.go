@@ -272,7 +272,8 @@ func (a Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, p
 		return err
 	}
 	if profile != nil {
-		if err := metadata.ValidateICCProfile(profile, ""); err != nil {
+		layout, _ := jpegxrfile.LookupPixelFormat([16]byte(d.pages[a.Page].guid))
+		if err := metadata.ValidateICCProfile(profile, layout.ColorModel()); err != nil {
 			return err
 		}
 	}

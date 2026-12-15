@@ -354,3 +354,27 @@ func TestTechnicalAlpha(t *testing.T) {
 		}
 	}
 }
+
+func TestHDRProperties(t *testing.T) {
+	var display []byte
+	for _, v := range []uint16{13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450} {
+		display = be.AppendUint16(display, v)
+	}
+	display = be.AppendUint32(display, 10000000)
+	display = be.AppendUint32(display, 50)
+	properties := encodeBox("colr", append([]byte("nclx"), 0, 9, 0, 18, 0, 9, 128))
+	properties = append(properties, encodeBox("clli", []byte{3, 232, 0, 200})...)
+	properties = append(properties, encodeBox("mdcv", display)...)
+	properties = append(properties, encodeBox("clli", []byte{0, 0, 0, 0})...)
+	ipma := encodeBox("ipma", []byte{0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 3, 1, 2, 3, 0, 2, 1, 4})
+	payload := append(encodeBox("ipco", properties), ipma...)
+	d := container{primary: 1, reserved: map[uint32]bool{}, tables: map[string]box{"iprp": {payload: payload, raw: encodeBox("iprp", payload)}}}
+	m := &metadata.Metadata{Format: "avif"}
+	if err := d.readProperties(t.Context(), m, maxMetadata); err != nil {
+		t.Fatal(err)
+	}
+	h := m.WithDetails().HDR
+	if h == nil || h.IsHDR == nil || !*h.IsHDR || h.MaxCLL == nil || *h.MaxCLL != 1000 || h.MaxFALL == nil || *h.MaxFALL != 200 || h.MasteringDisplay == nil || h.MasteringDisplay.Chromaticities.Red.X != .68 || m.Color.TransferFunction != "HLG" {
+		t.Fatal(h)
+	}
+}

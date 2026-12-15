@@ -504,3 +504,44 @@ func TestColorDeclarations(t *testing.T) {
 		}
 	}
 }
+
+func TestHDRChunks(t *testing.T) {
+	var display []byte
+	for _, v := range []uint16{34000, 16000, 13250, 34500, 7500, 3000, 15635, 16450} {
+		display = binary.BigEndian.AppendUint16(display, v)
+	}
+	display = binary.BigEndian.AppendUint32(display, 10000000)
+	display = binary.BigEndian.AppendUint32(display, 50)
+	light := binary.BigEndian.AppendUint32(nil, 12000500)
+	light = binary.BigEndian.AppendUint32(light, 4000000)
+	src := func(extra ...[]byte) []byte {
+		return pngFile(header(), chunk("cICP", []byte{9, 16, 0, 1}), bytes.Join(extra, nil), chunk("IDAT", compressed(t, []byte{0, 255, 1, 2})), chunk("IEND", nil))
+	}
+	raw := src(chunk("mDCV", display), chunk("cLLI", light))
+	a := Adapter{}
+	m, err := a.Read(t.Context(), bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := m.HDR
+	if h == nil || h.IsHDR == nil || !*h.IsHDR || h.SampleType != metadata.SampleInteger || h.MaxCLL == nil || *h.MaxCLL != 1200.05 || h.MaxFALL == nil || *h.MaxFALL != 400 {
+		t.Fatal(h)
+	}
+	d := h.MasteringDisplay
+	if d == nil || d.Chromaticities.Red.X != .68 || d.WhitePoint.Y != .329 || d.MaxLuminance != 1000 || d.MinLuminance != .005 || m.Color.Chromaticities.Red.X != .708 {
+		t.Fatal(d)
+	}
+	var out bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(raw), &out, metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"Title"}}}); err != nil || !bytes.Contains(out.Bytes(), chunk("mDCV", display)) || !bytes.Contains(out.Bytes(), chunk("cLLI", light)) {
+		t.Fatal(err)
+	}
+	unknown, err := a.Read(t.Context(), bytes.NewReader(src(chunk("cLLI", make([]byte, 8)))))
+	if err != nil || unknown.HDR.MaxCLL != nil || unknown.HDR.MaxFALL != nil {
+		t.Fatal(unknown, err)
+	}
+	for _, bad := range [][]byte{src(chunk("mDCV", display[:20])), src(chunk("cLLI", light[:7])), src(chunk("cLLI", light), chunk("cLLI", light))} {
+		if _, err := a.Read(t.Context(), bytes.NewReader(bad)); err == nil {
+			t.Fatal("accepted invalid HDR chunks")
+		}
+	}
+}
