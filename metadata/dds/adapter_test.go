@@ -49,7 +49,7 @@ func TestRegistryReadsDX10CubeArrayFromHeaderOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	caps, err := reg.Capabilities("dds")
-	if err != nil || !caps.CanRead || caps.CanRewriteLosslessly {
+	if err != nil || !caps.CanRead || !caps.CanRewriteLosslessly || !caps.Fields["alphaMode"].Set || !caps.Fields["sRGB"].Set {
 		t.Fatalf("capabilities = %+v, %v", caps, err)
 	}
 
@@ -81,8 +81,8 @@ func TestRegistryReadsDX10CubeArrayFromHeaderOnly(t *testing.T) {
 		m.Native[1].Name != "DDS_HEADER_DXT10" || !bytes.Equal(m.Native[1].Data, b[128:]) {
 		t.Fatalf("native headers = %+v", m.Native)
 	}
-	if err := reg.Update(ctx, "dds", bytes.NewReader(b), io.Discard, nil); !errors.Is(err, metadata.ErrUnsupported) {
-		t.Fatalf("unexpected rewrite error: %v", err)
+	if err := reg.Update(ctx, "dds", bytes.NewReader(b), io.Discard, nil); err == nil {
+		t.Fatalf("accepted a header without its texture payload: %v", err)
 	}
 }
 

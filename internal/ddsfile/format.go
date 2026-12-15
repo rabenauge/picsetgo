@@ -63,13 +63,31 @@ func DXT5Swizzle(code string) ([3]int, bool) {
 	return channels, ok
 }
 
-func DXGISRGB(format uint32) bool {
+// SRGBPair returns the two typed DXGI codes for the same storage layout.
+// Typeless and integer formats are deliberately not aliases for UNORM.
+func SRGBPair(format uint32) (linear, srgb uint32, ok bool) {
 	switch format {
-	case 29, 72, 75, 78, 91, 93, 99:
-		return true
-	default:
-		return false
+	case 28, 29:
+		return 28, 29, true // RGBA8
+	case 71, 72:
+		return 71, 72, true // BC1
+	case 74, 75:
+		return 74, 75, true // BC2
+	case 77, 78:
+		return 77, 78, true // BC3
+	case 87, 91:
+		return 87, 91, true // BGRA8
+	case 88, 93:
+		return 88, 93, true // BGRX8
+	case 98, 99:
+		return 98, 99, true // BC7
 	}
+	return 0, 0, false
+}
+
+func DXGISRGB(format uint32) bool {
+	_, srgb, ok := SRGBPair(format)
+	return ok && format == srgb
 }
 
 // AlphaMode reports the named alpha mode in a DX10 miscellaneous flags word.

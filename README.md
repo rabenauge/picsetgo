@@ -410,7 +410,7 @@ The writer checks additional constraints of the actual target file.
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
 | `cameraraw` | Capture information, stored previews and available EXIF, XMP, IPTC and ICC packets from supported Camera RAW families. | Read-only. |
 | `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
-| `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Read-only. |
+| `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Edit `alphaMode` in DX10 and standard DXT2–DXT5 files. Set `sRGB` on matching DXGI formats. |
 | `avif`, `heic`, `heif` | The primary picture's XMP, EXIF IFD0 text, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
 | `jpegxl` | Document-level XMP and EXIF IFD0 text, oriented dimensions and any embedded ICC profile. XML and JUMBF boxes are available in `Native`. | New fields use XMP by default. Use `jpegxl.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. The first metadata edit on a raw codestream wraps it in a JPEG XL container. |
 | `jp2` | XMP and EXIF from UUID boxes, plus ICC profiles, native IPTC, XML and other UUID payloads. | Edit document-level EXIF and XMP. New fields use XMP by default. Use `jpeg2000.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. |
@@ -546,6 +546,37 @@ cubemaps list the flagged faces. For DX10 cubemaps, `ArraySize` counts cubes
 and `FaceCount` is six per cube. The reported geometry comes from the
 headers. [DDS header](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header) ·
 [DDS DX10 header](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10)
+
+DDS edits change how applications interpret the stored texels. They leave
+the texture bytes unchanged, so use them to correct declarations. Changing
+the alpha mode does not premultiply or unpremultiply samples. Switching
+the sRGB flag does not convert colors. Either edit can affect rendering.
+
+```sh
+picsetgo -metadata texture.dds
+picsetgo -set-metadata alphaMode=Straight -set-metadata sRGB=true -o tagged.dds texture.dds
+picsetgo -remove-metadata alphaMode -o reset.dds tagged.dds
+```
+
+- In Go, use `dds.AlphaMode` and `dds.SRGB` from `metadata/dds` as patch fields.
+  DX10 accepts `Unknown`, `Straight`, `Premultiplied`, `Opaque` and `Custom`.
+  Removal resets the three mode bits to `Unknown` and preserves reserved bits.
+  The metadata adapter supports `Custom` even though the pixel decoder
+  cannot interpret that mode.
+- A legacy alpha edit switches between DXT2 and DXT3 or between DXT4 and
+  DXT5. Only `Straight` and `Premultiplied` are representable. Private
+  channel swizzles are excluded. See
+  [Direct3D alpha textures](https://learn.microsoft.com/en-us/windows/win32/direct3d9/textures-with-alpha-channels).
+- Set `sRGB` to `true` or `false` for the
+  [DXGI](https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format)
+  UNORM and UNORM_SRGB pairs of RGBA8, BGRA8, BGRX8, BC1, BC2, BC3 and BC7.
+  No DX10 header is added to legacy files.
+
+The writer checks that the input can hold all declared mipmaps, array
+elements, cube faces and depth slices. It rejects unsupported storage layouts
+and copies the entire payload including trailing bytes. Seekable files are
+copied in chunks. Forward-only inputs are buffered within the input limit.
+DDS has no adapter fields for titles, authors or other descriptive text.
 
 The HEIF adapter reads XMP and EXIF items linked to the primary picture and
 prefers XMP when both standards supply a field. It exposes the original item

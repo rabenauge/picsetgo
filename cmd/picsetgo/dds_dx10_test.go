@@ -121,3 +121,29 @@ func TestCLIDDSMipmapSelection(t *testing.T) {
 		t.Fatalf("invalid mipmap reported exit=%d stderr=%q", code, stderr)
 	}
 }
+
+func TestCLIDDSMetadataEdits(t *testing.T) {
+	src, err := os.ReadFile("../../testimgs/regression/dds/bc1-srgb.dds")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "texture.dds")
+	if err := os.WriteFile(path, src, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg, code := runCLI(t, "-set-metadata", "sRGB=false", "-set-metadata", "alphaMode=Straight", path); code != 0 {
+		t.Fatalf("edit exit %d: %s", code, msg)
+	}
+	want := bytes.Clone(src)
+	want[128], want[144] = 71, 1
+	m := cliMetadata(t, path)
+	if m.Texture == nil || m.Texture.SRGB || m.Texture.AlphaMode != "Straight" || m.Texture.MipmapCount != 9 {
+		t.Fatalf("texture: %+v", m.Texture)
+	}
+	if _, _, code := runCLI(t, "-set-title", "no text storage", path); code != 1 {
+		t.Fatalf("title exit %d", code)
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, want) {
+		t.Fatal("unexpected file changes")
+	}
+}

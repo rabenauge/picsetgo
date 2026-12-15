@@ -9,6 +9,7 @@
 - Read and edit Radiance HDR comments in RGBE and XYZE images without re-encoding pixels.
 - Read Camera RAW capture metadata and embedded preview information without decoding pixels.
 - Read and edit native KTX1 and KTX2 keys while preserving stored texture and mipmap data.
+- Edit DDS alpha declarations and matching DX10 sRGB formats without changing stored texture data, mipmaps, arrays or cube faces.
 - Inspect DDS texture formats, mipmaps, arrays and cubemap faces from legacy and DX10 headers.
 - Read and edit descriptive EXIF and XMP in AVIF and HEIC/HEIF still images while preserving encoded image items.
 - Read JPEG XL EXIF, XMP and ICC profiles and edit descriptive fields without changing the image codestream.

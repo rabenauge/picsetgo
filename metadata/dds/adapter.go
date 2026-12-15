@@ -1,4 +1,4 @@
-// Package dds reads DirectDraw Surface header metadata. Register Adapter{}
+// Package dds reads and losslessly edits DirectDraw Surface header metadata. Register Adapter{}
 // under "dds" for legacy DDS and DDS files with the DX10 extension.
 package dds
 
@@ -10,6 +10,7 @@ import (
 	"io"
 	"math"
 	"math/bits"
+	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/ddsfile"
@@ -18,11 +19,23 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/textureinfo"
 )
 
-// Adapter inspects the fixed headers without reading texture payloads.
+const (
+	// AlphaMode describes how to interpret stored alpha. It does not change samples.
+	AlphaMode metadata.Field = "alphaMode"
+	// SRGB chooses between matching DXGI UNORM and UNORM_SRGB declarations.
+	SRGB metadata.Field = "sRGB"
+)
+
+// Adapter reads headers without consuming texture data. Actual write support
+// depends on the header variant and format of the supplied file.
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "dds", CanRead: true}
+	return metadata.Capabilities{Format: "dds", CanRead: true, CanRewriteLosslessly: true,
+		Fields: map[metadata.Field]metadata.FieldCapabilities{
+			AlphaMode: {Read: true, Set: true, Remove: true},
+			SRGB:      {Read: true, Set: true},
+		}}
 }
 
 func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
@@ -36,6 +49,33 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
+	m, err := inspectTexture(h)
+	if err != nil {
+		return nil, err
+	}
+	t := m.Texture
+	m.Fields = metadata.Fields{}
+	if t.AlphaMode != "" {
+		m.Fields[AlphaMode] = []string{t.AlphaMode}
+	}
+	if h.DX10 != nil {
+		if _, _, ok := ddsfile.SRGBPair(h.DX10.Format); ok {
+			m.Fields[SRGB] = []string{strconv.FormatBool(t.SRGB)}
+		}
+	}
+	m.Native = []metadata.NativeBlock{{Standard: "DDS", Name: "DDS_HEADER", Data: data[4:ddsfile.HeaderSize:ddsfile.HeaderSize]}}
+	if h.DX10 != nil {
+		m.Variant = "DX10"
+		m.Native = append(m.Native, metadata.NativeBlock{Standard: "DDS", Name: "DDS_HEADER_DXT10", Data: data[ddsfile.HeaderSize:]})
+	}
+	m.DecoderFields, err = json.Marshal(headerDetails(h))
+	if err != nil {
+		return nil, err
+	}
+	return m, ctx.Err()
+}
+
+func inspectTexture(h ddsfile.Header) (*metadata.Metadata, error) {
 	m := &metadata.Metadata{Format: "dds", Variant: "legacy", Texture: &metadata.TextureMetadata{
 		Type: "2D", ByteOrder: "little", FaceCount: 1,
 	}}
@@ -57,16 +97,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	t.MipmapLevels = textureinfo.Levels(h.Width, height, t.Depth, t.MipmapCount)
 	m.Width, m.Height = int(h.Width), int(height)
 	inspectFormat(h, m)
-	m.Native = []metadata.NativeBlock{{Standard: "DDS", Name: "DDS_HEADER", Data: data[4:ddsfile.HeaderSize:ddsfile.HeaderSize]}}
-	if h.DX10 != nil {
-		m.Variant = "DX10"
-		m.Native = append(m.Native, metadata.NativeBlock{Standard: "DDS", Name: "DDS_HEADER_DXT10", Data: data[ddsfile.HeaderSize:]})
-	}
-	m.DecoderFields, err = json.Marshal(headerDetails(h))
-	if err != nil {
-		return nil, err
-	}
-	return m, ctx.Err()
+	return m, nil
 }
 
 var faceNames = [...]string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}
@@ -167,8 +198,12 @@ func inspectFormat(h ddsfile.Header, m *metadata.Metadata) {
 		}
 	} else if h.FourCC != "" {
 		t.GPUCompression, t.BytesPerBlock = ddsfile.LegacyBlock(h.FourCC)
-		if h.FourCC == "DXT2" || h.FourCC == "DXT4" {
-			t.AlphaMode = "Premultiplied"
+		if straight, premultiplied := legacyAlphaPair(h); straight != "" {
+			if h.FourCC == premultiplied {
+				t.AlphaMode = "Premultiplied"
+			} else {
+				t.AlphaMode = "Straight"
+			}
 		}
 	} else {
 		t.BitsPerPixel = h.BitsPerPixel
