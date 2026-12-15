@@ -45,6 +45,26 @@ func v1Header(order byteOrder, width, height, depth, layers, faces, levels uint3
 	return append(b, keys...)
 }
 
+func TestCompressedTextureDetails(t *testing.T) {
+	b := v1Header(le, 16, 8, 0, 1, 1, 2, nil)
+	le.PutUint32(b[16:], 0)
+	le.PutUint32(b[24:], 0)
+	le.PutUint32(b[28:], 0x93d4)
+	m, err := (ktx.Adapter{}).Read(t.Context(), bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := m.Texture
+	if !x.IsArray || !x.SRGB || x.TextureFormat != "ASTC_6x6" || x.GPUCompression != "ASTC" || x.BitsPerBlock != 128 || x.BitsPerPixelExact != 128.0/36 {
+		t.Fatal(x)
+	}
+	le.PutUint32(b[28:], 0x8b96)
+	m, err = (ktx.Adapter{}).Read(t.Context(), bytes.NewReader(b))
+	if err != nil || m.Texture.PaletteCount != 1 || m.Texture.PaletteFormat != "RGBA8" || m.Texture.PaletteEntries != 256 || m.Texture.BitsPerPixel != 8 {
+		t.Fatal(m, err)
+	}
+}
+
 func TestKTX1RegistryRoundTrip(t *testing.T) {
 	for _, order := range []byteOrder{binary.LittleEndian, binary.BigEndian} {
 		t.Run(order.String(), func(t *testing.T) {
@@ -73,6 +93,9 @@ func TestKTX1RegistryRoundTrip(t *testing.T) {
 			if err != nil || m.Width != 2 || m.Height != 2 || m.Texture == nil ||
 				m.Texture.MipmapCount != 2 || m.Texture.FaceCount != 1 || m.Texture.GLInternalFormat != 0x8058 {
 				t.Fatalf("read = %+v, %v", m, err)
+			}
+			if m.Texture.TextureFormat != "RGBA8" || m.Texture.BitsPerPixel != 32 || !reflect.DeepEqual(m.Texture.KeyValueMetadata["acme.title"], []string{"Before"}) {
+				t.Fatal(m.Texture)
 			}
 			if want := []metadata.TextureLevel{{Width: 2, Height: 2}, {Width: 1, Height: 1}}; !reflect.DeepEqual(m.Texture.MipmapLevels, want) {
 				t.Fatalf("mipmap dimensions = %+v", m.Texture.MipmapLevels)
@@ -191,7 +214,11 @@ func TestKTX2ReferenceMipsAndSupercompression(t *testing.T) {
 				t.Fatalf("decoder rejected result: %v", err)
 			}
 			m, err := a.Read(t.Context(), bytes.NewReader(out))
-			if err != nil || !reflect.DeepEqual(m.Fields[metadata.Software], []string{"picsetgo"}) ||
+			want := "UASTC"
+			if fixture == "etc1s-rgba.ktx2" {
+				want = "ETC1S"
+			}
+			if err != nil || m.Texture.GPUCompression != want || !reflect.DeepEqual(m.Fields[metadata.Software], []string{"picsetgo"}) ||
 				!reflect.DeepEqual(m.Fields[ktx.Key("example.note")], []string{"UTF-8 bleibt: ä"}) {
 				t.Fatalf("read = %+v, %v", m, err)
 			}
@@ -369,6 +396,10 @@ func TestKTX2SwizzleMatchesDeclaredChannels(t *testing.T) {
 		{Field: ktx.Swizzle, Op: metadata.Set, Values: []string{"r001"}},
 	}); err != nil || !bytes.Equal(ktx2Level(dst.Bytes(), 0), []byte{127}) {
 		t.Fatalf("valid swizzle failed or changed the level: %v", err)
+	}
+	m, err := a.Read(t.Context(), bytes.NewReader(dst.Bytes()))
+	if err != nil || m.Texture.Swizzle != "r001" || m.Texture.TextureFormat != "R8_UNORM" || m.Texture.BitsPerPixel != 8 {
+		t.Fatal(m, err)
 	}
 }
 

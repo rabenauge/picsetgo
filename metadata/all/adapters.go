@@ -17,6 +17,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/png"
 	"github.com/rabenauge/picsetgo/metadata/psd"
 	"github.com/rabenauge/picsetgo/metadata/radiance"
+	"github.com/rabenauge/picsetgo/metadata/texture"
 	"github.com/rabenauge/picsetgo/metadata/tga"
 	"github.com/rabenauge/picsetgo/metadata/tiff"
 	"github.com/rabenauge/picsetgo/metadata/webp"
@@ -28,4 +29,11 @@ var adapters = []metadata.CapabilityProvider{
 	cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
 	heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
 	jpegxl.Adapter{}, jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}, jpegxr.Adapter{},
+	texture.Adapter{Format: "astc"}, texture.Adapter{Format: "basis"},
+	texture.Adapter{Format: "blp"}, texture.Adapter{Format: "bti"},
+	texture.Adapter{Format: "gim"}, texture.Adapter{Format: "gvr"},
+	texture.Adapter{Format: "pkm"}, texture.Adapter{Format: "pvr"},
+	texture.Adapter{Format: "tex0"}, texture.Adapter{Format: "tim"},
+	texture.Adapter{Format: "tim2"}, texture.Adapter{Format: "tpl"},
+	texture.Adapter{Format: "vtf"}, texture.Adapter{Format: "xvr"},
 }

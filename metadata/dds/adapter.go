@@ -14,6 +14,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"math/bits"
@@ -119,6 +120,8 @@ func inspectTexture(h ddsfile.Header) (*metadata.Metadata, error) {
 	t.MipmapLevels = textureinfo.Levels(h.Width, height, t.Depth, t.MipmapCount)
 	m.Width, m.Height = int(h.Width), int(height)
 	inspectFormat(h, m)
+	t.TextureCount, t.IsArray = 1, t.ArraySize > 1
+	textureinfo.Storage(t)
 	return m, nil
 }
 
@@ -196,6 +199,7 @@ func inspectLayout(h ddsfile.Header, m *metadata.Metadata) (uint32, error) {
 
 func inspectFormat(h ddsfile.Header, m *metadata.Metadata) {
 	t := m.Texture
+	t.NativeFlags = map[string]uint32{"headerFlags": h.Flags, "caps": h.Caps, "caps2": h.Caps2, "pixelFormatFlags": h.PixelFlags}
 	code := strings.TrimRight(h.FourCC, "\x00")
 	printable := len(code) >= 3 // A small numeric D3D format can start with one printable byte.
 	for i := range len(code) {
@@ -211,6 +215,8 @@ func inspectFormat(h ddsfile.Header, m *metadata.Metadata) {
 		t.DXGIFormat = &dx.Format
 		t.GPUCompression, t.BytesPerBlock = ddsfile.DXGIBlock(dx.Format)
 		t.SRGB = ddsfile.DXGISRGB(dx.Format)
+		t.NativeFlags["miscFlag"], t.NativeFlags["miscFlags2"] = dx.MiscFlag, dx.MiscFlags2
+		t.TextureFormat, t.BitsPerPixel = textureinfo.DXGIName(dx.Format, t.GPUCompression)
 		t.AlphaMode = ddsfile.AlphaMode(dx.MiscFlags2)
 		if dx.Format == 0 {
 			m.Warnings = append(m.Warnings, "DDS DX10 format is declared as DXGI_FORMAT_UNKNOWN")
@@ -220,6 +226,16 @@ func inspectFormat(h ddsfile.Header, m *metadata.Metadata) {
 		}
 	} else if h.FourCC != "" {
 		t.GPUCompression, t.BytesPerBlock = ddsfile.LegacyBlock(h.FourCC)
+		t.TextureFormat = t.FourCC
+		if t.TextureFormat == "" {
+			t.TextureFormat = fmt.Sprintf("D3DFMT_%d", binary.LittleEndian.Uint32([]byte(h.FourCC)))
+		}
+		if channels, ok := ddsfile.DXT5Swizzle(h.FourCC); ok {
+			for _, c := range channels {
+				t.Swizzle += string("rgba0"[c])
+			}
+			t.Swizzle += "1"
+		}
 		if straight, premultiplied := legacyAlphaPair(h); straight != "" {
 			if h.FourCC == premultiplied {
 				t.AlphaMode = "Premultiplied"
@@ -229,6 +245,17 @@ func inspectFormat(h ddsfile.Header, m *metadata.Metadata) {
 		}
 	} else {
 		t.BitsPerPixel = h.BitsPerPixel
+		switch {
+		case h.PixelFlags&0x40 != 0:
+			t.TextureFormat = "RGB"
+			if h.Masks[3] != 0 {
+				t.TextureFormat = "RGBA"
+			}
+		case h.PixelFlags&0x20000 != 0:
+			t.TextureFormat = "Luminance"
+		case h.PixelFlags&2 != 0:
+			t.TextureFormat = "Alpha"
+		}
 	}
 	if t.BytesPerBlock != 0 {
 		t.BlockWidth, t.BlockHeight, t.BlockDepth = 4, 4, 1

@@ -65,6 +65,8 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 			}
 			m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", x, y)}
 		}
+	case "astc", "basis", "blp", "bti", "dds", "gim", "gvr", "ktx1", "ktx2", "pkm", "pvr", "tex0", "tim", "tim2", "tpl", "vtf", "xvr":
+		readTexture(m, fields)
 	case "psd", "psb":
 		x, _ := fields["dpiX"].(float64)
 		y, _ := fields["dpiY"].(float64)

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Inspect animations and edit frame timing in GIF, IFF ANIM, ANI, APNG and WebP. Change loop counts in GIF, APNG and WebP.
-- Inspect metadata across 22 formats in Go and the CLI. Check field support with `-metadata-capabilities`. Camera RAW and raw J2K are read-only.
+- Inspect metadata across 36 formats in Go and the CLI, including GPU compression, mipmaps, palettes and sampler settings.
 - Edit descriptions, custom XMP fields, rights, camera settings and locations without re-encoding pixels. Inspect flash details and RAW sensor dimensions.
 - Edit DPI, pixel aspect ratio, gamma, KTX keys and DDS alpha and sRGB settings where supported.
 - Copy selected fields or use `-metadata-policy` during conversion. **Copying `all` includes GPS coordinates and serial numbers.**

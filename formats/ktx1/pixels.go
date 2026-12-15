@@ -6,6 +6,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/ktxformat"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
@@ -41,86 +42,6 @@ type pixelFormat struct {
 	mobile   texturemobile.Format
 }
 
-// Internal format determines the stored channels and transfer function.
-// Uncompressed BGR and BGRA inputs use the RGB and RGBA internal formats.
-var internalFormats = map[uint32]pixelFormat{
-	glRed:            {base: glRed, bytes: 1},
-	0x8229:           {base: glRed, bytes: 1}, // R8
-	glRG:             {base: glRG, bytes: 2},
-	0x822b:           {base: glRG, bytes: 2}, // RG8
-	glAlpha:          {base: glAlpha, bytes: 1},
-	0x803c:           {base: glAlpha, bytes: 1}, // ALPHA8
-	glLuminance:      {base: glLuminance, bytes: 1},
-	0x8040:           {base: glLuminance, bytes: 1}, // LUMINANCE8
-	glLuminanceAlpha: {base: glLuminanceAlpha, bytes: 2},
-	0x8045:           {base: glLuminanceAlpha, bytes: 2}, // LUMINANCE8_ALPHA8
-	glRGB:            {base: glRGB, bytes: 3},
-	0x8051:           {base: glRGB, bytes: 3}, // RGB8
-	glRGBA:           {base: glRGBA, bytes: 4},
-	0x8058:           {base: glRGBA, bytes: 4}, // RGBA8
-	0x8c40:           {base: glRGB, bytes: 3, srgb: true},
-	0x8c41:           {base: glRGB, bytes: 3, srgb: true}, // SRGB / SRGB8
-	0x8c42:           {base: glRGBA, bytes: 4, srgb: true},
-	0x8c43:           {base: glRGBA, bytes: 4, srgb: true}, // SRGB_ALPHA / SRGB8_ALPHA8
-	0x83f0:           {base: glRGB, bytes: 8, bc: "DXT1"},
-	0x8c4c:           {base: glRGB, bytes: 8, bc: "DXT1", srgb: true},
-	0x83f1:           {base: glRGBA, bytes: 8, bc: "DXT1"},
-	0x8c4d:           {base: glRGBA, bytes: 8, bc: "DXT1", srgb: true},
-	0x83f2:           {base: glRGBA, bytes: 16, bc: "DXT3"},
-	0x8c4e:           {base: glRGBA, bytes: 16, bc: "DXT3", srgb: true},
-	0x83f3:           {base: glRGBA, bytes: 16, bc: "DXT5"},
-	0x8c4f:           {base: glRGBA, bytes: 16, bc: "DXT5", srgb: true},
-	0x8dbb:           {base: glRed, bytes: 8, bc: "BC4_UNORM"},
-	0x8dbc:           {base: glRed, bytes: 8, bc: "BC4_SNORM"},
-	0x8dbd:           {base: glRG, bytes: 16, bc: "BC5_UNORM"},
-	0x8dbe:           {base: glRG, bytes: 16, bc: "BC5_SNORM"},
-	0x8c70:           {base: glLuminance, bytes: 8, bc: "BC4_UNORM"}, // LATC1
-	0x8c71:           {base: glLuminance, bytes: 8, bc: "BC4_SNORM"},
-	0x8c72:           {base: glLuminanceAlpha, bytes: 16, bc: "BC5_UNORM"}, // LATC2
-	0x8837:           {base: glLuminanceAlpha, bytes: 16, bc: "BC5_UNORM"}, // LUMINANCE_ALPHA_3DC_ATI
-	0x8c73:           {base: glLuminanceAlpha, bytes: 16, bc: "BC5_SNORM"},
-	0x87f9:           {base: glRGB, bytes: 8, bc: "BC4_UNORM"},  // 3DC_X_AMD
-	0x87fa:           {base: glRGB, bytes: 16, bc: "BC5_UNORM"}, // 3DC_XY_AMD
-	0x8e8c:           {base: glRGBA, bytes: 16, bc: "BC7"},
-	0x8e8d:           {base: glRGBA, bytes: 16, bc: "BC7", srgb: true},
-	0x8e8e:           {base: glRGB, bytes: 16, bc: "BC6H_SF16"},
-	0x8e8f:           {base: glRGB, bytes: 16, bc: "BC6H_UF16"},
-	// ETC1, ETC2 and EAC.
-	0x8d64: {base: glRGB, bytes: 8, mobile: texturemobile.ETC1},
-	0x9270: {base: glRed, bytes: 8, mobile: texturemobile.EACR},
-	0x9271: {base: glRed, bytes: 8, mobile: texturemobile.EACRSigned},
-	0x9272: {base: glRG, bytes: 16, mobile: texturemobile.EACRG},
-	0x9273: {base: glRG, bytes: 16, mobile: texturemobile.EACRGSigned},
-	0x9274: {base: glRGB, bytes: 8, mobile: texturemobile.ETC2RGB},
-	0x9275: {base: glRGB, bytes: 8, mobile: texturemobile.ETC2RGB, srgb: true},
-	0x9276: {base: glRGBA, bytes: 8, mobile: texturemobile.ETC2A1},
-	0x9277: {base: glRGBA, bytes: 8, mobile: texturemobile.ETC2A1, srgb: true},
-	0x9278: {base: glRGBA, bytes: 16, mobile: texturemobile.ETC2RGBA},
-	0x9279: {base: glRGBA, bytes: 16, mobile: texturemobile.ETC2RGBA, srgb: true},
-	// IMG_texture_compression_pvrtc and EXT_pvrtc_sRGB.
-	0x8c00: {base: glRGB, bytes: 8, pvFormat: pvrtc.V1_4BPP},
-	0x8c01: {base: glRGB, bytes: 8, pvFormat: pvrtc.V1_2BPP},
-	0x8c02: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V1_4BPP},
-	0x8c03: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V1_2BPP},
-	0x8a54: {base: glRGB, bytes: 8, srgb: true, pvFormat: pvrtc.V1_2BPP},
-	0x8a55: {base: glRGB, bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
-	0x8a56: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V1_2BPP},
-	0x8a57: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
-	0x9137: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V2_2BPP},
-	0x9138: {base: glRGBA, bytes: 8, pvFormat: pvrtc.V2_4BPP},
-	0x93f0: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V2_2BPP},
-	0x93f1: {base: glRGBA, bytes: 8, srgb: true, pvFormat: pvrtc.V2_4BPP},
-}
-
-func init() {
-	// KHR_texture_compression_astc_ldr uses one consecutive range per transfer function.
-	for format := texturemobile.ASTC4x4; format <= texturemobile.ASTC12x12; format++ {
-		offset := uint32(format - texturemobile.ASTC4x4)
-		internalFormats[0x93b0+offset] = pixelFormat{base: glRGBA, bytes: 16, mobile: format}
-		internalFormats[0x93d0+offset] = pixelFormat{base: glRGBA, bytes: 16, mobile: format, srgb: true}
-	}
-}
-
 func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, error) {
 	// Packed input may target its matching sized format, an unsized base
 	// format, or an 8-bit-per-channel format that can hold its samples.
@@ -140,7 +61,8 @@ func lookupFormat(typ, typeSize, external, internal, base uint32) (pixelFormat, 
 		}
 		return pixelFormat{base: base, bytes: 2}, nil
 	}
-	f, ok := internalFormats[internal]
+	layout, ok := ktxformat.GL(internal)
+	f := pixelFormat{base: layout.Base, bytes: layout.Bytes, bc: layout.BC, srgb: layout.SRGB, pvFormat: layout.PVFormat, mobile: layout.Mobile}
 	if !ok {
 		return f, fmt.Errorf("unsupported KTX1 glInternalFormat %#x", internal)
 	}

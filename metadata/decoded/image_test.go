@@ -149,3 +149,24 @@ func TestTimingEditsPreserveDecodedFrames(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodedTextureFields(t *testing.T) {
+	img := &picsetgo.Image{Image: image.NewRGBA(image.Rect(0, 0, 4, 4)), Format: "tpl", Meta: map[string]any{
+		"textureCount": 2, "baseWidth": 8, "baseHeight": 8, "pixelFormat": "CMPR", "mipmapCount": 3, "mipLevel": 1,
+		"wrapS": uint32(1), "wrapT": uint32(2), "minFilter": uint32(5), "magFilter": uint32(1),
+	}}
+	m, err := decoded.FromImage(img)
+	if err != nil || m.Texture == nil {
+		t.Fatal(m, err)
+	}
+	x := m.Texture
+	if m.Width != 4 || x.TextureCount != 2 || x.TextureFormat != "CMPR" || x.GPUCompression != "BC1" || x.BitsPerBlock != 64 || len(x.MipmapLevels) != 3 || x.MipmapLevels[0].Width != 8 || x.WrapMode["t"] != "Mirror" {
+		t.Fatal(x)
+	}
+	img.Format = "basis"
+	img.Meta = map[string]any{"mipmapLevel": 1, "mipmapCount": 2, "pixelFormat": "UASTC", "sRGB": true}
+	m, err = decoded.FromImage(img)
+	if err != nil || m.Texture == nil || !m.Texture.SRGB || m.Texture.BitsPerPixel != 8 || len(m.Texture.MipmapLevels) != 0 {
+		t.Fatal(m, err)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/ddsbptc"
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
+	"github.com/rabenauge/picsetgo/internal/vtfformat"
 )
 
 // FloatImage retains native BC6H RGB samples as IEEE 754 binary16 bits.
@@ -58,39 +59,19 @@ const (
 	strataBC4          formatID = 74
 )
 
-var formats = [...]struct {
-	name string
-	unit int // bytes per pixel or 4x4 block
-	bc   string
-}{
-	rgba8888: {"RGBA8888", 4, ""}, abgr8888: {"ABGR8888", 4, ""},
-	rgb888: {"RGB888", 3, ""}, bgr888: {"BGR888", 3, ""},
-	rgb565: {"RGB565", 2, ""}, i8: {"I8", 1, ""}, ia88: {"IA88", 2, ""}, a8: {"A8", 1, ""},
-	rgbBluescreen: {"RGB888_BLUESCREEN", 3, ""}, bgrBluescreen: {"BGR888_BLUESCREEN", 3, ""},
-	argb8888: {"ARGB8888", 4, ""}, bgra8888: {"BGRA8888", 4, ""},
-	dxt1: {"DXT1", 8, "DXT1"}, dxt3: {"DXT3", 16, "DXT3"}, dxt5: {"DXT5", 16, "DXT5"},
-	bgrx8888: {"BGRX8888", 4, ""}, bgr565: {"BGR565", 2, ""},
-	bgrx5551: {"BGRX5551", 2, ""}, bgra4444: {"BGRA4444", 2, ""},
-	dxt1Alpha: {"DXT1_ONEBITALPHA", 8, "DXT1"}, bgra5551: {"BGRA5551", 2, ""},
-	ati2nASW: {"ATI2N", 16, "BC5_UNORM"}, ati1nASW: {"ATI1N", 8, "BC4_UNORM"},
-	ati2nSDK2013: {"ATI2N", 16, "BC5_UNORM"}, ati1nSDK2013: {"ATI1N", 8, "BC4_UNORM"},
-	titanfallBC6H: {"BC6H_UF16", 16, "BC6H_UF16"}, titanfallBC7: {"BC7", 16, "BC7"},
-	strataR8: {"R8", 1, ""}, strataBC7: {"BC7", 16, "BC7"},
-	strataBC6HSigned: {"BC6H_SF16", 16, "BC6H_SF16"}, strataBC6HUnsigned: {"BC6H_UF16", 16, "BC6H_UF16"},
-	strataBC5: {"BC5", 16, "BC5_UNORM"}, strataBC4: {"BC4", 8, "BC4_UNORM"},
-}
+var formats = vtfformat.Formats
 
 func (f formatID) hdr() bool {
 	return f == titanfallBC6H || f == strataBC6HUnsigned || f == strataBC6HSigned
 }
 
-func (f formatID) supported() bool { return f < formatID(len(formats)) && formats[f].unit != 0 }
+func (f formatID) supported() bool { return f < formatID(len(formats)) && formats[f].Unit != 0 }
 
 func (f formatID) surfaceSize(w, height int) int64 {
-	if formats[f].bc != "" {
+	if formats[f].BC != "" {
 		w, height = (w+3)/4, (height+3)/4
 	}
-	return int64(w) * int64(height) * int64(formats[f].unit)
+	return int64(w) * int64(height) * int64(formats[f].Unit)
 }
 
 func (h header) readPixels(r io.Reader) (image.Image, error) {
@@ -105,8 +86,8 @@ func (h header) readPixels(r io.Reader) (image.Image, error) {
 		}
 		return &FloatImage{Rect: rect, Pix: pix}, nil
 	}
-	if f.bc != "" {
-		decode := texturebc.RGBADecoder(f.bc)
+	if f.BC != "" {
+		decode := texturebc.RGBADecoder(f.BC)
 		if h.format == dxt1 {
 			decodeDXT1 := decode
 			decode = func(block []byte, texels *[16][4]byte) {
@@ -123,7 +104,7 @@ func (h header) readPixels(r io.Reader) (image.Image, error) {
 		return &image.NRGBA{Pix: pix, Stride: h.width * 4, Rect: rect}, nil
 	}
 	var img *image.NRGBA
-	row := make([]byte, h.width*f.unit)
+	row := make([]byte, h.width*f.Unit)
 	for y := range h.height {
 		if _, err := io.ReadFull(r, row); err != nil {
 			return nil, err
@@ -140,7 +121,7 @@ func (h header) readPixels(r io.Reader) (image.Image, error) {
 func readBlocks[T byte | uint16](r io.Reader, h header, channels int, decode func([]byte, *[16][4]T)) ([]T, error) {
 	var pix []T
 	var texels [16][4]T
-	unit := formats[h.format].unit
+	unit := formats[h.format].Unit
 	row := make([]byte, (h.width+3)/4*unit)
 	for y := 0; y < h.height; y += 4 {
 		if _, err := io.ReadFull(r, row); err != nil {

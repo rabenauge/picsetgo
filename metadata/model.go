@@ -94,35 +94,57 @@ type TextureLevel struct {
 	Depth  uint32 `json:"depth,omitempty"`
 }
 
+// TexturePosition is a pixel origin in video memory.
+type TexturePosition struct {
+	X uint32 `json:"x"`
+	Y uint32 `json:"y"`
+}
+
 // TextureMetadata describes the declared GPU texture layout. API-specific
 // format identifiers retain the values stored in the container.
 type TextureMetadata struct {
-	Type                   string         `json:"type,omitempty"`
-	Depth                  uint32         `json:"depth,omitempty"`
-	ArraySize              uint32         `json:"arraySize,omitempty"` // Declared array count, in cubes for cubemaps.
-	FaceCount              uint32         `json:"faceCount,omitempty"` // Faces per array element, or zero when unknown.
-	CubeFaces              []string       `json:"cubeFaces,omitempty"`
-	MipmapCount            uint32         `json:"mipmapCount,omitempty"`
-	MipmapLevels           []TextureLevel `json:"mipmapLevels,omitempty"`
-	GenerateMipmaps        bool           `json:"generateMipmaps,omitempty"`
-	ByteOrder              string         `json:"byteOrder,omitempty"`
-	TypeSize               uint32         `json:"typeSize,omitempty"`
-	GLType                 uint32         `json:"glType,omitempty"`
-	GLFormat               uint32         `json:"glFormat,omitempty"`
-	GLInternalFormat       uint32         `json:"glInternalFormat,omitempty"`
-	GLBaseInternalFormat   uint32         `json:"glBaseInternalFormat,omitempty"`
-	VKFormat               *uint32        `json:"vkFormat,omitempty"`
-	DXGIFormat             *uint32        `json:"dxgiFormat,omitempty"`
-	FourCC                 string         `json:"fourCC,omitempty"`
-	GPUCompression         string         `json:"gpuCompression,omitempty"`
-	BitsPerPixel           uint32         `json:"bitsPerPixel,omitempty"`
-	AlphaMode              string         `json:"alphaMode,omitempty"`
-	SRGB                   bool           `json:"sRGB,omitempty"`
-	SupercompressionScheme *uint32        `json:"supercompressionScheme,omitempty"`
-	BlockWidth             uint16         `json:"blockWidth,omitempty"`
-	BlockHeight            uint16         `json:"blockHeight,omitempty"`
-	BlockDepth             uint16         `json:"blockDepth,omitempty"`
-	BytesPerBlock          uint16         `json:"bytesPerBlock,omitempty"`
+	Type                   string              `json:"type,omitempty"`
+	TextureFormat          string              `json:"textureFormat,omitempty"`
+	TextureCount           uint32              `json:"textureCount,omitempty"` // Images or pictures, independent of mip levels and cube faces.
+	IsArray                bool                `json:"isArray,omitempty"`
+	Depth                  uint32              `json:"depth,omitempty"`
+	ArraySize              uint32              `json:"arraySize,omitempty"` // Declared array count, in cubes for cubemaps.
+	FaceCount              uint32              `json:"faceCount,omitempty"` // Faces per array element, or zero when unknown.
+	CubeFaces              []string            `json:"cubeFaces,omitempty"`
+	HasMipmaps             bool                `json:"hasMipmaps,omitempty"` // May be set even if the exact count is unavailable.
+	MipmapCount            uint32              `json:"mipmapCount,omitempty"`
+	MipmapLevels           []TextureLevel      `json:"mipmapLevels,omitempty"`
+	GenerateMipmaps        bool                `json:"generateMipmaps,omitempty"`
+	ByteOrder              string              `json:"byteOrder,omitempty"`
+	TypeSize               uint32              `json:"typeSize,omitempty"`
+	GLType                 uint32              `json:"glType,omitempty"`
+	GLFormat               uint32              `json:"glFormat,omitempty"`
+	GLInternalFormat       uint32              `json:"glInternalFormat,omitempty"`
+	GLBaseInternalFormat   uint32              `json:"glBaseInternalFormat,omitempty"`
+	VKFormat               *uint32             `json:"vkFormat,omitempty"`
+	DXGIFormat             *uint32             `json:"dxgiFormat,omitempty"`
+	FourCC                 string              `json:"fourCC,omitempty"`
+	GPUCompression         string              `json:"gpuCompression,omitempty"`
+	SupercompressionScheme *uint32             `json:"supercompressionScheme,omitempty"`
+	BlockWidth             uint16              `json:"blockWidth,omitempty"`
+	BlockHeight            uint16              `json:"blockHeight,omitempty"`
+	BlockDepth             uint16              `json:"blockDepth,omitempty"`
+	BytesPerBlock          uint16              `json:"bytesPerBlock,omitempty"`
+	BitsPerBlock           uint32              `json:"bitsPerBlock,omitempty"`
+	BitsPerPixel           uint32              `json:"bitsPerPixel,omitempty"`
+	BitsPerPixelExact      float64             `json:"bitsPerPixelExact,omitempty"` // Fractional rates, e.g. ASTC 6x6.
+	AlphaMode              string              `json:"alphaMode,omitempty"`
+	SRGB                   bool                `json:"sRGB,omitempty"`
+	Swizzle                string              `json:"swizzle,omitempty"`
+	WrapMode               map[string]string   `json:"wrapMode,omitempty"`   // Per texture coordinate.
+	FilterMode             map[string]string   `json:"filterMode,omitempty"` // Minification and magnification.
+	PaletteFormat          string              `json:"paletteFormat,omitempty"`
+	PaletteCount           uint32              `json:"paletteCount,omitempty"`
+	PaletteEntries         uint32              `json:"paletteEntries,omitempty"` // Total entries across the palettes.
+	Platform               string              `json:"platform,omitempty"`
+	VRAMPosition           *TexturePosition    `json:"vramPosition,omitempty"`
+	NativeFlags            map[string]uint32   `json:"nativeFlags,omitempty"`
+	KeyValueMetadata       map[string][]string `json:"keyValueMetadata,omitempty"` // Text values in file order. Native holds binary values.
 }
 
 // Metadata describes a container or a decoded image. Fields holds global

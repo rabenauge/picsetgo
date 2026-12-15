@@ -588,7 +588,8 @@ dimensions can affect how viewers display the unchanged encoded image.
 The full build supports JPEG, PNG, WebP, TIFF and BigTIFF (all pages),
 PSD and PSB document resources, IFF including ANIM frames, GIF, TGA,
 Radiance HDR, OpenEXR, KTX1 and KTX2, JP2, JPEG XL, JPEG XR and still
-AVIF, HEIC and HEIF. Camera RAW, raw J2K and DDS have no privacy writer.
+AVIF, HEIC and HEIF. Camera RAW, raw J2K, DDS and the read-only texture
+formats have no privacy writer.
 Some layouts require an error, including multi-picture JPEG, indexed HEIF
 sequences, overlapping TIFF ranges and selective edits to extended JPEG
 XMP or nested JPEG XR directories. On failure the file helper leaves an
@@ -730,7 +731,7 @@ To plan changes separately, call `registry.PlanConversion(src, dst, options)`
 with the metadata of a freshly encoded destination. Its format key and
 frame count determine which fields can be transferred.
 
-| Registry key | Descriptive metadata | Editing behavior |
+| Registry key | Available metadata | Editing behavior |
 |---|---|---|
 | `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global text edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Text accepts printable ASCII and LF. Set `pixelAspectRatio` in BMHD (first frame for ANIM), with both values in 1..255. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
 | `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. Photo fields use eXIf and XMP. | Each unlocalized chunk supplies one value. Shared fields prefer unlocalized PNG text, then XMP, then EXIF. Edits synchronize recognized copies. New text uses UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
@@ -744,6 +745,10 @@ frame count determine which fields can be transferred.
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
 | `cameraraw` | Capture information, stored previews and available EXIF, XMP, IPTC and ICC packets from supported Camera RAW families. | Read-only. |
+| `astc`, `basis`, `pkm`, `pvr` | Block geometry, compression and declared color space. Includes 3D ASTC, Basis collections, PowerVR v2/v3 and Dreamcast PVRT. | Read-only. |
+| `vtf`, `blp` | Source texture flags, faces and frame counts, BLP encoding and populated mip levels. | Read-only. |
+| `tim`, `tim2`, `gim` | PlayStation image formats and palettes, TIM video memory coordinates and picture counts. | Read-only. |
+| `tpl`, `bti`, `tex0`, `gvr`, `xvr` | GameCube, Wii and Xbox formats, embedded palette details and available sampler settings. | Read-only. |
 | `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
 | `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Edit `alphaMode` in DX10 and standard DXT2–DXT5 files. Set `sRGB` on matching DXGI formats. |
 | `avif`, `heic`, `heif` | The primary picture's XMP, EXIF text and photo tags, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
@@ -860,6 +865,41 @@ known. Contiguous previews with unchanged bytes include a container-relative
 offset and size. Seekable inputs can skip the sensor data. Register
 `cameraraw.Adapter{Family: "3fr"}` when recognition requires a family hint.
 See the [supported Camera RAW layouts](#camera-raw-preview-import).
+
+**Gaming and GPU textures**
+
+```sh
+picsetgo -metadata texture.vtf
+picsetgo -metadata-json atlas.tpl
+picsetgo -metadata-json formats/basis/testdata/uastc.basis
+```
+
+Read `Metadata.Texture` in Go or `texture` in JSON. Inspection reads the
+container headers and metadata tables without validating the pixel payload.
+Unknown pixel formats can still expose dimensions, numeric IDs and flags.
+For BTI, automatic detection checks the complete file extent because there is
+no signature. Use `-metadata-format bti` to inspect a standalone header.
+Seekable inputs can skip distant data. On pipes, `metadata/texture` buffers
+the required prefix up to 16 MiB.
+
+- `Type` describes the geometry. `IsArray` and `ArraySize` describe layers
+  independently, including arrays of cubemaps. `TextureCount` counts images
+  or pictures where declared, including VTF frames and Basis images. Layout
+  and palette details refer to the first image in a collection.
+- `MipmapLevels` includes the base level. A true `HasMipmaps` with no
+  `MipmapCount` means the container only signals their presence. Each
+  compressed block has a nominal rate of `BitsPerBlock` divided by the
+  block's texel count. Fractional rates use `BitsPerPixelExact`.
+- `WrapMode` gives per-axis settings and `FilterMode` gives minification
+  and magnification settings when available. External palette files are
+  separate from the inspected texture.
+- `KeyValueMetadata` groups text values by key. `Native` preserves original
+  KTX and PowerVR v3 values, including binary data. `decoded.FromImage`
+  can only report properties the decoder retained.
+
+Format references include the [Basis file header](https://github.com/BinomialLLC/basis_universal/blob/master/transcoder/basisu_file_headers.h),
+[Arm ASTC block sizes](https://github.com/ARM-software/astc-encoder/blob/main/Source/astcenc_percentile_tables.cpp)
+and [Valve texture flags](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h).
 
 The KTX adapters expose declared texture dimensions, layer and face counts,
 mipmap dimensions, and OpenGL or Vulkan format identifiers through

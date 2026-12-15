@@ -8,6 +8,7 @@ import (
 	"math/bits"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/ktxformat"
 	"github.com/rabenauge/picsetgo/internal/pvrtc"
 	"github.com/rabenauge/picsetgo/internal/texturemobile"
 )
@@ -36,66 +37,9 @@ type pixelFormat struct {
 
 func (f pixelFormat) hdr() bool { return f.bc == "BC6H_UF16" || f.bc == "BC6H_SF16" }
 
-var vulkanFormats = map[uint32]pixelFormat{
-	9:          {name: "R8_UNORM", bytes: 1},
-	15:         {name: "R8_SRGB", bytes: 1, srgb: true},
-	16:         {name: "R8G8_UNORM", bytes: 2},
-	22:         {name: "R8G8_SRGB", bytes: 2, srgb: true},
-	23:         {name: "R8G8B8_UNORM", bytes: 3},
-	29:         {name: "R8G8B8_SRGB", bytes: 3, srgb: true},
-	30:         {name: "B8G8R8_UNORM", bytes: 3, bgr: true},
-	36:         {name: "B8G8R8_SRGB", bytes: 3, bgr: true, srgb: true},
-	37:         {name: "R8G8B8A8_UNORM", bytes: 4},
-	43:         {name: "R8G8B8A8_SRGB", bytes: 4, srgb: true},
-	44:         {name: "B8G8R8A8_UNORM", bytes: 4, bgr: true},
-	50:         {name: "B8G8R8A8_SRGB", bytes: 4, bgr: true, srgb: true},
-	51:         {name: "A8B8G8R8_UNORM_PACK32", bytes: 4, typeSize: 4},
-	57:         {name: "A8B8G8R8_SRGB_PACK32", bytes: 4, typeSize: 4, srgb: true},
-	131:        {name: "BC1_RGB_UNORM_BLOCK", bytes: 8, bc: "DXT1"},
-	132:        {name: "BC1_RGB_SRGB_BLOCK", bytes: 8, bc: "DXT1", srgb: true},
-	133:        {name: "BC1_RGBA_UNORM_BLOCK", bytes: 8, bc: "DXT1"},
-	134:        {name: "BC1_RGBA_SRGB_BLOCK", bytes: 8, bc: "DXT1", srgb: true},
-	135:        {name: "BC2_UNORM_BLOCK", bytes: 16, bc: "DXT3"},
-	136:        {name: "BC2_SRGB_BLOCK", bytes: 16, bc: "DXT3", srgb: true},
-	137:        {name: "BC3_UNORM_BLOCK", bytes: 16, bc: "DXT5"},
-	138:        {name: "BC3_SRGB_BLOCK", bytes: 16, bc: "DXT5", srgb: true},
-	139:        {name: "BC4_UNORM_BLOCK", bytes: 8, bc: "BC4_UNORM"},
-	140:        {name: "BC4_SNORM_BLOCK", bytes: 8, bc: "BC4_SNORM"},
-	141:        {name: "BC5_UNORM_BLOCK", bytes: 16, bc: "BC5_UNORM"},
-	142:        {name: "BC5_SNORM_BLOCK", bytes: 16, bc: "BC5_SNORM"},
-	143:        {name: "BC6H_UFLOAT_BLOCK", bytes: 16, bc: "BC6H_UF16"},
-	144:        {name: "BC6H_SFLOAT_BLOCK", bytes: 16, bc: "BC6H_SF16"},
-	145:        {name: "BC7_UNORM_BLOCK", bytes: 16, bc: "BC7"},
-	146:        {name: "BC7_SRGB_BLOCK", bytes: 16, bc: "BC7", srgb: true},
-	147:        {name: "ETC2_R8G8B8_UNORM_BLOCK", bytes: 8, mobile: texturemobile.ETC2RGB},
-	148:        {name: "ETC2_R8G8B8_SRGB_BLOCK", bytes: 8, mobile: texturemobile.ETC2RGB, srgb: true},
-	149:        {name: "ETC2_R8G8B8A1_UNORM_BLOCK", bytes: 8, mobile: texturemobile.ETC2A1},
-	150:        {name: "ETC2_R8G8B8A1_SRGB_BLOCK", bytes: 8, mobile: texturemobile.ETC2A1, srgb: true},
-	151:        {name: "ETC2_R8G8B8A8_UNORM_BLOCK", bytes: 16, mobile: texturemobile.ETC2RGBA},
-	152:        {name: "ETC2_R8G8B8A8_SRGB_BLOCK", bytes: 16, mobile: texturemobile.ETC2RGBA, srgb: true},
-	153:        {name: "EAC_R11_UNORM_BLOCK", bytes: 8, mobile: texturemobile.EACR},
-	154:        {name: "EAC_R11_SNORM_BLOCK", bytes: 8, mobile: texturemobile.EACRSigned},
-	155:        {name: "EAC_R11G11_UNORM_BLOCK", bytes: 16, mobile: texturemobile.EACRG},
-	156:        {name: "EAC_R11G11_SNORM_BLOCK", bytes: 16, mobile: texturemobile.EACRGSigned},
-	1000054000: {name: "PVRTC1_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V1_2BPP},
-	1000054001: {name: "PVRTC1_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V1_4BPP},
-	1000054002: {name: "PVRTC2_2BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V2_2BPP},
-	1000054003: {name: "PVRTC2_4BPP_UNORM_BLOCK_IMG", bytes: 8, pvFormat: pvrtc.V2_4BPP},
-	1000054004: {name: "PVRTC1_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V1_2BPP},
-	1000054005: {name: "PVRTC1_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V1_4BPP},
-	1000054006: {name: "PVRTC2_2BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V2_2BPP},
-	1000054007: {name: "PVRTC2_4BPP_SRGB_BLOCK_IMG", bytes: 8, srgb: true, pvFormat: pvrtc.V2_4BPP},
-}
-
-func init() {
-	// Vulkan assigns consecutive UNORM/SRGB pairs to the LDR ASTC footprints.
-	for format := texturemobile.ASTC4x4; format <= texturemobile.ASTC12x12; format++ {
-		id := 157 + 2*uint32(format-texturemobile.ASTC4x4)
-		_, _, size := format.BlockSize()
-		prefix := format.String() + "_"
-		vulkanFormats[id] = pixelFormat{name: prefix + "UNORM_BLOCK", bytes: size, mobile: format}
-		vulkanFormats[id+1] = pixelFormat{name: prefix + "SRGB_BLOCK", bytes: size, mobile: format, srgb: true}
-	}
+func vulkanFormat(id uint32) (pixelFormat, bool) {
+	f, ok := ktxformat.Vulkan(id)
+	return pixelFormat{name: f.Name, bc: f.BC, bytes: f.Bytes, typeSize: f.TypeSize, srgb: f.SRGB, bgr: f.BGR, pvFormat: f.PVFormat, mobile: f.Mobile}, ok
 }
 
 func (f pixelFormat) compressed() bool {
@@ -151,7 +95,7 @@ func readHeader(r io.Reader) (textureHeader, error) {
 	if h.scheme > supercompressionZlib {
 		return h, fmt.Errorf("unsupported KTX2 supercompression scheme %d", h.scheme)
 	}
-	f, ok := vulkanFormats[h.vkFormat]
+	f, ok := vulkanFormat(h.vkFormat)
 	if h.vkFormat == 0 {
 		// The DFD distinguishes UASTC 4x4 from other undefined formats.
 		// BasisLZ levels have variable length and no inflated byte count.

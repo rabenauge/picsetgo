@@ -240,3 +240,21 @@ func TestMetadataCLIFrameTiming(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestCLITextureWithoutRaster(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "misnamed.png")
+	data := []byte{0x13, 0xab, 0xa1, 0x5c, 6, 6, 1, 16, 0, 0, 8, 0, 0, 1, 0, 0}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := cliMetadata(t, path)
+	if m.Format != "astc" || m.Texture == nil || m.Texture.BitsPerPixelExact != 128.0/36 || m.Texture.BitsPerPixel != 0 {
+		t.Fatal(m)
+	}
+	if _, _, code := runCLI(t, "-set-title", "test", path); code == 0 {
+		t.Fatal("read-only texture accepted a patch")
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(data, after) {
+		t.Fatal("input changed", err)
+	}
+}

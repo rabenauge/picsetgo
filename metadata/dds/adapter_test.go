@@ -63,6 +63,9 @@ func TestRegistryReadsDX10CubeArrayFromHeaderOnly(t *testing.T) {
 		t.Fatalf("metadata = %+v, remaining bytes = %d", m, r.Len())
 	}
 	x := m.Texture
+	if x.TextureFormat != "BC7_TYPELESS" || x.BitsPerBlock != 128 || x.BitsPerPixel != 8 || x.NativeFlags["miscFlag"] != 4 || !x.IsArray {
+		t.Fatal(x)
+	}
 	if x.Type != "cubemap" || x.ArraySize != 3 || x.FaceCount != 6 || x.Depth != 0 ||
 		x.DXGIFormat == nil || *x.DXGIFormat != 97 || x.GPUCompression != "BC7" ||
 		x.BytesPerBlock != 16 || x.BlockWidth != 4 || x.BlockHeight != 4 || x.AlphaMode != "Custom" {

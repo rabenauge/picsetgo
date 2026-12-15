@@ -114,6 +114,6 @@ func decodeAt(r io.ReaderAt, size int64) (*picsetgo.Image, error) {
 	return &picsetgo.Image{Image: pixels, Format: "vtf", Warnings: warnings, Meta: map[string]any{
 		"version": fmt.Sprintf("7.%d", h.minor), "width": h.width, "height": h.height,
 		"depth": h.depth, "mipmapCount": h.mips, "frameCount": h.frames, "faceCount": h.faces,
-		"pixelFormat": formats[h.format].name, "flags": h.flags,
+		"pixelFormat": formats[h.format].Name, "flags": h.flags,
 	}}, nil
 }

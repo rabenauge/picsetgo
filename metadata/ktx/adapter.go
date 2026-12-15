@@ -158,12 +158,20 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		Format: caps.Format, Variant: standard, Width: d.width, Height: d.height,
 		Technical: d.technical(), Texture: &d.texture, Fields: make(metadata.Fields),
 	}
+	d.describeFormat()
 	seen := make(map[string]bool)
 	for _, key := range d.keys {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: standard, Name: key.name, Data: bytes.Clone(key.value)})
+		if value, ok := textValue(key.value); ok {
+			if d.texture.KeyValueMetadata == nil {
+				d.texture.KeyValueMetadata = make(map[string][]string)
+			}
+			values := d.texture.KeyValueMetadata
+			values[key.name] = append(values[key.name], value)
+		}
 		f, known := fieldKeys[key.name]
 		if known && !seen[key.name] {
 			value, ok := textValue(key.value)
@@ -182,6 +190,9 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		m.Native = append(m.Native, metadata.NativeBlock{
 			Standard: "Khronos Data Format Descriptor", Name: "DFD", Data: bytes.Clone(d.prefix[d.dfdStart:]),
 		})
+	}
+	if swizzle := d.texture.KeyValueMetadata["KTXswizzle"]; len(swizzle) == 1 && validSwizzle(swizzle[0]) {
+		d.texture.Swizzle = swizzle[0]
 	}
 	return m.WithDetails(), ctx.Err()
 }

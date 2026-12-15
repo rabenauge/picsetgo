@@ -48,6 +48,8 @@ metadata_adapters() {
         pkg=$name
         entry="$name.Adapter{}"
         case "$name" in
+            astc|basis|blp|bti|gim|gvr|pkm|pvr|tex0|tim|tim2|tpl|vtf|xvr)
+                pkg=texture; entry="texture.Adapter{Format:\"$name\"}" ;;
             avif) pkg=heif; entry='heif.Adapter{}' ;;
             heic) pkg=heif; entry='heif.Adapter{Format:"heic"}, heif.Adapter{Format:"heif"}' ;;
             jpeg2000) entry='jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}' ;;

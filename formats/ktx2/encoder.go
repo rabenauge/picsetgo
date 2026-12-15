@@ -91,7 +91,7 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 	default:
 		return fmt.Errorf("%w: PVRTC2 bitrate must be 2 or 4 (0 selects RGBA8)", picsetgo.ErrInvalidEncodeOptions)
 	}
-	f := vulkanFormats[vk]
+	f, _ := vulkanFormat(vk)
 	header, err := makeEncodeHeader(width, height, mipmaps+1, vk)
 	if err != nil {
 		return err
@@ -136,7 +136,7 @@ func makeEncodeHeader(width, height, levelCount int, vk uint32) ([]byte, error) 
 		writer          = "KTXwriter\x00picsetgo\x00"
 		writerSize      = (4 + len(writer) + 3) &^ 3
 	)
-	f := vulkanFormats[vk]
+	f, _ := vulkanFormat(vk)
 	kvdSize := orientationSize
 	dfdSize := uint32(92)
 	if f.pvFormat != 0 {

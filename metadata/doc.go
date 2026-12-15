@@ -55,6 +55,14 @@
 // GIF, APNG and animated WebP support both edits. IFF ANIM and Windows ANI
 // support duration edits. Inspect the original file for native timing.
 //
+// # Gaming and GPU textures
+//
+// [TextureMetadata] reports the first image's layout and native pixel format.
+// Mipmap levels include the base image. Check IsArray separately from Type
+// for cubemap arrays. Some formats only indicate whether mipmaps exist.
+// Inspect the original file for native flags, sampler settings, palettes
+// and key/value records. Texture inspection does not validate image data.
+//
 // # Editing metadata
 //
 // Use [Registry.Capabilities] to build a field selector. [FieldCapabilities]

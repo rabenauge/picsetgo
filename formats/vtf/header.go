@@ -184,7 +184,7 @@ func (h header) rawBase(requireExactSize bool) (int64, error) {
 	switch h.format {
 	case ati1nASW, ati2nASW, ati1nSDK2013, ati2nSDK2013:
 		if requireExactSize && offset != h.image.end {
-			return 0, fmt.Errorf("VTF format %d image resource size does not match %s", h.format, formats[h.format].name)
+			return 0, fmt.Errorf("VTF format %d image resource size does not match %s", h.format, formats[h.format].Name)
 		}
 	}
 	return base, nil

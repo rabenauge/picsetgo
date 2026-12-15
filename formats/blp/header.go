@@ -8,6 +8,7 @@ import (
 	"math/bits"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
 
 const (
@@ -82,7 +83,7 @@ func readHeader(r io.Reader) (header, error) {
 		case 1:
 			h.encoding = "Paletted"
 		case 2:
-			h.encoding = blockEncoding(b[10], b[9])
+			h.encoding = texturebc.BLPEncoding(b[10], b[9])
 			if h.encoding == "" {
 				return h, fmt.Errorf("unsupported BLP2 block encoding %d with alpha depth %d", b[10], b[9])
 			}
@@ -118,27 +119,4 @@ func readHeader(r io.Reader) (header, error) {
 		h.mipCount++
 	}
 	return h, nil
-}
-
-func blockEncoding(preferred, depth byte) string {
-	switch preferred {
-	case 0:
-		return "DXT1"
-	case 1:
-		return "DXT3"
-	case 7:
-		return "DXT5"
-	case 11:
-		return "BC5"
-	case 8: // Unspecified preferred pixel format.
-		switch depth {
-		case 0, 1:
-			return "DXT1"
-		case 4:
-			return "DXT3"
-		case 8:
-			return "DXT5"
-		}
-	}
-	return ""
 }

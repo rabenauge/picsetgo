@@ -27,13 +27,6 @@ func (Decoder) MatchSignature(b []byte) bool {
 	return len(b) >= 6 && (string(b[:6]) == "PKM 10" || string(b[:6]) == "PKM 20")
 }
 
-var pkmFormats = [...]texturemobile.Format{
-	0: texturemobile.ETC1, 1: texturemobile.ETC2RGB, // Type 2 is reserved.
-	3: texturemobile.ETC2RGBA, 4: texturemobile.ETC2A1, 5: texturemobile.EACR, 6: texturemobile.EACRG,
-	7: texturemobile.EACRSigned, 8: texturemobile.EACRGSigned,
-	9: texturemobile.ETC2RGB, 10: texturemobile.ETC2RGBA, 11: texturemobile.ETC2A1,
-}
-
 type header struct {
 	w, h int
 	f    texturemobile.Format
@@ -48,7 +41,7 @@ func parse(b []byte) (header, error) {
 		return header{}, errors.New("invalid PKM identifier")
 	}
 	id := binary.BigEndian.Uint16(b[6:])
-	if int(id) >= len(pkmFormats) || pkmFormats[id] == 0 || (b[4] == '1' && id != 0) {
+	if texturemobile.PKM(uint32(id)) == 0 || (b[4] == '1' && id != 0) {
 		return header{}, fmt.Errorf("unsupported PKM format %d for %s", id, b[:6])
 	}
 	word := func(n int) int { return int(binary.BigEndian.Uint16(b[n:])) }
@@ -59,7 +52,7 @@ func parse(b []byte) (header, error) {
 	if word(8) != (w+3)&^3 || word(10) != (h+3)&^3 {
 		return header{}, errors.New("invalid PKM padded dimensions")
 	}
-	return header{w, h, pkmFormats[id], id >= 9}, nil
+	return header{w, h, texturemobile.PKM(uint32(id)), id >= 9}, nil
 }
 
 func (Decoder) Decode(b []byte) (*picsetgo.Image, error) {

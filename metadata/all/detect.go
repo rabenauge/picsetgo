@@ -3,20 +3,19 @@
 // operation requests [Detect]. Streams and legacy TGA files without a footer
 // require an explicit key.
 //
-// A full build supports ani, avif, cameraraw, dds, gif, heic, heif, iff, j2k,
-// jp2, jpeg, jpegxl, jpegxr, ktx1, ktx2, openexr, png, psd, radiance, tga,
-// tiff and webp. The cameraraw and j2k adapters are read-only. Selective
-// builds may include fewer adapters. Use the registry's Formats and
-// Capabilities methods to discover available operations.
+// Selective builds may include fewer adapters. Use the registry's Formats
+// and Capabilities methods to discover available operations.
 package all
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/bmff"
+	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/heif"
 	"github.com/rabenauge/picsetgo/metadata"
 )
@@ -94,6 +93,45 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 			return sig.format, nil
 		}
 	}
+	if len(b) >= 10 {
+		switch h[:4] {
+		case "GBIX", "GCIX", "PVRT":
+			tag := b
+			if h[:4] != "PVRT" {
+				n := int64(binary.LittleEndian.Uint32(b[4:]))
+				if n < 4 || n > size-18 {
+					break
+				}
+				tag = make([]byte, 10)
+				if _, err := src.ReadAt(tag, 8+n); err != nil {
+					return "", err
+				}
+			}
+			switch string(tag[:4]) {
+			case "GVRT":
+				return "gvr", nil
+			case "XVRT":
+				return "xvr", nil
+			case "PVRT":
+				if tag[9] >= 0x70 && tag[9] <= 0x7c {
+					return "xvr", nil
+				}
+				if strings.IndexByte("\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0b\x0d\x10\x11\x12", tag[9]) >= 0 {
+					return "pvr", nil
+				}
+			}
+		case "4\x00\x00\x00", "\x00\x00\x004":
+			if size >= 52 {
+				var tag [4]byte
+				if _, err := src.ReadAt(tag[:], 44); err != nil {
+					return "", err
+				}
+				if h[0] == 52 && string(tag[:]) == "PVR!" || h[0] == 0 && string(tag[:]) == "!RVP" {
+					return "pvr", nil
+				}
+			}
+		}
+	}
 	const footer = "TRUEVISION-XFILE.\x00"
 	if size >= 18+26 {
 		var tail [len(footer)]byte
@@ -104,6 +142,15 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 			return "tga", nil
 		}
 	}
+	if size >= 64 && b[0] <= 14 {
+		var header [gxtexture.BTIHeaderSize]byte
+		if _, err := src.ReadAt(header[:], 0); err != nil {
+			return "", err
+		}
+		if gxtexture.MatchBTI(header[:], size) {
+			return "bti", nil
+		}
+	}
 	return "", fmt.Errorf("%w: unrecognized metadata format", metadata.ErrUnsupported)
 }
 
@@ -112,6 +159,11 @@ var signatures = []struct{ magic, format string }{
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},
 	{"\x76\x2f\x31\x01", "openexr"}, {"#?RADIANCE", "radiance"}, {"#?RGBE", "radiance"}, {"#?AUTOPANO", "radiance"},
+	{"\x13\xab\xa1\x5c", "astc"}, {"sB\x13\x00\x4d\x00", "basis"},
+	{"BLP1", "blp"}, {"BLP2", "blp"}, {"MIG.00.1", "gim"}, {".GIM1.00", "gim"},
+	{"GVRT", "gvr"}, {"XVRT", "xvr"}, {"PKM 10", "pkm"}, {"PKM 20", "pkm"},
+	{"PVR\x03", "pvr"}, {"\x03RVP", "pvr"}, {"TEX0", "tex0"}, {"TIM2", "tim2"},
+	{"\x10\x00\x00\x00", "tim"}, {"\x00\x20\xaf\x30", "tpl"}, {"VTF\x00", "vtf"},
 	{"DDS ", "dds"}, {"\xabKTX 11\xbb\r\n\x1a\n", "ktx1"}, {"\xabKTX 20\xbb\r\n\x1a\n", "ktx2"},
 	{"\xff\x0a", "jpegxl"}, {"\x00\x00\x00\x0cJXL \r\n\x87\n", "jpegxl"},
 	{"\x00\x00\x00\x0cjP  \r\n\x87\n", "jp2"}, {"\xff\x4f\xff\x51", "j2k"},
