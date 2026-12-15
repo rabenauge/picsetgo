@@ -43,20 +43,36 @@ type HardwareMetadata struct {
 // CameraMetadata reports capture fields available from the source. EXIF date
 // and offset strings are kept as recorded, with absent values left empty.
 type CameraMetadata struct {
-	SerialNumber       string   `json:"serialNumber,omitempty"`
-	LensMake           string   `json:"lensMake,omitempty"`
-	LensSerialNumber   string   `json:"lensSerialNumber,omitempty"`
-	Flash              *int     `json:"flash,omitempty"` // EXIF flash bit field, including zero.
-	ModifiedAt         string   `json:"modifiedAt,omitempty"`
-	Make               string   `json:"make,omitempty"`
-	Model              string   `json:"model,omitempty"`
-	LensModel          string   `json:"lensModel,omitempty"`
-	ISO                int      `json:"iso,omitempty"`
-	ExposureTime       *float64 `json:"exposureTime,omitempty"` // Seconds.
-	FNumber            *float64 `json:"fNumber,omitempty"`
-	FocalLength        *float64 `json:"focalLength,omitempty"` // Millimeters.
-	DateTimeOriginal   string   `json:"dateTimeOriginal,omitempty"`
-	OffsetTimeOriginal string   `json:"offsetTimeOriginal,omitempty"`
+	Make                     string   `json:"make,omitempty"`
+	Model                    string   `json:"model,omitempty"`
+	SerialNumber             string   `json:"serialNumber,omitempty"`
+	LensMake                 string   `json:"lensMake,omitempty"`
+	LensModel                string   `json:"lensModel,omitempty"`
+	LensSerialNumber         string   `json:"lensSerialNumber,omitempty"`
+	ISO                      int      `json:"iso,omitempty"`
+	ExposureTime             *float64 `json:"exposureTime,omitempty"` // Seconds.
+	FNumber                  *float64 `json:"fNumber,omitempty"`
+	FocalLength              *float64 `json:"focalLength,omitempty"` // Millimeters.
+	FocalLength35mm          int      `json:"focalLength35mm,omitempty"`
+	ExposureCompensation     *float64 `json:"exposureCompensation,omitempty"` // EV.
+	FocusDistance            *float64 `json:"focusDistance,omitempty"`        // Subject distance in meters.
+	FocusAtInfinity          bool     `json:"focusAtInfinity,omitempty"`
+	WhiteBalance             *int     `json:"whiteBalance,omitempty"`
+	ExposureProgram          *int     `json:"exposureProgram,omitempty"`
+	MeteringMode             *int     `json:"meteringMode,omitempty"`
+	Flash                    *int     `json:"flash,omitempty"`     // EXIF flash bit field, including zero.
+	FlashMode                *int     `json:"flashMode,omitempty"` // Bits 3 and 4 of Flash.
+	FlashFired               *bool    `json:"flashFired,omitempty"`
+	DateTimeOriginal         string   `json:"dateTimeOriginal,omitempty"`
+	OffsetTimeOriginal       string   `json:"offsetTimeOriginal,omitempty"`
+	ModifiedAt               string   `json:"modifiedAt,omitempty"`
+	CaptureID                string   `json:"captureID,omitempty"`   // ImageUniqueID, also exposed as ImageID.
+	SensorWidth              int      `json:"sensorWidth,omitempty"` // Declared RAW dimensions in pixels.
+	SensorHeight             int      `json:"sensorHeight,omitempty"`
+	SensorResolution         int64    `json:"sensorResolution,omitempty"` // Total sensor pixels.
+	FocalPlaneXResolution    *float64 `json:"focalPlaneXResolution,omitempty"`
+	FocalPlaneYResolution    *float64 `json:"focalPlaneYResolution,omitempty"`
+	FocalPlaneResolutionUnit int      `json:"focalPlaneResolutionUnit,omitempty"`
 }
 
 // PreviewInfo describes a stored preview inspected without decoding pixels.
@@ -111,7 +127,7 @@ type TextureMetadata struct {
 
 // Metadata describes a container or a decoded image. Fields holds global
 // normalized values and FrameFields holds values by zero-based frame index.
-// Descriptive, Camera, GPS, Rights, Technical and Texture group available details.
+// Descriptive, Camera, GPS, Location, Rights, Technical and Texture group available details.
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
@@ -124,6 +140,7 @@ type Metadata struct {
 	PageCount     int                  `json:"pageCount,omitempty"`
 	FrameFields   []Fields             `json:"frameFields,omitempty"`
 	Descriptive   *DescriptiveMetadata `json:"descriptive,omitempty"`
+	Location      *LocationMetadata    `json:"location,omitempty"`
 	GPS           *GPSMetadata         `json:"gps,omitempty"`
 	Technical     *TechnicalMetadata   `json:"technical,omitempty"`
 	Rights        *RightsMetadata      `json:"rights,omitempty"`

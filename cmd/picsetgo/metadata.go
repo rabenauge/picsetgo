@@ -227,7 +227,7 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 		name  string
 		value any
 	}{
-		{"camera", m.Camera}, {"gps", m.GPS}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
+		{"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
 	} {
 		data, err := json.Marshal(item.value)
 		if err != nil {

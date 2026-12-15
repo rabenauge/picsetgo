@@ -237,3 +237,80 @@ func TestPhysicalSelectionDoesNotMixSources(t *testing.T) {
 		t.Fatal("silent density conflict", plan, err)
 	}
 }
+
+func TestPhotoSettingsAndLocation(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for f, v := range map[metadata.Field]string{
+		"whiteBalance": "2", "exposureProgram": "10", "meteringMode": "7", "focalLength35mm": "0",
+		"focusDistance": "-1", "exposureCompensation": "-1/0", "focalPlaneResolutionUnit": "6", "focalPlaneXResolution": "0",
+	} {
+		if err := r.Validate("jpeg", metadata.Patch{{Op: metadata.Set, Field: f, Values: []string{v}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Errorf("%s=%s: %v", f, v, err)
+		}
+	}
+	var src, edited, safe, cleared bytes.Buffer
+	if err := jpeg.Encode(&src, image.NewGray(image.Rect(0, 0, 3, 2)), nil); err != nil {
+		t.Fatal(err)
+	}
+	values := metadata.Fields{
+		"whiteBalance": {"0"}, "exposureProgram": {"3"}, "meteringMode": {"255"}, "flash": {"25"},
+		"focalLength35mm": {"75"}, "focalLength": {"50"}, "focusDistance": {"3/2"}, "exposureCompensation": {"-1/3"},
+		"focalPlaneXResolution": {"4000"}, "focalPlaneYResolution": {"4001"}, "focalPlaneResolutionUnit": {"2"},
+		"country": {"Deutschland"}, "region": {"Bayern"}, "city": {"München"}, "locationDescription": {"Marienplatz"}, "imageID": {"ID42"},
+	}
+	var set, remove metadata.Patch
+	for f, v := range values {
+		set = append(set, metadata.Change{Op: metadata.Set, Field: f, Values: v})
+		remove = append(remove, metadata.Change{Op: metadata.Remove, Field: f})
+	}
+	if err := r.Update(t.Context(), "jpeg", bytes.NewReader(src.Bytes()), &edited, set); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(edited.Bytes(), []byte("ExposureBiasValue")) || !bytes.Contains(edited.Bytes(), []byte("FocalLengthIn35mmFilm")) {
+		t.Fatal("missing XMP properties")
+	}
+	m, err := r.Read(t.Context(), "jpeg", bytes.NewReader(edited.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDetails(t, m, `{"camera":{"whiteBalance":0,"exposureProgram":3,"meteringMode":255,"flashMode":3,"flashFired":true,"focalLength35mm":75,"focalLength":50,"focusDistance":1.5,"exposureCompensation":-0.3333333333333333,"focalPlaneXResolution":4000,"focalPlaneYResolution":4001,"focalPlaneResolutionUnit":2,"captureID":"ID42"},"location":{"country":"Deutschland","region":"Bayern","city":"München","description":"Marienplatz"}}`)
+	plan, err := r.PlanConversion(m, &metadata.Metadata{Format: "png"}, metadata.ConversionOptions{Policy: metadata.PolicyTechnical, Strict: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var target, converted bytes.Buffer
+	if err := png.Encode(&target, image.NewGray(image.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Update(t.Context(), "png", &target, &converted, plan.Patch); err != nil {
+		t.Fatal(err)
+	}
+	copy, err := r.Read(t.Context(), "png", &converted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copy.Location != nil || copy.Camera == nil || copy.Camera.CaptureID != "" {
+		t.Fatal("technical conversion leaked place or ID")
+	}
+	for _, f := range []metadata.Field{"flash", "focalLength", "focalLength35mm", "focusDistance", "whiteBalance", "exposureProgram", "meteringMode", "exposureCompensation", "focalPlaneXResolution", "focalPlaneYResolution", "focalPlaneResolutionUnit"} {
+		if !reflect.DeepEqual(copy.Fields[f], m.Fields[f]) {
+			t.Errorf("%s changed on conversion: %v", f, copy.Fields[f])
+		}
+	}
+	if err := r.Sanitize(t.Context(), "jpeg", bytes.NewReader(edited.Bytes()), &safe, metadata.RemoveGPS); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(safe.Bytes(), []byte("Marienplatz")) || bytes.Contains(safe.Bytes(), []byte("Bayern")) || !bytes.Contains(safe.Bytes(), []byte("ExposureBiasValue")) {
+		t.Fatal("location sanitization")
+	}
+	if err := r.Update(t.Context(), "jpeg", &edited, &cleared, remove); err != nil {
+		t.Fatal(err)
+	}
+	m, err = r.Read(t.Context(), "jpeg", &cleared)
+	if err != nil || len(m.Fields) != 0 || m.Camera != nil {
+		t.Fatal(m, err)
+	}
+}

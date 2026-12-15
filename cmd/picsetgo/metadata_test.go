@@ -205,3 +205,21 @@ func TestMetadataCLICustomAndPhysical(t *testing.T) {
 		t.Fatal("pixel data changed", err)
 	}
 }
+
+func TestMetadataCLICameraAndLocation(t *testing.T) {
+	path, _ := metadataPNG(t)
+	dst := filepath.Join(t.TempDir(), "photo.png")
+	_, stderr, code := runCLI(t, "-set-metadata", "flash=0", "-set-metadata", "exposureCompensation=0", "-set-metadata", "focusDistance=infinity", "-set-metadata", "city=Köln", "-o", dst, path)
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	m := cliMetadata(t, dst)
+	c := m.Camera
+	if c == nil || c.FlashMode == nil || *c.FlashMode != 0 || c.FlashFired == nil || *c.FlashFired || c.ExposureCompensation == nil || *c.ExposureCompensation != 0 || !c.FocusAtInfinity || c.FocusDistance != nil || m.Location == nil || m.Location.City != "Köln" {
+		t.Fatal(c, m.Location)
+	}
+	out, stderr, code := runCLI(t, "-metadata", dst)
+	if code != 0 || !strings.Contains(out, "location") || !strings.Contains(out, "Köln") {
+		t.Fatal(out, stderr)
+	}
+}

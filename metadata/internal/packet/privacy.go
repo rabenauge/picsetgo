@@ -35,7 +35,7 @@ func PrivateName(name string, p metadata.Privacy) bool {
 		return p.Removes(metadata.RemoveLensSerial)
 	case "comment", "comments", "usercomment", "xpcomment", "note", "notes":
 		return p.Removes(metadata.RemoveComments)
-	case "history", "derivedfrom", "documentid", "originaldocumentid", "instanceid", "ancestors",
+	case "history", "derivedfrom", "documentid", "imageuniqueid", "originaldocumentid", "instanceid", "ancestors",
 		"documentancestors", "savedby", "metadatadate", "modifydate", "edits", "versions", "lastmodifiedby":
 		return p.Removes(metadata.RemoveHistory)
 	case "thumbnail", "thumbnails", "thumbnailimage", "preview", "previewimage", "previews":
@@ -45,7 +45,7 @@ func PrivateName(name string, p metadata.Privacy) bool {
 	case "custom", "organization", "projectname", "headline", "category", "supplementalcategories", "website", "label", "imageid", "digitizedat", "createdat", "creator", "author", "xpauthor", "authors", "artist", "owner", "ownername", "cameraownername",
 		"cameraowner", "byline", "bylinetitle", "authorsposition", "publisher", "contributor", "credit", "source",
 		"contact", "creatorcontactinfo", "email", "url", "address", "phone", "personinimage",
-		"personinimagewdetails", "regioninfo", "regions", "people", "imageuniqueid", "creatorid", "captionwriter",
+		"personinimagewdetails", "regioninfo", "regions", "people", "creatorid", "captionwriter",
 		"writer", "description", "subject", "keywords", "caption", "instructions", "usageterms", "license", "licenseurl", "offsettimeoriginal", "webstatement",
 		"marked", "licensor", "copyrightowner", "imagecreator", "about", "serial", "identifier", "nickname",
 		"hostcomputer", "user", "username", "datetimeoriginal", "datetimedigitized", "createdate", "datecreated",

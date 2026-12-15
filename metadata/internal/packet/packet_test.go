@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -282,5 +283,89 @@ func TestIIMAttribution(t *testing.T) {
 	out, err := RewriteIIM(b, metadata.Patch{{Field: "credit", Op: metadata.Set, Values: []string{"Bob"}}}, 65535)
 	if err != nil || !bytes.Equal(out, bytes.Replace(b, []byte("Ada"), []byte("Bob"), 1)) {
 		t.Fatal(out, err)
+	}
+}
+
+func TestCaptureNativeTags(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	values := metadata.Fields{"whiteBalance": {"0"}, "meteringMode": {"5"}, "exposureProgram": {"1"}, "exposureCompensation": {"-1/3"}, "focusDistance": {"infinity"}, "focalLength35mm": {"85"}, "imageID": {id}, "focalPlaneXResolution": {"2000"}, "focalPlaneYResolution": {"2000"}, "focalPlaneResolutionUnit": {"3"}}
+	var p metadata.Patch
+	for f, v := range values {
+		p = append(p, metadata.Change{Op: metadata.Set, Field: f, Values: v})
+	}
+	for _, header := range []string{"II*\x00\x08\x00\x00\x00", "MM\x00*\x00\x00\x00\x08"} {
+		b, err := RewriteEXIF(append([]byte(header), make([]byte, 6)...), p, 65535)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := ParseEXIF(b, 65535)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for f, v := range values {
+			if !slices.Equal(m[f], v) {
+				t.Errorf("%s = %v", f, m[f])
+			}
+		}
+		root, err := readExifDirectory(b, 65535)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := PhotoDirectory{Data: b, Order: root.order, Entries: root.entries}
+		rows, _, err := d.child(0x8769)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tags := map[uint16]uint16{0xa403: 3, 0x9207: 3, 0x8822: 3, 0x9204: 10, 0x9206: 5, 0xa405: 3, 0xa420: 2, 0xa20e: 5, 0xa20f: 5, 0xa210: 3}
+		for _, row := range rows {
+			tag := d.Order.Uint16(row)
+			v := d.raw(row, tags[tag])
+			if len(v) == 0 {
+				t.Fatalf("invalid type for %x", tag)
+			}
+			if tag == 0x9204 && (int32(d.Order.Uint32(v)) != -1 || d.Order.Uint32(v[4:]) != 3) {
+				t.Fatal("signed bias", v)
+			}
+			if tag == 0x9206 && d.Order.Uint32(v) != 0xffffffff {
+				t.Fatal("infinity", v)
+			}
+			delete(tags, tag)
+		}
+		if len(tags) != 0 {
+			t.Fatal("missing tags", tags)
+		}
+	}
+}
+
+func TestLocationDatasets(t *testing.T) {
+	for id, f := range map[byte]metadata.Field{90: "city", 92: "locationDescription", 95: "region", 101: "country"} {
+		b := []byte{0x1c, 2, id, 0, 1, 'X'}
+		v, err := ParseIIM(b, 65535)
+		if err != nil || !slices.Equal(v[f], []string{"X"}) {
+			t.Fatal(f, v, err)
+		}
+		out, err := RewriteIIM(b, metadata.Patch{{Op: metadata.Set, Field: f, Values: []string{"Y"}}}, 65535)
+		if err != nil || !bytes.Contains(out, []byte{0x1c, 2, id, 0, 1, 'Y'}) {
+			t.Fatal(f, out, err)
+		}
+	}
+}
+
+func TestSignedPhotoPrecision(t *testing.T) {
+	for _, value := range []string{"-2.3333333333333335", "3.14159265359", "-2147483648"} {
+		p := metadata.Patch{{Op: metadata.Set, Field: metadata.ExposureCompensation, Values: []string{value}}}
+		b, err := RewriteEXIF(nil, p, 65535)
+		if err != nil {
+			t.Fatal(value, err)
+		}
+		fields, err := ParseEXIF(b, 65535)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := (&metadata.Metadata{Fields: fields}).WithDetails()
+		want, _ := metadata.Number(value)
+		if m.Camera == nil || m.Camera.ExposureCompensation == nil || math.Abs(*m.Camera.ExposureCompensation-want) > 1e-8 {
+			t.Fatal(value, fields)
+		}
 	}
 }

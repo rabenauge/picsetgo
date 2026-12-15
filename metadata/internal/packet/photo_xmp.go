@@ -165,7 +165,23 @@ func normalizeXMP(f metadata.Fields) {
 			}
 		}
 	}
-	for _, key := range []metadata.Field{metadata.GPSDirection, metadata.FocalLength, metadata.XResolution, metadata.YResolution, metadata.FNumber} {
+	if v := f[metadata.ExposureCompensation]; len(v) == 1 {
+		if n, q, err := photoRational(metadata.ExposureCompensation, v[0]); err == nil {
+			v[0] = signedFraction(n, q)
+		}
+	}
+	if v := f[metadata.FocusDistance]; len(v) == 1 {
+		n, _, err := rational(v[0], math.MaxUint32)
+		if err == nil && n == math.MaxUint32 {
+			v[0] = "infinity"
+		} else if err == nil && n == 0 {
+			delete(f, metadata.FocusDistance)
+		}
+	}
+	if v := f[metadata.FocalLength35mm]; len(v) == 1 && v[0] == "0" {
+		delete(f, metadata.FocalLength35mm)
+	}
+	for _, key := range []metadata.Field{metadata.FocusDistance, metadata.FocalPlaneXResolution, metadata.FocalPlaneYResolution, metadata.GPSDirection, metadata.FocalLength, metadata.XResolution, metadata.YResolution, metadata.FNumber} {
 		if v := f[key]; len(v) == 1 {
 			if x, ok := metadata.Number(v[0]); ok {
 				v[0] = decimal(x)
@@ -210,12 +226,16 @@ func xmpChanges(data []byte, p metadata.Patch, limit int) (metadata.Patch, error
 				}
 				whole, part := math.Modf(math.Abs(v))
 				c.Values = []string{fmt.Sprintf("%d,%s%c", int(whole), decimal(part*60), dir[i])}
-			case metadata.FNumber, metadata.FocalLength, metadata.ExposureTime, metadata.GPSDirection, metadata.XResolution, metadata.YResolution, metadata.GPSAltitude:
-				n, q, err := rational(c.Values[0])
+			case metadata.ExposureCompensation, metadata.FocusDistance, metadata.FocalPlaneXResolution, metadata.FocalPlaneYResolution, metadata.FNumber, metadata.FocalLength, metadata.ExposureTime, metadata.GPSDirection, metadata.XResolution, metadata.YResolution, metadata.GPSAltitude:
+				n, q, err := photoRational(c.Field, c.Values[0])
 				if err != nil {
 					return nil, err
 				}
-				c.Values = []string{fmt.Sprintf("%d/%d", n, q)}
+				if c.Field == metadata.ExposureCompensation {
+					c.Values = []string{fmt.Sprintf("%d/%d", int32(n), q)}
+				} else {
+					c.Values = []string{fmt.Sprintf("%d/%d", n, q)}
+				}
 			case metadata.ModifiedAt:
 				c.Values = []string{xmpDate(c.Values[0])}
 			}

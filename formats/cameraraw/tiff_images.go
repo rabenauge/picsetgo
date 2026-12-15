@@ -4,6 +4,9 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
+
+	"github.com/rabenauge/picsetgo/internal/exifgps"
 )
 
 // Interchange streams are independent JPEGs. A compressed sensor strip
@@ -302,7 +305,7 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 	for _, t := range []struct {
 		id  uint16
 		key string
-	}{{271, "make"}, {272, "model"}, {306, "dateTime"}, {36867, "dateTimeOriginal"}, {36881, "offsetTimeOriginal"}, {42033, "cameraSerial"}, {42035, "lensMake"}, {42036, "lensModel"}, {42037, "lensSerial"}} {
+	}{{271, "make"}, {272, "model"}, {306, "dateTime"}, {36867, "dateTimeOriginal"}, {36881, "offsetTimeOriginal"}, {42016, "imageID"}, {42033, "cameraSerial"}, {42035, "lensMake"}, {42036, "lensModel"}, {42037, "lensSerial"}} {
 		s, err := d.ascii(t.id)
 		if err != nil {
 			if fatalError(err) {
@@ -315,8 +318,28 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 			w.doc.meta[t.key] = s
 		}
 	}
-	if f := d.fields[37385]; f.typ == 3 && f.count == 1 {
-		w.doc.meta["flash"] = int(d.number(37385))
+	if d == w.f.first && d.number(0x8825) != 0 {
+		gps, err := d.directory(d.number(0x8825))
+		if err == nil {
+			err = w.gps(gps)
+		}
+		if err != nil {
+			if fatalError(err) {
+				return err
+			}
+			w.omit("GPS", err)
+		}
+	}
+	for _, t := range []struct {
+		id  uint16
+		key string
+	}{
+		{0x9209, "flash"}, {0x9207, "meteringMode"}, {0x8822, "exposureProgram"},
+		{0xa403, "whiteBalance"}, {0xa405, "focalLength35mm"}, {0xa210, "focalPlaneResolutionUnit"},
+	} {
+		if f := d.fields[t.id]; f.typ == 3 && f.count == 1 {
+			w.doc.meta[t.key] = int(d.number(t.id))
+		}
 	}
 	if v := d.number(40961); v > 0 {
 		w.doc.meta["colorSpace"] = int(v)
@@ -334,9 +357,16 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 	for _, t := range []struct {
 		id  uint16
 		key string
-	}{{33434, "exposureTime"}, {33437, "fNumber"}, {37386, "focalLength"}, {282, "xResolution"}, {283, "yResolution"}} {
+	}{
+		{33434, "exposureTime"}, {33437, "fNumber"}, {37386, "focalLength"}, {282, "xResolution"}, {283, "yResolution"},
+		{0x9204, "exposureCompensation"}, {0x9206, "focusDistance"}, {0xa20e, "focalPlaneXResolution"}, {0xa20f, "focalPlaneYResolution"},
+	} {
 		f := d.fields[t.id]
-		if f.typ != 5 || f.count != 1 {
+		kind := uint16(5)
+		if t.id == 0x9204 {
+			kind = 10
+		}
+		if f.typ != kind || f.count != 1 {
 			continue
 		}
 		b, err := d.data(f, 8)
@@ -352,7 +382,17 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 			w.omit(t.key, fmt.Errorf("zero TIFF rational denominator"))
 			continue
 		}
-		w.doc.meta[t.key] = float64(d.order.Uint32(b)) / float64(den)
+		num := d.order.Uint32(b)
+		switch {
+		case kind == 10:
+			w.doc.meta[t.key] = float64(int32(num)) / float64(int32(den))
+		case t.id == 0x9206 && num == 0:
+			continue // Unknown subject distance.
+		case t.id == 0x9206 && num == math.MaxUint32:
+			w.doc.meta[t.key] = "infinity"
+		default:
+			w.doc.meta[t.key] = float64(num) / float64(den)
+		}
 	}
 	for _, t := range []struct {
 		id  uint16
@@ -382,6 +422,41 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 	}
 	return nil
 }
+
+// Only read the three bounded GPS measurements. The GPS IFD is a leaf.
+func (w *tiffWalk) gps(d *tiffDir) error {
+	for _, t := range []struct {
+		id    uint16
+		key   string
+		count uint32
+	}{
+		{2, "gpsLatitude", 3}, {4, "gpsLongitude", 3}, {6, "gpsAltitude", 1},
+	} {
+		f := d.fields[t.id]
+		if f.typ != 5 || f.count != t.count {
+			continue
+		}
+		raw, err := d.data(f, 24)
+		if err != nil {
+			return err
+		}
+		ref := d.fields[t.id-1]
+		var sign []byte
+		if t.id == 6 && ref.typ == 1 && ref.count == 1 {
+			sign = ref.value[:1]
+		}
+		if t.id != 6 && ref.typ == 2 && ref.count == 2 {
+			sign = ref.value[:2]
+		}
+		if v, ok := exifgps.Measurement(t.id, d.order, raw, sign); ok {
+			w.doc.meta[t.key] = v
+		} else {
+			w.omit(t.key, fmt.Errorf("invalid GPS measurement"))
+		}
+	}
+	return nil
+}
+
 func (w *tiffWalk) omit(key string, err error) {
 	w.doc.meta["metadataOmitted"] = true
 	w.doc.warnings = append(w.doc.warnings, "omitting "+key+": "+err.Error())

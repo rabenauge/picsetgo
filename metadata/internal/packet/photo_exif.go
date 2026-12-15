@@ -3,6 +3,7 @@ package packet
 import (
 	"cmp"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"math"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/rabenauge/picsetgo/internal/exifgps"
 	"github.com/rabenauge/picsetgo/metadata"
 )
 
@@ -23,30 +25,40 @@ const (
 type photoTag struct{ scope, tag, kind uint16 }
 
 var photoTags = map[metadata.Field]photoTag{
-	metadata.CameraMake:         {0, 271, 2},
-	metadata.CameraModel:        {0, 272, 2},
-	metadata.Orientation:        {0, 274, 3},
-	metadata.XResolution:        {0, 282, 5},
-	metadata.YResolution:        {0, 283, 5},
-	metadata.ResolutionUnit:     {0, 296, 3},
-	metadata.ModifiedAt:         {0, 306, 2},
-	metadata.CameraSerial:       {exifIFD, 0xa431, 2},
-	metadata.LensMake:           {exifIFD, 0xa433, 2},
-	metadata.LensModel:          {exifIFD, 0xa434, 2},
-	metadata.LensSerial:         {exifIFD, 0xa435, 2},
-	metadata.ExposureTime:       {exifIFD, 0x829a, 5},
-	metadata.FNumber:            {exifIFD, 0x829d, 5},
-	metadata.ISO:                {exifIFD, 0x8827, 3},
-	metadata.DateTimeOriginal:   {exifIFD, 0x9003, 2},
-	metadata.OffsetTimeOriginal: {exifIFD, 0x9011, 2},
-	metadata.Flash:              {exifIFD, 0x9209, 3},
-	metadata.FocalLength:        {exifIFD, 0x920a, 5},
-	metadata.ColorSpace:         {exifIFD, 0xa001, 3},
-	metadata.GPSLatitude:        {gpsIFD, 2, 5},
-	metadata.GPSLongitude:       {gpsIFD, 4, 5},
-	metadata.GPSAltitude:        {gpsIFD, 6, 5},
-	metadata.GPSDirectionRef:    {gpsIFD, 16, 2},
-	metadata.GPSDirection:       {gpsIFD, 17, 5},
+	metadata.CameraMake:               {0, 271, 2},
+	metadata.CameraModel:              {0, 272, 2},
+	metadata.Orientation:              {0, 274, 3},
+	metadata.XResolution:              {0, 282, 5},
+	metadata.YResolution:              {0, 283, 5},
+	metadata.ResolutionUnit:           {0, 296, 3},
+	metadata.ModifiedAt:               {0, 306, 2},
+	metadata.CameraSerial:             {exifIFD, 0xa431, 2},
+	metadata.LensMake:                 {exifIFD, 0xa433, 2},
+	metadata.LensModel:                {exifIFD, 0xa434, 2},
+	metadata.LensSerial:               {exifIFD, 0xa435, 2},
+	metadata.ExposureTime:             {exifIFD, 0x829a, 5},
+	metadata.FNumber:                  {exifIFD, 0x829d, 5},
+	metadata.ISO:                      {exifIFD, 0x8827, 3},
+	metadata.DateTimeOriginal:         {exifIFD, 0x9003, 2},
+	metadata.OffsetTimeOriginal:       {exifIFD, 0x9011, 2},
+	metadata.WhiteBalance:             {exifIFD, 0xa403, 3},
+	metadata.ExposureProgram:          {exifIFD, 0x8822, 3},
+	metadata.MeteringMode:             {exifIFD, 0x9207, 3},
+	metadata.ExposureCompensation:     {exifIFD, 0x9204, 10},
+	metadata.FocusDistance:            {exifIFD, 0x9206, 5},
+	metadata.FocalLength35mm:          {exifIFD, 0xa405, 3},
+	metadata.FocalPlaneXResolution:    {exifIFD, 0xa20e, 5},
+	metadata.FocalPlaneYResolution:    {exifIFD, 0xa20f, 5},
+	metadata.FocalPlaneResolutionUnit: {exifIFD, 0xa210, 3},
+	metadata.ImageID:                  {exifIFD, 0xa420, 2},
+	metadata.Flash:                    {exifIFD, 0x9209, 3},
+	metadata.FocalLength:              {exifIFD, 0x920a, 5},
+	metadata.ColorSpace:               {exifIFD, 0xa001, 3},
+	metadata.GPSLatitude:              {gpsIFD, 2, 5},
+	metadata.GPSLongitude:             {gpsIFD, 4, 5},
+	metadata.GPSAltitude:              {gpsIFD, 6, 5},
+	metadata.GPSDirectionRef:          {gpsIFD, 16, 2},
+	metadata.GPSDirection:             {gpsIFD, 17, 5},
 }
 
 // PhotoDirectory operates on validated raw TIFF entries. Subdirectory
@@ -147,7 +159,7 @@ func (d PhotoDirectory) raw(e []byte, kind uint16) []byte {
 		if kind == 3 {
 			n = 2
 		}
-	case 5:
+	case 5, 10:
 		if n != 1 && n != 3 {
 			return nil
 		}
@@ -177,46 +189,42 @@ func (d PhotoDirectory) decode(f metadata.Field, t photoTag, entries map[uint16]
 		}
 		return v[0], true
 	case 3:
-		return strconv.Itoa(int(d.Order.Uint16(raw))), true
+		n := d.Order.Uint16(raw)
+		if f == metadata.FocalLength35mm && n == 0 {
+			return "", false
+		}
+		return strconv.Itoa(int(n)), true
 	}
-	coord := f == metadata.GPSLatitude || f == metadata.GPSLongitude
-	if coord && len(raw) != 24 || !coord && len(raw) != 8 {
+	if f == metadata.GPSLatitude || f == metadata.GPSLongitude || f == metadata.GPSAltitude {
+		kind := uint16(2)
+		if f == metadata.GPSAltitude {
+			kind = 1
+		}
+		v, ok := exifgps.Measurement(t.tag, d.Order, raw, d.raw(entries[t.tag-1], kind))
+		return decimal(v), ok
+	}
+	if len(raw) != 8 {
 		return "", false
 	}
-	var value float64
-	for i := 0; i < len(raw); i += 8 {
-		a, b := d.Order.Uint32(raw[i:]), d.Order.Uint32(raw[i+4:])
-		if b == 0 {
-			return "", false
-		}
-		if f == metadata.ExposureTime && a == 1 && b > 1 {
-			return fmt.Sprintf("1/%d", b), true
-		}
-		part := float64(a) / float64(b)
-		if i > 0 && part >= 60 {
-			return "", false
-		}
-		value += part / []float64{1, 60, 3600}[i/8]
+	a, b := d.Order.Uint32(raw), d.Order.Uint32(raw[4:])
+	if b == 0 {
+		return "", false
 	}
-	if coord {
-		ref := string(d.raw(entries[t.tag-1], 2))
-		dirs := "NS"
-		if f == metadata.GPSLongitude {
-			dirs = "EW"
-		}
-		if len(ref) != 2 || ref[1] != 0 || strings.IndexByte(dirs, ref[0]) < 0 {
+	if t.kind == 10 {
+		return signedFraction(a, b), true
+	}
+	if f == metadata.FocusDistance {
+		switch a {
+		case 0:
 			return "", false
-		}
-		if ref[0] == dirs[1] {
-			value = -value
-		}
-		value = math.Round(value*1e10) / 1e10
-	} else if f == metadata.GPSAltitude {
-		if ref := d.raw(entries[5], 1); len(ref) > 0 && ref[0] == 1 {
-			value = -value
+		case math.MaxUint32:
+			return "infinity", true
 		}
 	}
-	return decimal(value), true
+	if f == metadata.ExposureTime && a == 1 && b > 1 {
+		return fmt.Sprintf("1/%d", b), true
+	}
+	return decimal(float64(a) / float64(b)), true
 }
 
 // Read returns the recognizable values. A malformed child is never followed
@@ -244,9 +252,26 @@ func (d PhotoDirectory) Read() metadata.Fields {
 	return out
 }
 
-// Preserve explicit fractions. Bound decimal approximations to TIFF's two
-// unsigned 32-bit words, reducing common factors before serialization.
-func rational(s string) (uint32, uint32, error) {
+// Normalize equivalent EXIF and XMP fractions before comparing copies.
+func signedFraction(a, b uint32) string {
+	n, q := int64(int32(a)), int64(int32(b))
+	x, y := n, q
+	for y != 0 {
+		x, y = y, x%y
+	}
+	n, q = n/x, q/x
+	if q < 0 {
+		n, q = -n, -q
+	}
+	if q == 1 {
+		return strconv.FormatInt(n, 10)
+	}
+	return fmt.Sprintf("%d/%d", n, q)
+}
+
+// Preserve explicit fractions and bound decimal approximations to the
+// numerator range of the target TIFF type.
+func rational(s string, maxNumerator uint32) (uint32, uint32, error) {
 	if a, b, ok := strings.Cut(s, "/"); ok {
 		n, e := strconv.ParseUint(a, 10, 32)
 		q, e2 := strconv.ParseUint(b, 10, 32)
@@ -255,11 +280,11 @@ func rational(s string) (uint32, uint32, error) {
 		}
 	}
 	v, ok := metadata.Number(s)
-	if !ok || v < 0 || v > math.MaxUint32 {
+	if !ok || v < 0 || v > float64(maxNumerator) {
 		return 0, 0, fmt.Errorf("%w: invalid rational", metadata.ErrUnsupported)
 	}
 	q := uint32(1000000000)
-	for v*float64(q) > math.MaxUint32 {
+	for v*float64(q) > float64(maxNumerator) {
 		q /= 10
 	}
 	n := uint32(math.Round(v * float64(q)))
@@ -271,6 +296,41 @@ func rational(s string) (uint32, uint32, error) {
 		a, b = b, a%b
 	}
 	return n / a, q / a, nil
+}
+
+// photoRational returns the two TIFF words, including signed exposure bias
+// and the special subject-distance numerator for infinity.
+func photoRational(f metadata.Field, s string) (uint32, uint32, error) {
+	if f == metadata.FocusDistance && s == "infinity" {
+		return math.MaxUint32, 1, nil
+	}
+	maxNumerator := uint32(math.MaxUint32)
+	negative := false
+	if f == metadata.ExposureCompensation {
+		maxNumerator = math.MaxInt32
+		s, negative = strings.CutPrefix(s, "-")
+		if negative {
+			maxNumerator++
+		}
+	}
+	n, q, err := rational(s, maxNumerator)
+	if err != nil {
+		return 0, 0, err
+	}
+	switch f {
+	case metadata.ExposureCompensation:
+		if q > math.MaxInt32 || n > maxNumerator {
+			return 0, 0, fmt.Errorf("%w: signed EXIF rational out of range", metadata.ErrUnsupported)
+		}
+		if negative {
+			n = -n
+		}
+	case metadata.FocusDistance:
+		if n == math.MaxUint32 {
+			return 0, 0, fmt.Errorf("%w: reserved subject distance", metadata.ErrUnsupported)
+		}
+	}
+	return n, q, nil
 }
 
 type photoWriter struct {
@@ -309,9 +369,23 @@ func (d *photoWriter) entry(tag, kind uint16, n int, b []byte) ([]byte, error) {
 	return e, nil
 }
 
+func validHexID(s string) bool {
+	var id [16]byte
+	if len(s) != 2*len(id) {
+		return false
+	}
+	_, err := hex.Decode(id[:], []byte(s))
+	return err == nil
+}
+
 func (d *photoWriter) encode(f metadata.Field, t photoTag, s string) ([]byte, error) {
 	switch t.kind {
 	case 2:
+		if f == metadata.ImageID {
+			if !validHexID(s) {
+				return nil, fmt.Errorf("%w: EXIF ImageUniqueID requires 32 hexadecimal digits", metadata.ErrUnsupported)
+			}
+		}
 		if len(s) >= 65535 || !IsASCII([]byte(s)) {
 			return nil, fmt.Errorf("%w: EXIF ASCII %s", metadata.ErrUnsupported, f)
 		}
@@ -335,7 +409,7 @@ func (d *photoWriter) encode(f metadata.Field, t photoTag, s string) ([]byte, er
 	}
 	var b []byte
 	for _, p := range parts {
-		n, q, err := rational(p)
+		n, q, err := photoRational(f, p)
 		if err != nil {
 			return nil, err
 		}
@@ -343,7 +417,7 @@ func (d *photoWriter) encode(f metadata.Field, t photoTag, s string) ([]byte, er
 		d.Order.PutUint32(b[len(b)-8:], n)
 		d.Order.PutUint32(b[len(b)-4:], q)
 	}
-	return d.entry(t.tag, 5, len(parts), b)
+	return d.entry(t.tag, t.kind, len(parts), b)
 }
 
 func (d PhotoDirectory) replace(rows [][]byte, changes map[uint16][]byte) [][]byte {

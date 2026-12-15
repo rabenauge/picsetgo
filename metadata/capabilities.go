@@ -155,9 +155,24 @@ func constraint(format string, f Field) FieldConstraints {
 	case CreatedAt, DigitizedAt:
 		v.Type = "datetime"
 		v.Syntax = "RFC 3339"
-	case ISO, Orientation, Flash, ColorSpace, ResolutionUnit:
+	case WhiteBalance, ExposureProgram, MeteringMode, FocalPlaneResolutionUnit:
+		v.Type = "integer"
+		switch f {
+		case WhiteBalance:
+			v.AllowedValues = []string{"0", "1"}
+		case ExposureProgram:
+			v.Syntax = "0..8"
+		case MeteringMode:
+			v.Syntax = "0..6 or 255"
+		case FocalPlaneResolutionUnit:
+			v.Syntax = "1..5"
+		}
+	case ISO, Orientation, Flash, ColorSpace, ResolutionUnit, FocalLength35mm:
 		v.Type = "integer"
 		v.Syntax = "1..65535"
+		if f == FocalLength35mm {
+			v.Unit = "mm"
+		}
 		if f == Flash {
 			v.Syntax = "0..127 EXIF bit mask"
 		}
@@ -184,7 +199,11 @@ func constraint(format string, f Field) FieldConstraints {
 		}
 	case GPSDirectionRef:
 		v.AllowedValues = []string{"T", "M"}
-	case ExposureTime, FNumber, FocalLength, XResolution, YResolution:
+	case ExposureCompensation:
+		v.Type, v.Unit, v.Syntax = "rational", "EV", "signed decimal or numerator/denominator"
+	case FocusDistance:
+		v.Type, v.Unit, v.Syntax = "rational", "meters", "positive decimal, numerator/denominator or infinity"
+	case ExposureTime, FNumber, FocalLength, XResolution, YResolution, FocalPlaneXResolution, FocalPlaneYResolution:
 		v.Type = "rational"
 		v.Syntax = "positive decimal or numerator/denominator"
 		if f == FocalLength {

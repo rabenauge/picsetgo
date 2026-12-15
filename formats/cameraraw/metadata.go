@@ -3,8 +3,10 @@ package cameraraw
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
+	"math"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/metadata"
@@ -118,23 +120,11 @@ func captureFields(sources []map[string]any) *metadata.CameraMetadata {
 	c := metadata.CameraMetadata{}
 	c.Make, _ = fields["make"].(string)
 	c.Model, _ = fields["model"].(string)
-	c.SerialNumber, _ = fields["cameraSerial"].(string)
-	c.LensMake, _ = fields["lensMake"].(string)
-	c.LensSerialNumber, _ = fields["lensSerial"].(string)
 	c.ModifiedAt, _ = fields["dateTime"].(string)
-	if v, ok := fields["flash"].(int); ok {
-		c.Flash = &v
-	}
-	c.LensModel, _ = fields["lensModel"].(string)
-	c.ISO, _ = fields["iso"].(int)
-	if v, ok := fields["exposureTime"].(float64); ok {
-		c.ExposureTime = &v
-	}
-	if v, ok := fields["fNumber"].(float64); ok {
-		c.FNumber = &v
-	}
-	if v, ok := fields["focalLength"].(float64); ok {
-		c.FocalLength = &v
+	c.SensorWidth, _ = sources[0]["sensorWidth"].(int)
+	c.SensorHeight, _ = sources[0]["sensorHeight"].(int)
+	if c.SensorWidth > 0 && c.SensorHeight > 0 && c.SensorWidth <= math.MaxInt32 && c.SensorHeight <= math.MaxInt32 {
+		c.SensorResolution = int64(c.SensorWidth) * int64(c.SensorHeight)
 	}
 	for _, source := range sources {
 		at, _ := source["dateTimeOriginal"].(string)
@@ -147,10 +137,20 @@ func captureFields(sources []map[string]any) *metadata.CameraMetadata {
 			c.OffsetTimeOriginal = offset
 		}
 	}
-	if c == (metadata.CameraMetadata{}) {
-		return nil
+	// Other capture keys already use the normalized field names.
+	m := metadata.Metadata{Fields: metadata.Fields{}}
+	if c != (metadata.CameraMetadata{}) {
+		m.Camera = &c
 	}
-	return &c
+	for f := range metadata.RawCameraFields() {
+		if f == metadata.DateTimeOriginal || f == metadata.OffsetTimeOriginal {
+			continue
+		}
+		if v, ok := fields[string(f)]; ok {
+			m.Fields[f] = []string{fmt.Sprint(v)}
+		}
+	}
+	return m.WithDetails().Camera
 }
 
 func inspectMetadata(ctx context.Context, r io.Reader, family string) (*document, []choice, error) {

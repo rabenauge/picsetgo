@@ -33,11 +33,14 @@
 // the same field. Native blocks may include private data and are base64-encoded
 // by encoding/json.
 //
-// Descriptive, Camera, GPS, Rights and Technical provide typed views when
+// Descriptive, Camera, GPS, Location, Rights and Technical provide typed views when
 // available. [Custom] stores repeated name=value pairs in PicSetGo XMP.
 // [DescriptiveMetadata] groups their values by name. [TechnicalMetadata]
 // reports DPI in pixels per inch and pixel aspect as width divided by height.
-// GPS coordinates use signed decimal degrees. [TechnicalMetadata] describes
+// [CameraMetadata] reports EXIF exposure compensation in EV, subject distance
+// in meters and declared RAW sensor dimensions in pixels. [LocationMetadata]
+// groups place names. GPS coordinates use signed decimal degrees.
+// [TechnicalMetadata] describes
 // the stored image, including sample depths, compression and transparency
 // when known. A nil boolean means unknown. A non-nil false is an explicit
 // result. Check the Fields map in [Capabilities] before editing a key.

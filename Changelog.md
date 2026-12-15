@@ -4,13 +4,11 @@
 
 ### Metadata
 
-- Read global descriptions in `Metadata.Descriptive` and store repeated custom name/value pairs in XMP. PNG edits synchronize shared text with existing XMP and EXIF copies.
-- Inspect print resolution and pixel aspect ratio, edit DPI through the registry and CLI, and read IFF display modes. Edit file gamma in PNG and TGA, pixel shape in GIF and TGA, and TGA software versions.
-- Inspect metadata across 21 formats in Go and the CLI. Detect files by content and query supported operations and field limits with `-metadata-capabilities`. Camera RAW and raw J2K are read-only.
-- Edit camera, GPS, rights and 22 new descriptive fields without re-encoding pixels. View technical image properties in `Metadata.Technical` and `-metadata-json`.
-- Copy selected fields between images or choose a conversion policy with `-metadata-policy`. **Copying `all` includes sensitive data such as GPS coordinates and serial numbers.**
-- Remove personal data, previews, history and comments or strip metadata while optionally keeping copyright notices. File edits use staged replacement.
-- Edit IFF and PNG pixel aspect ratios, PNG pixel density, KTX1/KTX2 keys and DDS alpha and DX10 sRGB declarations.
+- Inspect metadata across 21 formats in Go and the CLI. Check field support with `-metadata-capabilities`. Camera RAW and raw J2K are read-only.
+- Edit descriptions, custom XMP fields, rights, camera settings and locations without re-encoding pixels. Inspect flash details and RAW sensor dimensions.
+- Edit DPI, pixel aspect ratio, gamma, KTX keys and DDS alpha and sRGB settings where supported.
+- Copy selected fields or use `-metadata-policy` during conversion. **Copying `all` includes GPS coordinates and serial numbers.**
+- Remove personal data, previews, history and comments or strip metadata while keeping copyright notices if desired.
 
 ### Image and texture support
 

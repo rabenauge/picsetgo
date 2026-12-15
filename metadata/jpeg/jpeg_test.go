@@ -261,3 +261,64 @@ func TestJFIFDensity(t *testing.T) {
 		t.Fatal("removed absolute density must preserve aspect", m, err)
 	}
 }
+
+func TestCaptureCopiesAndPrivacy(t *testing.T) {
+	const id = "cafebabecafebabecafebabecafebabe"
+	settings := metadata.Patch{
+		{Op: metadata.Set, Field: metadata.ExposureCompensation, Values: []string{"0"}},
+		{Op: metadata.Set, Field: metadata.ImageID, Values: []string{id}},
+	}
+	place := metadata.Change{Op: metadata.Set, Field: metadata.City, Values: []string{"Berlin"}}
+	exif, err := rewriteEXIF(nil, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	iptc, err := rewriteIPTC(nil, metadata.Patch{place})
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmp, err := rewriteXMP(nil, append(settings, place))
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := sourceJPEG(t)
+	scan := orig[bytes.Index(orig, []byte{0xff, 0xda}):]
+	data := withSegments(orig, segmentBytes(0xe1, exif), segmentBytes(0xed, iptc), segmentBytes(0xe1, append([]byte(xmpHeader), xmp...)))
+	a := Adapter{}
+	m, err := a.Read(t.Context(), bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Warnings) > 0 {
+		t.Fatalf("identical copies: %v", m.Warnings)
+	}
+	place.Values = []string{"Bremen"}
+	patch := metadata.Patch{{Op: metadata.Set, Field: metadata.ExposureCompensation, Values: []string{"-1/3"}}, place}
+	var edited, removed, clean bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(data), &edited, patch); err != nil {
+		t.Fatal(err)
+	}
+	m, err = a.Read(t.Context(), bytes.NewReader(edited.Bytes()))
+	if err != nil || len(m.Warnings) > 0 || m.Location == nil || m.Location.City != "Bremen" || m.Camera == nil || m.Camera.ExposureCompensation == nil || *m.Camera.ExposureCompensation != -1.0/3 {
+		t.Fatal(m, err)
+	}
+	if err := a.Sanitize(t.Context(), bytes.NewReader(edited.Bytes()), &clean, metadata.RemoveGPS|metadata.RemoveHistory); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(clean.Bytes(), []byte(id)) || bytes.Contains(clean.Bytes(), []byte("Bremen")) {
+		t.Fatal("location or capture ID survived cleanup")
+	}
+	remove := metadata.Patch{{Op: metadata.Remove, Field: metadata.City}, {Op: metadata.Remove, Field: metadata.ExposureCompensation}, {Op: metadata.Remove, Field: metadata.ImageID}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(edited.Bytes()), &removed, remove); err != nil {
+		t.Fatal(err)
+	}
+	m, err = a.Read(t.Context(), bytes.NewReader(removed.Bytes()))
+	if err != nil || len(m.Fields) != 0 || m.Location != nil || m.Camera != nil {
+		t.Fatal(m, err)
+	}
+	for _, out := range [][]byte{edited.Bytes(), removed.Bytes(), clean.Bytes()} {
+		if !bytes.HasSuffix(out, scan) {
+			t.Fatal("JPEG scan changed")
+		}
+	}
+}

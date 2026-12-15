@@ -45,6 +45,8 @@ var sharedText = []Field{Authors, Comments, Copyright, Description, Keywords, So
 
 func technical(f Field) bool {
 	switch f {
+	case WhiteBalance, ExposureProgram, MeteringMode, FocalLength35mm, ExposureCompensation, FocusDistance, FocalPlaneXResolution, FocalPlaneYResolution, FocalPlaneResolutionUnit:
+		return true
 	case DPI, Gamma, XResolution, YResolution, ResolutionUnit, ColorSpace, FocalLength, ISO, FNumber, ExposureTime, Flash, PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
 		return true
 	}

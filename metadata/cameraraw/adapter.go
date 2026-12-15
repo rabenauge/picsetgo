@@ -13,6 +13,7 @@ import (
 
 	raw "github.com/rabenauge/picsetgo/formats/cameraraw"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 )
 
 // Adapter reads Camera RAW capture fields and stored-preview information.
@@ -23,7 +24,7 @@ type Adapter struct {
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	fields := metadata.RawCameraFields()
-	return metadata.Capabilities{Format: "cameraraw", SupportedStandards: []string{"RAW", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, Fields: fields}.Describe()
+	return metadata.Capabilities{Format: "cameraraw", SupportedStandards: []string{"RAW", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
@@ -54,9 +55,44 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	if m.Fields == nil {
 		m.Fields = metadata.Fields{}
 	}
-	for _, f := range []metadata.Field{metadata.Orientation, metadata.ColorSpace, metadata.ResolutionUnit, metadata.XResolution, metadata.YResolution} {
+	for _, f := range []metadata.Field{metadata.Orientation, metadata.ColorSpace, metadata.ResolutionUnit, metadata.XResolution, metadata.YResolution, metadata.GPSLatitude, metadata.GPSLongitude, metadata.GPSAltitude} {
 		if v, ok := fields[string(f)]; ok {
 			m.Fields[f] = []string{fmt.Sprint(v)}
+		}
+	}
+	// Supplement native TIFF fields from the container, then previews in
+	// preference order. Keep timestamps and their offsets from one source.
+	allowed := metadata.RawCameraFields()
+	for _, block := range inspection.Native {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var extra metadata.Fields
+		switch block.Standard {
+		case "XMP":
+			extra, err = packet.ParseXMP(block.Data, len(block.Data))
+		case "IPTC":
+			extra, err = packet.ParseIIM(block.Data, len(block.Data))
+		default:
+			continue
+		}
+		if err != nil {
+			continue // Opaque packets remain available in Native.
+		}
+		for f, v := range extra {
+			if f == metadata.DateTimeOriginal || f == metadata.OffsetTimeOriginal {
+				continue
+			}
+			if allowed[f].Read && len(m.Fields[f]) == 0 && len(v) > 0 {
+				m.Fields[f] = v
+			}
+		}
+		if len(m.Fields[metadata.DateTimeOriginal]) == 0 && len(extra[metadata.DateTimeOriginal]) > 0 {
+			m.Fields[metadata.DateTimeOriginal] = extra[metadata.DateTimeOriginal]
+			delete(m.Fields, metadata.OffsetTimeOriginal)
+			if zone := extra[metadata.OffsetTimeOriginal]; len(zone) > 0 {
+				m.Fields[metadata.OffsetTimeOriginal] = zone
+			}
 		}
 	}
 	m.DecoderFields, err = json.Marshal(fields)

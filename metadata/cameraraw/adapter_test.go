@@ -61,6 +61,9 @@ func TestRegistryNikonCaptureAndPreviews(t *testing.T) {
 		t.Fatal(m.Technical)
 	}
 	c := m.Camera
+	if c == nil || c.SensorWidth != 2496 || c.SensorHeight != 1648 || c.SensorResolution != 2496*1648 {
+		t.Fatalf("sensor = %+v", c)
+	}
 	if c == nil || c.Make != "NIKON CORPORATION" || c.Model != "NIKON D2H" || c.ISO != 200 ||
 		c.DateTimeOriginal != "2005:09:24 13:23:28" || c.OffsetTimeOriginal != "" ||
 		c.ExposureTime == nil || *c.ExposureTime != 0.002 || c.FNumber == nil || *c.FNumber != 8 ||
@@ -357,6 +360,54 @@ func TestDNGPhotoFields(t *testing.T) {
 	writeTag(b[82:], 40961, 3, 1, 1)
 	m, err := (cameraraw.Adapter{}).Read(t.Context(), bytes.NewReader(b))
 	if err != nil || m.Camera == nil || m.Camera.SerialNumber != "ABC" || m.Camera.LensMake != "XYZ" || m.Camera.LensSerialNumber != "123" || m.Camera.Flash == nil || *m.Camera.Flash != 0 || m.Technical == nil || m.Technical.Orientation != 6 || m.Technical.ColorSpace != 1 {
+		t.Fatal(m, err)
+	}
+}
+
+func TestDNGSettingsAndPosition(t *testing.T) {
+	const xmp = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" photoshop:City="Hamburg"/></rdf:RDF>`
+	b := make([]byte, 320)
+	copy(b, "II*\x00\x08\x00\x00\x00")
+	le := binary.LittleEndian
+	le.PutUint16(b[8:], 9)
+	writeTag(b[10:], 50706, 1, 4, 0x401)
+	writeTag(b[22:], 0xa403, 3, 1, 0)
+	writeTag(b[34:], 0xa405, 3, 1, 45)
+	writeTag(b[46:], 0x9204, 10, 1, 128)
+	writeTag(b[58:], 0x9206, 5, 1, 136)
+	writeTag(b[70:], 0x9207, 3, 1, 0)
+	writeTag(b[82:], 0x8822, 3, 1, 2)
+	writeTag(b[94:], 0x8825, 4, 1, 144)
+	writeTag(b[106:], 700, 1, uint32(len(xmp)), 320)
+	b = append(b, xmp...)
+	le.PutUint32(b[128:], 0xffffffff)
+	le.PutUint32(b[132:], 2)
+	le.PutUint32(b[136:], 3)
+	le.PutUint32(b[140:], 2)
+	le.PutUint16(b[144:], 6)
+	writeTag(b[146:], 1, 2, 2, 'S')
+	writeTag(b[158:], 2, 5, 3, 224)
+	writeTag(b[170:], 3, 2, 2, 'E')
+	writeTag(b[182:], 4, 5, 3, 248)
+	writeTag(b[194:], 5, 1, 1, 1)
+	writeTag(b[206:], 6, 5, 1, 272)
+	for i, n := range []uint32{33, 30, 0, 151, 15, 0, 7} {
+		le.PutUint32(b[224+i*8:], n)
+		le.PutUint32(b[228+i*8:], 1)
+	}
+	m, err := (cameraraw.Adapter{}).Read(t.Context(), bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[metadata.Field]string{"whiteBalance": "0", "meteringMode": "0", "exposureProgram": "2", "focalLength35mm": "45", "exposureCompensation": "-0.5", "focusDistance": "1.5", "gpsLatitude": "-33.5", "gpsLongitude": "151.25", "gpsAltitude": "-7", "city": "Hamburg"} {
+		if v := m.Fields[key]; len(v) != 1 || v[0] != want {
+			t.Errorf("%s=%v want %s", key, v, want)
+		}
+	}
+	le.PutUint32(b[132:], 0)
+	le.PutUint32(b[228:], 0)
+	m, err = (cameraraw.Adapter{}).Read(t.Context(), bytes.NewReader(b))
+	if err != nil || len(m.Fields["exposureCompensation"]) != 0 || len(m.Fields["gpsLatitude"]) != 0 || len(m.Warnings) == 0 {
 		t.Fatal(m, err)
 	}
 }

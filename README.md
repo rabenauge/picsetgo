@@ -471,14 +471,19 @@ the actual packets, remaining space, duplicate tags and file layout.
 ### Photo and rights fields
 
 The same keys work in `Metadata.Fields`, CLI edits and custom conversion
-policies. JSON also includes typed `camera`, `gps`, `technical` and `rights`
+policies. JSON also includes typed `camera`, `gps`, `location`, `technical` and `rights`
 sections when available. Missing coordinates and an absent flash flag are
 distinct from a measured zero.
 
 | Group | Keys and values |
 |---|---|
 | Equipment | `cameraMake`, `cameraModel`, `cameraSerial`, `lensMake`, `lensModel`, `lensSerial` |
-| Capture | `iso`, `fNumber`, `exposureTime` in seconds (for example `1/125`), `focalLength` in mm, `flash` as a 7-bit EXIF mask |
+| Exposure | `iso`, `fNumber`, `exposureTime` in seconds (for example `1/125`), `exposureCompensation` in EV (for example `-1/3`) |
+| Optics | `focalLength` and `focalLength35mm` in mm. `focusDistance` is the EXIF subject distance in meters or `infinity`. |
+| Settings | `whiteBalance` (0 auto, 1 manual), `exposureProgram` (0–8), `meteringMode` (0–6 or 255) and `flash` (7-bit EXIF mask) |
+| Focal plane | `focalPlaneXResolution` and `focalPlaneYResolution` in pixels per `focalPlaneResolutionUnit` (1 unspecified, 2 inch, 3 cm, 4 mm, 5 µm) |
+| Capture ID | `imageID` also appears as `camera.captureID`. Native EXIF writes require 32 hexadecimal digits. |
+| Place | `country`, `region`, `city` and `locationDescription` (sublocation). `-remove-gps` also removes these names. |
 | Time | `dateTimeOriginal` and `modifiedAt` use `YYYY:MM:DD HH:MM:SS`. `offsetTimeOriginal` uses a signed offset such as `+02:00`. |
 | Position | `gpsLatitude` and `gpsLongitude` in decimal degrees, south and west negative. `gpsAltitude` in meters. `gpsDirection` in degrees from 0 up to 360 exclusive. `gpsDirectionRef` is `T` or `M`. |
 | Image | `xResolution`, `yResolution` and the EXIF codes `resolutionUnit`, `orientation` and `colorSpace`. KTX keeps its own axis syntax for `orientation`. |
@@ -486,6 +491,7 @@ distinct from a measured zero.
 
 ```sh
 picsetgo -set-metadata "iso=400" -set-metadata "exposureTime=1/125" -o edited.jpg photo.jpg
+picsetgo -set-metadata "exposureCompensation=-1/3" -set-metadata "city=Hamburg" -o tagged.jpg photo.jpg
 picsetgo -add-metadata "rightsHolder=Ada" -set-metadata "rightsUsageTerms=Private use" -o licensed.png picture.png
 picsetgo -metadata-json edited.jpg
 ```
@@ -497,6 +503,15 @@ Editing orientation changes the display instruction and leaves stored
 pixels untouched. For privacy cleanup use the dedicated removal options
 below. Ordinary field removal can leave unreferenced bytes behind.
 
+The `camera` view decodes `flashFired` and `flashMode` from `flash`. Mode 0
+means unknown, 1 compulsory firing, 2 suppressed and 3 auto. For example,
+`flash=25` means auto with the flash fired. Edit or remove the whole mask
+with `-set-metadata flash=25` or `-remove-metadata flash`. Infinite subject
+distance appears as `focusAtInfinity: true` with the numeric distance omitted.
+
+Place names use [Photoshop XMP](https://exiv2.org/tags-xmp-photoshop.html),
+[IPTC Core XMP](https://exiv2.org/tags-xmp-iptc.html) and
+[IPTC/IIM](https://exiv2.org/iptc.html) where supported.
 The mappings follow the [EXIF tag tables](https://exiv2.org/tags.html),
 [EXIF properties in XMP](https://developer.adobe.com/xmp/docs/xmp-namespaces/exif/)
 and [XMP rights properties](https://developer.adobe.com/xmp/docs/xmp-namespaces/xmp-rights/).
@@ -794,10 +809,12 @@ The header limit is 1 MiB and 16,384 lines. [Radiance file format](https://radsi
 
 The Camera RAW adapter uses the existing Camera RAW importer and its
 content detection. It reports the recognized family in `Variant` and
-documented sensor dimensions in `Width` and `Height` when available. `Camera`
-exposes capture fields such as ISO, exposure time in seconds, f-number and
-focal length in millimeters. The original timestamp and its recorded UTC
-offset are separate fields from the same source. `Native` keeps available
+documented sensor dimensions in `Width` and `Height` when available.
+`Camera.SensorWidth` and `Camera.SensorHeight` give these dimensions in pixels.
+`Camera.SensorResolution` is their product. Preview size and print DPI never
+supply sensor dimensions. The RAW adapter is read-only. It uses embedded
+XMP and IPTC/IIM to fill missing capture and place fields. The original
+timestamp and its recorded UTC offset are separate fields from the same source. `Native` keeps available
 packets from the container and the inspected previews with their source.
 `Previews` lists the previews whose headers
 could be read, largest first, with dimensions, source and orientation when
