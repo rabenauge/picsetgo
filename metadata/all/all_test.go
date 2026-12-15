@@ -20,7 +20,7 @@ func TestDetectRegisteredFormats(t *testing.T) {
 	for _, tc := range []struct{ want, header string }{
 		{"iff", "FORM\x00\x00\x00\x04ILBM"}, {"iff", "FORM\x00\x00\x00\x04ANIM"},
 		{"png", "\x89PNG\r\n\x1a\n"}, {"jpeg", "\xff\xd8\xff\xe0"},
-		{"webp", "RIFF\x04\x00\x00\x00WEBP"}, {"tiff", "II*\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00"}, {"tiff", "MM\x00+"},
+		{"ani", "RIFF\x04\x00\x00\x00ACON"}, {"webp", "RIFF\x04\x00\x00\x00WEBP"}, {"tiff", "II*\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00"}, {"tiff", "MM\x00+"},
 		{"psd", "8BPS\x00\x02"}, {"gif", "GIF89a"}, {"openexr", "\x76\x2f\x31\x01"},
 		{"radiance", "#?RGBE\n"}, {"dds", "DDS "}, {"ktx1", "\xabKTX 11\xbb\r\n\x1a\n"}, {"ktx2", "\xabKTX 20\xbb\r\n\x1a\n"},
 		{"jpegxl", "\xff\x0a"}, {"jpegxl", "\x00\x00\x00\x0cJXL \r\n\x87\n"},

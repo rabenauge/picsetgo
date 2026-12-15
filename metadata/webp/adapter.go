@@ -1,4 +1,4 @@
-// Package webp reads and edits global EXIF and XMP in still and animated
+// Package webp reads and edits timing, global EXIF and XMP in still and animated
 // WebP containers under the registry key "webp". [Adapter] inspects VP8
 // and VP8L image properties and exposes native ICC profiles. Metadata edits
 // preserve the encoded image, alpha and animation frame payloads.
@@ -16,6 +16,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/animation"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
@@ -35,7 +36,10 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "webp", SupportedStandards: []string{"EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
+	fields := packet.XMPFields()
+	fields[metadata.FrameDuration] = metadata.FieldCapabilities{Read: true, Set: true}
+	fields[metadata.LoopCount] = metadata.FieldCapabilities{Read: true, Set: true}
+	return metadata.Capabilities{Format: "webp", SupportsFrameMetadata: true, SupportedStandards: []string{"WebP", "EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -180,6 +184,16 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			}
 		}
 	}
+	if b := d.animation; b != nil {
+		a := &metadata.AnimationMetadata{LoopCount: new(uint32(binary.LittleEndian.Uint16(b[4:]))), BackgroundColor: fmt.Sprintf("#%02x%02x%02x%02x", b[2], b[1], b[0], b[3])}
+		for _, h := range d.frames {
+			a.FrameMetadata = append(a.FrameMetadata, metadata.AnimationFrameMetadata{Width: 1 + little24(h[6:]), Height: 1 + little24(h[9:]), Ticks: uint32(little24(h[12:])), TimeBase: 1000})
+			a.FrameOffsets = append(a.FrameOffsets, metadata.FrameOffset{X: 2 * little24(h), Y: 2 * little24(h[3:])})
+			a.DisposalMethods = append(a.DisposalMethods, []string{"none", "background"}[h[15]&1])
+			a.BlendModes = append(a.BlendModes, []string{"over", "source"}[h[15]>>1&1])
+		}
+		animation.Finish(m, a)
+	}
 	return m.WithDetails(), nil
 }
 
@@ -287,7 +301,18 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	if err != nil {
 		return err
 	}
-	edits, err := a.edit(ps, p)
+	timing, err := animation.Split(p, "webp", len(d.frames))
+	if err != nil {
+		return err
+	}
+	if timing.Loop != nil {
+		binary.LittleEndian.PutUint16(d.animation[4:], uint16(*timing.Loop))
+	}
+	for i, t := range timing.Frames {
+		h := d.frames[i]
+		h[12], h[13], h[14] = byte(t.Ticks), byte(t.Ticks>>8), byte(t.Ticks>>16)
+	}
+	edits, err := a.edit(ps, timing.Other)
 	if err != nil {
 		return err
 	}

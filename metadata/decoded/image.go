@@ -73,6 +73,9 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 		}
 	}
 
+	if err := readPlayback(m, img); err != nil {
+		return nil, err
+	}
 	var err error
 	if m.DecoderFields, err = marshalFields(fields); err != nil {
 		return nil, fmt.Errorf("metadata: decoded %s fields: %w", img.Format, err)

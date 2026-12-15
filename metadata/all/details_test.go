@@ -314,3 +314,90 @@ func TestPhotoSettingsAndLocation(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestAnimationEditingCapabilities(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"gif", "iff", "ani", "png", "webp"} {
+		c, err := r.Capabilities(k)
+		if err != nil || !c.SupportsFrameMetadata || !c.Fields["frameDuration"].Set || c.FieldConstraints["frameDuration"].Unit != "ms" {
+			t.Errorf("%s timing support: %v", k, err)
+			continue
+		}
+		loops := k == "gif" || k == "png" || k == "webp"
+		if c.Fields["loopCount"].Set != loops {
+			t.Error(k, "loop support")
+		}
+		for _, v := range []string{"-1", "1/0s", "3e999", "NaN", "18446744073709551616"} {
+			if err := r.Validate(k, metadata.Patch{{Field: "frameDuration", Op: metadata.Set, Frame: new(0), Values: []string{v}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+				t.Error(k, v, err)
+			}
+		}
+	}
+	for k, v := range map[string]string{"gif": "15", "ani": "17", "iff": "0", "webp": "16777216", "png": "1/65536s"} {
+		if err := r.Validate(k, metadata.Patch{{Field: "frameDuration", Op: metadata.Set, Values: []string{v}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Error(k, v, err)
+		}
+	}
+}
+
+func TestGIFAnimationControls(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const header = "GIF87a\x02\x00\x01\x00\x80\x01\x00\x00\x00\x00\x12\x34\x56"
+	const img = ",\x01\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00"
+	const ctrl = "!\xf9\x04\x0d\x03\x00\x00\x00"
+	src := []byte(header + img + ctrl + "!\xfe\x01A\x00" + img + ";tail")
+	m, err := r.Read(t.Context(), "gif", bytes.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDetails(t, m, `{"animation":{"frameCount":2,"canvasWidth":2,"canvasHeight":1,"duration":30,"frameDurations":[0,30],"loopMode":"once","loopCount":1,"backgroundColor":"#123456ff","frameOffsets":[{"x":1,"y":0},{"x":1,"y":0}],"disposalMethods":["unspecified","previous"]}}`)
+	p := metadata.Patch{{Op: metadata.Set, Field: "frameDuration", Values: []string{"100"}}, {Op: metadata.Set, Field: "frameDuration", Frame: new(1), Values: []string{"70"}}, {Op: metadata.Set, Field: "loopCount", Values: []string{"3"}}, {Op: metadata.Set, Field: "comments", Values: []string{"new"}}}
+	var dst bytes.Buffer
+	if err := r.Update(t.Context(), "gif", bytes.NewReader(src), &dst, p); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Count(dst.Bytes(), []byte(img)) != 2 || !bytes.Contains(dst.Bytes(), []byte("NETSCAPE2.0\x03\x01\x02\x00")) || !bytes.HasSuffix(dst.Bytes(), []byte(";tail")) {
+		t.Fatal("image, loop or trailer corrupted")
+	}
+	m, err = r.Read(t.Context(), "gif", bytes.NewReader(dst.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDetails(t, m, `{"animation":{"duration":170,"frameDurations":[100,70],"loopCount":3,"loopMode":"finite","disposalMethods":["unspecified","previous"]}}`)
+	var once bytes.Buffer
+	if err := r.Update(t.Context(), "gif", &dst, &once, metadata.Patch{{Op: metadata.Set, Field: "loopCount", Values: []string{"1"}}}); err != nil || bytes.Contains(once.Bytes(), []byte("NETSCAPE")) {
+		t.Fatal(err)
+	}
+	var bad bytes.Buffer
+	p[1].Frame = new(2)
+	if err := r.Update(t.Context(), "gif", &once, &bad, p); !errors.Is(err, metadata.ErrInvalidPatch) || bad.Len() != 0 {
+		t.Fatal(err)
+	}
+}
+
+func TestAnimationFieldScopes(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, f := range map[string]metadata.Field{"gif": "comments", "png": "title", "webp": "title", "iff": "pixelAspectRatio"} {
+		c, err := r.Capabilities(key)
+		if err != nil || !c.FieldConstraints[f].GlobalOnly || c.FieldConstraints["frameDuration"].GlobalOnly {
+			t.Errorf("%s field scope", key)
+		}
+		if err := r.Validate(key, metadata.Patch{{Field: f, Op: metadata.Set, Frame: new(1), Values: []string{"1:1"}}}); !errors.Is(err, metadata.ErrUnsupported) {
+			t.Error(key, err)
+		}
+	}
+	for key, v := range map[string]string{"gif": "65537", "png": "2147483648", "webp": "65536"} {
+		if err := r.Validate(key, metadata.Patch{{Field: "loopCount", Op: metadata.Set, Values: []string{v}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Error(key, err)
+		}
+	}
+}

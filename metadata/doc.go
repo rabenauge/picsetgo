@@ -46,6 +46,15 @@
 // result. Check the Fields map in [Capabilities] before editing a key.
 // An orientation change leaves the stored pixels intact.
 //
+// # Animation timing
+//
+// [AnimationMetadata] describes one traversal in milliseconds and retains
+// exact frame durations as ticks and a time base. Use [FrameDuration] for
+// all steps or set [Change.Frame] to address a single zero-based step.
+// [LoopCount] counts complete plays, with zero meaning infinite playback.
+// GIF, APNG and animated WebP support both edits. IFF ANIM and Windows ANI
+// support duration edits. Inspect the original file for native timing.
+//
 // # Editing metadata
 //
 // Use [Registry.Capabilities] to build a field selector. [FieldCapabilities]

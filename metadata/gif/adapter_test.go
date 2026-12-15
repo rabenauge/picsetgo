@@ -37,7 +37,7 @@ func TestRegistryAnimationComments(t *testing.T) {
 	r := registry(t)
 	caps, err := r.Capabilities("gif")
 	commentCaps := metadata.FieldCapabilities{Read: true, Set: true, Add: true, Remove: true, Multiple: true}
-	if err != nil || !caps.Fields[metadata.PixelAspectRatio].Set || caps.Fields[metadata.Comments] != commentCaps || caps.SupportsFrameMetadata {
+	if err != nil || !caps.Fields[metadata.PixelAspectRatio].Set || caps.Fields[metadata.Comments] != commentCaps || !caps.SupportsFrameMetadata {
 		t.Fatal(caps, err)
 	}
 
@@ -279,5 +279,22 @@ func TestGIFPixelAspectRatio(t *testing.T) {
 	}
 	if err = r.Validate("gif", metadata.Patch{{Op: metadata.Set, Field: "pixelAspectRatio", Values: []string{"4:3"}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
 		t.Fatal("unrepresentable ratio", err)
+	}
+}
+
+func TestSingleTransparentGIFAndPlainTextScope(t *testing.T) {
+	const header = "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff"
+	const image = ",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00"
+	const ctrl = "!\xf9\x04\x01\x00\x00\x00\x00"
+	const text = "!\x01\x0c\x00\x00\x00\x00\x01\x00\x01\x00\x01\x01\x00\x01\x01X\x00"
+	r := registry(t)
+	m, err := r.Read(t.Context(), "gif", strings.NewReader(header+ctrl+image+";"))
+	if err != nil || m.Animation != nil {
+		t.Error("static GIF reported as animated", err)
+	}
+	src := []byte(header + ctrl + text + image + image + ";")
+	data := update(t, r, src, metadata.Patch{{Field: "frameDuration", Frame: new(0), Op: metadata.Set, Values: []string{"50"}}})
+	if !bytes.Contains(data, []byte(ctrl+text+"!\xf9\x04\x00\x05\x00\x00\x00"+image)) {
+		t.Error("plain text control was overwritten")
 	}
 }

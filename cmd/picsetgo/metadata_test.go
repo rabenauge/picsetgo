@@ -223,3 +223,20 @@ func TestMetadataCLICameraAndLocation(t *testing.T) {
 		t.Fatal(out, stderr)
 	}
 }
+
+func TestMetadataCLIFrameTiming(t *testing.T) {
+	src := "../../testimgs/gif/disposal-opaque.gif"
+	dst := filepath.Join(t.TempDir(), "edit.gif")
+	_, stderr, code := runCLI(t, "-set-metadata", "frame[1].frameDuration=370", "-set-metadata", "loopCount=0", "-o", dst, src)
+	if code != 0 {
+		t.Fatal(stderr)
+	}
+	m := cliMetadata(t, dst)
+	if m.Animation == nil || m.Animation.FrameDurations[1] != 370 || m.Animation.LoopMode != "infinite" {
+		t.Fatal(m.Animation)
+	}
+	out, _, code := runCLI(t, "-metadata", dst)
+	if code != 0 || !strings.Contains(out, "animation=") {
+		t.Fatal(out)
+	}
+}

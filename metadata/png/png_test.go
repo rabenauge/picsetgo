@@ -352,3 +352,59 @@ func TestNativeSRGBAndStraightAlpha(t *testing.T) {
 		t.Fatal("conflicting sRGB", err)
 	}
 }
+
+func TestAPNGTimingAndSequence(t *testing.T) {
+	actl := chunk("acTL", []byte{0, 0, 0, 1, 0, 0, 0, 2})
+	frame := []byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 1, 1}
+	img := compressed(t, []byte{0, 1, 2, 3})
+	idat := chunk("IDAT", img)
+	fd := chunk("fdAT", append([]byte{0, 0, 0, 1}, img...))
+	build := func(f []byte) []byte { return pngFile(header(), actl, idat, chunk("fcTL", f), fd, chunk("IEND", nil)) }
+	src := build(frame)
+	a := Adapter{}
+	m, err := a.Read(t.Context(), bytes.NewReader(src))
+	if err != nil || m.Animation == nil || m.Animation.Duration != 50 || m.Animation.FrameCount != 1 || m.Animation.BlendModes[0] != "over" || m.Animation.DisposalMethods[0] != "background" {
+		t.Fatal(m, err)
+	}
+	var out bytes.Buffer
+	p := metadata.Patch{{Op: metadata.Set, Field: "loopCount", Values: []string{"0"}}, {Op: metadata.Set, Frame: new(0), Field: "frameDuration", Values: []string{"1/60s"}}, {Op: metadata.Set, Field: metadata.Title, Values: []string{"test"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), fd) || !bytes.Contains(out.Bytes(), idat) {
+		t.Fatal("replaced compressed pixels")
+	}
+	m, err = a.Read(t.Context(), &out)
+	if err != nil || *m.Animation.LoopCount != 0 || m.Animation.FrameDurations[0] != 1000.0/60 || m.Fields[metadata.Title][0] != "test" {
+		t.Fatal(m, err)
+	}
+	for _, i := range []int{3, 15, 24, 25} {
+		bad := bytes.Clone(frame)
+		bad[i] = 3
+		if err := a.Rewrite(t.Context(), bytes.NewReader(build(bad)), &out, p); err == nil || out.Len() != 0 {
+			t.Fatal(i, err)
+		}
+	}
+}
+
+func TestAPNGIncludedFirstFrame(t *testing.T) {
+	pixels := compressed(t, []byte{0, 255, 1, 2})
+	actl := chunk("acTL", []byte{0, 0, 0, 2, 0, 0, 0, 0})
+	h := []byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 10, 0, 0}
+	first := chunk("fcTL", h)
+	h[3], h[21], h[25] = 1, 2, 1
+	second := chunk("fcTL", h)
+	src := pngFile(header(), actl, chunk("bKGD", []byte{0, 1, 0, 2, 0, 3}), first, chunk("IDAT", pixels), second, chunk("fdAT", append([]byte{0, 0, 0, 2}, pixels...)), chunk("IEND", nil))
+	a := Adapter{}
+	var out bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, metadata.Patch{{Frame: new(1), Op: metadata.Set, Field: "frameDuration", Values: []string{"125"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), first) {
+		t.Fatal("untargeted frame control changed")
+	}
+	m, err := a.Read(t.Context(), &out)
+	if err != nil || m.Animation == nil || m.Animation.FrameCount != 2 || m.Animation.Duration != 225 || m.Animation.BackgroundColor != "#010203ff" {
+		t.Fatal(m, err)
+	}
+}

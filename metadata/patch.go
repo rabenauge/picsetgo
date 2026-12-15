@@ -97,7 +97,7 @@ func (c Capabilities) validateChange(change Change) error {
 		if *change.Frame < 0 {
 			return fmt.Errorf("%w: negative frame index", ErrInvalidPatch)
 		}
-		if !c.SupportsFrameMetadata {
+		if !c.SupportsFrameMetadata || c.FieldConstraints[change.Field].GlobalOnly {
 			return fmt.Errorf("%w: frame metadata", ErrUnsupported)
 		}
 	}
@@ -115,6 +115,9 @@ func (c Capabilities) validateChange(change Change) error {
 		}
 		if !field.Multiple && len(change.Values) > 1 {
 			return fmt.Errorf("%w: field accepts one value", ErrInvalidPatch)
+		}
+		if c.SupportsFrameMetadata && (change.Field == FrameDuration || change.Field == LoopCount) {
+			return validateTiming(c.Format, change)
 		}
 		for _, v := range change.Values {
 			if err := validateDescription(change.Field, v); err != nil {

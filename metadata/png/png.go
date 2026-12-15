@@ -1,6 +1,7 @@
 // Package png reads and edits PNG metadata under the registry key "png".
 // [Adapter] preserves compressed image data and reads sample depth, color
-// type, transparency and interlacing from the container.
+// type, transparency and interlacing from the container. APNG edits support
+// frame delays and loop counts without decoding IDAT or fdAT data.
 //
 // Each mapped, unlocalized text chunk supplies one value. New text uses
 // uncompressed UTF-8 iTXt. Localized text and unmapped keywords are available
@@ -65,7 +66,9 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter, metadata.Gamma} {
 		fields[f] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
 	}
-	return metadata.Capabilities{Format: "png", SupportedStandards: []string{"PNG", "EXIF", "XMP"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
+	fields[metadata.FrameDuration] = metadata.FieldCapabilities{Read: true, Set: true}
+	fields[metadata.LoopCount] = metadata.FieldCapabilities{Read: true, Set: true}
+	return metadata.Capabilities{Format: "png", SupportsFrameMetadata: true, SupportedStandards: []string{"PNG", "APNG", "EXIF", "XMP"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -169,6 +172,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			}
 		}
 	}
+	doc.playback(result)
 	return result.WithDetails(), nil
 }
 
@@ -184,6 +188,13 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		return err
 	}
 	doc, err := parse(ctx, data, len(p) > 0)
+	if err != nil {
+		return err
+	}
+	if len(p) == 0 {
+		return streamio.Write(ctx, dst, data)
+	}
+	p, err = doc.editPlayback(p)
 	if err != nil {
 		return err
 	}

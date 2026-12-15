@@ -1,6 +1,6 @@
 // Package gif reads GIF87a and GIF89a metadata under the registry key "gif".
 // [Adapter] reports palette and transparency information and edits textual
-// Comment Extensions and the pixel aspect ratio without decoding frames.
+// Comment Extensions, frame delays, loop count and the pixel aspect ratio.
 // All comments belong to the document, including those between frames.
 package gif
 
@@ -22,8 +22,10 @@ import (
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "gif", SupportedStandards: []string{"GIF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
+	return metadata.Capabilities{Format: "gif", SupportsFrameMetadata: true, SupportedStandards: []string{"GIF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
+			metadata.FrameDuration:    {Read: true, Set: true},
+			metadata.LoopCount:        {Read: true, Set: true},
 			metadata.PixelAspectRatio: {Read: true, Set: true, Remove: true},
 			metadata.Comments:         {Read: true, Set: true, Add: true, Remove: true, Multiple: true},
 		},
@@ -123,6 +125,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if opaque != 0 {
 		m.Warnings = append(m.Warnings, fmt.Sprintf("GIF: %d non-text comment extension(s) available as native data", opaque))
 	}
+	d.playback(m, data)
 	return m.WithDetails(), ctx.Err()
 }
 
@@ -153,6 +156,19 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	}
 	if len(p) == 0 {
 		return streamio.Write(ctx, dst, data)
+	}
+	data, p, moved, err := d.editPlayback(data, p)
+	if err != nil {
+		return err
+	}
+	if len(p) == 0 {
+		return streamio.Write(ctx, dst, data)
+	}
+	if moved {
+		d, err = parse(ctx, data)
+		if err != nil {
+			return err
+		}
 	}
 	for _, c := range p {
 		if c.Field == metadata.PixelAspectRatio {

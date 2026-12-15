@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/anifile"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/winicon"
@@ -49,23 +50,30 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	return a.inspect()
 }
 
+type animationFile anifile.File
+
+func parse(data []byte) (*animationFile, error) {
+	f, err := anifile.Parse(data)
+	return (*animationFile)(f), err
+}
+
 func (a *animationFile) inspect() (image.Config, error) {
 	return a.canvas(func(i int) (image.Config, error) {
-		return winicon.DecodeConfig(a.icons[i])
+		return winicon.DecodeConfig(a.Icons[i])
 	})
 }
 
 // Embedded ICO and CUR headers supply their own geometry. The cx, cy,
 // bit count and plane fields in the ANI header are reserved in icon mode.
 func (a *animationFile) canvas(read func(int) (image.Config, error)) (image.Config, error) {
-	used := make([]bool, len(a.icons))
-	for _, index := range a.sequence {
+	used := make([]bool, len(a.Icons))
+	for _, index := range a.Sequence {
 		used[index] = true
 	}
 	var uniquePixels, bytes int64
 	var width, height int
 	var first image.Config
-	for i := range a.icons {
+	for i := range a.Icons {
 		cfg, err := read(i)
 		if err != nil {
 			return image.Config{}, fmt.Errorf("ANI source frame %d: %w", i, err)
@@ -83,13 +91,13 @@ func (a *animationFile) canvas(read func(int) (image.Config, error)) (image.Conf
 		if used[i] {
 			width, height = max(width, cfg.Width), max(height, cfg.Height)
 		}
-		if i == a.sequence[0] {
+		if i == a.Sequence[0] {
 			first = cfg
 		}
 	}
 	// Repeated indices share their source pixels, but animation export may
 	// allocate a whole canvas per playback step.
-	if int64(width)*int64(height)*int64(len(a.sequence)) > imagelimit.MaxPixels {
+	if int64(width)*int64(height)*int64(len(a.Sequence)) > imagelimit.MaxPixels {
 		return image.Config{}, fmt.Errorf("ANI playback canvases exceed pixel limit")
 	}
 	if first.Width != width || first.Height != height {
@@ -108,13 +116,13 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, err
 	}
 
-	images := make([]image.Image, len(a.icons))
-	meta := make([]map[string]any, len(a.icons))
+	images := make([]image.Image, len(a.Icons))
+	meta := make([]map[string]any, len(a.Icons))
 	var warnings []string
 	// Recheck actual sizes: a corrupt raster may fall back to a different
 	// directory entry from the one selected by its header.
 	canvas, err := a.canvas(func(i int) (image.Config, error) {
-		frame, err := winicon.Decode(a.icons[i])
+		frame, err := winicon.Decode(a.Icons[i])
 		if err != nil {
 			return image.Config{}, err
 		}
@@ -130,21 +138,21 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, err
 	}
 	bounds := image.Rect(0, 0, canvas.Width, canvas.Height)
-	frames := make([]picsetgo.AnimationFrame, len(a.sequence))
-	for i, index := range a.sequence {
+	frames := make([]picsetgo.AnimationFrame, len(a.Sequence))
+	for i, index := range a.Sequence {
 		if images[index].Bounds() != bounds {
 			images[index] = &paddedFrame{Image: images[index], bounds: bounds}
 		}
-		frames[i] = picsetgo.AnimationFrame{Image: images[index], Delay: a.delays[i]}
+		frames[i] = picsetgo.AnimationFrame{Image: images[index], Delay: a.Delays[i]}
 	}
 	out := &picsetgo.Image{Image: frames[0].Image, Frames: frames, Format: "ani", Warnings: warnings,
 		Meta: map[string]any{
 			"width": canvas.Width, "height": canvas.Height, "frameCount": len(frames),
-			"sourceFrameCount": len(images), "sequence": a.sequence, "sourceFrames": meta,
-			"defaultRateJiffies": a.defaultRate, "ratesJiffies": a.rates,
+			"sourceFrameCount": len(images), "sequence": a.Sequence, "sourceFrames": meta,
+			"defaultRateJiffies": a.DefaultRate, "ratesJiffies": a.Rates,
 		},
 	}
-	first := meta[a.sequence[0]]
+	first := meta[a.Sequence[0]]
 	if x, ok := first["hotspotX"]; ok {
 		out.Meta["hotspotX"], out.Meta["hotspotY"] = x, first["hotspotY"]
 	}

@@ -22,6 +22,7 @@ type metadataBlock struct {
 }
 
 type document struct {
+	apng
 	tech                    metadata.TechnicalMetadata
 	hasGamma, srgb, profile bool
 	width, height           int
@@ -97,6 +98,12 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			}
 			doc.tech.ColorModel = map[byte]string{0: "Gray", 2: "RGB", 3: "Indexed", 4: "GrayAlpha", 6: "RGBA"}[doc.color]
 			doc.tech.SetChannels(map[byte]int{0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[doc.color], int(doc.depth))
+		case "acTL", "fcTL", "fdAT":
+			if err := doc.control(kind, data[pos+4:end], hasIDAT); err != nil {
+				return nil, err
+			}
+		case "bKGD":
+			doc.background = payload
 		case "eXIf":
 			exifSize += len(payload)
 			if exifSize > maxTextBytes || len(doc.packets) >= maxTextChunks {
@@ -149,6 +156,7 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			if palette || hasIDAT || doc.color == 0 || doc.color == 4 || size == 0 || size > 768 || size%3 != 0 || (doc.color == 3 && size/3 > 1<<doc.depth) {
 				return nil, errors.New("png: invalid PLTE")
 			}
+			doc.palette = payload
 			palette = true
 		case "IDAT":
 			if endedIDAT || (doc.color == 3 && !palette) {
@@ -159,6 +167,9 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 		case "IEND":
 			if imageBytes == 0 || size != 0 || end != len(data) {
 				return nil, errors.New("png: invalid IEND or trailing data")
+			}
+			if doc.actl != nil && (len(doc.frames) != int(binary.BigEndian.Uint32(doc.actl[4:])) || !doc.frameData) {
+				return nil, errors.New("png: incomplete APNG frame sequence")
 			}
 			return &doc, nil
 		case "tEXt", "zTXt", "iTXt":

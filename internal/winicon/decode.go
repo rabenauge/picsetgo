@@ -130,6 +130,19 @@ func DecodeConfig(data []byte) (image.Config, error) {
 	return s.value, err
 }
 
+// Inspect returns the same rendition as DecodeConfig and its CUR hotspot,
+// when present. It only inspects the directory and image headers.
+func Inspect(data []byte) (image.Config, *image.Point, error) {
+	s, err := selectEntry(data, decodeConfig)
+	if err != nil {
+		return image.Config{}, nil, err
+	}
+	if s.format == "cur" {
+		return s.value, &s.hotspot, nil
+	}
+	return s.value, nil, nil
+}
+
 func selectEntry[T any](data []byte, read func(entry) (T, error)) (selected[T], error) {
 	var result selected[T]
 	if len(data) > imagelimit.MaxBytes {

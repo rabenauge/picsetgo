@@ -468,6 +468,43 @@ syntax, encoding, units and limits. Missing limits are unspecified.
 Validate edits with `registry.Validate(format, patch)`. The writer also checks
 the actual packets, remaining space, duplicate tags and file layout.
 
+### Animation metadata
+
+`-metadata-json` and `Metadata.Animation` report the frame count, canvas,
+offsets, frame dimensions and playback timing. `duration` covers one pass
+in milliseconds. `frameDurations` lists milliseconds in playback order.
+For exact timing, divide each frame's `ticks` by its `timeBase` to get seconds.
+Optional fields include disposal and blend modes, frame names, local metadata
+and a background color in `#rrggbbaa` format.
+
+```sh
+picsetgo -metadata-json pointer.ani
+picsetgo -set-metadata 'frame[1].frameDuration=120' -set-metadata loopCount=3 -o edited.gif input.gif
+picsetgo -set-metadata frameDuration=1/60s -o edited.ani pointer.ani
+picsetgo -set-metadata 'frame[0].title=Opening' -o named.iff animation.iff
+```
+
+Frame indices start at zero. In Go, set `Change.Frame` to the index and
+use `metadata.Set` with `metadata.FrameDuration` or `metadata.Title`.
+Omit the index on `frameDuration` to set every step. Changes apply in order.
+Use integer milliseconds or a fraction of a second such as `1/60s`.
+Values must fit the file's native timing exactly. `loopCount` counts complete
+plays, including the first. Use `1` for once and `0` for infinite playback.
+The CLI and registry edit control records while preserving encoded pixels.
+
+| Format and registry key | Frame timing | Loop count and frame details |
+|---|---|---|
+| [GIF](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) (`gif`) | 10 ms ticks | 0–65536 plays. The adapter converts GIF repeat counts and can insert missing graphic controls. Comments remain global. |
+| [IFF ANIM](https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations) (`iff`) | Positive 1/60 s ticks | ANHD start times follow the edited durations. A missing first header or zero delay uses the decoder's 100 ms fallback. Direct ILBM frames can have names and local text. |
+| [Windows ANI](https://www.daubnet.com/en/file-format-ani) (`ani`) | 1/60 s ticks | Each playback step references an ICO or CUR source by `sourceIndex`. Repeated uses can have different delays. CUR hotspots are reported when present. |
+| [APNG](https://www.w3.org/TR/png-3/#apng-frame-control-chunk) (`png`) | Fraction of a second with 16-bit numerator and denominator | 0–2147483647 plays. A separate default image is excluded from playback. |
+| [Animated WebP](https://developers.google.com/speed/webp/docs/riff_container) (`webp`) | Integer milliseconds up to 16777215 | 0–65535 plays. Frame offsets are in canvas pixels. |
+
+IFF ANIM and ANI have no editable loop count. PNG and WebP timing edits
+require an existing animation. For decoded images, `decoded.FromImage`
+uses the retained playback data. Read the file directly for original
+frame geometry and exact source timing.
+
 ### Photo and rights fields
 
 The same keys work in `Metadata.Fields`, CLI edits and custom conversion
@@ -702,6 +739,7 @@ frame count determine which fields can be transferred.
 | `tiff` | Per-page XMP, EXIF and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create supported native tags. |
 | `psd` | Document-level XMP, EXIF photo tags and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
 | `tga` | Author name, comments, software ID and version, gamma and pixel aspect ratio in the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
+| `ani` | Windows RIFF ACON cursor steps, icon indices, hotspots and timing tables. | Edit the default or per-step rate while preserving embedded ICO and CUR images. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
@@ -730,8 +768,8 @@ The adapter accepts up to 16 MiB of EXIF, XMP and ICC data combined. For
 repeated EXIF or XMP chunks it reads the first, exposes all copies, and
 rejects edits that could leave conflicting copies. UTF-16 and UTF-32 XMP
 packets with a recognized byte order are available as native data. Normalized
-XMP editing uses UTF-8. Transparent images and
-animations keep their compressed image, alpha and frame chunks byte for byte.
+XMP editing uses UTF-8. WebP edits preserve compressed image and alpha data.
+Timing edits change only the requested ANIM and ANMF control values.
 The WebP packet size limit is independent of JPEG's APP1 segment limit.
 [WebP container specification](https://developers.google.com/speed/webp/docs/riff_container)
 
@@ -782,8 +820,8 @@ last text comment. The first comment goes before the first graphic so readers
 can find it when opening the file. Changing the comment list in a GIF87a
 stream promotes it to GIF89a if comments remain. An empty string stores an
 empty comment. The adapter accepts up to 16,384 comments and
-16 MiB of comment payloads in total. Compressed frames, palettes, timing and
-application extensions pass through byte for byte. [GIF89a specification, section 24](https://www.w3.org/Graphics/GIF/spec-gif89a.txt)
+16 MiB of comment payloads in total. Comment edits preserve compressed frames,
+palettes, timing and application extensions byte for byte. [GIF89a specification, section 24](https://www.w3.org/Graphics/GIF/spec-gif89a.txt)
 
 OpenEXR defaults to the first image part. Register `openexr.Adapter{Part: 1}`
 to select the second part. The result reports the data-window dimensions,

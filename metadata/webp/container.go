@@ -18,6 +18,8 @@ type chunk struct {
 }
 
 type container struct {
+	animation     []byte
+	frames        [][]byte
 	vp8, vp8l     bool
 	width, height int
 	alpha         bool
@@ -77,6 +79,7 @@ func parseContainer(ctx context.Context, data []byte) (*container, error) {
 					return nil, errors.New("webp: repeated or invalid ANIM")
 				}
 				anim = true
+				doc.animation = ch.data
 			}
 		case "ANMF":
 			if !anim {
@@ -86,6 +89,7 @@ func parseContainer(ctx context.Context, data []byte) (*container, error) {
 				return nil, err
 			}
 			frames = true
+			doc.frames = append(doc.frames, ch.data[:16])
 		case "ALPH", "VP8 ", "VP8L":
 			if flags&2 != 0 || (ch.kind == "ALPH" && !doc.alpha) {
 				return nil, fmt.Errorf("webp: unexpected top-level %q", ch.kind)

@@ -64,12 +64,20 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 		if op == metadata.Remove {
 			syntax = "field"
 		}
-		fs.Func(string(op)+"-metadata", string(op)+" "+syntax+" (edits input unless -o is given)", func(arg string) error {
+		fs.Func(string(op)+"-metadata", string(op)+" "+syntax+" (optional frame[index]. prefix, edits input unless -o is given)", func(arg string) error {
 			field, value, hasValue := strings.Cut(arg, "=")
 			if field == "" || hasValue != (op != metadata.Remove) {
 				return fmt.Errorf("expected %s", syntax)
 			}
 			c := metadata.Change{Op: op, Field: metadata.Field(field)}
+			if s, ok := strings.CutPrefix(field, "frame["); ok {
+				index, key, found := strings.Cut(s, "].")
+				n, err := strconv.ParseUint(index, 10, 31)
+				if !found || err != nil || key == "" {
+					return fmt.Errorf("expected frame[index].field")
+				}
+				c.Frame, c.Field = new(int(n)), metadata.Field(key)
+			}
 			if hasValue {
 				c.Values = []string{value}
 			}
@@ -227,7 +235,7 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 		name  string
 		value any
 	}{
-		{"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
+		{"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
 	} {
 		data, err := json.Marshal(item.value)
 		if err != nil {

@@ -18,8 +18,9 @@ const maxChunks = 1 << 17
 const maxDepth = 64
 
 type chunk struct {
-	raw   []byte // Includes header and original padding.
-	frame *group // Only direct ILBM children of the top-level ANIM are editable.
+	raw    []byte // Includes header and original padding.
+	frame  *group // Only direct ILBM children of the top-level ANIM are editable.
+	bitmap *group // Optional nested initial bitmap, retained for geometry only.
 }
 
 func (c chunk) id() string { return string(c.raw[:4]) }
@@ -106,7 +107,12 @@ func (d *document) scan(ctx context.Context, raw []byte, target *group, depth in
 				c.frame = new(group)
 				d.frames = append(d.frames, c.frame)
 			}
-			if err := d.scan(ctx, remaining[:8+n], c.frame, depth+1); err != nil {
+			child := c.frame
+			if depth == 1 && target != nil && len(d.frames) == 1 && c.id() == "FORM" && n >= 4 && string(remaining[8:12]) == "ILBM" {
+				c.bitmap = new(group)
+				child = c.bitmap
+			}
+			if err := d.scan(ctx, remaining[:8+n], child, depth+1); err != nil {
 				return err
 			}
 		case "BMHD":

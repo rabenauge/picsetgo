@@ -2,7 +2,7 @@
 // ANIM files. Register [Adapter] under "iff". Global fields refer to the
 // outer FORM, except for the global pixel aspect ratio in the first bitmap
 // header. Zero-based frame indices count direct ILBM FORM children of an
-// ANIM. Header information includes bit depth, compression and masking.
+// ANIM. Frame timing uses ANHD ticks. Edits also update absolute start times.
 //
 // NAME, AUTH and (c) are single properties. ANNO may repeat. Normalized
 // values use printable ASCII and LF. TEXT has no descriptive-field mapping
@@ -38,6 +38,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 		multiple := field == metadata.Comments
 		fields[field] = metadata.FieldCapabilities{Read: true, Set: true, Add: multiple, Multiple: multiple, Remove: true}
 	}
+	fields[metadata.FrameDuration] = metadata.FieldCapabilities{Read: true, Set: true}
 	fields[metadata.PixelAspectRatio] = metadata.FieldCapabilities{Read: true, Set: true}
 	return metadata.Capabilities{Format: "iff", SupportedStandards: []string{"IFF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, SupportsFrameMetadata: true, Fields: fields}.Describe()
 }
@@ -92,6 +93,9 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	}
 	m := &metadata.Metadata{Technical: &metadata.TechnicalMetadata{ByteOrder: "big", FileSize: int64(d.size)}, Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
 	if err := readFields(ctx, m, &d.root, m.Fields, nil); err != nil {
+		return nil, err
+	}
+	if err := d.playback(m); err != nil {
 		return nil, err
 	}
 	return m.WithDetails(), ctx.Err()
@@ -195,6 +199,10 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		return err
 	}
 	d, err := parse(ctx, src)
+	if err != nil {
+		return err
+	}
+	p, err = d.editPlayback(p)
 	if err != nil {
 		return err
 	}

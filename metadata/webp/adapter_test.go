@@ -360,3 +360,31 @@ func TestTechnicalWebP(t *testing.T) {
 		}
 	}
 }
+
+func TestAnimationTiming(t *testing.T) {
+	src := fixture(t, animated)
+	a := webp.Adapter{}
+	m, err := a.Read(t.Context(), bytes.NewReader(src))
+	if err != nil || m.Animation == nil || m.Animation.Duration != 160 || *m.Animation.LoopCount != 2 || m.Animation.BlendModes[0] != "source" {
+		t.Fatal(m, err)
+	}
+	var out bytes.Buffer
+	p := metadata.Patch{{Op: metadata.Set, Field: "loopCount", Values: []string{"0"}}, {Op: metadata.Set, Frame: new(1), Field: "frameDuration", Values: []string{"300"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	want := bytes.Clone(src)
+	want[bytes.Index(src, []byte("ANIM"))+12] = 0
+	i := bytes.LastIndex(src, []byte("ANMF")) + 20
+	want[i], want[i+1] = 44, 1
+	if !bytes.Equal(out.Bytes(), want) {
+		t.Fatal("changed frame bitstream")
+	}
+	m, err = a.Read(t.Context(), &out)
+	if err != nil || m.Animation.Duration != 370 || m.Animation.LoopMode != "infinite" {
+		t.Fatal(m, err)
+	}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(fixture(t, lossy)), &out, p); !errors.Is(err, metadata.ErrUnsupported) {
+		t.Fatal(err)
+	}
+}

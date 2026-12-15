@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/ani"
 )
 
 func words(v ...uint32) []byte {
@@ -251,5 +253,32 @@ func TestAuthoredZeroRate(t *testing.T) {
 	}
 	if img.Frames[0].Delay != 2 || img.Frames[1].Delay != 0 || img.Frames[2].Delay != 1 {
 		t.Fatalf("delays = %v", img.Frames)
+	}
+}
+
+func TestMetadataStepRates(t *testing.T) {
+	icons := [][]byte{icon(t, 2, -1, color.NRGBA{}), icon(t, 1, 0, color.NRGBA{})}
+	for _, existing := range []bool{false, true} {
+		extra := [][]byte{chunk("seq ", words(1, 0, 1)), chunk("JUNK", []byte{1})}
+		if existing {
+			extra = append(extra, chunk("rate", words(6, 6, 6)))
+		}
+		src := append(animation(aheader(2, 3, 6, 3), icons, extra...), []byte("tail")...)
+		var out bytes.Buffer
+		a := ani.Adapter{}
+		if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, metadata.Patch{{Op: metadata.Set, Frame: new(2), Field: "frameDuration", Values: []string{"1/60s"}}}); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(out.Bytes(), bytes.Join(icons, nil)) || !bytes.HasSuffix(out.Bytes(), []byte("tail")) || bytes.Count(out.Bytes(), []byte("rate")) != 1 {
+			t.Fatal("icon or chunk changed")
+		}
+		f, err := parse(out.Bytes())
+		if err != nil || !slices.Equal(f.Rates, []uint32{6, 6, 1}) {
+			t.Fatal(f, err)
+		}
+		m, err := a.Read(t.Context(), &out)
+		if err != nil || m.Width != 2 || m.Animation == nil || m.Animation.FrameCount != 3 || *m.Animation.FrameMetadata[0].SourceIndex != 1 || m.Animation.FrameDurations[2] != 1000.0/60 {
+			t.Fatal(m, err)
+		}
 	}
 }

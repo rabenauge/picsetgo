@@ -127,7 +127,8 @@ type TextureMetadata struct {
 
 // Metadata describes a container or a decoded image. Fields holds global
 // normalized values and FrameFields holds values by zero-based frame index.
-// Descriptive, Camera, GPS, Location, Rights, Technical and Texture group available details.
+// Animation, Descriptive, Camera, GPS, Location, Rights, Technical and Texture
+// group available details.
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
@@ -138,6 +139,7 @@ type Metadata struct {
 	Fields        Fields               `json:"fields,omitempty"`
 	PageIndex     *int                 `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
 	PageCount     int                  `json:"pageCount,omitempty"`
+	Animation     *AnimationMetadata   `json:"animation,omitempty"`
 	FrameFields   []Fields             `json:"frameFields,omitempty"`
 	Descriptive   *DescriptiveMetadata `json:"descriptive,omitempty"`
 	Location      *LocationMetadata    `json:"location,omitempty"`

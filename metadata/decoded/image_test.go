@@ -4,12 +4,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"image"
+	"os"
+	"reflect"
 	"slices"
 	"testing"
 
 	"github.com/rabenauge/picsetgo"
+	_ "github.com/rabenauge/picsetgo/formats/ani"
+	_ "github.com/rabenauge/picsetgo/formats/gif"
 	_ "github.com/rabenauge/picsetgo/formats/iff"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/all"
 	"github.com/rabenauge/picsetgo/metadata/decoded"
 )
 
@@ -93,5 +98,54 @@ func TestDecodedPhysicalDimensions(t *testing.T) {
 	m, err = decoded.FromImage(img)
 	if err != nil || m.Technical.DPI == nil || m.Technical.DPI.X != 300 || m.Technical.DPI.Y != 200 {
 		t.Fatal(m, err)
+	}
+}
+
+func TestTimingEditsPreserveDecodedFrames(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, file := range map[string]string{"gif": "gif/disposal-transparent.gif", "iff": "iff/anim5_opaque.iff", "ani": "cursors/pointer.ani"} {
+		t.Run(key, func(t *testing.T) {
+			data, err := os.ReadFile("../../testimgs/" + file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			orig, err := picsetgo.Decode(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			p := metadata.Patch{{Op: metadata.Set, Field: "frameDuration", Values: []string{"250"}}}
+			if err := r.Update(t.Context(), key, bytes.NewReader(data), &out, p); err != nil {
+				t.Fatal(err)
+			}
+			updated, err := picsetgo.Decode(out.Bytes())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(orig.Frames) != len(updated.Frames) {
+				t.Fatal("frame count")
+			}
+			for i, f := range updated.Frames {
+				if f.Delay != 25 || !reflect.DeepEqual(f.Image, orig.Frames[i].Image) {
+					t.Errorf("step %d pixel data or delay (%d)", i, f.Delay)
+				}
+			}
+			m, err := decoded.FromImage(updated)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Animation == nil || m.Animation.FrameCount != len(orig.Frames) || m.Animation.Duration != float64(250*len(orig.Frames)) {
+				t.Fatalf("decoded metadata %v", m.Animation)
+			}
+			if key == "ani" && m.Animation.FrameMetadata[0].TimeBase != 60 {
+				t.Error("lost exact tick rate")
+			}
+			if key == "gif" && (len(m.Animation.DisposalMethods) != len(orig.Frames) || m.Animation.LoopCount == nil) {
+				t.Error("lost GIF playback controls")
+			}
+		})
 	}
 }

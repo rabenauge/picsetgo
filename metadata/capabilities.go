@@ -48,6 +48,9 @@ func (c Capabilities) Describe() Capabilities {
 		if !ok {
 			rule = constraint(c.Format, f)
 		}
+		if (c.Format == "gif" || c.Format == "png" || c.Format == "webp") && f != FrameDuration {
+			rule.GlobalOnly = true
+		}
 		if !fc.Multiple {
 			rule.MaxValues = 1
 		}
@@ -58,6 +61,13 @@ func (c Capabilities) Describe() Capabilities {
 }
 
 func constraint(format string, f Field) FieldConstraints {
+	if f == FrameDuration && (format == "gif" || format == "png" || format == "webp" || format == "ani" || format == "iff") {
+		units := map[string]string{"gif": "10 ms ticks", "png": "16-bit numerator and denominator", "webp": "24-bit milliseconds", "iff": "positive 1/60 s ticks", "ani": "1/60 s ticks"}
+		return FieldConstraints{Type: "duration", Unit: "ms", Syntax: "integer milliseconds or fraction in seconds (1/60s), " + units[format]}
+	}
+	if f == LoopCount && (format == "gif" || format == "png" || format == "webp") {
+		return FieldConstraints{Type: "integer", GlobalOnly: true, Syntax: "total plays, 0 means infinite, maximum " + map[string]string{"gif": "65536", "png": "2147483647", "webp": "65535"}[format]}
+	}
 	v := FieldConstraints{Type: "text", Encoding: "UTF-8"}
 	switch format {
 	case "tga":

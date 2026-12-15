@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"github.com/rabenauge/picsetgo/metadata/internal/animation"
 )
 
 const (
@@ -17,7 +19,12 @@ type commentBlock struct {
 	data       []byte
 }
 
+type frame struct{ start, control int }
+
 type document struct {
+	frames                  []frame
+	loop                    int
+	ambiguousLoop           bool
 	transparent, interlaced bool
 	width, height           int
 	version                 string
@@ -44,6 +51,7 @@ func scan(ctx context.Context, data []byte, extension func(start, end int) error
 	}
 	doc.headerEnd = pos
 	commentBytes := 0
+	control := 0
 	for pos < len(data) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -57,6 +65,11 @@ func scan(ctx context.Context, data []byte, extension func(start, end int) error
 		case 0x2c:
 			pos, err = skipImage(ctx, data, pos, doc.width, doc.height)
 			if err == nil {
+				if len(doc.frames) >= animation.MaxFrames {
+					return nil, errors.New("gif: too many frames")
+				}
+				doc.frames = append(doc.frames, frame{start, control})
+				control = 0
 				doc.interlaced = doc.interlaced || data[start+9]&0x40 != 0
 			}
 		case 0x21:
@@ -84,6 +97,7 @@ func scan(ctx context.Context, data []byte, extension func(start, end int) error
 				if len(data)-pos < 6 || data[pos] != 4 || data[pos+5] != 0 {
 					return nil, errors.New("gif: invalid graphic control extension")
 				}
+				control = start
 				doc.transparent = doc.transparent || data[pos+1]&1 != 0
 				pos += 6
 			default:
@@ -104,6 +118,19 @@ func scan(ctx context.Context, data []byte, extension func(start, end int) error
 					pos += 1 + headerSize
 				}
 				pos, _, err = subBlocks(ctx, data, pos, len(data))
+				if label == 1 {
+					control = 0
+				} // Plain text consumes its graphic control.
+				if err == nil && label == 0xff && data[start+2] == 11 {
+					name := string(data[start+3 : start+14])
+					if name == "NETSCAPE2.0" || name == "ANIMEXTS1.0" {
+						if pos-start != 19 || data[start+14] != 3 || data[start+15] != 1 || doc.loop != 0 {
+							doc.ambiguousLoop = true
+						} else {
+							doc.loop = start
+						}
+					}
+				}
 			}
 			if err == nil && extension != nil {
 				err = extension(start, pos)

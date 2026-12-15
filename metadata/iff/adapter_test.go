@@ -311,3 +311,62 @@ func TestIFFTechnicalModes(t *testing.T) {
 		}
 	}
 }
+
+func TestANIMTiming(t *testing.T) {
+	h := make([]byte, 40)
+	h[0], h[17], h[18] = 5, 3, 1
+	body, delta := chunk("BODY", []byte{2, 3, 4}, 0x71), chunk("DLTA", []byte{7, 8, 9}, 0x88)
+	src := form("ANIM", form("ILBM", bitmapHeader(), body), form("ILBM", chunk("ANHD", h, 0), chunk("NAME", []byte("old"), 0), delta))
+	r := registry(t)
+	var out bytes.Buffer
+	p := metadata.Patch{{Frame: new(0), Field: "frameDuration", Op: metadata.Set, Values: []string{"200"}}, {Frame: new(1), Field: "title", Op: metadata.Set, Values: []string{"next"}}}
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(src), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	h[13] = 12
+	if !bytes.Contains(out.Bytes(), chunk("ANHD", h, 0)) || !bytes.Contains(out.Bytes(), body) || !bytes.Contains(out.Bytes(), delta) {
+		t.Fatal("absolute time or raster changed incorrectly")
+	}
+	m, err := r.Read(t.Context(), "iff", &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := m.Animation
+	if a == nil || a.Duration != 250 || a.FrameCount != 2 || a.FrameNames[1] != "next" || a.FrameMetadata[1].Fields[metadata.Title][0] != "next" {
+		t.Fatal(a)
+	}
+}
+
+func TestRetimingPreservesANIMOrigin(t *testing.T) {
+	header := func(start, duration uint32) []byte {
+		b := make([]byte, 40)
+		binary.BigEndian.PutUint32(b[10:], start)
+		binary.BigEndian.PutUint32(b[14:], duration)
+		return chunk("ANHD", b, 0)
+	}
+	src := form("ANIM", form("ILBM", header(30, 6), bitmapHeader(), chunk("BODY", nil, 0)), form("ILBM", header(36, 6), chunk("DLTA", nil, 0)))
+	var out bytes.Buffer
+	if err := registry(t).Update(t.Context(), "iff", bytes.NewReader(src), &out, metadata.Patch{{Frame: new(0), Field: "frameDuration", Op: metadata.Set, Values: []string{"200"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), header(30, 12)) || !bytes.Contains(out.Bytes(), header(42, 6)) {
+		t.Error("lost absolute time origin")
+	}
+}
+
+func TestWrappedANIMInitialBitmap(t *testing.T) {
+	bitmap := form("ILBM", bitmapHeader(), chunk("BODY", []byte{1, 2}, 0))
+	src := form("ANIM", form("ILBM", bitmap))
+	r := registry(t)
+	var out bytes.Buffer
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(src), &out, metadata.Patch{{Field: "frameDuration", Op: metadata.Set, Values: []string{"1/60s"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out.Bytes(), bitmap) {
+		t.Fatal("nested bitmap changed")
+	}
+	m, err := r.Read(t.Context(), "iff", &out)
+	if err != nil || m.Animation == nil || m.Animation.CanvasWidth != 23 || m.Animation.CanvasHeight != 4 || m.Animation.FrameMetadata[0].Ticks != 1 {
+		t.Fatal(m, err)
+	}
+}

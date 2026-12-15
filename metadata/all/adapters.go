@@ -2,6 +2,7 @@ package all
 
 import (
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/ani"
 	"github.com/rabenauge/picsetgo/metadata/cameraraw"
 	"github.com/rabenauge/picsetgo/metadata/dds"
 	"github.com/rabenauge/picsetgo/metadata/gif"
@@ -23,7 +24,7 @@ import (
 
 var adapters = []metadata.CapabilityProvider{
 	iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{},
-	psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
+	psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, ani.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
 	cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
 	heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
 	jpegxl.Adapter{}, jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}, jpegxr.Adapter{},
