@@ -21,7 +21,6 @@ var errUnknown = errors.New("unrecognized camera RAW container")
 
 type Decoder struct{}
 
-func init()                               { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string            { return "cameraraw" }
 func (Decoder) SpecializesFormat() string { return "tiff" }
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
@@ -51,17 +50,25 @@ func (d Decoder) MatchSignature(b []byte) bool {
 	if len(b) < 8 || !d.MatchReaderAtPrefix(b) {
 		return false
 	}
-	s, err := newSource(context.Background(), bytes.NewReader(b), int64(len(b)))
-	if err != nil {
-		return false
-	}
-	var id string
-	if tiffPrefix(b) {
-		id, _ = identifyTIFF(s, "")
-	} else {
-		id, _ = identifyOther(s)
-	}
+	id, _ := Identify(context.Background(), bytes.NewReader(b), int64(len(b)))
 	return id != ""
+}
+
+// Identify probes the container and camera directories without decoding a
+// preview. An empty family means the input was not identified as camera RAW.
+func Identify(ctx context.Context, r io.ReaderAt, size int64) (string, error) {
+	s, err := newSource(ctx, r, size)
+	if err != nil || size < 8 {
+		return "", err
+	}
+	h, err := s.read(0, 4)
+	if err != nil {
+		return "", err
+	}
+	if tiffPrefix(h) {
+		return identifyTIFF(s, "")
+	}
+	return identifyOther(s)
 }
 
 func (d Decoder) Decode(b []byte) (*picsetgo.Image, error) {

@@ -96,6 +96,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		flags.IntVar(&tplMipmaps, "tpl-mipmaps", 0, "number of additional mip levels to generate on TPL export")
 		textureUsage += " [-texture-index index]"
 	}
+	meta := metadataFlags(flags)
 	infoOnly := flags.Bool("info", false, "print image information only")
 	infoJSON := flags.Bool("info-json", false, "print image information as JSON without exporting an image")
 	var preview bool
@@ -111,6 +112,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		return 2
+	}
+
+	if meta.active() {
+		return meta.run(flags, *outPath, stdout, stderr)
 	}
 
 	if *formatsJSON || *exportFormatsJSON {

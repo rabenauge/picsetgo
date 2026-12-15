@@ -52,12 +52,25 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 	default:
 		return nil, fmt.Errorf("%w: IFF FORM %q", metadata.ErrUnsupported, data[8:12])
 	}
-	if int64(binary.BigEndian.Uint32(data[4:8])) != int64(len(data)-8) {
+	// Some ILBM writers exclude the last BODY pad from the FORM size.
+	// Scan the complete padded stream and verify that exact layout below.
+	declared := int64(binary.BigEndian.Uint32(data[4:8]))
+	externalPad := declared%2 == 1 && declared+9 == int64(len(data)) && string(data[8:12]) == "ILBM"
+	if declared != int64(len(data)-8) && !externalPad {
 		return nil, errors.New("iff: top-level FORM size does not match input")
 	}
 	d := &document{}
 	if err := d.scan(ctx, data, &d.root, 0); err != nil {
 		return nil, err
+	}
+	if externalPad {
+		if len(d.root.chunks) == 0 {
+			return nil, errors.New("iff: missing BODY")
+		}
+		last := d.root.chunks[len(d.root.chunks)-1]
+		if last.id() != "BODY" || len(last.data())%2 == 0 {
+			return nil, errors.New("iff: unexpected external FORM padding")
+		}
 	}
 	return d, nil
 }
@@ -133,6 +146,11 @@ func (g *group) write(ctx context.Context, dst io.Writer) error {
 	}
 	var header [12]byte
 	copy(header[:], g.header)
+	// An odd original length is only accepted for a final padded BODY.
+	// Descriptive changes leave that chunk in place.
+	if g.header[7]&1 != 0 {
+		n--
+	}
 	binary.BigEndian.PutUint32(header[4:8], uint32(n))
 	if err := streamio.Write(ctx, dst, header[:]); err != nil {
 		return err

@@ -1,0 +1,143 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+func metadataPNG(t *testing.T) (string, []byte) {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "misnamed.jpg")
+	if err := os.WriteFile(path, b.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return path, b.Bytes()
+}
+
+func cliMetadata(t *testing.T, path string) metadata.Metadata {
+	t.Helper()
+	out, stderr, code := runCLI(t, "-metadata-json", path)
+	var m metadata.Metadata
+	if code != 0 || stderr != "" || json.Unmarshal([]byte(out), &m) != nil {
+		t.Fatalf("metadata-json exit=%d, %s %s", code, stderr, out)
+	}
+	return m
+}
+
+func TestMetadataCLIEditAndInspect(t *testing.T) {
+	path, orig := metadataPNG(t)
+	dst := filepath.Join(t.TempDir(), "result.png")
+	_, stderr, code := runCLI(t, "-set-title", "Küste", "-set-author", "Bodo Hinüber", "-add-metadata", "authors=Ada", "-set-copyright", "2026", "-set-metadata", "description=a=b", "-o", dst, path)
+	if code != 0 {
+		t.Fatalf("edit exit=%d %s", code, stderr)
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, orig) {
+		t.Fatal("input overwritten")
+	}
+	m := cliMetadata(t, dst)
+	if m.Format != "png" || m.Width != 3 || m.Height != 2 || !slices.Equal(m.Fields[metadata.Authors], []string{"Bodo Hinüber", "Ada"}) || !slices.Equal(m.Fields[metadata.Description], []string{"a=b"}) || len(m.Native) == 0 {
+		t.Fatalf("metadata %+v", m)
+	}
+	out, stderr, code := runCLI(t, "-metadata", dst)
+	if code != 0 || !strings.Contains(out, "Küste") || !strings.Contains(out, "2026") {
+		t.Fatalf("read exit=%d %s %s", code, out, stderr)
+	}
+	_, stderr, code = runCLI(t, "-set-title=", "-remove-metadata", "authors", dst)
+	if code != 0 {
+		t.Fatalf("update exit=%d %s", code, stderr)
+	}
+	m = cliMetadata(t, dst)
+	if !slices.Equal(m.Fields[metadata.Title], []string{""}) || m.Fields[metadata.Authors] != nil {
+		t.Fatalf("fields %+v", m.Fields)
+	}
+	b, err := os.ReadFile(dst)
+	if err != nil || !bytes.Contains(b, orig[33:len(orig)-12]) {
+		t.Fatal("compressed IDAT changed")
+	}
+}
+
+func TestMetadataCLIFailure(t *testing.T) {
+	path, orig := metadataPNG(t)
+	for _, args := range [][]string{
+		{"-metadata", "-info"}, {"-metadata", "-metadata-json"}, {"-metadata", "-set-author", "Ada"},
+		{"-set-title", "Ada", "-format", "png"}, {"-metadata", "-o", path}, {"-metadata-format", "png"},
+		{"-set-metadata", "title"}, {"-set-title", "Ada", "-o", ""},
+	} {
+		if _, _, code := runCLI(t, append(args, path)...); code != 2 {
+			t.Errorf("%q: exit=%d", args, code)
+		}
+	}
+	for _, args := range [][]string{{"-set-title", "Ada", "-remove-metadata", "gps"}, {"-metadata-format", "iff", "-set-title", "test"}} {
+		if _, _, code := runCLI(t, append(args, path)...); code != 1 {
+			t.Errorf("%q: exit=%d", args, code)
+		}
+	}
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, orig) {
+		t.Fatal("input modified")
+	}
+	if _, err := os.Stat(strings.TrimSuffix(path, ".jpg") + ".png"); !os.IsNotExist(err) {
+		t.Fatal("unexpected conversion")
+	}
+}
+
+func TestMetadataCLIRejectsBrokenInput(t *testing.T) {
+	dst, orig := metadataPNG(t)
+	path := filepath.Join(t.TempDir(), "broken.png")
+	if err := os.WriteFile(path, orig[:len(orig)-4], 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, code := runCLI(t, "-set-title", "new", "-o", dst, path); code != 1 {
+		t.Fatalf("exit=%d", code)
+	}
+	if b, err := os.ReadFile(dst); err != nil || !bytes.Equal(b, orig) {
+		t.Fatal("existing destination lost")
+	}
+}
+
+func TestMetadataCLICopy(t *testing.T) {
+	src, _ := metadataPNG(t)
+	if _, msg, code := runCLI(t, "-set-title", "Island", "-set-author", "Björk", src); code != 0 {
+		t.Fatal(msg)
+	}
+	original, err := os.ReadFile("../../testimgs/iff/24.iff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "photo.iff")
+	if err := os.WriteFile(dst, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, code := runCLI(t, "-copy-metadata", src, "-metadata-strict", dst); code != 1 {
+		t.Fatalf("strict: %d", code)
+	}
+	if b, err := os.ReadFile(dst); err != nil || !bytes.Equal(b, original) {
+		t.Fatal("strict copy changed target")
+	}
+	_, msg, code := runCLI(t, "-copy-metadata", src, dst)
+	if code != 0 || !strings.Contains(msg, "authors") {
+		t.Fatalf("copy exit=%d, %s", code, msg)
+	}
+	m := cliMetadata(t, dst)
+	if !slices.Equal(m.Fields[metadata.Title], []string{"Island"}) || m.Fields[metadata.Authors] != nil {
+		t.Fatalf("copied %v", m.Fields)
+	}
+	if b, err := os.ReadFile(dst); err != nil || !bytes.HasSuffix(b, original[40:]) {
+		t.Fatal("copy changed target BODY")
+	}
+	if _, _, code := runCLI(t, "-copy-metadata", src, "-o", src, dst); code == 0 {
+		t.Fatal("overwriting metadata source allowed")
+	}
+}

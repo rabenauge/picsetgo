@@ -44,3 +44,34 @@ func brandFormat(brand []byte) string {
 		return ""
 	}
 }
+
+// MetadataFormat classifies a complete ftyp box and its validated payload,
+// including generic HEIF and sequence brands used by the metadata adapter.
+func MetadataFormat(raw, ftyp []byte) (string, bool) {
+	brand := Detect(raw)
+	generic, sequence := false, false
+	for i := 0; i < len(ftyp); i += 4 {
+		if i == 4 {
+			continue // Minor version.
+		}
+		switch string(ftyp[i : i+4]) {
+		case "mif1":
+			generic = true
+		case "msf1":
+			generic, sequence = true, true
+		case "heim", "heis":
+			if brand == "" {
+				brand = "heic"
+			}
+		case "avis", "hevc", "hevx", "hevm", "hevs":
+			sequence = true
+			if brand == "" {
+				brand = "heic"
+			}
+		}
+	}
+	if brand == "" && generic {
+		brand = "heif"
+	}
+	return brand, sequence
+}

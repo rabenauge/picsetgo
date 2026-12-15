@@ -1,0 +1,207 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/all"
+)
+
+type metadataOptions struct {
+	text, json       bool
+	format, copyFrom string
+	strict           bool
+	patch            metadata.Patch
+}
+
+func metadataFlags(fs *flag.FlagSet) *metadataOptions {
+	o := new(metadataOptions)
+	fs.BoolVar(&o.text, "metadata", false, "show metadata without decoding pixels")
+	fs.BoolVar(&o.json, "metadata-json", false, "print metadata including native blocks as JSON")
+	fs.BoolVar(&o.strict, "metadata-strict", false, "reject a copy if any shared descriptive field cannot be represented")
+	fs.Func("copy-metadata", "copy shared descriptive fields from `source` before edits (edits target unless -o is given)", func(path string) error {
+		if path == "" || o.copyFrom != "" {
+			return fmt.Errorf("expected one metadata source path")
+		}
+		o.copyFrom = path
+		return nil
+	})
+	fs.Func("metadata-format", "explicit metadata adapter key (default: detect from content)", func(format string) error {
+		if format == "" {
+			return fmt.Errorf("expected metadata adapter key")
+		}
+		o.format = format
+		return nil
+	})
+	for name, field := range map[string]metadata.Field{"title": metadata.Title, "author": metadata.Authors, "copyright": metadata.Copyright} {
+		fs.Func("set-"+name, "replace "+name+" (edits input unless -o is given)", func(value string) error {
+			o.patch = append(o.patch, metadata.Change{Op: metadata.Set, Field: field, Values: []string{value}})
+			return nil
+		})
+	}
+	for _, op := range []metadata.Operation{metadata.Set, metadata.Add, metadata.Remove} {
+		syntax := "field=value"
+		if op == metadata.Remove {
+			syntax = "field"
+		}
+		fs.Func(string(op)+"-metadata", string(op)+" "+syntax+" (edits input unless -o is given)", func(arg string) error {
+			field, value, hasValue := strings.Cut(arg, "=")
+			if field == "" || hasValue != (op != metadata.Remove) {
+				return fmt.Errorf("expected %s", syntax)
+			}
+			c := metadata.Change{Op: op, Field: metadata.Field(field)}
+			if hasValue {
+				c.Values = []string{value}
+			}
+			o.patch = append(o.patch, c)
+			return nil
+		})
+	}
+	return o
+}
+
+func (o *metadataOptions) active() bool {
+	return o.text || o.json || len(o.patch) > 0 || o.format != "" || o.copyFrom != "" || o.strict
+}
+
+func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Writer) int {
+	reading := o.text || o.json
+	editing := len(o.patch) > 0 || o.copyFrom != ""
+	if fs.NArg() != 1 || o.text && o.json || reading == editing || o.strict && o.copyFrom == "" {
+		fmt.Fprintln(stderr, "error: specify one input and choose -metadata, -metadata-json or metadata edits (-metadata-strict requires -copy-metadata)")
+		return 2
+	}
+	conflict := ""
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict":
+		case "o":
+			if !editing || dst == "" {
+				conflict = f.Name
+			}
+		default:
+			conflict = f.Name
+		}
+	})
+	if conflict != "" {
+		fmt.Fprintf(stderr, "error: -%s cannot be used this way with metadata operations\n", conflict)
+		return 2
+	}
+	if err := o.execute(context.Background(), fs.Arg(0), dst, stdout, stderr); err != nil {
+		fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	return 0
+}
+
+func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout, stderr io.Writer) error {
+	r, err := all.NewRegistry()
+	if err != nil {
+		return err
+	}
+	if o.text || o.json {
+		m, err := r.ReadFile(ctx, o.format, path)
+		if err != nil {
+			return err
+		}
+		if o.text {
+			return printMetadata(stdout, m)
+		}
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(m)
+	}
+	if dst == "" {
+		dst = path
+	}
+	patch := o.patch
+	format := o.format
+	if o.copyFrom != "" {
+		if sameFile(dst, o.copyFrom) {
+			return fmt.Errorf("refusing to overwrite metadata source %q", o.copyFrom)
+		}
+		source, err := r.ReadFile(ctx, "", o.copyFrom)
+		if err != nil {
+			return err
+		}
+		target, err := r.ReadFile(ctx, format, path)
+		if err != nil {
+			return err
+		}
+		for _, w := range source.Warnings {
+			fmt.Fprintf(stderr, "warning: source %q\n", w)
+		}
+		for _, w := range target.Warnings {
+			fmt.Fprintf(stderr, "warning: target %q\n", w)
+		}
+		format = target.Format
+		plan, err := r.MapToFormat(source.Fields, format, metadata.TransferOptions{Strict: o.strict})
+		if err != nil {
+			return err
+		}
+		for _, s := range plan.Skipped {
+			fmt.Fprintf(stderr, "warning: skipped %s: %s\n", s.Field, s.Reason)
+		}
+		if len(plan.Patch) == 0 {
+			return fmt.Errorf("no compatible descriptive metadata to copy")
+		}
+		patch = append(plan.Patch, patch...)
+	}
+	if err := r.RewriteFile(ctx, format, path, dst, patch); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(stdout, "wrote", dst)
+	return err
+}
+
+func printMetadata(w io.Writer, m *metadata.Metadata) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "format=%s", m.Format)
+	if m.Variant != "" {
+		fmt.Fprintf(&b, " variant=%q", m.Variant)
+	}
+	if m.Width > 0 && m.Height > 0 {
+		fmt.Fprintf(&b, " width=%d height=%d", m.Width, m.Height)
+	}
+	if m.PageIndex != nil {
+		fmt.Fprintf(&b, " pageIndex=%d pageCount=%d", *m.PageIndex, m.PageCount)
+	}
+	fmt.Fprintf(&b, " nativeBlocks=%d\n", len(m.Native))
+	fields := func(prefix string, v metadata.Fields) {
+		for _, field := range slices.Sorted(maps.Keys(v)) {
+			for _, value := range v[field] {
+				fmt.Fprintf(&b, "%s%s=%q\n", prefix, field, value)
+			}
+		}
+	}
+	fields("", m.Fields)
+	for i, v := range m.FrameFields {
+		fields(fmt.Sprintf("frame[%d].", i), v)
+	}
+	for _, item := range []struct {
+		name  string
+		value any
+	}{
+		{"camera", m.Camera}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
+	} {
+		data, err := json.Marshal(item.value)
+		if err != nil {
+			return err
+		}
+		if string(data) != "null" {
+			fmt.Fprintf(&b, "%s=%s\n", item.name, data)
+		}
+	}
+	for _, warning := range m.Warnings {
+		fmt.Fprintf(&b, "warning=%q\n", warning)
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}

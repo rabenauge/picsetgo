@@ -38,6 +38,33 @@ selected_formats() {
     printf '%s\n' "$selection"
 }
 
+# Build only the metadata adapters for the selected format packages. Some
+# formats share an adapter package or expose more than one registry key.
+metadata_adapters() {
+    printf 'package all\n\nimport (\n\t"github.com/rabenauge/picsetgo/metadata"\n'
+    packages=,
+    entries=
+    for name in $(printf '%s' "$selection" | tr ',' ' '); do
+        pkg=$name
+        entry="$name.Adapter{}"
+        case "$name" in
+            avif) pkg=heif; entry='heif.Adapter{}' ;;
+            heic) pkg=heif; entry='heif.Adapter{Format:"heic"}, heif.Adapter{Format:"heif"}' ;;
+            jpeg2000) entry='jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}' ;;
+            ktx1) pkg=ktx; entry='ktx.Adapter{}' ;;
+            ktx2) pkg=ktx; entry='ktx.Adapter{Version:ktx.Version2}' ;;
+            *) [ -d "metadata/$pkg" ] || continue ;;
+        esac
+        case "$packages" in
+            *,"$pkg",*) ;;
+            *) printf '\t"github.com/rabenauge/picsetgo/metadata/%s"\n' "$pkg"
+               packages="$packages$pkg," ;;
+        esac
+        entries="$entries$entry,"
+    done
+    printf ')\n\nvar adapters = []metadata.CapabilityProvider{%s}\n' "$entries"
+}
+
 command=$1
 shift
 case "$command" in
@@ -72,8 +99,17 @@ case "$command" in
             done
             printf ')\n'
         } > "$overlay_dir/all.go"
+        metadata_adapters > "$overlay_dir/adapters.go"
         {
             printf '{"Replace":{"formats/all/all.go":"%s/all.go"' "$overlay_dir"
+            printf ',"metadata/all/adapters.go":"%s/adapters.go"' "$overlay_dir"
+            # TIFF detection still needs the RAW probe, even in a build
+            # that excludes the camera decoder and read-only RAW adapter.
+            case ",$selection," in
+                *,cameraraw,*) ;;
+                *,tiff,*) printf ',"formats/cameraraw/register.go":""' ;;
+                *) printf ',"metadata/all/raw.go":""' ;;
+            esac
             case ",$selection," in
                 *,basis,*) ;;
                 *) printf ',"cmd/picsetgo/basis.go":""' ;;

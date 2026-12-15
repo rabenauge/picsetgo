@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -201,5 +202,32 @@ func TestSetRepeatedComments(t *testing.T) {
 	want := form("ILBM", bitmapHeader(), first, other, chunk("ANNO", []byte("new"), 0x9a), chunk("ANNO", nil, 0), body)
 	if !bytes.Equal(out.Bytes(), want) {
 		t.Fatal("Set should retain existing positions and available pad bytes")
+	}
+}
+
+func TestILBMFinalBodyPadOutsideForm(t *testing.T) {
+	data, err := os.ReadFile("../../testimgs/iff/24.iff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := registry(t)
+	var out bytes.Buffer
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(data), &out, nil); err != nil || !bytes.Equal(data, out.Bytes()) {
+		t.Fatalf("no-op: %v", err)
+	}
+	out.Reset()
+	p := metadata.Patch{{Field: metadata.Title, Op: metadata.Set, Values: []string{"Landscape"}}}
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(data), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasSuffix(out.Bytes(), data[40:]) {
+		t.Fatal("BODY or padding changed")
+	}
+	m, err := r.Read(t.Context(), "iff", bytes.NewReader(out.Bytes()))
+	if err != nil || !slices.Equal(m.Fields[metadata.Title], []string{"Landscape"}) {
+		t.Fatalf("read: %v %v", m, err)
+	}
+	if _, err := r.Read(t.Context(), "iff", bytes.NewReader(data[:len(data)-1])); err == nil {
+		t.Fatal("missing pad accepted")
 	}
 }

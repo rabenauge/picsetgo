@@ -306,50 +306,95 @@ rows reports 13 bytes per row where 14 were expected. Detection uses the
 bitmap data itself. The Go API exposes the same messages in `Image.Warnings`,
 and the browser converter displays them alongside the result.
 
+### Inspect and edit metadata
+
+Use `-metadata` for a summary or `-metadata-json` for the complete metadata
+model, including base64-encoded native blocks. These commands bypass the
+pixel decoder. The input format is detected from the contents. Use
+`-metadata-format tga` for legacy TGA files without the identifying footer.
+Selective builds include metadata adapters for the chosen `FORMATS` packages.
+
+```sh
+picsetgo -metadata photo.jpg
+picsetgo -metadata-json picture.iff
+picsetgo -set-title "Landscape" -set-copyright "Copyright 2026" -o titled.iff picture.iff
+picsetgo -set-author "Bodo Hinüber" -add-metadata "authors=Ada" -o credits.png picture.png
+picsetgo -set-metadata "description=North Sea" -remove-metadata comments -o edited.png picture.png
+picsetgo -copy-metadata source.jpg -o result.png target.png
+picsetgo -metadata-strict -copy-metadata source.jpg -o result.iff target.iff
+```
+
+**Edits replace the input file unless you specify a separate destination
+with `-o`.** The output always keeps the edited image's format and encoded
+pixel data, regardless of the destination extension. Use metadata flags
+separately from conversion, preview and `-info` options.
+
+Use `-set-metadata field=value`, `-add-metadata field=value` and
+`-remove-metadata field` in the desired order. An empty value such as
+`-set-title=""` sets an empty string where supported. The shared field names
+are `title`, `authors`, `comments`, `copyright`, `description`, `keywords`
+and `software`. See [Metadata API](#metadata-api) for format restrictions.
+
+`-copy-metadata` reads these seven global fields from the source and replaces
+corresponding values on the target before applying any explicit edits.
+Other target fields remain untouched. Frame fields, technical values and
+native packets stay with their respective images. The CLI warns about
+fields the destination adapter cannot represent and fails if none can be
+copied. Add `-metadata-strict` to fail on any skipped field. File-specific
+write errors always abort the operation. Removing fields can leave old
+bytes in the file and does not guarantee anonymization.
+
 ## Library usage
 
 ### Metadata API
 
-The optional `github.com/rabenauge/picsetgo/metadata` package uses only the
-Go standard library. Register the adapters your application needs. Reads and
-writes take an explicit format and operate on streams without decoding pixels.
+The optional `github.com/rabenauge/picsetgo/metadata` core uses only the
+Go standard library. The `metadata/all` package provides a ready-to-use
+registry with file detection. It includes the Camera RAW importer, which
+also registers that decoder with PicSetGo.
 
 ```go
 import (
     "github.com/rabenauge/picsetgo/metadata"
-    "github.com/rabenauge/picsetgo/metadata/cameraraw"
-    "github.com/rabenauge/picsetgo/metadata/dds"
-    "github.com/rabenauge/picsetgo/metadata/gif"
-    "github.com/rabenauge/picsetgo/metadata/heif"
-    "github.com/rabenauge/picsetgo/metadata/iff"
-    "github.com/rabenauge/picsetgo/metadata/jpeg"
-    "github.com/rabenauge/picsetgo/metadata/jpeg2000"
-    "github.com/rabenauge/picsetgo/metadata/jpegxl"
-    "github.com/rabenauge/picsetgo/metadata/jpegxr"
-    "github.com/rabenauge/picsetgo/metadata/ktx"
-    "github.com/rabenauge/picsetgo/metadata/openexr"
-    "github.com/rabenauge/picsetgo/metadata/png"
-    "github.com/rabenauge/picsetgo/metadata/psd"
-    "github.com/rabenauge/picsetgo/metadata/radiance"
-    "github.com/rabenauge/picsetgo/metadata/tga"
-    "github.com/rabenauge/picsetgo/metadata/tiff"
-    "github.com/rabenauge/picsetgo/metadata/webp"
+    "github.com/rabenauge/picsetgo/metadata/all"
 )
 
-var registry metadata.Registry
-for _, a := range []metadata.CapabilityProvider{
-    iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, webp.Adapter{}, tiff.Adapter{},
-    psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, openexr.Adapter{}, radiance.Adapter{},
-    cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
-    heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
-    jpegxl.Adapter{}, jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}, jpegxr.Adapter{},
-} {
-    if err := registry.Register(a); err != nil {
-        return err
-    }
+registry, err := all.NewRegistry()
+if err != nil {
+    return err
 }
-m, err := registry.Read(ctx, "png", src)
+m, err := registry.ReadFile(ctx, "", "source.jpg")
+if err != nil {
+    return err
+}
+plan, err := registry.MapToFormat(m.Fields, "png", metadata.TransferOptions{Strict: true})
+if err != nil {
+    return err
+}
+err = registry.RewriteFile(ctx, "png", "target.png", "result.png", plan.Patch)
 ```
+
+An empty format requests content detection for file operations. For
+random-access input, `all.Detect(ctx, readerAt, size)` returns a registry key
+without moving the stream position. It probes Camera RAW before classic
+TIFF and limits the leading file type box to 1 MiB. The adapter validates
+the actual file. For a smaller dependency set, register individual adapters
+on a zero-value `metadata.Registry` and pass explicit keys, or provide your
+own detector with `metadata.NewRegistry(detect)`. The stream methods
+`Read` and `Update` always take explicit format keys.
+
+Use `registry.UpdateFile(ctx, "", path, patch)` for in-place edits or
+`registry.RemoveFile(ctx, "", path, metadata.Comments)` for field removal.
+File writes stage a temporary file in the destination directory and call
+`os.Rename` after a successful rewrite, sync and close. Atomic replacement
+depends on the platform and filesystem. Existing destinations must be
+regular files. Replacement preserves permission bits but creates a new
+file, so ownership, hard links and extended attributes may change.
+Use a separate destination when these attributes must be retained.
+
+`MapToFormat` returns the proposed patch and a `Skipped` list with reasons.
+Use `TransferOptions.Fields` to select a subset of shared descriptive fields.
+The writer checks additional constraints of the actual target file.
 
 | Registry key | Descriptive metadata | Editing behavior |
 |---|---|---|

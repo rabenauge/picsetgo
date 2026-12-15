@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Detect metadata formats by content with `metadata/all`, edit files via staged replacement and plan transfers of shared descriptive fields.
+- Inspect, edit and copy metadata from the CLI with `-metadata`, `-metadata-json`, `-set-metadata`, `-add-metadata`, `-remove-metadata` and `-copy-metadata`.
+- Support ILBM files whose FORM size excludes the final BODY padding byte.
 - Edit descriptive metadata in IFF, PNG, JPEG, WebP, TIFF, PSD/PSB, TGA, GIF and OpenEXR without re-encoding pixels.
 - Read and edit Radiance HDR comments in RGBE and XYZE images without re-encoding pixels.
 - Read Camera RAW capture metadata and embedded preview information without decoding pixels.

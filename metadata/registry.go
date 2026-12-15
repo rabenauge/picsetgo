@@ -43,6 +43,7 @@ type entry struct {
 // Registry methods are safe for concurrent calls. Registered adapters must
 // support concurrent calls on independent streams.
 type Registry struct {
+	detect  Detector
 	mu      sync.RWMutex
 	formats map[string]entry
 }

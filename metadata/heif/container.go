@@ -153,29 +153,8 @@ func parseContainer(ctx context.Context, format string, data []byte) (*container
 	if len(ftyp) < 8 || len(ftyp)%4 != 0 {
 		return nil, fmt.Errorf("%w: ftyp", errMalformed)
 	}
-	brand := heifbrands.Detect(top[0].raw)
-	generic, sequence := false, false
-	for i := 0; i < len(ftyp); i += 4 {
-		if i == 4 {
-			continue // Minor version.
-		}
-		switch string(ftyp[i : i+4]) {
-		case "mif1":
-			generic = true
-		case "msf1":
-			generic, sequence = true, true
-		case "heim", "heis":
-			if brand == "" {
-				brand = "heic"
-			}
-		case "avis", "hevc", "hevx", "hevm", "hevs":
-			sequence = true
-			if brand == "" {
-				brand = "heic"
-			}
-		}
-	}
-	isHEIF := format == "heif" && (brand == "heic" || brand == "" && generic)
+	brand, sequence := heifbrands.MetadataFormat(top[0].raw, ftyp)
+	isHEIF := format == "heif" && brand == "heic"
 	if brand != format && !isHEIF {
 		return nil, unsupported("file type does not match " + format)
 	}
