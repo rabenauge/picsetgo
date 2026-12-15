@@ -325,3 +325,72 @@ func TestCaptureCopiesAndPrivacy(t *testing.T) {
 		}
 	}
 }
+
+func TestJPEGCommentCopies(t *testing.T) {
+	a := Adapter{}
+	orig := sourceJPEG(t)
+	set := func(s string) metadata.Patch {
+		return metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{s}}}
+	}
+	exif, err := rewriteEXIF(nil, set("private-exif"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmp, err := rewriteXMP(nil, set("private-xmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := withSegments(orig, segmentBytes(0xe1, exif), segmentBytes(0xe1, append([]byte(xmpHeader), xmp...)), segmentBytes(0xfe, []byte("private-com")))
+	read := func(b []byte) *metadata.Metadata {
+		m, err := a.Read(t.Context(), bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	m := read(input)
+	s := m.SourcesFor(metadata.Comments)
+	if len(s) != 3 || !s[0].Selected || s[0].Standard != "COM" || s[1].Standard != "XMP" || s[2].Standard != "EXIF" || !slices.Equal(m.Conflicts, []metadata.Field{metadata.Comments}) {
+		t.Fatal(s, m.Conflicts)
+	}
+	var out bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(input), &out, set("同じ 😊")); err != nil {
+		t.Fatal(err)
+	}
+	m = read(out.Bytes())
+	if !bytes.HasSuffix(out.Bytes(), orig[2:]) || len(m.Conflicts) != 0 || len(m.FieldSources[metadata.Comments]) != 3 || !slices.Equal(m.Fields[metadata.Comments], []string{"同じ 😊"}) {
+		t.Fatal(m.FieldSources, m.Conflicts)
+	}
+	var clean bytes.Buffer
+	if err := a.Sanitize(t.Context(), bytes.NewReader(out.Bytes()), &clean, metadata.RemoveComments); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(clean.Bytes(), []byte("private-")) || len(read(clean.Bytes()).SourcesFor(metadata.Comments)) != 0 || !bytes.HasSuffix(clean.Bytes(), orig[2:]) {
+		t.Fatal("comment data survived or scan changed")
+	}
+	out.Reset()
+	if err := a.Rewrite(t.Context(), bytes.NewReader(input), &out, metadata.Patch{{Field: metadata.Comments, Op: metadata.Remove}}); err != nil || len(read(out.Bytes()).SourcesFor(metadata.Comments)) != 0 {
+		t.Fatal("remove", err)
+	}
+	out.Reset()
+	if err := a.Rewrite(t.Context(), bytes.NewReader(input), &out, metadata.Patch{{Field: metadata.Comments, Op: metadata.Add, Values: []string{"extra"}}}); err == nil || out.Len() != 0 {
+		t.Fatal("partially edited a single-value comment", err)
+	}
+	for _, standard := range []string{"EXIF", "XMP"} {
+		out.Reset()
+		if err := (Adapter{NewFieldStandard: standard}).Rewrite(t.Context(), bytes.NewReader(orig), &out, set("")); err != nil {
+			t.Fatal(err)
+		}
+		m = read(out.Bytes())
+		if s := m.SourcesFor(metadata.Comments); len(s) != 1 || s[0].Standard != standard || s[0].Values[0] != "" {
+			t.Fatal(standard, s)
+		}
+		var updated bytes.Buffer
+		if err := a.Rewrite(t.Context(), bytes.NewReader(out.Bytes()), &updated, set("updated")); err != nil {
+			t.Fatal(err)
+		}
+		if s := read(updated.Bytes()).SourcesFor(metadata.Comments); len(s) != 1 || s[0].Standard != standard || s[0].Values[0] != "updated" {
+			t.Fatal(s)
+		}
+	}
+}

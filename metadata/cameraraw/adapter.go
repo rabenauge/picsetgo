@@ -16,15 +16,22 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 )
 
-// Adapter reads Camera RAW capture fields and stored-preview information.
+// Adapter reads Camera RAW capture fields, EXIF and XMP comments,
+// XMP rights statements and stored-preview information.
 // It uses the same content detection and work limits as the RAW importer.
 type Adapter struct {
 	Family string // Optional family hint, for example "3fr".
 }
 
-func (Adapter) Capabilities() metadata.Capabilities {
+func supportedFields() map[metadata.Field]metadata.FieldCapabilities {
 	fields := metadata.RawCameraFields()
-	return metadata.Capabilities{Format: "cameraraw", SupportedStandards: []string{"RAW", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, Fields: fields}.Describe()
+	fields[metadata.Comments] = metadata.FieldCapabilities{Read: true}
+	fields[metadata.LicenseURL] = metadata.FieldCapabilities{Read: true}
+	return fields
+}
+
+func (Adapter) Capabilities() metadata.Capabilities {
+	return metadata.Capabilities{Format: "cameraraw", SupportedStandards: []string{"RAW", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, Fields: supportedFields()}.Describe()
 }
 
 func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
@@ -54,7 +61,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	m.Fields = inspection.NormalizedFields()
 	// Supplement native TIFF fields from the container, then previews in
 	// preference order. Keep timestamps and their offsets from one source.
-	allowed := metadata.RawCameraFields()
+	allowed := supportedFields()
 	for i, block := range inspection.Native {
 		if err := ctx.Err(); err != nil {
 			return nil, err

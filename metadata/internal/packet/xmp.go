@@ -34,6 +34,7 @@ type propertyType struct {
 var propertyTypes = []propertyType{
 	{metadata.Title, xml.Name{Space: dcNS, Local: "title"}, "Alt"},
 	{metadata.Description, xml.Name{Space: dcNS, Local: "description"}, "Alt"},
+	{metadata.Comments, xml.Name{Space: exifNS, Local: "UserComment"}, "Alt"},
 	{metadata.Copyright, xml.Name{Space: dcNS, Local: "rights"}, "Alt"},
 	{metadata.Authors, xml.Name{Space: dcNS, Local: "creator"}, "Seq"},
 	{metadata.Keywords, xml.Name{Space: dcNS, Local: "subject"}, "Bag"},

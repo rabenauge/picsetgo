@@ -4,9 +4,8 @@
 //
 // For descriptive, camera, GPS and rights fields, reads prefer standard XMP,
 // then IPTC/IIM, then EXIF. Edits update recognized copies and must fit each
-// native encoding and segment size. New fields use XMP by default. Comments
-// use JPEG COM markers. ICC and extended XMP data are available as native
-// blocks.
+// native encoding and segment size. For comments, COM takes precedence over
+// XMP and EXIF UserComment. ICC and extended XMP are available as native blocks.
 package jpeg
 
 import (
@@ -32,7 +31,9 @@ import (
 // The writer rejects multi-picture files and refuses to synchronize fields
 // when extended XMP or opaque metadata prevents reliable updates.
 type Adapter struct {
-	// NewFieldStandard defaults to "XMP". "EXIF" and "IPTC" apply native
+	// NewFieldStandard defaults to XMP for new fields and COM for new
+	// comments. Explicit "XMP" and "EXIF" store a new comment as UserComment.
+	// "EXIF" and "IPTC" apply native
 	// field and character limits. Extended fields with no matching native
 	// mapping use XMP. Existing copies keep their original standards.
 	NewFieldStandard string
@@ -199,10 +200,10 @@ func (d *document) commentEdits(p metadata.Patch) ([]replacement, error) {
 }
 
 func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) ([]replacement, error) {
-	edits, err := d.commentEdits(p)
-	if err != nil {
-		return nil, err
-	}
+	// Existing comment storage controls routing. New comments use COM
+	// unless a caller explicitly selects a standard with UserComment.
+	preferCOM := standard == "" || standard == "IPTC"
+	hasCOM := false
 	// All existing copies receive the change. Route a previously absent field
 	// to one existing or newly created segment in the chosen standard.
 	if standard == "" {
@@ -214,6 +215,7 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 	photoshopSegments := 0
 	var opaque bool
 	for i, s := range d.segments {
+		hasCOM = hasCOM || s.kind == "COM"
 		if s.kind == "XMP" && firstXMP < 0 {
 			firstXMP = i
 		}
@@ -228,16 +230,30 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 			targets[f] = append(targets[f], i)
 		}
 	}
+	var edits []replacement
+	var err error
+	useCOM := hasCOM || preferCOM && len(targets[metadata.Comments]) == 0
+	if useCOM {
+		edits, err = d.commentEdits(p)
+		if err != nil {
+			return nil, err
+		}
+	}
 	bySegment := map[int]metadata.Patch{}
 	work := 0
 	for _, ch := range p {
-		if ch.Field == metadata.Comments {
-			continue
-		}
 		if d.extended || opaque {
 			return nil, fmt.Errorf("%w: cannot synchronize opaque JPEG metadata", metadata.ErrUnsupported)
 		}
 		indices := targets[ch.Field]
+		if ch.Field == metadata.Comments {
+			if useCOM && len(indices) == 0 {
+				continue
+			}
+			if ch.Op == metadata.Add || len(ch.Values) > 1 {
+				return nil, fmt.Errorf("%w: EXIF and XMP UserComment accept one value", metadata.ErrUnsupported)
+			}
+		}
 		if len(indices) == 0 {
 			if ch.Op == metadata.Remove {
 				continue

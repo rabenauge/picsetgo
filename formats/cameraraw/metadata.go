@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/metadata"
@@ -66,6 +67,7 @@ func InspectMetadata(ctx context.Context, r io.Reader, family string) (Inspectio
 	for _, packet := range nativePacketKeys {
 		delete(result.Fields, packet.key)
 	}
+	delete(result.Fields, "comments")
 	if c := result.Camera; c != nil {
 		// Avoid combining an EXIF timestamp and UTC offset from different sources.
 		if c.DateTimeOriginal != "" {
@@ -96,6 +98,7 @@ func originalRange(c choice) bool {
 
 var nativePacketKeys = [...]struct{ key, standard, name string }{
 	{"exif", "EXIF", "EXIF"},
+	{"exifUserComment", "EXIF", "UserComment"},
 	{"xmp", "XMP", "XMP"},
 	{"iptc", "IPTC", "IIM"},
 	{"iccProfile", "ICC", "Profile"},
@@ -104,7 +107,11 @@ var nativePacketKeys = [...]struct{ key, standard, name string }{
 // NormalizedFields returns a snapshot of the capture and container values
 // selected by the RAW reader, before supplemental XMP and IPTC processing.
 func (r Inspection) NormalizedFields() metadata.Fields {
-	return normalizedFields(r.Camera, r.Fields)
+	values := normalizedFields(r.Camera, r.Fields)
+	if comments := r.FieldSources[metadata.Comments]; len(comments) > 0 {
+		values[metadata.Comments] = slices.Clone(comments[0].Values)
+	}
+	return values
 }
 
 func normalizedFields(camera *metadata.CameraMetadata, fields map[string]any) metadata.Fields {
@@ -134,7 +141,11 @@ func (r *Inspection) recordSource(fields map[string]any, source string) {
 	for _, packet := range nativePacketKeys {
 		if data, ok := fields[packet.key].([]byte); ok {
 			block := metadata.NativeBlock{Standard: packet.standard, Name: packet.name, Source: source, Data: data}
-			if packet.standard == "EXIF" {
+			if packet.key == "exifUserComment" {
+				if value, ok := fields["comments"].(string); ok {
+					r.FieldSources.RecordBlock(len(r.Native), block, metadata.Fields{metadata.Comments: {value}})
+				}
+			} else if packet.standard == "EXIF" {
 				r.FieldSources.RecordBlock(len(r.Native), block, values)
 				values = nil
 			}

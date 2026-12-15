@@ -195,8 +195,12 @@ func TestNativeAndXMPWithUnchangedPackets(t *testing.T) {
 	appendEntry(tagICC, 7, uint32(len(icc)), appendPayload(icc))
 	interop := []byte{1, 0, 1, 0, 2, 0, 4, 0, 0, 0, 'R', '9', '8', 0}
 	date := []byte("2022:03:04 05:06:07\x00")
-	exif := []byte{2, 0, 0x03, 0x90, 2, 0, 20, 0, 0, 0}
+	exif := []byte{3, 0, 0x03, 0x90, 2, 0, 20, 0, 0, 0}
 	exif = le.AppendUint32(exif, appendPayload(date))
+	comment := []byte("ASCII\x00\x00\x00private-comment")
+	exif = append(exif, 0x86, 0x92, 7, 0)
+	exif = le.AppendUint32(exif, uint32(len(comment)))
+	exif = le.AppendUint32(exif, appendPayload(comment))
 	exif = append(exif, 0x05, 0xa0, 4, 0, 1, 0, 0, 0)
 	exif = le.AppendUint32(exif, appendPayload(interop))
 	appendEntry(tagEXIF, 4, 1, appendPayload(exif))
@@ -242,6 +246,31 @@ func TestNativeAndXMPWithUnchangedPackets(t *testing.T) {
 	updated := rewrite(t, a, out, metadata.Patch{{Field: metadata.DateTimeOriginal, Op: metadata.Set, Values: []string{"2024:02:03 12:00:00"}}})
 	if read(t, a, updated).Camera.DateTimeOriginal != "2024:02:03 12:00:00" || bytes.Contains(updated, []byte("DateTimeOriginal")) {
 		t.Fatal("native date was not updated")
+	}
+	if !slices.Equal(m.Fields[metadata.Comments], []string{"private-comment"}) {
+		t.Fatal(m.Fields)
+	}
+	edited := rewrite(t, a, out, metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{"latest-comment"}}})
+	if !slices.Equal(read(t, a, edited).Fields[metadata.Comments], []string{"latest-comment"}) {
+		t.Fatal("comment edit")
+	}
+	// A kept date and a discarded comment must not share storage.
+	aliased := bytes.Clone(edited)
+	pointer := fieldEntry(t, aliased, int(le.Uint32(aliased[4:])), tagEXIF)
+	child := int(le.Uint32(pointer[8:]))
+	dateTag := fieldEntry(t, aliased, child, 0x9003)
+	commentTag := fieldEntry(t, aliased, child, 0x9286)
+	copy(commentTag[8:], dateTag[8:])
+	var clean bytes.Buffer
+	if err := a.Sanitize(t.Context(), bytes.NewReader(aliased), &clean, metadata.RemoveComments); !errors.Is(err, metadata.ErrUnsupported) || clean.Len() != 0 {
+		t.Fatal("accepted shared comment data", err)
+	}
+	if err := a.Sanitize(t.Context(), bytes.NewReader(edited), &clean, metadata.RemoveComments); err != nil {
+		t.Fatal(err)
+	}
+	safe := read(t, a, clean.Bytes())
+	if bytes.Contains(clean.Bytes(), []byte("-comment")) || len(safe.Fields[metadata.Comments]) != 0 || safe.Camera == nil || safe.Camera.DateTimeOriginal != m.Camera.DateTimeOriginal || !bytes.Contains(clean.Bytes(), interop) {
+		t.Fatal("incorrect selective cleanup", safe.Fields)
 	}
 	after := int(le.Uint32(out[4:]))
 	if e := fieldEntry(t, out, after, 0xcafe); le.Uint32(e[8:]) != privateOff ||

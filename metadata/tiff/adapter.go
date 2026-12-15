@@ -74,7 +74,7 @@ func (a Adapter) open(ctx context.Context, src io.Reader) (*document, *pageMetad
 		m.photo = photo
 		m.capture = photo.Read()
 		for f, v := range m.capture {
-			if len(m.fields[f]) == 0 {
+			if len(m.fields[f]) == 0 && len(v) > 0 {
 				m.fields[f] = v
 			}
 		}
@@ -120,7 +120,7 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	}
 	var native, other metadata.Patch
 	for _, c := range p {
-		if metadata.PhotoField(c.Field) && packet.SupportsEXIFField(c.Field) {
+		if packet.PhotoDirectoryField(c.Field) {
 			x := m.sources[xmpTag]
 			if x != nil && (x.opaque || x.duplicate) {
 				return fmt.Errorf("%w: ambiguous TIFF XMP", metadata.ErrUnsupported)
@@ -129,7 +129,7 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 			if x != nil {
 				_, inXMP = x.fields[c.Field]
 			}
-			if len(m.capture[c.Field]) > 0 || !inXMP && standard == "TIFF" {
+			if _, present := m.capture[c.Field]; present || !inXMP && standard == "TIFF" {
 				native = append(native, c)
 				if !inXMP {
 					continue

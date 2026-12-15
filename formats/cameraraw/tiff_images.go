@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/rabenauge/picsetgo/internal/exifcomment"
 	"github.com/rabenauge/picsetgo/internal/exifgps"
 )
 
@@ -397,12 +398,15 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 	for _, t := range []struct {
 		id  uint16
 		key string
-	}{{700, "xmp"}, {33723, "iptc"}, {34675, "iccProfile"}} {
+	}{{700, "xmp"}, {33723, "iptc"}, {34675, "iccProfile"}, {exifcomment.Tag, "exifUserComment"}} {
 		f := d.fields[t.id]
 		if f.count == 0 {
 			continue
 		}
 		if f.typ != 1 && f.typ != 7 && !(t.id == 33723 && f.typ == 4) {
+			continue
+		}
+		if t.id == exifcomment.Tag && (!exif || f.typ != 7 || f.count > exifcomment.MaxBytes) {
 			continue
 		}
 		if f.length() > maxTIFFMetadata-w.metadataBytes {
@@ -419,6 +423,13 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 		}
 		w.metadataBytes += int64(len(b))
 		w.doc.meta[t.key] = b
+		if t.id == exifcomment.Tag {
+			if value, ok := exifcomment.Decode(b, d.order); ok {
+				w.doc.meta["comments"] = value
+			} else {
+				delete(w.doc.meta, "comments")
+			}
+		}
 	}
 	return nil
 }

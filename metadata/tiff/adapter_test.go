@@ -245,3 +245,30 @@ func TestNativePhotoPage(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeTIFFComment(t *testing.T) {
+	for _, name := range []string{"classic-le", "big-be"} {
+		a := tiff.Adapter{NewFieldStandard: "TIFF"}
+		orig := file(t, name)
+		var out bytes.Buffer
+		p := metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{"Ä😀"}}}
+		if err := a.Rewrite(t.Context(), bytes.NewReader(orig), &out, p); err != nil {
+			t.Fatal(name, err)
+		}
+		m, err := a.Read(t.Context(), bytes.NewReader(out.Bytes()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := m.SourcesFor(metadata.Comments); len(s) != 1 || s[0].Standard != "EXIF" || s[0].Values[0] != "Ä😀" {
+			t.Fatal(name, s)
+		}
+		var clean bytes.Buffer
+		if err := a.Sanitize(t.Context(), &out, &clean, metadata.RemoveComments); err != nil {
+			t.Fatal(err)
+		}
+		m, err = a.Read(t.Context(), &clean)
+		if err != nil || len(m.Fields[metadata.Comments]) != 0 {
+			t.Fatal(m, err)
+		}
+	}
+}

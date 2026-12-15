@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Synchronize EXIF, XMP and native comments and mirror PNG license URLs in text and XMP.
 - Merge metadata, clear groups and inspect field definitions, sources and conflicts in Go and the CLI.
 - Inspect animations and edit frame timing in GIF, IFF ANIM, ANI, APNG and WebP. Change loop counts in GIF, APNG and WebP.
 - Inspect metadata across 36 formats in Go and the CLI, including GPU compression, mipmaps, palettes and sampler settings.

@@ -147,12 +147,12 @@ func TestXMPAttributeBudget(t *testing.T) {
 }
 
 func TestSupportsEXIFField(t *testing.T) {
-	for _, f := range []metadata.Field{metadata.Description, metadata.Software, metadata.Authors, metadata.Copyright} {
+	for _, f := range []metadata.Field{metadata.Description, metadata.Software, metadata.Authors, metadata.Copyright, metadata.Comments} {
 		if !SupportsEXIFField(f) {
 			t.Fatalf("missing EXIF support for %s", f)
 		}
 	}
-	for _, f := range []metadata.Field{metadata.Title, metadata.Keywords, metadata.Comments} {
+	for _, f := range []metadata.Field{metadata.Title, metadata.Keywords} {
 		if SupportsEXIFField(f) {
 			t.Fatalf("unexpected EXIF support for %s", f)
 		}

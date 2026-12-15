@@ -189,7 +189,13 @@ func (m *pageMetadata) origins() metadata.FieldSources {
 			record(s)
 		}
 	}
-	origins.Record("TIFF", "IFD", m.capture)
+	for f, values := range m.capture {
+		if f == metadata.Comments {
+			origins.Record("EXIF", "UserComment", metadata.Fields{f: values})
+		} else {
+			origins.Record("TIFF", "IFD", metadata.Fields{f: values})
+		}
+	}
 	for _, s := range m.repeated {
 		if err := s.decode(packet.TIFFTextField(s.tag)); err == nil {
 			record(s)

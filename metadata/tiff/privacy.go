@@ -244,7 +244,7 @@ func (s *scrubber) directory(page directory, parent uint16) error {
 func (s *scrubber) drop(tag, parent uint16) bool {
 	p := s.policy
 	if tag == 33432 {
-		return p.Removes(metadata.RemovePersonalData) && p&metadata.KeepCopyright == 0
+		return packet.PrivateEXIFTag(tag, p)
 	}
 	if p.Removes(metadata.StripMetadata) {
 		if (tag == 700 || tag == 33723 || tag == 34377) && p&metadata.KeepCopyright != 0 {
@@ -266,20 +266,6 @@ func (s *scrubber) drop(tag, parent uint16) bool {
 	switch tag {
 	case 273, 279, 324, 325, 513, 514:
 		return s.exif && p.Removes(metadata.RemoveThumbnails)
-	case 34853, 33550, 33922, 34264, 34735, 34736, 34737:
-		return p.Removes(metadata.RemoveGPS)
-	case 0xa431, 0xc62f, 0xfde8:
-		return p.Removes(metadata.RemoveCameraSerial)
-	case 0xa435:
-		return p.Removes(metadata.RemoveLensSerial)
-	case 0x9286, 0x9c9c:
-		return p.Removes(metadata.RemoveComments)
-	case 0x927c:
-		return p.Removes(metadata.RemoveGPS | metadata.RemoveCameraSerial | metadata.RemoveLensSerial | metadata.RemoveThumbnails | metadata.RemoveHistory | metadata.RemoveComments)
-	case 306, 0x9213, 0xa420, 0x935c:
-		return p.Removes(metadata.RemoveHistory)
-	case 269, 270, 285, 315, 316, 32781, 0x9003, 0x9004, 0x9010, 0x9011, 0x9012, 0xa430, 0x9c9d, 0x9c9e, 0x9c9f, 0x9290, 0x9291, 0x9292:
-		return p.Removes(metadata.RemovePersonalData)
 	}
-	return false
+	return packet.PrivateEXIFTag(tag, p)
 }

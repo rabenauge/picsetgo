@@ -86,7 +86,7 @@ func resourceFields(id uint16, data []byte) (fields metadata.Fields, parseErr er
 			parseErr = fmt.Errorf("%w: PSD EXIF: %v", metadata.ErrUnsupported, parseErr)
 		}
 		for f := range fields {
-			if !metadata.PhotoField(f) {
+			if !packet.PhotoDirectoryField(f) {
 				delete(fields, f)
 			}
 		}
@@ -247,7 +247,7 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 		found := false
 		for _, id := range []uint16{xmpID, iptcID, exifID, exif3ID} {
 			s := m.sources[id]
-			if s == nil || ((id == exifID || id == exif3ID) && (!metadata.PhotoField(f) || !packet.SupportsEXIFField(f))) || (id == iptcID && !packet.SupportsIIMField(f)) {
+			if s == nil || ((id == exifID || id == exif3ID) && !packet.PhotoDirectoryField(f)) || (id == iptcID && !packet.SupportsIIMField(f)) {
 				continue
 			}
 			if s.duplicate || s.opaque {
@@ -260,7 +260,7 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 		}
 		if !found && change.Op != metadata.Remove {
 			id := uint16(xmpID)
-			if a.NewFieldStandard == "IPTC" && (!metadata.ExtendedField(f) || packet.SupportsIIMField(f)) {
+			if a.NewFieldStandard == "IPTC" && f != metadata.Comments && (!metadata.ExtendedField(f) || packet.SupportsIIMField(f)) {
 				id = iptcID
 			}
 			pending[id] = append(pending[id], change)

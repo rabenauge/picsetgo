@@ -412,3 +412,75 @@ func TestAPNGIncludedFirstFrame(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestPNGCommentAndLicenseCopies(t *testing.T) {
+	a := Adapter{}
+	ctx := t.Context()
+	idat := chunk("IDAT", compressed(t, []byte{0, 15, 30, 45}))
+	png := func(blocks ...[]byte) []byte {
+		return pngFile(append(append([][]byte{header()}, blocks...), idat, chunk("IEND", nil))...)
+	}
+	read := func(b []byte) *metadata.Metadata {
+		m, err := a.Read(ctx, bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	patch := metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{"新しい"}}, {Field: metadata.LicenseURL, Op: metadata.Set, Values: []string{"https://example.net/?a=1&b=2"}}}
+	xmp, err := packet.RewriteXMP(nil, metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{"private-xmp"}}, {Field: metadata.LicenseURL, Op: metadata.Set, Values: []string{"https://xmp.invalid"}}}, 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exif, err := packet.RewriteEXIF(nil, metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{"private-exif"}}}, 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := png(chunk("tEXt", []byte("Comment\x00private-text")), chunk("zTXt", append([]byte("LicenseURL\x00\x00"), compressed(t, []byte("https://text.invalid"))...)), chunk("iTXt", append([]byte("XML:com.adobe.xmp\x00\x00\x00\x00\x00"), xmp...)), chunk("eXIf", exif))
+	m := read(src)
+	if len(m.SourcesFor(metadata.Comments)) != 3 || len(m.SourcesFor(metadata.LicenseURL)) != 2 || m.Rights == nil || m.Rights.LicenseURL != "https://text.invalid" || !slices.Equal(m.Conflicts, []metadata.Field{metadata.Comments, metadata.LicenseURL}) {
+		t.Fatal(m.FieldSources, m.Conflicts)
+	}
+	var out bytes.Buffer
+	if err := a.Rewrite(ctx, bytes.NewReader(src), &out, patch); err != nil {
+		t.Fatal(err)
+	}
+	m = read(out.Bytes())
+	if !bytes.Contains(out.Bytes(), idat) || len(m.Conflicts) > 0 || len(m.FieldSources[metadata.Comments]) != 3 || len(m.FieldSources[metadata.LicenseURL]) != 2 || m.Rights.LicenseURL != patch[1].Values[0] || m.Fields[metadata.Comments][0] != "新しい" {
+		t.Fatal(m.FieldSources, m.Conflicts)
+	}
+	for _, p := range []metadata.Privacy{metadata.RemoveComments, metadata.RemovePersonalData} {
+		var clean bytes.Buffer
+		if err := a.Sanitize(ctx, bytes.NewReader(src), &clean, p); err != nil {
+			t.Fatal(err)
+		}
+		m = read(clean.Bytes())
+		if bytes.Contains(clean.Bytes(), []byte("private-")) || len(m.SourcesFor(metadata.Comments)) != 0 || (p == metadata.RemoveComments) != (len(m.SourcesFor(metadata.LicenseURL)) == 2) || !bytes.Contains(clean.Bytes(), idat) {
+			t.Fatal(m.FieldSources)
+		}
+	}
+	out.Reset()
+	if err := a.Rewrite(ctx, bytes.NewReader(src), &out, metadata.Patch{{Field: metadata.LicenseURL, Op: metadata.Remove}, {Field: metadata.Comments, Op: metadata.Remove}}); err != nil || len(read(out.Bytes()).Fields) != 0 {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := a.Rewrite(ctx, bytes.NewReader(png()), &out, patch[1:]); err != nil || !bytes.Contains(out.Bytes(), []byte("iTXtLicenseURL\x00")) || !bytes.Contains(out.Bytes(), []byte("WebStatement")) {
+		t.Fatal("new PNG license missing", err)
+	}
+}
+func TestRepeatedPNGLicenseIsScalar(t *testing.T) {
+	src := pngFile(header(), chunk("tEXt", []byte("LicenseURL\x00first")), chunk("tEXt", []byte("LicenseURL\x00second")), chunk("IDAT", compressed(t, []byte{0, 15, 30, 45})), chunk("IEND", nil))
+	m, err := (Adapter{}).Read(t.Context(), bytes.NewReader(src))
+	if err != nil || !slices.Equal(m.Fields[metadata.LicenseURL], []string{"first"}) || len(m.SourcesFor(metadata.LicenseURL)) != 2 || !slices.Equal(m.Conflicts, []metadata.Field{metadata.LicenseURL}) {
+		t.Fatal(m, err)
+	}
+}
+
+func TestPNGCommentCannotShadowOpaquePacket(t *testing.T) {
+	src := pngFile(header(), chunk("iTXt", []byte("XML:com.adobe.xmp\x00\x00\x00\x00\x00<malformed")), chunk("IDAT", compressed(t, []byte{0, 15, 30, 45})), chunk("IEND", nil))
+	var out bytes.Buffer
+	p := metadata.Patch{{Op: metadata.Set, Field: metadata.Comments, Values: []string{"new"}}}
+	if err := (Adapter{}).Rewrite(t.Context(), bytes.NewReader(src), &out, p); !errors.Is(err, metadata.ErrUnsupported) || out.Len() != 0 {
+		t.Fatal("partial comment update", err)
+	}
+}

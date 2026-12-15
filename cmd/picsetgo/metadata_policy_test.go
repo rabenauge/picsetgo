@@ -118,7 +118,7 @@ func TestCLIPrivacyOmitsSourceSummary(t *testing.T) {
 
 func TestCLIConversionJPEGToWebP(t *testing.T) {
 	input, _ := metadataPNG(t)
-	if _, msg, code := runCLI(t, "-set-title", "Island", "-set-author", "Ada", "-set-metadata", "comments=not supported in WebP", input); code != 0 {
+	if _, msg, code := runCLI(t, "-set-title", "Island", "-set-author", "Ada", "-set-metadata", "comments=Übertragung", input); code != 0 {
 		t.Fatal(msg)
 	}
 	dir := t.TempDir()
@@ -127,11 +127,11 @@ func TestCLIConversionJPEGToWebP(t *testing.T) {
 	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-jpeg-quality", "80", "-o", jpg, input); code != 0 {
 		t.Fatal(msg)
 	}
-	if _, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", webp, jpg); code != 0 || !strings.Contains(msg, "skipped comments") {
+	if _, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", webp, jpg); code != 0 || strings.Contains(msg, "skipped comments") {
 		t.Fatalf("WebP exit %d %v", code, msg)
 	}
 	m := cliMetadata(t, webp)
-	if !reflect.DeepEqual(m.Fields, metadata.Fields{"title": {"Island"}, "authors": {"Ada"}}) {
+	if !reflect.DeepEqual(m.Fields, metadata.Fields{"title": {"Island"}, "authors": {"Ada"}, "comments": {"Übertragung"}}) {
 		t.Fatalf("WebP fields: %v", m.Fields)
 	}
 }

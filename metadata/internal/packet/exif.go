@@ -37,10 +37,16 @@ func TIFFTextTag(f metadata.Field) uint16 {
 	return 0
 }
 
+// PhotoDirectoryField distinguishes tags handled by PhotoDirectory from
+// top-level descriptive text. This includes ExifIFD UserComment.
+func PhotoDirectoryField(f metadata.Field) bool {
+	_, ok := photoTags[f]
+	return ok
+}
+
 // SupportsEXIFField reports whether the EXIF codec handles a normalized field.
 func SupportsEXIFField(f metadata.Field) bool {
-	_, ok := photoTags[f]
-	return ok || TIFFTextTag(f) != 0
+	return PhotoDirectoryField(f) || TIFFTextTag(f) != 0
 }
 
 type exifDirectory struct {
@@ -185,7 +191,7 @@ func RewriteEXIF(tiff []byte, patch metadata.Patch, limit int) ([]byte, error) {
 	}
 	var photos, text metadata.Patch
 	for _, change := range patch {
-		if _, ok := photoTags[change.Field]; ok {
+		if PhotoDirectoryField(change.Field) {
 			photos = append(photos, change)
 			continue
 		}

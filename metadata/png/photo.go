@@ -38,12 +38,23 @@ func (d *document) splitPatch(ctx context.Context, p metadata.Patch) (regular, p
 			text[b.field] = append(text[b.field], b.value)
 		}
 	}
+	comments := false
+	for _, c := range p {
+		if c.Field == metadata.Comments {
+			comments = true
+			break
+		}
+	}
 	sources = make([]packet.DescriptiveSource, len(d.packets))
 	for i, pkt := range d.packets {
 		if err = ctx.Err(); err != nil {
 			return
 		}
 		sources[i] = pkt.source()
+		if comments && sources[i].Opaque {
+			err = fmt.Errorf("%w: cannot synchronize PNG comments with opaque %s", metadata.ErrUnsupported, pkt.standard)
+			return
+		}
 	}
 	embedded := metadata.Fields{}
 	for _, standard := range []string{"XMP", "EXIF"} {
@@ -60,6 +71,11 @@ func (d *document) splitPatch(ctx context.Context, p metadata.Patch) (regular, p
 	}
 	var shared metadata.Patch
 	for _, c := range p {
+		// Mirror the scalar rights URL in PNG text and XMP. Removal clears
+		// both representations, including repeated unlocalized keywords.
+		if c.Field == metadata.LicenseURL {
+			regular = append(regular, c)
+		}
 		if metadata.ExtendedField(c.Field) {
 			photo = append(photo, c)
 			continue

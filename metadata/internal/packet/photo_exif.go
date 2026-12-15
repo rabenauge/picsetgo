@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/rabenauge/picsetgo/internal/exifcomment"
 	"github.com/rabenauge/picsetgo/internal/exifgps"
 	"github.com/rabenauge/picsetgo/metadata"
 )
@@ -25,6 +26,7 @@ const (
 type photoTag struct{ scope, tag, kind uint16 }
 
 var photoTags = map[metadata.Field]photoTag{
+	metadata.Comments:                 {exifIFD, exifcomment.Tag, 7},
 	metadata.CameraMake:               {0, 271, 2},
 	metadata.CameraModel:              {0, 272, 2},
 	metadata.Orientation:              {0, 274, 3},
@@ -182,6 +184,8 @@ func (d PhotoDirectory) decode(f metadata.Field, t photoTag, entries map[uint16]
 		return "", false
 	}
 	switch t.kind {
+	case 7:
+		return exifcomment.Decode(raw, d.Order)
 	case 2:
 		v, err := ParseTIFFText(f, 2, raw)
 		if err != nil {
@@ -246,6 +250,9 @@ func (d PhotoDirectory) Read() metadata.Fields {
 			}
 			if v, ok := d.decode(f, t, byTag); ok {
 				out[f] = []string{v}
+			} else if f == metadata.Comments && byTag[t.tag] != nil {
+				// Remember opaque storage for explicit replacement or removal.
+				out[f] = nil
 			}
 		}
 	}
@@ -380,6 +387,15 @@ func validHexID(s string) bool {
 
 func (d *photoWriter) encode(f metadata.Field, t photoTag, s string) ([]byte, error) {
 	switch t.kind {
+	case 7:
+		if strings.IndexByte(s, 0) >= 0 {
+			return nil, fmt.Errorf("%w: NUL in EXIF UserComment", metadata.ErrInvalidPatch)
+		}
+		b := exifcomment.Encode(s, d.Order)
+		if b == nil {
+			return nil, fmt.Errorf("%w: EXIF UserComment exceeds %d bytes", metadata.ErrUnsupported, exifcomment.MaxBytes)
+		}
+		return d.entry(t.tag, t.kind, len(b), b)
 	case 2:
 		if f == metadata.ImageID {
 			if !validHexID(s) {
@@ -455,7 +471,9 @@ func (d PhotoDirectory) Edit(p metadata.Patch, limit int) ([][]byte, []byte, err
 		changes := map[uint16][]byte{}
 		for _, f := range slices.Sorted(maps.Keys(photoTags)) {
 			t := photoTags[f]
-			if t.scope != scope || slices.Equal(old[f], fields[f]) {
+			before, existed := old[f]
+			after, present := fields[f]
+			if t.scope != scope || existed == present && slices.Equal(before, after) {
 				continue
 			}
 			changes[t.tag] = nil

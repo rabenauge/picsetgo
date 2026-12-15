@@ -254,7 +254,7 @@ func TestWebPOrderedPatchValidationAndTrailer(t *testing.T) {
 	}{
 		{metadata.Change{Op: metadata.Set, Field: metadata.Title, Values: []string{"bad\x01"}}, metadata.ErrInvalidPatch},
 		{metadata.Change{Op: metadata.Set, Field: metadata.Title, Frame: &idx, Values: []string{"local"}}, metadata.ErrUnsupported},
-		{metadata.Change{Op: metadata.Set, Field: metadata.Comments, Values: []string{"comment"}}, metadata.ErrUnsupported},
+		{metadata.Change{Op: metadata.Add, Field: metadata.Comments, Values: []string{"comment"}}, metadata.ErrUnsupported},
 	} {
 		if err := a.Rewrite(t.Context(), bytes.NewReader(src), &dst, metadata.Patch{tc.edit}); !errors.Is(err, tc.want) || dst.Len() != 0 {
 			t.Fatal(tc.edit, err)

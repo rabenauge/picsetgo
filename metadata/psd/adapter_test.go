@@ -353,3 +353,31 @@ func TestPhotoshopResolutionResource(t *testing.T) {
 		t.Fatal("resolution still present", err)
 	}
 }
+
+func TestPhotoshopCommentCopies(t *testing.T) {
+	set := func(s string) metadata.Patch {
+		return metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{s}}}
+	}
+	exif, err := packet.RewriteEXIF(nil, set("private-exif"), 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmp, err := packet.RewriteXMP(nil, set("private-xmp"), 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := withResources(swatch(t, "psd"), block("8BIM", 1058, exif), block("8BIM", 1060, xmp))
+	a := psd.Adapter{}
+	m, err := a.Read(t.Context(), bytes.NewReader(src))
+	if err != nil || len(m.Conflicts) != 1 || len(m.SourcesFor(metadata.Comments)) != 2 {
+		t.Fatal(m.FieldSources, err)
+	}
+	var out bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, set("new")); err != nil {
+		t.Fatal(err)
+	}
+	m, err = a.Read(t.Context(), &out)
+	if err != nil || len(m.Conflicts) != 0 || len(m.SourcesFor(metadata.Comments)) != 2 || m.Fields[metadata.Comments][0] != "new" {
+		t.Fatal(m.FieldSources, err)
+	}
+}

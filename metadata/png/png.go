@@ -11,7 +11,8 @@
 // Extended fields such as rating, capture settings, GPS and rights come
 // from XMP in iTXt and EXIF in eXIf. For shared fields, unlocalized PNG
 // text takes priority, followed by XMP and EXIF. Edits update recognized
-// copies and store new extended fields in XMP.
+// copies and store new extended fields in XMP. LicenseURL is a single
+// rights statement mirrored in unlocalized PNG text and XMP.
 package png
 
 import (
@@ -43,6 +44,7 @@ var mappings = [...]struct {
 	{metadata.Title, "Title"},
 	{metadata.Authors, "Author"},
 	{metadata.Comments, "Comment"},
+	{metadata.LicenseURL, "LicenseURL"},
 	{metadata.Copyright, "Copyright"},
 	{metadata.Description, "Description"},
 	{metadata.Software, "Software"},
@@ -132,25 +134,37 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		return nil, err
 	}
 	result := &metadata.Metadata{Format: "png", Technical: &doc.tech, Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
-	for _, t := range doc.blocks {
+	for i, t := range doc.blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
-		}
-		if t.field != "" {
-			result.Fields[t.field] = append(result.Fields[t.field], t.value)
 		}
 		result.Native = append(result.Native, metadata.NativeBlock{
 			Standard: "PNG",
 			Name:     string(data[t.start+4 : t.start+8]),
 			Data:     bytes.Clone(data[t.start+8 : t.end-4]),
 		})
+		if t.field == "" {
+			continue
+		}
+		switch t.field {
+		case metadata.PixelAspectRatio, metadata.PixelsPerMeter, metadata.Gamma:
+			result.FieldSources.RecordBlock(i, result.Native[i], metadata.Fields{t.field: {t.value}})
+		case metadata.LicenseURL:
+			block := result.Native[i]
+			block.Source = "LicenseURL"
+			result.FieldSources.RecordBlock(i, block, metadata.Fields{t.field: {t.value}})
+			if old := result.Fields[t.field]; len(old) != 0 {
+				if old[0] != t.value {
+					result.Warnings = append(result.Warnings, "PNG: conflicting LicenseURL keywords, using first value")
+				}
+				continue
+			}
+		}
+		result.Fields[t.field] = append(result.Fields[t.field], t.value)
 	}
 	for _, mapping := range mappings {
-		result.FieldSources.Record("PNG", mapping.keyword, metadata.Fields{mapping.field: result.Fields[mapping.field]})
-	}
-	for i, t := range doc.blocks {
-		if physical(t.field) || t.field == metadata.Gamma {
-			result.FieldSources.RecordBlock(i, result.Native[i], metadata.Fields{t.field: {t.value}})
+		if mapping.field != metadata.LicenseURL {
+			result.FieldSources.Record("PNG", mapping.keyword, metadata.Fields{mapping.field: result.Fields[mapping.field]})
 		}
 	}
 	for _, standard := range []string{"XMP", "EXIF"} {

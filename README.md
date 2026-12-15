@@ -356,6 +356,35 @@ fails if none can be copied. `-metadata-strict` aborts on any skipped field.
 File-specific write errors always abort the operation. Ordinary field
 removal can leave old bytes in the file.
 
+### Comments and rights statements
+
+```sh
+picsetgo -set-metadata "comments=North Sea" -set-metadata "licenseURL=https://example.org/rights" -o noted.png photo.png
+picsetgo -remove-comments -o shared.png noted.png
+```
+
+`comments` maps to IFF ANNO, JPEG COM, PNG Comment, EXIF UserComment and
+[XMP exif:UserComment](https://developer.adobe.com/xmp/docs/xmp-namespaces/exif/).
+JPEG prefers COM, then XMP, then EXIF. PNG prefers unlocalized text, then
+XMP, then EXIF. Edits synchronize recognized copies. JPEG COM and PNG text
+can hold multiple comments. An existing EXIF or XMP copy limits the edit to
+one value. An incompatible edit fails before the file is replaced.
+
+EXIF reads ASCII, JIS X 0208 and UTF-16. The JIS decoder uses
+`golang.org/x/text` ([license](docs/licenses/x-text-LICENSE)).
+New EXIF text uses ASCII when possible, otherwise UTF-16 in TIFF byte order
+with a byte order mark. The encoded value is limited to 65,535 bytes,
+including the encoding identifier. The container can impose a smaller limit.
+Unknown encodings stay opaque. XMP edits update `x-default` and preserve
+translations. Use `-remove-comments` to clear all translations and old
+comment data during privacy cleanup.
+
+In PNG, setting `licenseURL` writes both the custom `LicenseURL` keyword
+in UTF-8 iTXt and the XMP `xmpRights:WebStatement` property. The first
+unlocalized keyword wins on read. Removing the field clears both copies.
+`-remove-comments` keeps the rights statement. `-remove-personal-data`
+also removes it.
+
 ### Metadata sources and conflicts
 
 `-metadata` and `-metadata-json` show the chosen fields and the decoded
@@ -794,11 +823,11 @@ frame count determine which fields can be transferred.
 | Registry key | Available metadata | Editing behavior |
 |---|---|---|
 | `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global text edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Text accepts printable ASCII and LF. Set `pixelAspectRatio` in BMHD (first frame for ANIM), with both values in 1..255. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
-| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. Photo fields use eXIf and XMP. | Each unlocalized chunk supplies one value. Shared fields prefer unlocalized PNG text, then XMP, then EXIF. Edits synchronize recognized copies. New text uses UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
-| `jpeg` | Standard XMP, EXIF text and photo tags, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
+| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` and `LicenseURL` keywords. Photo fields use eXIf and XMP. | Each unlocalized chunk supplies one value. Shared fields prefer unlocalized PNG text, then XMP, then EXIF. Edits synchronize recognized copies. New text uses UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
+| `jpeg` | Standard XMP, EXIF text and photo tags, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. New comments use COM by default. Explicit `"EXIF"` or `"XMP"` selects UserComment. |
 | `webp` | Global XMP and EXIF text and photo tags in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
 | `tiff` | Per-page XMP, EXIF and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create supported native tags. |
-| `psd` | Document-level XMP, EXIF photo tags and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
+| `psd` | Document-level XMP, EXIF photo tags and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP, EXIF and IIM copies. |
 | `tga` | Author name, comments, software ID and version, gamma and pixel aspect ratio in the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `ani` | Windows RIFF ACON cursor steps, icon indices, hotspots and timing tables. | Edit the default or per-step rate while preserving embedded ICO and CUR images. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
@@ -818,9 +847,9 @@ frame count determine which fields can be transferred.
 | `jpegxr` | Per-image XMP and native UTF-8 fields in JPEG XR, Windows Media Photo and HD Photo. ICC, IPTC and original EXIF and GPS directory data are available in `Native`. | Set `Page` to select a zero-based directory. New fields use XMP by default. Use `jpegxr.Adapter{NewFieldStandard: "JXR"}` for supported new UTF-8 tags. |
 
 JPEG, WebP, TIFF, Photoshop and HEIF XMP support Dublin Core title, description, rights, creator and subject,
-plus XMP CreatorTool. Setting a language alternative edits `x-default` and
+plus XMP CreatorTool and exif:UserComment. Setting a language alternative edits `x-default` and
 preserves translations. Removing the field removes its alternatives. EXIF
-supports description, artist, copyright, software and the photo fields above. IPTC supports object
+supports description, artist, copyright, software, UserComment and the photo fields above. IPTC supports object
 name, by-line, caption, copyright and keywords. Native length and encoding
 constraints apply to each edited copy. Extended XMP is available as raw data.
 Descriptive edits involving Extended XMP and edits to multi-picture JPEGs

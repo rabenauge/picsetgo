@@ -418,3 +418,32 @@ func TestDNGSettingsAndPosition(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestDNGUserCommentAndXMP(t *testing.T) {
+	const xmp = `<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><r:Description xmlns:e="http://ns.adobe.com/exif/1.0/" e:UserComment="other" xmlns:w="http://ns.adobe.com/xap/1.0/rights/" w:WebStatement="https://example.net"/></r:RDF>`
+	const comment = "UNICODE\x00\xff\xfe\xfc\x00"
+	b := make([]byte, 128)
+	copy(b, "II*\x00\x08\x00\x00\x00")
+	binary.LittleEndian.PutUint16(b[8:], 3)
+	writeTag(b[10:], 50706, 1, 4, 0x401)
+	writeTag(b[22:], 34665, 4, 1, 64)
+	writeTag(b[34:], 700, 1, uint32(len(xmp)), 128)
+	binary.LittleEndian.PutUint16(b[64:], 1)
+	writeTag(b[66:], 0x9286, 7, uint32(len(comment)), 96)
+	copy(b[96:], comment)
+	a := cameraraw.Adapter{}
+	m, err := a.Read(t.Context(), bytes.NewReader(append(b, xmp...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := m.SourcesFor(metadata.Comments); len(s) != 2 || !s[0].Selected || s[0].Values[0] != "ü" || s[0].Standard != "EXIF" || s[1].Standard != "XMP" ||
+		len(m.Conflicts) != 1 || m.Conflicts[0] != metadata.Comments || m.Rights == nil || m.Rights.LicenseURL != "https://example.net" {
+		t.Fatal(m.FieldSources, m.Conflicts)
+	}
+	caps := a.Capabilities()
+	for _, f := range []metadata.Field{metadata.Comments, metadata.LicenseURL} {
+		if !caps.Fields[f].Read || caps.Fields[f].Set || caps.FieldConstraints[f].Encoding == "ASCII" {
+			t.Fatal(f, caps.Fields[f])
+		}
+	}
+}

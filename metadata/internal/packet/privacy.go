@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/rabenauge/picsetgo/internal/exifcomment"
 	"github.com/rabenauge/picsetgo/metadata"
 )
 
@@ -177,4 +178,28 @@ func SanitizeIIM(data []byte, p metadata.Privacy, limit int) ([]byte, error) {
 		return nil, nil
 	}
 	return out, nil
+}
+
+// PrivateEXIFTag classifies ordinary TIFF and ExifIFD tags. The container
+// handles image layout, directory pointers and GPS subdirectories.
+func PrivateEXIFTag(tag uint16, p metadata.Privacy) bool {
+	switch tag {
+	case 33432:
+		return p.Removes(metadata.RemovePersonalData) && p&metadata.KeepCopyright == 0
+	case 34853, 33550, 33922, 34264, 34735, 34736, 34737:
+		return p.Removes(metadata.RemoveGPS)
+	case 0xa431, 0xc62f, 0xfde8:
+		return p.Removes(metadata.RemoveCameraSerial)
+	case 0xa435:
+		return p.Removes(metadata.RemoveLensSerial)
+	case exifcomment.Tag, 0x9c9c:
+		return p.Removes(metadata.RemoveComments)
+	case 0x927c:
+		return p.Removes(metadata.RemoveGPS | metadata.RemoveCameraSerial | metadata.RemoveLensSerial | metadata.RemoveThumbnails | metadata.RemoveHistory | metadata.RemoveComments)
+	case 306, 0x9213, 0xa420, 0x935c:
+		return p.Removes(metadata.RemoveHistory)
+	case 269, 270, 285, 315, 316, 32781, 0x9003, 0x9004, 0x9010, 0x9011, 0x9012, 0xa430, 0x9c9d, 0x9c9e, 0x9c9f, 0x9290, 0x9291, 0x9292:
+		return p.Removes(metadata.RemovePersonalData)
+	}
+	return false
 }

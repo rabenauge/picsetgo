@@ -136,7 +136,9 @@ func constraint(format string, f Field) FieldConstraints {
 		v.Encoding = "UTF-8 without NUL"
 		v.MaxBytes = (16 << 20) - len(f) - 12
 	case "cameraraw":
-		v.Encoding = "ASCII"
+		if f != Comments && f != LicenseURL {
+			v.Encoding = "ASCII"
+		}
 	case "png":
 		if f == Gamma {
 			return FieldConstraints{Type: "rational", Syntax: "positive file gamma, rounded to 0.00001..21474.83647"}

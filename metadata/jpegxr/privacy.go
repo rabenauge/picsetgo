@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/rabenauge/picsetgo/internal/jpegxrfile"
 	"github.com/rabenauge/picsetgo/metadata"
@@ -27,8 +28,7 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 	}
 	out := make([]byte, len(data))
 	copy(out, data[:jpegxrfile.HeaderSize])
-	budget := maxMetadata
-	var spans []span
+	s := scrubber{document: d, out: out, policy: p, budget: maxMetadata}
 	for _, page := range d.pages {
 		for _, s := range []span{page.image, page.alpha} {
 			copy(out[s.start:s.end], data[s.start:s.end])
@@ -45,7 +45,9 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 				if p.Removes(metadata.StripMetadata) || tag == tagGPS && p.Removes(metadata.RemoveGPS) {
 					continue
 				}
-				return fmt.Errorf("%w: selective JPEG XR child directory cleanup", metadata.ErrUnsupported)
+				if err := s.child(ctx, e); err != nil {
+					return err
+				}
 			case tagCopyright:
 				if p.Removes(metadata.RemovePersonalData) && p&metadata.KeepCopyright == 0 {
 					continue
@@ -68,10 +70,9 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 			if err != nil {
 				return err
 			}
-			if len(raw) > budget {
-				return metadataLimit()
+			if err := s.reserve(e.word(), len(raw), len(raw) > 4); err != nil {
+				return err
 			}
-			budget -= len(raw)
 			value := raw
 			switch tag {
 			case tagXMP:
@@ -93,7 +94,6 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 			}
 			if len(value) > 4 {
 				start := int(e.word())
-				spans = append(spans, span{start, start + len(value)})
 				copy(out[start:], value)
 			} else {
 				clear(e[8:])
@@ -105,6 +105,7 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 		le.PutUint16(table, uint16(count))
 		le.PutUint32(table[2+count*jpegxrfile.EntrySize:], page.next)
 	}
+	spans := s.spans
 	sortSpans(spans)
 	for i := 1; i < len(spans); i++ {
 		if spans[i-1].overlaps(spans[i]) {
@@ -112,4 +113,85 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 		}
 	}
 	return streamio.Write(ctx, dst, out)
+}
+
+type scrubber struct {
+	*document
+	out    []byte
+	policy metadata.Privacy
+	budget int
+	spans  []span
+}
+
+func (s *scrubber) reserve(off uint32, size int, external bool) error {
+	if size > s.budget {
+		return metadataLimit()
+	}
+	s.budget -= size
+	if external {
+		s.spans = append(s.spans, span{int(off), int(off) + size})
+	}
+	return nil
+}
+
+// JPEG XR child IFDs have no trailing next-directory pointer. Compact the
+// surviving rows at their original offset, leaving removed bytes zeroed.
+// Reserve discarded payloads too, so another tag cannot restore them.
+func (s *scrubber) child(ctx context.Context, pointer entry) error {
+	if pointer.kind() != 4 || pointer.count() != 1 {
+		return fmt.Errorf("%w: JPEG XR EXIF pointer", metadata.ErrUnsupported)
+	}
+	off := pointer.word()
+	header, err := s.external(uint64(off), 2)
+	if err != nil {
+		return err
+	}
+	size := 2 + int(le.Uint16(header))*jpegxrfile.EntrySize
+	raw, err := s.external(uint64(off), uint64(size))
+	if err != nil {
+		return err
+	}
+	if err = s.reserve(off, size, true); err != nil {
+		return err
+	}
+	table := s.out[int(off) : int(off)+size]
+	count := 0
+	for row := range slices.Chunk(raw[2:], jpegxrfile.EntrySize) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		e := entry(row)
+		value, err := s.payload(e)
+		if err != nil {
+			return err
+		}
+		if len(value) > 4 {
+			if err = s.reserve(e.word(), len(value), true); err != nil {
+				return err
+			}
+		}
+		if pointer.tag() != tagGPS {
+			if packet.PrivateEXIFTag(e.tag(), s.policy) {
+				continue
+			}
+			switch e.tag() {
+			case 0xa005: // Only ExifIFD can point to an interoperability IFD.
+				if pointer.tag() != tagEXIF {
+					return fmt.Errorf("%w: nested JPEG XR interoperability directory", metadata.ErrUnsupported)
+				}
+				if err = s.child(ctx, e); err != nil {
+					return err
+				}
+			case tagEXIF, tagGPS, tagXMP, tagIPTC, 273, 279, 324, 325, 330, 513, 514, 34377:
+				return fmt.Errorf("%w: indirect JPEG XR EXIF data", metadata.ErrUnsupported)
+			}
+		}
+		if len(value) > 4 {
+			copy(s.out[int(e.word()):], value)
+		}
+		copy(table[2+count*jpegxrfile.EntrySize:], e[:])
+		count++
+	}
+	le.PutUint16(table, uint16(count))
+	return nil
 }

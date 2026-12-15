@@ -73,6 +73,15 @@
 // Inspect the original file for native flags, sampler settings, palettes
 // and key/value records. Texture inspection does not validate image data.
 //
+// # Comments and rights statements
+//
+// [Comments] includes EXIF UserComment and the x-default language alternative
+// of XMP exif:UserComment. JPEG COM and unlocalized PNG text take precedence.
+// Edits must fit all copies. A single EXIF or XMP copy limits a comment edit
+// to one value. Use [RemoveComments] with [Registry.Sanitize] for cleanup.
+// In PNG, setting [LicenseURL] updates the LicenseURL keyword and the XMP
+// rights statement. [RemovePersonalData] removes both.
+//
 // # Merge and clear
 //
 // [Registry.PlanMerge] compares two normalized scopes. [Registry.PlanClear]
