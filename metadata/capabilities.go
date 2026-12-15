@@ -36,10 +36,14 @@ func (c Capabilities) Describe() Capabilities {
 	c.SupportedFields = slices.AppendSeq(make([]Field, 0, len(c.Fields)), maps.Keys(c.Fields))
 	slices.Sort(c.SupportedFields)
 	c.SupportedStandards = slices.Clone(c.SupportedStandards)
+	c.FieldDefinitions = make(map[Field]FieldDefinition, len(c.Fields))
 	constraints := c.FieldConstraints
 	c.FieldConstraints = make(map[Field]FieldConstraints, len(c.Fields))
 	c.CanWrite, c.CanAdd, c.CanRemove, c.SupportsMultipleValues = false, false, false, false
 	for f, fc := range c.Fields {
+		if d, ok := LookupField(f); ok {
+			c.FieldDefinitions[f] = d
+		}
 		c.CanWrite = c.CanWrite || fc.Set
 		c.CanAdd = c.CanAdd || fc.Add
 		c.CanRemove = c.CanRemove || fc.Remove
@@ -143,6 +147,16 @@ func constraint(format string, f Field) FieldConstraints {
 		}
 	}
 	switch f {
+	case FrameDuration:
+		return FieldConstraints{Type: "duration", Unit: "ms"}
+	case LoopCount:
+		v.Type = "integer"
+	case PixelAspectRatio, PixelsPerMeter:
+		v.Type = "ratio"
+	case Gamma:
+		v.Type = "rational"
+	case "sRGB":
+		v.Type = "boolean"
 	case DPI:
 		return FieldConstraints{Type: "decimal", Unit: "pixels per inch", Syntax: "positive X or X:Y, registry shorthand for xResolution, yResolution and resolutionUnit"}
 	case Custom:

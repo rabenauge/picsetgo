@@ -41,18 +41,6 @@ type ConversionOptions struct {
 	Strict bool
 }
 
-var sharedText = []Field{Authors, Comments, Copyright, Description, Keywords, Software, Title}
-
-func technical(f Field) bool {
-	switch f {
-	case WhiteBalance, ExposureProgram, MeteringMode, FocalLength35mm, ExposureCompensation, FocusDistance, FocalPlaneXResolution, FocalPlaneYResolution, FocalPlaneResolutionUnit:
-		return true
-	case DPI, Gamma, XResolution, YResolution, ResolutionUnit, ColorSpace, FocalLength, ISO, FNumber, ExposureTime, Flash, PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
-		return true
-	}
-	return false
-}
-
 // Validate checks the policy before reading or encoding an image.
 func (o ConversionOptions) Validate() error {
 	switch o.Policy {
@@ -69,7 +57,7 @@ func (o ConversionOptions) Validate() error {
 		return fmt.Errorf("%w: unknown metadata policy %q", ErrInvalidPatch, o.Policy)
 	}
 	for _, f := range o.Fields {
-		if !slices.Contains(sharedText, f) && !technical(f) && !ExtendedField(f) && f != "owner" {
+		if d, ok := LookupField(f); !ok || d.Group == GroupAnimation {
 			return fmt.Errorf("%w: unknown conversion field %q", ErrInvalidPatch, f)
 		}
 	}

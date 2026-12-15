@@ -45,11 +45,6 @@ const (
 	DigitizedAt     Field = "digitizedAt"
 )
 
-var extraText = []Field{Custom, Subtitle, Creator, Contributor, Publisher, CopyrightYear, Website, Contact, Category, CategoryCode, Subject, Rating, Label, Language, SoftwareVersion, Organization, ProjectName, DocumentID, ImageID, Source, Credit, CreatedAt, DigitizedAt}
-
-// ExtendedField reports whether a field belongs to the extended XMP mapping.
-func ExtendedField(f Field) bool { return PhotoField(f) || slices.Contains(extraText, f) }
-
 func validateDescription(f Field, v string) error {
 	var ok bool
 	switch f {
@@ -139,10 +134,6 @@ type DescriptiveMetadata struct {
 func customPair(s string) (string, string, bool) {
 	key, value, ok := strings.Cut(s, "=")
 	return key, value, ok && strings.TrimSpace(key) != "" && strings.IndexFunc(key, unicode.IsControl) < 0
-}
-
-func descriptive(f Field) bool {
-	return f == ModifiedAt || rightsField(f) || slices.Contains(extraText, f) || slices.Contains(sharedText, f)
 }
 
 func describe(f Fields) *DescriptiveMetadata {

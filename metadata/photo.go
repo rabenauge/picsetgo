@@ -84,27 +84,6 @@ type RightsMetadata struct {
 	UsageTerms string   `json:"usageTerms,omitempty"`
 }
 
-func rightsField(f Field) bool {
-	switch f {
-	case Copyright, RightsHolder, License, LicenseURL, RightsUsageTerms:
-		return true
-	}
-	return false
-}
-
-var rawCameraKeys = []Field{
-	CameraMake, CameraModel, CameraSerial, LensMake, LensModel, LensSerial, Flash, ModifiedAt,
-	Orientation, ColorSpace, ResolutionUnit, XResolution, YResolution, ISO, FNumber, FocalLength,
-	ExposureTime, DateTimeOriginal, OffsetTimeOriginal, WhiteBalance, ExposureProgram, MeteringMode,
-	FocalLength35mm, ExposureCompensation, FocusDistance, FocalPlaneXResolution, FocalPlaneYResolution,
-	FocalPlaneResolutionUnit, ImageID, GPSLatitude, GPSLongitude, GPSAltitude, Country, Region, City, LocationDescription,
-}
-
-// PhotoField identifies the extended capture, GPS, location, image and rights fields.
-func PhotoField(f Field) bool {
-	return slices.Contains(rawCameraKeys, f) || f == GPSDirection || f == GPSDirectionRef || f != Copyright && rightsField(f)
-}
-
 // exposureBias handles the signed numerator of an EXIF SRATIONAL.
 func exposureBias(s string) (float64, bool) {
 	if strings.HasPrefix(s, "-") && strings.Contains(s, "/") {
@@ -324,7 +303,7 @@ func (m *Metadata) WithDetails() *Metadata {
 }
 
 func validatePhotoField(format string, f Field, v string) error {
-	if !PhotoField(f) || format == "ktx1" || format == "ktx2" {
+	if format == "ktx1" || format == "ktx2" {
 		return nil
 	}
 	if !validPhoto(f, v) {
@@ -375,7 +354,7 @@ func CaptureFields(c *CameraMetadata) Fields {
 // RawCameraFields returns the read-only capture fields of the camera RAW adapter.
 func RawCameraFields() map[Field]FieldCapabilities {
 	m := map[Field]FieldCapabilities{}
-	for _, f := range rawCameraKeys {
+	for _, f := range fieldsWith(raw) {
 		m[f] = FieldCapabilities{Read: true}
 	}
 	return m

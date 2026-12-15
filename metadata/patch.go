@@ -53,6 +53,7 @@ type FieldCapabilities struct {
 // means edits preserve encoded pixels. CanSanitize indicates support for
 // privacy cleanup. Both operations can have file-specific restrictions.
 type Capabilities struct {
+	FieldDefinitions       map[Field]FieldDefinition   `json:"fieldDefinitions,omitempty"`
 	CanWrite               bool                        `json:"canWrite"`
 	CanAdd                 bool                        `json:"canAdd"`
 	CanRemove              bool                        `json:"canRemove"`
@@ -120,10 +121,7 @@ func (c Capabilities) validateChange(change Change) error {
 			return validateTiming(c.Format, change)
 		}
 		for _, v := range change.Values {
-			if err := validateDescription(change.Field, v); err != nil {
-				return err
-			}
-			if err := validatePhotoField(c.Format, change.Field, v); err != nil {
+			if err := catalog[change.Field].validate(c.Format, change.Field, v); err != nil {
 				return err
 			}
 			if !utf8.ValidString(v) {

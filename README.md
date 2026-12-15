@@ -453,6 +453,12 @@ to the pixel encoder and report a skipped source gamma when selected.
 
 Run `picsetgo -metadata-capabilities jpeg` for one adapter or
 `picsetgo -metadata-capabilities all` for a JSON object keyed by format.
+The `fieldDefinitions` map describes normalized data types, editing groups,
+possible multiplicity, copy eligibility and protection. `sensitive` is a hint.
+Any free text can contain personal details. Use `fields` and `fieldConstraints`
+to check what a specific adapter actually accepts. In Go, `metadata.LookupField`
+returns a single definition and `metadata.FieldDefinitions` returns a snapshot
+of the full catalog. Adapter-specific keys can exist outside this catalog.
 Both commands work without an input image. Selective builds list only the
 adapters they include.
 

@@ -45,17 +45,14 @@ func (r *Registry) MapToFormat(src Fields, format string, opts TransferOptions) 
 	if opts.All && opts.Fields != nil {
 		return plan, fmt.Errorf("%w: choose All or Fields", ErrInvalidPatch)
 	}
-	portable := func(f Field) bool {
-		return f == DPI || f == PixelsPerMeter || slices.Contains(sharedText, f) || ExtendedField(f) && f != Orientation && f != ColorSpace
-	}
 	for _, f := range opts.Fields {
-		if !portable(f) {
+		if !catalog[f].Portable {
 			return plan, fmt.Errorf("%w: %q is not a portable metadata field", ErrUnsupported, f)
 		}
 	}
 	fields := opts.Fields
 	if opts.All {
-		fields = slices.DeleteFunc(slices.Sorted(maps.Keys(src)), func(f Field) bool { return !portable(f) })
+		fields = slices.DeleteFunc(slices.Sorted(maps.Keys(src)), func(f Field) bool { return !catalog[f].Portable })
 	} else if fields == nil {
 		fields = sharedText
 	}
