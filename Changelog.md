@@ -2,24 +2,16 @@
 
 ## Unreleased
 
-### Metadata
-
 - Inspect animations and edit frame timing in GIF, IFF ANIM, ANI, APNG and WebP. Change loop counts in GIF, APNG and WebP.
 - Inspect metadata across 22 formats in Go and the CLI. Check field support with `-metadata-capabilities`. Camera RAW and raw J2K are read-only.
 - Edit descriptions, custom XMP fields, rights, camera settings and locations without re-encoding pixels. Inspect flash details and RAW sensor dimensions.
 - Edit DPI, pixel aspect ratio, gamma, KTX keys and DDS alpha and sRGB settings where supported.
 - Copy selected fields or use `-metadata-policy` during conversion. **Copying `all` includes GPS coordinates and serial numbers.**
 - Remove personal data, previews, history and comments or strip metadata while keeping copyright notices if desired.
-
-### Image and texture support
-
 - Export multi-size ICO files and lossless or adjustable-quality WebP stills with transparency in Go, the CLI and the WASM demo.
 - Decode ETC1S and UASTC LDR in Basis Universal and KTX2, plus ETC1, ETC2, EAC and ASTC 2D LDR textures, including standalone PKM and ASTC files.
 - Read PVRTC2 in PVR v2/v3 and KTX1/KTX2, and export PVRTC2 in KTX2 at 2 or 4 bpp.
 - Speed up image decoding and accept ILBM files whose FORM size excludes the final BODY padding byte.
-
-### WASM demo
-
 - Add previews, format and metadata display, export settings and GitHub Pages support.
 
 ## picsetgo V 0.6.1
