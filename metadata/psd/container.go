@@ -246,7 +246,7 @@ func (d *document) rewrite(ctx context.Context, dst io.Writer, changes map[uint1
 			continue
 		}
 		delete(missing, r.id)
-		if r.id != resolutionID || payload != nil {
+		if (r.id != resolutionID && r.id != iccID) || payload != nil {
 			parts = r.appendReplacement(parts, payload)
 		}
 	}

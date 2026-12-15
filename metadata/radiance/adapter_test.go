@@ -224,3 +224,11 @@ func TestPrivacyRaster(t *testing.T) {
 		t.Fatal(err, dst.String())
 	}
 }
+
+func TestColorCoordinates(t *testing.T) {
+	data := "#?RADIANCE\nPRIMARIES= .64 .33 .3 .6 .15 .06 .31 .32\n" + formatRGBE + "\n-Y 1 +X 1\n"
+	m, err := (radiance.Adapter{}).Read(t.Context(), strings.NewReader(data))
+	if err != nil || m.Color == nil || m.Color.Chromaticities.Red.X != .64 || m.Color.WhitePoint.Y != .32 {
+		t.Fatal(m, err)
+	}
+}

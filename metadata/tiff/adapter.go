@@ -35,7 +35,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "tiff", SupportedStandards: []string{"TIFF", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
+	return metadata.Capabilities{Format: "tiff", SupportedStandards: []string{"TIFF", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -99,7 +99,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		m.native[i].Data = bytes.Clone(m.native[i].Data)
 	}
 	page := &d.pages[a.Page]
-	return (&metadata.Metadata{Technical: d.technical(page), Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
+	return (&metadata.Metadata{Color: d.color(page), Technical: d.technical(page), Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
 		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, FieldSources: m.origins(), Native: m.native, Warnings: m.warnings}).WithDetails(), nil
 }
 
@@ -149,4 +149,38 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		}
 	}
 	return d.rewrite(ctx, dst, a.Page, changes)
+}
+
+func (a Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, profile []byte) error {
+	d, m, err := a.open(ctx, src)
+	if err != nil {
+		return err
+	}
+	if profile != nil {
+		if err := metadata.ValidateICCProfile(profile, d.technical(&d.pages[a.Page]).ColorModel); err != nil {
+			return err
+		}
+	}
+	found := false
+	for _, block := range m.native {
+		if block.Standard == "ICC" {
+			if found {
+				return fmt.Errorf("%w: repeated ICC profile", metadata.ErrUnsupported)
+			}
+			found = true
+			m.size -= len(block.Data)
+		}
+	}
+	if !found && profile == nil {
+		return streamio.Write(ctx, dst, d.data)
+	}
+	if m.size+len(profile) > maxMetadata {
+		return fmt.Errorf("%w: metadata exceeds 16 MiB", metadata.ErrUnsupported)
+	}
+
+	var value *replacement
+	if profile != nil {
+		value = &replacement{7, uint64(len(profile)), profile}
+	}
+	return d.rewrite(ctx, dst, a.Page, map[uint16]*replacement{34675: value})
 }

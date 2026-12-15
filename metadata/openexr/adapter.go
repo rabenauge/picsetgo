@@ -7,8 +7,10 @@ package openexr
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -87,7 +89,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	}
 	index := a.Part
 	m := &metadata.Metadata{
-		Technical: p.technical(), Format: "openexr", Variant: p.kind, Width: p.width, Height: p.height,
+		Color: &metadata.ColorMetadata{TransferFunction: "Linear"}, Technical: p.technical(), Format: "openexr", Variant: p.kind, Width: p.width, Height: p.height,
 		Fields: metadata.Fields{}, PageIndex: &index, PageCount: len(h.parts),
 		Native: make([]metadata.NativeBlock, 0, len(p.attrs)),
 	}
@@ -99,6 +101,21 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		raw := attributePrefix(make([]byte, 0, attributeSize(attr.name, attr.kind, size)), attr.name, attr.kind, size)
 		raw = append(raw, attr.value...)
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: "OpenEXR", Name: attr.name, Data: raw})
+		if attr.name == "chromaticities" && attr.kind == "chromaticities" && size == 32 {
+			var xy [8]float64
+			valid := true
+			for i := range xy {
+				v := float64(math.Float32frombits(binary.LittleEndian.Uint32(attr.value[i*4:])))
+				if math.IsNaN(v) || math.IsInf(v, 0) {
+					valid = false
+					break
+				}
+				xy[i] = v
+			}
+			if valid {
+				m.Color.SetChromaticities(xy)
+			}
+		}
 		field := metadata.Field(attr.name)
 		if field == metadata.Comments || field == Owner {
 			if attr.kind == "string" && utf8.Valid(attr.value) && bytes.IndexByte(attr.value, 0) < 0 {

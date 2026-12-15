@@ -39,7 +39,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	fields := packet.XMPFields()
 	fields[metadata.FrameDuration] = metadata.FieldCapabilities{Read: true, Set: true}
 	fields[metadata.LoopCount] = metadata.FieldCapabilities{Read: true, Set: true}
-	return metadata.Capabilities{Format: "webp", SupportsFrameMetadata: true, SupportedStandards: []string{"WebP", "EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
+	return metadata.Capabilities{Format: "webp", SupportsFrameMetadata: true, SupportedStandards: []string{"WebP", "EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -333,12 +333,21 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 }
 
 func (d *container) write(ctx context.Context, dst io.Writer, edits map[string][]byte) error {
+	profile, changeICC := edits["ICCP"]
 	var flags byte
+	if profile != nil {
+		flags = 32
+	}
+	removed := 0
 	var parts [][]byte
 	ext, insertAt := -1, 0
 	for _, ch := range d.chunks {
 		if ch.kind == "VP8X" {
 			ext = len(parts)
+		}
+		if changeICC && ch.kind == "ICCP" {
+			removed++
+			continue
 		}
 		b := ch.raw
 		if v, ok := edits[ch.kind]; ok {
@@ -362,7 +371,11 @@ func (d *container) write(ctx context.Context, dst io.Writer, edits map[string][
 			}
 		}
 	}
-	added := len(additions)
+	added := len(additions) - removed
+	if changeICC && ext >= 0 && profile == nil {
+		parts[ext] = bytes.Clone(parts[ext])
+		parts[ext][8] &^= 32
+	}
 	if flags != 0 {
 		if ext < 0 {
 			if d.alpha {
@@ -371,6 +384,7 @@ func (d *container) write(ctx context.Context, dst io.Writer, edits map[string][
 			w, h := d.width-1, d.height-1
 			x := []byte{flags, 0, 0, 0, byte(w), byte(w >> 8), byte(w >> 16), byte(h), byte(h >> 8), byte(h >> 16)}
 			parts = slices.Insert(parts, 0, encodeChunk("VP8X", x))
+			ext = 0
 			insertAt++
 			added++
 		} else {
@@ -378,6 +392,10 @@ func (d *container) write(ctx context.Context, dst io.Writer, edits map[string][
 			parts[ext][8] |= flags
 		}
 		parts = slices.Insert(parts, insertAt, additions...)
+		if profile != nil {
+			parts = slices.Insert(parts, ext+1, encodeChunk("ICCP", profile))
+			added++
+		}
 	}
 	var size int64 = 4
 	for _, b := range parts {
@@ -397,4 +415,33 @@ func (d *container) write(ctx context.Context, dst io.Writer, edits map[string][
 		}
 	}
 	return streamio.Write(ctx, dst, d.trailer)
+}
+
+func (Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, profile []byte) error {
+	if profile != nil {
+		if err := metadata.ValidateICCProfile(profile, "RGB"); err != nil {
+			return err
+		}
+	}
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	d, err := parseContainer(ctx, data)
+	if err != nil {
+		return err
+	}
+	ps, err := readPackets(ctx, d)
+	if err != nil {
+		return err
+	}
+	for _, ch := range d.chunks {
+		if ch.kind == "ICCP" {
+			ps.size -= len(ch.data)
+		}
+	}
+	if len(profile) > maxMetadata-ps.size {
+		return fmt.Errorf("%w: WebP metadata exceeds 16 MiB", metadata.ErrUnsupported)
+	}
+	return d.write(ctx, dst, map[string][]byte{"ICCP": profile})
 }

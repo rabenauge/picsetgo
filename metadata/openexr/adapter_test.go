@@ -382,3 +382,12 @@ func TestOpenEXRPhysicalDimensions(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestColorCoordinates(t *testing.T) {
+	header := append(baseHeader(1, 1, 0), attr("chromaticities", "chromaticities", words(0x3f000000, 0, 0, 0, 0, 0, 0, 0x3e800000))...)
+	data, _, _ := exrFile(0, header, nil, nil)
+	m, err := (openexr.Adapter{}).Read(t.Context(), bytes.NewReader(data))
+	if err != nil || m.Color == nil || m.Color.Chromaticities.Red.X != .5 || m.Color.WhitePoint.Y != .25 {
+		t.Fatal(m, err)
+	}
+}

@@ -265,3 +265,33 @@ func (d *document) write(ctx context.Context, dst io.Writer, pageIndex int, edit
 	}
 	return nil
 }
+
+func (a Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, profile []byte) error {
+	d, m, err := a.open(ctx, src)
+	if err != nil {
+		return err
+	}
+	if profile != nil {
+		if err := metadata.ValidateICCProfile(profile, ""); err != nil {
+			return err
+		}
+	}
+	found := false
+	for _, block := range m.native {
+		if block.Standard == "ICC" {
+			if found {
+				return fmt.Errorf("%w: repeated ICC profile", metadata.ErrUnsupported)
+			}
+			found = true
+			m.size -= len(block.Data)
+		}
+	}
+	if !found && profile == nil {
+		return streamio.Write(ctx, dst, d.data)
+	}
+	if m.size+len(profile) > maxMetadata {
+		return fmt.Errorf("%w: metadata exceeds 16 MiB", metadata.ErrUnsupported)
+	}
+
+	return d.write(ctx, dst, a.Page, map[uint16]replacement{tagICC: {kind: 7, data: profile}}, nil)
+}

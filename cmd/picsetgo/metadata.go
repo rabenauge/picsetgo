@@ -16,6 +16,7 @@ import (
 )
 
 type metadataOptions struct {
+	profile          profileOptions
 	bulk             bulkEdit
 	capabilities     string
 	text, json       bool
@@ -35,6 +36,7 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 		o.capabilities = key
 		return nil
 	})
+	o.profile.flags(fs)
 	o.bulk.flags(fs)
 	o.conversionFlags(fs)
 	o.privacyFlags(fs)
@@ -233,13 +235,19 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 	for i, v := range m.FrameFields {
 		fields(fmt.Sprintf("frame[%d].", i), v)
 	}
+	var color *metadata.ColorMetadata
+	if m.Color != nil {
+		summary := *m.Color
+		summary.ICCProfile = nil
+		color = &summary
+	}
 	for _, item := range []struct {
 		name  string
 		value any
 	}{
 		{"fieldSources", m.FieldSources}, {"conflicts", m.Conflicts},
 		{"frameSources", m.FrameSources}, {"frameConflicts", m.FrameConflicts},
-		{"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
+		{"color", color}, {"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
 	} {
 		data, err := json.Marshal(item.value)
 		if err != nil {

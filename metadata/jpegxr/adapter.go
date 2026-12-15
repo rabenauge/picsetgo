@@ -52,7 +52,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "jpegxr", SupportedStandards: []string{"JXR", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
+	return metadata.Capabilities{Format: "jpegxr", SupportedStandards: []string{"JXR", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {

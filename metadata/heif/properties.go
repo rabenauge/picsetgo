@@ -10,6 +10,10 @@ import (
 )
 
 func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, limit int) error {
+	return d.inspectProperties(ctx, m, limit, nil)
+}
+
+func (d *container) inspectProperties(ctx context.Context, m *metadata.Metadata, limit int, edit *profileEdit) error {
 	if m.Technical == nil {
 		m.Technical = &metadata.TechnicalMetadata{}
 	}
@@ -38,6 +42,11 @@ func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, li
 		if err != nil {
 			return err
 		}
+	}
+	if edit != nil {
+		edit.children = children
+		edit.properties = properties
+		edit.refs = make([]int, len(properties)+1)
 	}
 	seen := make(map[int]bool)
 	totalEntries, totalAssociations := uint64(0), 0
@@ -73,10 +82,33 @@ func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, li
 				return fmt.Errorf("%w: truncated ipma associations", errMalformed)
 			}
 			d.reserved[id] = true
+			if edit != nil && id == d.primary {
+				if edit.ipma.raw != nil {
+					return unsupported("multiple primary ipma entries")
+				}
+				edit.ipma = child
+				edit.countOffset = len(child.payload) - len(r.data) - 1
+				edit.width = assocWidth
+			}
 			for range n {
-				index := int(r.uint(assocWidth) & indexMask)
+				association := r.uint(assocWidth)
+				index := int(association & indexMask)
 				if index > len(properties) {
 					return fmt.Errorf("%w: ipma property index", errMalformed)
+				}
+				if edit != nil {
+					edit.refs[index]++
+					if id == d.primary {
+						if index > 0 && isProfile(properties[index-1]) {
+							if edit.old != 0 {
+								return unsupported("multiple primary ICC associations")
+							}
+							edit.old = index
+							edit.essential = association &^ indexMask
+						} else {
+							edit.keep = appendUint(edit.keep, assocWidth, association)
+						}
+					}
 				}
 				if d.auxiliary[id] && index > 0 {
 					prop := properties[index-1]
@@ -123,7 +155,15 @@ func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, li
 						return fmt.Errorf("%w: truncated colr property", errMalformed)
 					}
 					kind := string(b.payload[:4])
-					if kind != "prof" && kind != "rICC" {
+					if kind == "nclx" {
+						v := b.payload[4:]
+						if len(v) != 7 {
+							return fmt.Errorf("%w: invalid nclx property", errMalformed)
+						}
+						m.Color = &metadata.ColorMetadata{}
+						m.Color.SetCICP(metadata.CICP{Primaries: be.Uint16(v), Transfer: be.Uint16(v[2:]), Matrix: be.Uint16(v[4:]), FullRange: v[6]&128 != 0})
+					}
+					if !isProfile(b) {
 						continue
 					}
 					profile := b.payload[4:]
@@ -140,6 +180,9 @@ func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, li
 		if r.bad || len(r.data) != 0 {
 			return fmt.Errorf("%w: ipma table size", errMalformed)
 		}
+	}
+	if edit != nil {
+		edit.total = totalAssociations
 	}
 	return nil
 }

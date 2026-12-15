@@ -40,7 +40,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
 	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
 	return c.Describe()
 }
@@ -85,6 +85,11 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 		return nil, err
 	}
 	m := &metadata.Metadata{Format: "jpeg", Technical: &d.tech, Width: d.width, Height: d.height, Fields: metadata.Fields{}, Warnings: d.warnings}
+	if profile, err := d.profile(); err != nil {
+		m.Warnings = append(m.Warnings, err.Error())
+	} else if profile != nil {
+		m.Color = &metadata.ColorMetadata{ICCProfile: profile}
+	}
 	for _, s := range d.segments {
 		name := s.kind
 		if s.id != 0xfe {
@@ -408,6 +413,9 @@ func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metada
 	if err != nil {
 		return err
 	}
+	return d.writeEdits(ctx, w, data, edits)
+}
+func (d *document) writeEdits(ctx context.Context, w io.Writer, data []byte, edits []replacement) error {
 	sort.SliceStable(edits, func(i, j int) bool {
 		if edits[i].start == edits[j].start {
 			return edits[i].end < edits[j].end
@@ -440,4 +448,78 @@ func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metada
 		pos = e.end
 	}
 	return streamio.Write(ctx, w, data[pos:])
+}
+
+const profileID = "ICC_PROFILE\x00"
+
+func (s segment) isICC() bool { return s.id == 0xe2 && bytes.HasPrefix(s.payload, []byte(profileID)) }
+
+// APP2 segments may be out of order. Never expose a partial profile.
+func (d *document) profile() ([]byte, error) {
+	var parts [][]byte
+	for _, s := range d.segments {
+		if !s.isICC() {
+			continue
+		}
+		if len(s.payload) <= 14 {
+			return nil, fmt.Errorf("JPEG: truncated ICC segment")
+		}
+		index, n := int(s.payload[12])-1, int(s.payload[13])
+		if parts == nil {
+			parts = make([][]byte, n)
+		}
+		if len(parts) != n || index < 0 || index >= n || parts[index] != nil {
+			return nil, fmt.Errorf("JPEG: inconsistent ICC sequence")
+		}
+		parts[index] = s.payload[14:]
+	}
+	if parts == nil {
+		return nil, nil
+	}
+	for _, part := range parts {
+		if part == nil {
+			return nil, fmt.Errorf("JPEG: incomplete ICC profile")
+		}
+	}
+	return bytes.Join(parts, nil), nil
+}
+
+func (Adapter) RewriteICC(ctx context.Context, r io.Reader, w io.Writer, profile []byte) error {
+	data, err := streamio.ReadAll(ctx, r)
+	if err != nil {
+		return err
+	}
+	d, err := parseJPEG(ctx, data)
+	if err != nil {
+		return err
+	}
+	if d.mpf {
+		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
+	}
+	var edits []replacement
+	for _, s := range d.segments {
+		if s.isICC() {
+			edits = append(edits, replacement{start: s.start, end: s.end, markerDelta: -1})
+		}
+	}
+	if profile != nil {
+		if err := metadata.ValidateICCProfile(profile, d.tech.ColorModel); err != nil {
+			return err
+		}
+		const limit = appPayloadLimit - 14
+		n := (len(profile) + limit - 1) / limit
+		if n > 255 {
+			return fmt.Errorf("%w: JPEG requires too many ICC segments", metadata.ErrUnsupported)
+		}
+		for i := range n {
+			payload := append([]byte(profileID), byte(i+1), byte(n))
+			payload = append(payload, profile[i*limit:min((i+1)*limit, len(profile))]...)
+			b, err := encodeSegment(0xe2, payload)
+			if err != nil {
+				return err
+			}
+			edits = append(edits, replacement{d.insert, d.insert, b, 1})
+		}
+	}
+	return d.writeEdits(ctx, w, data, edits)
 }

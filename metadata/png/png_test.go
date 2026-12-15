@@ -484,3 +484,23 @@ func TestPNGCommentCannotShadowOpaquePacket(t *testing.T) {
 		t.Fatal("partial comment update", err)
 	}
 }
+
+func TestColorDeclarations(t *testing.T) {
+	var xy []byte
+	for _, v := range []uint32{31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000} {
+		xy = binary.BigEndian.AppendUint32(xy, v)
+	}
+	for _, decl := range [][]byte{chunk("cHRM", xy), chunk("cICP", []byte{9, 16, 0, 1}), chunk("sRGB", []byte{0})} {
+		src := pngFile(header(), decl, chunk("IDAT", compressed(t, []byte{0, 255, 1, 2})), chunk("IEND", nil))
+		m, err := (Adapter{}).Read(t.Context(), bytes.NewReader(src))
+		if err != nil || m.Color == nil || m.Color.WhitePoint == nil || m.Color.WhitePoint.X != 0.3127 {
+			t.Fatal(m, err)
+		}
+		if string(decl[4:8]) == "cICP" && (m.Color.TransferFunction != "PQ" || m.Color.Chromaticities.Red.X != 0.708) {
+			t.Fatal(m.Color)
+		}
+		if string(decl[4:8]) == "sRGB" && (m.Color.RenderingIntent == nil || *m.Color.RenderingIntent != 0) {
+			t.Fatal(m.Color)
+		}
+	}
+}

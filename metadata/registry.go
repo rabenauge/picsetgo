@@ -58,7 +58,8 @@ func (r *Registry) Register(adapter CapabilityProvider) error {
 	_, sanitizes := adapter.(Sanitizer)
 	_, reads := adapter.(Reader)
 	_, writes := adapter.(Writer)
-	if c.Format == "" || (!reads && !writes) || reads != c.CanRead || writes != c.CanRewriteLosslessly || sanitizes != c.CanSanitize {
+	_, profiles := adapter.(ICCWriter)
+	if c.Format == "" || (!reads && !writes) || reads != c.CanRead || writes != c.CanRewriteLosslessly || sanitizes != c.CanSanitize || profiles != c.CanWriteICC {
 		return fmt.Errorf("metadata: inconsistent adapter capabilities for %q", c.Format)
 	}
 	for key, field := range c.Fields {

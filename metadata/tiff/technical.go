@@ -66,3 +66,36 @@ func (d *document) technical(p *directory) *metadata.TechnicalMetadata {
 	}
 	return t
 }
+
+func (d *document) color(p *directory) *metadata.ColorMetadata {
+	var c metadata.ColorMetadata
+	for _, e := range p.entries {
+		if e.typ != 5 || !(e.tag == 318 && e.count == 2 || e.tag == 319 && e.count == 6) {
+			continue
+		}
+		var xy [6]float64
+		valid := true
+		for i := range int(e.count) {
+			b := e.data[8*i:]
+			den := d.order.Uint32(b[4:])
+			if den == 0 {
+				valid = false
+				break
+			}
+			xy[i] = float64(d.order.Uint32(b)) / float64(den)
+		}
+		if !valid {
+			continue
+		}
+		point := func(i int) metadata.Chromaticity { return metadata.Chromaticity{X: xy[i], Y: xy[i+1]} }
+		if e.tag == 318 {
+			c.WhitePoint = new(point(0))
+		} else {
+			c.Chromaticities = &metadata.Chromaticities{Red: point(0), Green: point(2), Blue: point(4)}
+		}
+	}
+	if c.WhitePoint == nil && c.Chromaticities == nil {
+		return nil
+	}
+	return &c
+}

@@ -59,6 +59,9 @@ func (h codestreamHeader) metadata(format string) (*metadata.Metadata, error) {
 	tech := &metadata.TechnicalMetadata{Compression: "JPEG 2000", ByteOrder: "big"}
 	tech.SetChannelDepths(h.details.BitsPerComponent...)
 	if len(h.details.ColorSpaces) == 1 {
+		if h.details.ColorSpaces[0] == 16 {
+			tech.ColorSpace = 1
+		}
 		tech.ColorModel = map[uint32]string{16: "RGB", 17: "Gray", 18: "YCbCr"}[h.details.ColorSpaces[0]]
 	}
 	return (&metadata.Metadata{Technical: tech,

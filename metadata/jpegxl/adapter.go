@@ -13,6 +13,7 @@ import (
 	"io"
 
 	"github.com/andybalholm/brotli"
+	"github.com/rabenauge/picsetgo/internal/gojxl/jxl"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
@@ -117,6 +118,9 @@ func (d *document) inspect(ctx context.Context) (*inspection, error) {
 	}
 	tech.SetChannelDepths(depths...)
 	info := metadata.Metadata{Technical: tech, Format: "jpegxl", Variant: "codestream", Width: w, Height: hgt, Fields: metadata.Fields{}}
+	if !h.Colour.WantICC {
+		info.Color = encoding(h.Colour)
+	}
 	if d.boxes != nil {
 		info.Variant = "container"
 	}
@@ -209,4 +213,35 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		}
 	}
 	return out.info.WithDetails(), nil
+}
+
+func encoding(v jxl.ColourEncoding) *metadata.ColorMetadata {
+	c := &metadata.ColorMetadata{RenderingIntent: &v.RenderingIntent}
+	prim := v.Primaries
+	if v.ColourSpace == jxl.CSGrey {
+		prim = 0
+	}
+	if prim == jxl.PrimP3 && v.WhitePoint == jxl.WPD65 {
+		prim = 12
+	}
+	c.SetEncoding(uint16(prim), uint16(v.TransferFunction))
+	if v.TransferFunction == jxl.TFGamma {
+		c.Gamma = &v.Gamma
+		c.TransferFunction = "Gamma"
+	}
+	point := func(v [2]float64) metadata.Chromaticity { return metadata.Chromaticity{X: v[0], Y: v[1]} }
+	if prim == jxl.PrimCustom {
+		c.Chromaticities = &metadata.Chromaticities{Red: point(v.Red), Green: point(v.Green), Blue: point(v.Blue)}
+	}
+	switch v.WhitePoint {
+	case jxl.WPCustom:
+		c.WhitePoint = new(point(v.White))
+	case jxl.WPD65:
+		c.WhitePoint = &metadata.Chromaticity{X: .3127, Y: .329}
+	case jxl.WPE:
+		c.WhitePoint = &metadata.Chromaticity{X: 1.0 / 3, Y: 1.0 / 3}
+	case jxl.WPDCI:
+		c.WhitePoint = &metadata.Chromaticity{X: .314, Y: .351}
+	}
+	return c
 }

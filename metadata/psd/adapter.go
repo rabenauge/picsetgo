@@ -51,7 +51,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	fields := packet.XMPFields()
 	fields[metadata.Copyright] = metadata.FieldCapabilities{Read: true}
 	fields[metadata.Software] = metadata.FieldCapabilities{Read: true}
-	return metadata.Capabilities{Format: "psd", SupportedStandards: []string{"Photoshop", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
+	return metadata.Capabilities{Format: "psd", SupportedStandards: []string{"Photoshop", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -184,7 +184,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		tech.Lossless = new(true)
 	}
 	tech.SetChannels(int(be.Uint16(d.before[12:])), int(be.Uint16(d.before[22:])))
-	tech.ColorModel = map[uint16]string{0: "Bitmap", 1: "Gray", 2: "Indexed", 3: "RGB", 4: "CMYK", 7: "Multichannel", 8: "Duotone", 9: "Lab"}[be.Uint16(d.before[24:])]
+	tech.ColorModel = d.colorModel()
 	result := &metadata.Metadata{Technical: tech, Format: "psd", Variant: d.variant, Width: d.width, Height: d.height, Fields: m.fields, Warnings: m.warnings}
 	nativeIndex := make(map[uint16][]int)
 	for _, r := range d.resources {
@@ -391,4 +391,37 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		return err
 	}
 	return d.rewrite(ctx, dst, changes)
+}
+
+func (d *document) colorModel() string {
+	return map[uint16]string{0: "Bitmap", 1: "Gray", 2: "Indexed", 3: "RGB", 4: "CMYK", 7: "Multichannel", 8: "Duotone", 9: "Lab"}[binary.BigEndian.Uint16(d.before[24:])]
+}
+
+func (Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, profile []byte) error {
+	d, m, err := open(ctx, src)
+	if err != nil {
+		return err
+	}
+	if profile != nil {
+		if err := metadata.ValidateICCProfile(profile, d.colorModel()); err != nil {
+			return err
+		}
+	}
+	found := false
+	for _, r := range d.resources {
+		if r.id == iccID && r.sig == "8BIM" {
+			if found && profile != nil {
+				return fmt.Errorf("%w: repeated PSD ICC resource", metadata.ErrUnsupported)
+			}
+			found = true
+			m.size -= len(r.data)
+		}
+	}
+	if m.size+len(profile) > maxMetadata {
+		return fmt.Errorf("%w: PSD metadata exceeds 16 MiB", metadata.ErrUnsupported)
+	}
+	if !found && profile == nil {
+		return d.rewrite(ctx, dst, nil)
+	}
+	return d.rewrite(ctx, dst, map[uint16][]byte{iccID: profile})
 }

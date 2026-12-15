@@ -67,6 +67,7 @@ type Capabilities struct {
 	SupportsFrameMetadata  bool                        `json:"supportsFrameMetadata"`
 	Format                 string                      `json:"format"`
 	CanRead                bool                        `json:"canRead"`
+	CanWriteICC            bool                        `json:"canWriteICC,omitempty"`
 	CanRewriteLosslessly   bool                        `json:"canRewriteLosslessly"`
 	CanSanitize            bool                        `json:"canSanitize,omitempty"`
 	Fields                 map[Field]FieldCapabilities `json:"fields"`

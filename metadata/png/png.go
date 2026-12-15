@@ -17,6 +17,7 @@ package png
 
 import (
 	"bytes"
+	"compress/zlib"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -69,7 +70,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	}
 	fields[metadata.FrameDuration] = metadata.FieldCapabilities{Read: true, Set: true}
 	fields[metadata.LoopCount] = metadata.FieldCapabilities{Read: true, Set: true}
-	return metadata.Capabilities{Format: "png", SupportsFrameMetadata: true, SupportedStandards: []string{"PNG", "APNG", "EXIF", "XMP"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
+	return metadata.Capabilities{Format: "png", SupportsFrameMetadata: true, SupportedStandards: []string{"PNG", "APNG", "EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -133,7 +134,10 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	result := &metadata.Metadata{Format: "png", Technical: &doc.tech, Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
+	result := &metadata.Metadata{Format: "png", Technical: new(doc.tech), Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
+	if doc.profile || doc.srgb || doc.colors.WhitePoint != nil {
+		result.Color = new(doc.colors)
+	}
 	for i, t := range doc.blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -378,6 +382,51 @@ func physicalChunk(values metadata.Fields) []byte {
 		binary.BigEndian.PutUint32(b[12:], y)
 		binary.BigEndian.PutUint32(b[17:], crc32.ChecksumIEEE(b[4:17]))
 		return b[:]
+	}
+	return nil
+}
+
+func (Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, profile []byte) error {
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	doc, err := parse(ctx, data, false)
+	if err != nil {
+		return err
+	}
+	var chunk []byte
+	if profile != nil {
+		if err := metadata.ValidateICCProfile(profile, doc.tech.ColorModel); err != nil {
+			return err
+		}
+		if doc.srgb || doc.colors.CICP != nil {
+			return fmt.Errorf("%w: PNG has an explicit sRGB or cICP declaration", metadata.ErrUnsupported)
+		}
+		var buf bytes.Buffer
+		buf.WriteString("\x00\x00\x00\x00iCCPICC Profile\x00\x00")
+		z := zlib.NewWriter(&buf)
+		if _, err = z.Write(profile); err != nil {
+			return err
+		}
+		if err = z.Close(); err != nil {
+			return err
+		}
+		chunk = buf.Bytes()
+		binary.BigEndian.PutUint32(chunk, uint32(len(chunk)-8))
+		chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(chunk[4:]))
+	}
+	start, end := doc.iccStart, doc.iccEnd
+	if start == 0 {
+		start, end = 33, 33
+	} // Immediately after IHDR.
+	if len(data)-(end-start)+len(chunk) > imagelimit.MaxBytes {
+		return fmt.Errorf("%w: PNG size limit", metadata.ErrUnsupported)
+	}
+	for _, part := range [][]byte{data[:start], chunk, data[end:]} {
+		if err := streamio.Write(ctx, dst, part); err != nil {
+			return err
+		}
 	}
 	return nil
 }

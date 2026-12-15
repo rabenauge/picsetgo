@@ -9,7 +9,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -171,7 +173,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		variant = "XYZE"
 	}
 	m := &metadata.Metadata{
-		Technical: &metadata.TechnicalMetadata{ColorModel: variant, BitsPerPixel: 32, HasAlpha: new(false)}, Format: "radiance", Variant: variant, Width: d.header.Width, Height: d.header.Height,
+		Color: &metadata.ColorMetadata{TransferFunction: "Linear"}, Technical: &metadata.TechnicalMetadata{ColorModel: variant, BitsPerPixel: 32, HasAlpha: new(false)}, Format: "radiance", Variant: variant, Width: d.header.Width, Height: d.header.Height,
 		Fields: metadata.Fields{}, Native: make([]metadata.NativeBlock, 0, len(d.lines)-1),
 	}
 	if len(d.comments) != 0 {
@@ -185,7 +187,14 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			return nil, err
 		}
 		if l.kind != radiancefmt.SeparatorLine {
-			m.Native = append(m.Native, metadata.NativeBlock{Standard: "Radiance", Name: l.nativeName(), Data: []byte(l.raw)})
+			name := l.nativeName()
+			if name == "PRIMARIES" {
+				var xy [8]float64
+				if numbers(l.raw, xy[:]) {
+					m.Color.SetChromaticities(xy)
+				}
+			}
+			m.Native = append(m.Native, metadata.NativeBlock{Standard: "Radiance", Name: name, Data: []byte(l.raw)})
 		}
 	}
 	m.FieldSources.Record("Radiance", "Comment", m.Fields)
@@ -332,4 +341,23 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 		}
 	}
 	return streamio.Write(ctx, dst, raster)
+}
+
+func numbers(line string, out []float64) bool {
+	_, raw, ok := strings.Cut(line, "=")
+	if !ok {
+		return false
+	}
+	parts := strings.Fields(raw)
+	if len(parts) != len(out) {
+		return false
+	}
+	for i, s := range parts {
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return false
+		}
+		out[i] = v
+	}
+	return true
 }

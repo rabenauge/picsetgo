@@ -463,6 +463,34 @@ For multi-page images these properties refer to the selected page or part.
 These header details are read-only and excluded from metadata transfers.
 Use the adapter capabilities to find editable declarations such as orientation.
 
+#### Color management and ICC profiles
+
+`Metadata.Color` reports the embedded profile, its description, color space and
+rendering intent when available. It also exposes declared gamma, transfer
+function, primaries, CIE xy coordinates and CICP codes. For example, JPEG
+APP2 segments form one profile and PNG iCCP data is decompressed on read.
+`-metadata-json` includes the profile bytes as base64. The text summary omits
+the binary data.
+
+```sh
+picsetgo -extract-icc-profile -o original.icc photo.jpg
+picsetgo -set-icc-profile display.icc -o tagged.png image.png
+picsetgo -remove-icc-profile -o untagged.webp image.webp
+```
+
+Extraction requires a new output file. Assignment and removal edit the input
+unless `-o` is given. The registry exposes `SetICCProfile`, `RemoveICCProfile`
+and their `File` variants. Check `canWriteICC` for support in JPEG, PNG,
+WebP, TIFF, PSD/PSB, JPEG XR and still AVIF/HEIC/HEIF. Other readers can
+expose embedded profiles for extraction. Assignment validates the
+[ICC](https://www.color.org/specification/ICC.1-2022-05.pdf) v2/v4 header,
+tag ranges and known color model, subject to container limits and a 16 MiB
+profile limit. PNG rejects assignment alongside sRGB or cICP declarations.
+Profile assignment changes how viewers interpret the existing samples.
+It performs no color conversion. Text edits and merges leave profiles alone.
+Removal drops the active declaration. Containers with offset tables may
+retain old profile bytes in unused space.
+
 #### Print resolution, pixel shape and gamma
 
 `technical.dpi` contains `x` and `y` in pixels per inch when both axes and

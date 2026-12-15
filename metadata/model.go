@@ -151,7 +151,7 @@ type TextureMetadata struct {
 // normalized values and FrameFields holds values by zero-based frame index.
 // FieldSources and FrameSources retain decoded declarations. Conflicts and
 // FrameConflicts list fields with different declarations within each scope.
-// Animation, Descriptive, Camera, GPS, Location, Rights, Technical and Texture
+// Animation, Descriptive, Camera, Color, GPS, Location, Rights, Technical and Texture
 // group available details.
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
@@ -172,6 +172,7 @@ type Metadata struct {
 	Descriptive    *DescriptiveMetadata `json:"descriptive,omitempty"`
 	Location       *LocationMetadata    `json:"location,omitempty"`
 	GPS            *GPSMetadata         `json:"gps,omitempty"`
+	Color          *ColorMetadata       `json:"color,omitempty"`
 	Technical      *TechnicalMetadata   `json:"technical,omitempty"`
 	Rights         *RightsMetadata      `json:"rights,omitempty"`
 	Camera         *CameraMetadata      `json:"camera,omitempty"`

@@ -278,6 +278,7 @@ func (m *Metadata) WithDetails() *Metadata {
 		m.GPS = &gps
 	}
 	m.technicalDetails()
+	m.colorDetails()
 	tech := m.Technical
 	if v := integer(Orientation); v > 0 {
 		tech.Orientation = v

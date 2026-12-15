@@ -114,6 +114,9 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if meta.profile.active() {
+		return meta.runProfile(flags, *outPath, stderr)
+	}
 	if meta.bulk.active() {
 		return meta.runBulk(flags, *outPath, stdout, stderr)
 	}

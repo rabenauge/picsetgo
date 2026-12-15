@@ -56,6 +56,14 @@
 // result. Check the Fields map in [Capabilities] before editing a key.
 // An orientation change leaves the stored pixels intact.
 //
+// # Color management
+//
+// [ColorMetadata] reports color declarations and the embedded profile.
+// Check [Capabilities.CanWriteICC] before using [Registry.SetICCProfile]
+// or [Registry.RemoveICCProfile]. These operations leave pixel values intact.
+// The file variants stage edits before replacing a destination. Removing a
+// declaration does not guarantee erasure of old bytes from the container.
+//
 // # Animation timing
 //
 // [AnimationMetadata] describes one traversal in milliseconds and retains

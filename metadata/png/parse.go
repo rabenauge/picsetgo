@@ -23,6 +23,8 @@ type metadataBlock struct {
 
 type document struct {
 	apng
+	colors                  metadata.ColorMetadata
+	iccStart, iccEnd        int
 	tech                    metadata.TechnicalMetadata
 	hasGamma, srgb, profile bool
 	width, height           int
@@ -126,9 +128,47 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 				return nil, errors.New("png: invalid or misplaced sRGB")
 			}
 			doc.srgb = true
+			doc.colors.RenderingIntent = new(uint32(payload[0]))
 			doc.tech.ColorSpace = 1
-		case "iCCP", "cICP":
+		case "iCCP":
+			if doc.iccStart != 0 || palette || hasIDAT || len(payload) > metadata.MaxICCSize+65536 {
+				return nil, errors.New("png: invalid or misplaced iCCP")
+			}
 			doc.profile = true
+			doc.iccStart, doc.iccEnd = pos, end
+			if readValues {
+				name, z, ok := bytes.Cut(payload, []byte{0})
+				if !ok || !validKeyword(name) || len(z) < 2 || z[0] != 0 {
+					return nil, errors.New("png: invalid iCCP header")
+				}
+				profile, err := inflateText(z[1:], metadata.MaxICCSize)
+				if err != nil {
+					return nil, fmt.Errorf("png: iCCP: %w", err)
+				}
+				doc.colors.ICCProfile = profile
+				var label []rune
+				for _, v := range name {
+					label = append(label, rune(v))
+				}
+				doc.colors.ICCProfileName = string(label)
+			}
+		case "cICP":
+			if doc.colors.CICP != nil || len(payload) != 4 || payload[2] != 0 || payload[3] > 1 || palette || hasIDAT {
+				return nil, errors.New("png: invalid or misplaced cICP")
+			}
+			doc.profile = true
+			doc.colors.SetCICP(metadata.CICP{Primaries: uint16(payload[0]), Transfer: uint16(payload[1]), FullRange: payload[3] == 1})
+		case "cHRM":
+			if len(payload) != 32 || hasIDAT || palette {
+				return nil, errors.New("png: invalid or misplaced cHRM")
+			}
+			if doc.colors.CICP == nil {
+				point := func(i int) metadata.Chromaticity {
+					return metadata.Chromaticity{X: float64(binary.BigEndian.Uint32(payload[i:])) / 100000, Y: float64(binary.BigEndian.Uint32(payload[i+4:])) / 100000}
+				}
+				doc.colors.WhitePoint = new(point(0))
+				doc.colors.Chromaticities = &metadata.Chromaticities{Red: point(8), Green: point(16), Blue: point(24)}
+			}
 		case "tRNS":
 			if doc.color == 0 || doc.color == 2 || doc.color == 3 {
 				doc.tech.HasAlpha = new(true)

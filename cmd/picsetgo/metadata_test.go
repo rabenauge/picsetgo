@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"image"
 	"image/png"
@@ -312,5 +313,42 @@ func TestMetadataCLIMergeClear(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(dst); !bytes.Equal(b, before) {
 		t.Fatal("changed original")
+	}
+}
+
+func TestCLIBinaryProfile(t *testing.T) {
+	src, original := metadataPNG(t)
+	dir := t.TempDir()
+	profile := filepath.Join(dir, "gray.icc")
+	extracted := filepath.Join(dir, "out.icc")
+	b := make([]byte, 132)
+	binary.BigEndian.PutUint32(b, 132)
+	b[8] = 4
+	copy(b[12:], "mntrGRAYXYZ ")
+	copy(b[36:], "acsp")
+	if err := os.WriteFile(profile, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"-set-icc-profile", profile, src}, {"-extract-icc-profile", "-o", extracted, src}} {
+		if _, msg, code := runCLI(t, args...); code != 0 {
+			t.Fatal(msg)
+		}
+	}
+	if got, err := os.ReadFile(extracted); err != nil || !bytes.Equal(got, b) {
+		t.Fatal(err)
+	}
+	if out, _, code := runCLI(t, "-metadata", src); code != 0 || !strings.Contains(out, "iccColorSpace") || strings.Contains(out, "iccProfile\"") {
+		t.Fatal(out)
+	}
+	for _, args := range [][]string{{"-extract-icc-profile", "-o", src, src}, {"-remove-icc-profile", "-set-title", "x", src}, {"-set-icc-profile", src, src}} {
+		if _, _, code := runCLI(t, args...); code == 0 {
+			t.Fatal(args)
+		}
+	}
+	if _, msg, code := runCLI(t, "-remove-icc-profile", src); code != 0 {
+		t.Fatal(msg)
+	}
+	if got, err := os.ReadFile(src); err != nil || !bytes.Equal(got, original) {
+		t.Fatal("image changed")
 	}
 }

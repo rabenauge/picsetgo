@@ -159,6 +159,16 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		Technical: d.technical(), Texture: &d.texture, Fields: make(metadata.Fields),
 	}
 	d.describeFormat()
+	if d.version == Version2 {
+		// KHR_DF primaries and transfer numbers differ from CICP.
+		b := d.prefix[d.dfdStart:]
+		prim := map[byte]uint16{1: 1, 4: 9, 10: 12}[b[13]]
+		transfer := map[byte]uint16{1: 8, 2: 13, 3: 1, 8: 18, 9: 18, 10: 16, 11: 16, 12: 17, 19: 18, 20: 18}[b[14]]
+		if prim != 0 || transfer != 0 {
+			m.Color = &metadata.ColorMetadata{}
+			m.Color.SetEncoding(prim, transfer)
+		}
+	}
 	seen := make(map[string]bool)
 	for _, key := range d.keys {
 		if err := ctx.Err(); err != nil {
