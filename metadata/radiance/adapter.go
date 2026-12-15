@@ -188,6 +188,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			m.Native = append(m.Native, metadata.NativeBlock{Standard: "Radiance", Name: l.nativeName(), Data: []byte(l.raw)})
 		}
 	}
+	m.FieldSources.Record("Radiance", "Comment", m.Fields)
 	return m.WithDetails(), ctx.Err()
 }
 

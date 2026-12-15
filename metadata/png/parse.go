@@ -109,7 +109,7 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			if exifSize > maxTextBytes || len(doc.packets) >= maxTextChunks {
 				return nil, errors.New("png: EXIF exceeds metadata limits")
 			}
-			doc.packets = append(doc.packets, photoPacket{pos, end, "EXIF", payload})
+			doc.packets = append(doc.packets, photoPacket{start: pos, end: end, standard: "EXIF", data: payload})
 		case "gAMA":
 			if doc.hasGamma || palette || hasIDAT || len(payload) != 4 {
 				return nil, errors.New("png: invalid or misplaced gAMA")
@@ -183,7 +183,7 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 				return nil, fmt.Errorf("png: %s at offset %d: %w", kind, pos, err)
 			}
 			if key, _, _ := bytes.Cut(payload, []byte{0}); readValues && bytes.EqualFold(key, []byte("XML:com.adobe.xmp")) {
-				doc.packets = append(doc.packets, photoPacket{pos, end, "XMP", []byte(t.value)})
+				doc.packets = append(doc.packets, photoPacket{start: pos, end: end, blockIndex: len(doc.blocks), standard: "XMP", data: []byte(t.value)})
 			}
 			inflated += t.inflated
 			t.start, t.end = pos, end

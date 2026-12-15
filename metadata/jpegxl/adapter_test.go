@@ -168,6 +168,9 @@ func TestCompressedMetadataAndEXIFHeader(t *testing.T) {
 		!reflect.DeepEqual(m.Fields[metadata.Description], []string{"XMP description"}) {
 		t.Fatalf("unexpected metadata: %+v", m)
 	}
+	if s := m.SourcesFor(metadata.Description); len(s) != 3 || !s[0].Selected || s[0].Source != "brob" || len(m.Conflicts) != 1 {
+		t.Fatal(s, m.Conflicts)
+	}
 	out := rewrite(t, Adapter{}, data, metadata.Patch{
 		{Op: metadata.Set, Field: metadata.Description, Values: []string{"Updated"}},
 	})

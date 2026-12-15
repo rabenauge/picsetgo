@@ -125,6 +125,8 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if opaque != 0 {
 		m.Warnings = append(m.Warnings, fmt.Sprintf("GIF: %d non-text comment extension(s) available as native data", opaque))
 	}
+	m.FieldSources.Record("GIF", "Comment", metadata.Fields{metadata.Comments: m.Fields[metadata.Comments]})
+	m.FieldSources.Record("GIF", "Logical Screen Descriptor", metadata.Fields{metadata.PixelAspectRatio: m.Fields[metadata.PixelAspectRatio]})
 	d.playback(m, data)
 	return m.WithDetails(), ctx.Err()
 }

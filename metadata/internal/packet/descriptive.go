@@ -2,9 +2,26 @@ package packet
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/rabenauge/picsetgo/metadata"
 )
+
+// FillMissing applies one decoded packet in adapter priority order. Return
+// conflicting fields in stable order for the adapter's diagnostic messages.
+func FillMissing(dst, src metadata.Fields) []metadata.Field {
+	var conflicts []metadata.Field
+	for f := range XMPFieldOrder() {
+		if values := src[f]; len(values) != 0 {
+			if len(dst[f]) == 0 {
+				dst[f] = values
+			} else if !slices.Equal(dst[f], values) {
+				conflicts = append(conflicts, f)
+			}
+		}
+	}
+	return conflicts
+}
 
 // DescriptiveSource is the normalized view of an EXIF or XMP packet.
 // A present field with nil values still occupies its original packet.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Merge metadata, clear selected groups and inspect field definitions in Go and the CLI.
+- Merge metadata, clear groups and inspect field definitions, sources and conflicts in Go and the CLI.
 - Inspect animations and edit frame timing in GIF, IFF ANIM, ANI, APNG and WebP. Change loop counts in GIF, APNG and WebP.
 - Inspect metadata across 36 formats in Go and the CLI, including GPU compression, mipmaps, palettes and sampler settings.
 - Edit descriptions, custom XMP fields, rights, camera settings and locations without re-encoding pixels. Inspect flash details and RAW sensor dimensions.

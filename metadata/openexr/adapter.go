@@ -103,6 +103,8 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		if field == metadata.Comments || field == Owner {
 			if attr.kind == "string" && utf8.Valid(attr.value) && bytes.IndexByte(attr.value, 0) < 0 {
 				m.Fields[field] = []string{string(attr.value)}
+				i := len(m.Native) - 1
+				m.FieldSources.RecordBlock(i, m.Native[i], metadata.Fields{field: m.Fields[field]})
 			} else {
 				m.Warnings = append(m.Warnings, fmt.Sprintf("OpenEXR %s is available only as a raw attribute", attr.name))
 			}

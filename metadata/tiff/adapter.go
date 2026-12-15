@@ -100,7 +100,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	}
 	page := &d.pages[a.Page]
 	return (&metadata.Metadata{Technical: d.technical(page), Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
-		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, Native: m.native, Warnings: m.warnings}).WithDetails(), nil
+		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, FieldSources: m.origins(), Native: m.native, Warnings: m.warnings}).WithDetails(), nil
 }
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {

@@ -165,7 +165,8 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			return nil, err
 		}
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: standard, Name: key.name, Data: bytes.Clone(key.value)})
-		if value, ok := textValue(key.value); ok {
+		value, ok := textValue(key.value)
+		if ok {
 			if d.texture.KeyValueMetadata == nil {
 				d.texture.KeyValueMetadata = make(map[string][]string)
 			}
@@ -173,8 +174,11 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			values[key.name] = append(values[key.name], value)
 		}
 		f, known := fieldKeys[key.name]
+		if known && ok {
+			i := len(m.Native) - 1
+			m.FieldSources.RecordBlock(i, m.Native[i], metadata.Fields{f: {value}})
+		}
 		if known && !seen[key.name] {
-			value, ok := textValue(key.value)
 			if ok {
 				m.Fields[f] = []string{value}
 			} else {

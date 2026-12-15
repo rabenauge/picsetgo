@@ -88,6 +88,10 @@ func TestRegistryEditPreservesPhotoshopDocument(t *testing.T) {
 			if m.Format != "psd" || m.Variant != strings.ToUpper(ext) || m.Width != 3 || m.Height != 2 || len(m.Warnings) == 0 || !slices.Equal(m.Fields[metadata.Keywords], []string{"xmp"}) {
 				t.Fatal(m)
 			}
+			if s := m.SourcesFor(metadata.Keywords); len(s) != 2 || s[0].Standard != "XMP" || s[1].Standard != "IPTC" ||
+				!s[0].Selected || s[1].Values[0] != "old" || !slices.Equal(m.Conflicts, []metadata.Field{metadata.Keywords}) {
+				t.Fatal(s, m.Conflicts)
+			}
 			if !bytes.Equal(write(orig, nil), orig) {
 				t.Fatal("empty patch changed original")
 			}
@@ -171,6 +175,14 @@ func TestIPTCDestinationAndUnsafeEdits(t *testing.T) {
 	}
 	iim := []byte{28, 2, 5, 0, 1, 'a'}
 	ib := block("8BIM", 1028, iim)
+	other := block("8BIM", 1028, []byte{28, 2, 5, 0, 1, 'b'})
+	dup, err := a.Read(t.Context(), bytes.NewReader(withResources(orig, ib, other)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := dup.SourcesFor(metadata.Title); len(s) != 2 || !s[0].Selected || s[1].Values[0] != "b" || !slices.Equal(dup.Conflicts, []metadata.Field{metadata.Title}) {
+		t.Fatal(s, dup.Conflicts)
+	}
 	for _, tc := range []struct {
 		name  string
 		data  []byte

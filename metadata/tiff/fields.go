@@ -31,10 +31,11 @@ var nativeTags = map[uint16]struct{ standard, name string }{
 
 type fieldSource struct {
 	entry
-	fields     metadata.Fields
-	duplicate  bool
-	opaque     bool
-	structural bool // ImageDescription contains an image layout, not a caption.
+	nativeIndex int
+	fields      metadata.Fields
+	duplicate   bool
+	opaque      bool
+	structural  bool // ImageDescription contains an image layout, not a caption.
 }
 
 type pageMetadata struct {
@@ -44,8 +45,9 @@ type pageMetadata struct {
 	native   []metadata.NativeBlock
 	warnings []string
 
-	sources map[uint16]*fieldSource
-	size    int // Includes opaque and repeated native payloads.
+	sources  map[uint16]*fieldSource
+	repeated []*fieldSource
+	size     int // Includes opaque and repeated native payloads.
 }
 
 // Microscopy writers store image layout in ImageDescription. OME-TIFF
@@ -85,6 +87,32 @@ func structuralDescription(raw []byte) (bool, error) {
 	}
 }
 
+func (s *fieldSource) decode(f metadata.Field) error {
+	e := s.entry
+	var err error
+	switch {
+	case e.tag != xmpTag:
+		if f == metadata.Description && (e.typ == 2 || e.typ == 129) {
+			s.structural, err = structuralDescription(e.data)
+			if s.structural || err != nil {
+				break
+			}
+		}
+		var values []string
+		values, err = packet.ParseTIFFText(f, e.typ, e.data)
+		if err == nil {
+			s.fields = metadata.Fields{f: values}
+		}
+	case e.typ != 1:
+		err = fmt.Errorf("%w: TIFF XMP uses type %d", metadata.ErrUnsupported, e.typ)
+	case packet.WideXMP(e.data):
+		err = fmt.Errorf("%w: TIFF UTF-16/32 XMP is available as native data", metadata.ErrUnsupported)
+	default:
+		s.fields, err = packet.ParseXMP(e.data, maxMetadata)
+	}
+	return err
+}
+
 func readFields(ctx context.Context, d directory) (*pageMetadata, error) {
 	m := &pageMetadata{fields: metadata.Fields{}, sources: make(map[uint16]*fieldSource)}
 	for _, e := range d.entries {
@@ -110,36 +138,19 @@ func readFields(ctx context.Context, d directory) (*pageMetadata, error) {
 		if f == "" && e.tag != xmpTag {
 			continue
 		}
+		s := &fieldSource{entry: e, nativeIndex: len(m.native) - 1}
 		if first := m.sources[e.tag]; first != nil {
 			if !first.duplicate {
 				m.warnings = append(m.warnings, fmt.Sprintf("TIFF: repeated %s tag, using the first", n.name))
 				first.duplicate = true
 			}
+			m.repeated = append(m.repeated, s)
 			continue
 		}
-		s := &fieldSource{entry: e}
 		m.sources[e.tag] = s
-		var err error
-		switch {
-		case e.tag != xmpTag:
-			if f == metadata.Description && (e.typ == 2 || e.typ == 129) {
-				s.structural, err = structuralDescription(e.data)
-				if s.structural || err != nil {
-					break
-				}
-			}
-			var values []string
-			values, err = packet.ParseTIFFText(f, e.typ, e.data)
-			if err == nil {
-				s.fields = metadata.Fields{f: values}
-				m.fields[f] = values
-			}
-		case e.typ != 1:
-			err = fmt.Errorf("%w: TIFF XMP uses type %d", metadata.ErrUnsupported, e.typ)
-		case packet.WideXMP(e.data):
-			err = fmt.Errorf("%w: TIFF UTF-16/32 XMP is available as native data", metadata.ErrUnsupported)
-		default:
-			s.fields, err = packet.ParseXMP(e.data, maxMetadata)
+		err := s.decode(f)
+		if e.tag != xmpTag {
+			maps.Copy(m.fields, s.fields)
 		}
 		if err != nil {
 			if !errors.Is(err, metadata.ErrUnsupported) {
@@ -162,6 +173,29 @@ func readFields(ctx context.Context, d directory) (*pageMetadata, error) {
 		}
 	}
 	return m, ctx.Err()
+}
+
+// The XMP packet takes priority over separate text tags and capture fields.
+func (m *pageMetadata) origins() metadata.FieldSources {
+	var origins metadata.FieldSources
+	record := func(s *fieldSource) {
+		if s != nil && len(s.fields) != 0 && s.data != nil {
+			origins.RecordBlock(s.nativeIndex, m.native[s.nativeIndex], s.fields)
+		}
+	}
+	record(m.sources[xmpTag])
+	for tag, s := range m.sources {
+		if tag != xmpTag {
+			record(s)
+		}
+	}
+	origins.Record("TIFF", "IFD", m.capture)
+	for _, s := range m.repeated {
+		if err := s.decode(packet.TIFFTextField(s.tag)); err == nil {
+			record(s)
+		}
+	}
+	return origins
 }
 
 // Resolve each field's storage using the original directory. Subsequent

@@ -91,6 +91,8 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		m.Variant = "DX10"
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: "DDS", Name: "DDS_HEADER_DXT10", Data: data[ddsfile.HeaderSize:]})
 	}
+	i := len(m.Native) - 1
+	m.FieldSources.RecordBlock(i, m.Native[i], m.Fields)
 	m.DecoderFields, err = json.Marshal(headerDetails(h))
 	if err != nil {
 		return nil, err

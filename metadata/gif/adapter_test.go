@@ -83,6 +83,9 @@ func TestRegistryAnimationComments(t *testing.T) {
 			if m.Format != "gif" || m.Variant != "GIF89a" || m.Width != 4 || m.Height != 3 || len(m.FrameFields) != 0 {
 				t.Fatalf("unexpected GIF metadata: %+v", m)
 			}
+			if s := m.SourcesFor(metadata.Comments); len(s) != 1 || s[0].Name != "Comment" || !slices.Equal(s[0].Values, m.Fields[metadata.Comments]) || len(m.Conflicts) != 0 {
+				t.Fatal(s)
+			}
 			if !slices.Equal(m.Fields[metadata.Comments], []string{"one", "two", ""}) || len(m.Warnings) == 0 {
 				t.Fatalf("comments %q, warnings %v", m.Fields[metadata.Comments], m.Warnings)
 			}

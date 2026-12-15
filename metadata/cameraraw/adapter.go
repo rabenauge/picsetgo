@@ -39,7 +39,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	m := &metadata.Metadata{
 		Format: "cameraraw", Variant: variant, Width: w, Height: h,
 		Camera: inspection.Camera, Previews: inspection.Previews,
-		Native: inspection.Native, Warnings: inspection.Warnings,
+		Native: inspection.Native, Warnings: inspection.Warnings, FieldSources: inspection.FieldSources,
 	}
 	tech := &metadata.TechnicalMetadata{}
 	tech.ByteOrder, _ = fields["sensorByteOrder"].(string)
@@ -51,19 +51,11 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		tech.Compression = map[int]string{1: "None", 5: "LZW", 7: "JPEG", 8: "DEFLATE", 34713: "Nikon NEF"}[v]
 	}
 	m.Technical = tech
-	m.Fields = metadata.CaptureFields(m.Camera)
-	if m.Fields == nil {
-		m.Fields = metadata.Fields{}
-	}
-	for _, f := range []metadata.Field{metadata.Orientation, metadata.ColorSpace, metadata.ResolutionUnit, metadata.XResolution, metadata.YResolution, metadata.GPSLatitude, metadata.GPSLongitude, metadata.GPSAltitude} {
-		if v, ok := fields[string(f)]; ok {
-			m.Fields[f] = []string{fmt.Sprint(v)}
-		}
-	}
+	m.Fields = inspection.NormalizedFields()
 	// Supplement native TIFF fields from the container, then previews in
 	// preference order. Keep timestamps and their offsets from one source.
 	allowed := metadata.RawCameraFields()
-	for _, block := range inspection.Native {
+	for i, block := range inspection.Native {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -79,11 +71,17 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		if err != nil {
 			continue // Opaque packets remain available in Native.
 		}
+		for f := range extra {
+			if !allowed[f].Read {
+				delete(extra, f)
+			}
+		}
+		m.FieldSources.RecordBlock(i, block, extra)
 		for f, v := range extra {
 			if f == metadata.DateTimeOriginal || f == metadata.OffsetTimeOriginal {
 				continue
 			}
-			if allowed[f].Read && len(m.Fields[f]) == 0 && len(v) > 0 {
+			if len(m.Fields[f]) == 0 && len(v) > 0 {
 				m.Fields[f] = v
 			}
 		}

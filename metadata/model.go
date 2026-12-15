@@ -149,30 +149,36 @@ type TextureMetadata struct {
 
 // Metadata describes a container or a decoded image. Fields holds global
 // normalized values and FrameFields holds values by zero-based frame index.
+// FieldSources and FrameSources retain decoded declarations. Conflicts and
+// FrameConflicts list fields with different declarations within each scope.
 // Animation, Descriptive, Camera, GPS, Location, Rights, Technical and Texture
 // group available details.
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
-	Format        string               `json:"format,omitempty"`
-	Variant       string               `json:"variant,omitempty"`
-	Width         int                  `json:"width,omitempty"`
-	Height        int                  `json:"height,omitempty"`
-	Fields        Fields               `json:"fields,omitempty"`
-	PageIndex     *int                 `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
-	PageCount     int                  `json:"pageCount,omitempty"`
-	Animation     *AnimationMetadata   `json:"animation,omitempty"`
-	FrameFields   []Fields             `json:"frameFields,omitempty"`
-	Descriptive   *DescriptiveMetadata `json:"descriptive,omitempty"`
-	Location      *LocationMetadata    `json:"location,omitempty"`
-	GPS           *GPSMetadata         `json:"gps,omitempty"`
-	Technical     *TechnicalMetadata   `json:"technical,omitempty"`
-	Rights        *RightsMetadata      `json:"rights,omitempty"`
-	Camera        *CameraMetadata      `json:"camera,omitempty"`
-	Previews      []PreviewInfo        `json:"previews,omitempty"`
-	Texture       *TextureMetadata     `json:"texture,omitempty"`
-	Native        []NativeBlock        `json:"native,omitempty"`
-	DecoderFields json.RawMessage      `json:"decoderFields,omitempty"`
-	Hardware      *HardwareMetadata    `json:"hardware,omitempty"`
-	Warnings      []string             `json:"warnings,omitempty"`
+	Format         string               `json:"format,omitempty"`
+	Variant        string               `json:"variant,omitempty"`
+	Width          int                  `json:"width,omitempty"`
+	Height         int                  `json:"height,omitempty"`
+	Fields         Fields               `json:"fields,omitempty"`
+	FieldSources   FieldSources         `json:"fieldSources,omitempty"`
+	Conflicts      []Field              `json:"conflicts,omitempty"`
+	FrameSources   map[int]FieldSources `json:"frameSources,omitempty"`
+	FrameConflicts map[int][]Field      `json:"frameConflicts,omitempty"`
+	PageIndex      *int                 `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
+	PageCount      int                  `json:"pageCount,omitempty"`
+	Animation      *AnimationMetadata   `json:"animation,omitempty"`
+	FrameFields    []Fields             `json:"frameFields,omitempty"`
+	Descriptive    *DescriptiveMetadata `json:"descriptive,omitempty"`
+	Location       *LocationMetadata    `json:"location,omitempty"`
+	GPS            *GPSMetadata         `json:"gps,omitempty"`
+	Technical      *TechnicalMetadata   `json:"technical,omitempty"`
+	Rights         *RightsMetadata      `json:"rights,omitempty"`
+	Camera         *CameraMetadata      `json:"camera,omitempty"`
+	Previews       []PreviewInfo        `json:"previews,omitempty"`
+	Texture        *TextureMetadata     `json:"texture,omitempty"`
+	Native         []NativeBlock        `json:"native,omitempty"`
+	DecoderFields  json.RawMessage      `json:"decoderFields,omitempty"`
+	Hardware       *HardwareMetadata    `json:"hardware,omitempty"`
+	Warnings       []string             `json:"warnings,omitempty"`
 }

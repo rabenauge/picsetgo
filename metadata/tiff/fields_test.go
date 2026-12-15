@@ -32,6 +32,11 @@ func TestPageMetadataFieldSources(t *testing.T) {
 	if len(m.native) != len(d.entries) || len(m.warnings) != 1 || !slices.Equal(m.fields[metadata.Description], []string{"XMP description"}) || !slices.Equal(m.fields[metadata.Copyright], []string{"author", "editor"}) || !slices.Equal(m.fields[metadata.Authors], []string{"Zoë"}) || m.fields[metadata.Title] != nil {
 		t.Fatalf("read fields %v, native %v, warnings %v", m.fields, m.native, m.warnings)
 	}
+	doc := (&metadata.Metadata{Fields: m.fields, FieldSources: m.origins()}).WithDetails()
+	if s := doc.SourcesFor(metadata.Description); len(s) != 2 || !s[0].Selected || s[1].Name != "ImageDescription" ||
+		s[1].Values[0] != "tag description" || !slices.Equal(doc.Conflicts, []metadata.Field{metadata.Description}) {
+		t.Fatal(s, doc.Conflicts)
+	}
 	for i, block := range m.native {
 		if !bytes.Equal(block.Data, d.entries[i].data) {
 			t.Fatalf("native block %d changed", i)
@@ -111,6 +116,12 @@ func TestPageMetadataRejectsAmbiguousAndUnrepresentableEdits(t *testing.T) {
 			m, err := readFields(t.Context(), directory{entries: tc.entries})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if tc.name == "repeated tag" {
+				s := m.origins().For(metadata.Software)
+				if len(s) != 2 || s[0].Values[0] != "first" || s[1].Values[0] != "second" {
+					t.Fatal(s)
+				}
 			}
 			if len(m.native) != len(tc.entries) {
 				t.Fatal("missing native block")

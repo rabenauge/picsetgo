@@ -16,11 +16,12 @@ import (
 // Fields uses the scalar keys from DecodeMetadataFormat, and Native preserves
 // the packets found in the container and its inspected previews.
 type Inspection struct {
-	Fields   map[string]any
-	Camera   *metadata.CameraMetadata
-	Previews []metadata.PreviewInfo
-	Native   []metadata.NativeBlock
-	Warnings []string
+	Fields       map[string]any
+	FieldSources metadata.FieldSources
+	Camera       *metadata.CameraMetadata
+	Previews     []metadata.PreviewInfo
+	Native       []metadata.NativeBlock
+	Warnings     []string
 }
 
 // InspectMetadata reports capture fields, warnings and previews without
@@ -34,15 +35,15 @@ func InspectMetadata(ctx context.Context, r io.Reader, family string) (Inspectio
 	}
 	result := Inspection{
 		Fields: doc.meta, Warnings: doc.warnings,
-		Native: appendNative(nil, doc.meta, "container"),
 	}
+	result.recordSource(doc.meta, "container")
 	sources := []map[string]any{doc.meta}
 	for _, c := range choices {
 		if err := ctx.Err(); err != nil {
 			return Inspection{}, err
 		}
 		sources = append(sources, c.metadata)
-		result.Native = appendNative(result.Native, c.metadata, c.origin)
+		result.recordSource(c.metadata, c.origin)
 		orientation, _ := c.metadata["previewOrientation"].(int)
 		if orientation == 0 {
 			orientation = c.orientation
@@ -100,15 +101,47 @@ var nativePacketKeys = [...]struct{ key, standard, name string }{
 	{"iccProfile", "ICC", "Profile"},
 }
 
-func appendNative(blocks []metadata.NativeBlock, fields map[string]any, source string) []metadata.NativeBlock {
-	for _, packet := range nativePacketKeys {
-		if data, ok := fields[packet.key].([]byte); ok {
-			blocks = append(blocks, metadata.NativeBlock{
-				Standard: packet.standard, Name: packet.name, Source: source, Data: data,
-			})
+// NormalizedFields returns a snapshot of the capture and container values
+// selected by the RAW reader, before supplemental XMP and IPTC processing.
+func (r Inspection) NormalizedFields() metadata.Fields {
+	return normalizedFields(r.Camera, r.Fields)
+}
+
+func normalizedFields(camera *metadata.CameraMetadata, fields map[string]any) metadata.Fields {
+	values := metadata.CaptureFields(camera)
+	if values == nil {
+		values = metadata.Fields{}
+	}
+	for _, f := range []metadata.Field{metadata.Orientation, metadata.ColorSpace, metadata.ResolutionUnit,
+		metadata.XResolution, metadata.YResolution, metadata.GPSLatitude, metadata.GPSLongitude, metadata.GPSAltitude} {
+		if v, ok := fields[string(f)]; ok {
+			values[f] = []string{fmt.Sprint(v)}
 		}
 	}
-	return blocks
+	return values
+}
+
+// Keep each capture separate before combining the container and previews.
+// In particular an offset can belong to a timestamp from a different preview.
+func (r *Inspection) recordSource(fields map[string]any, source string) {
+	if len(fields) == 0 {
+		return
+	}
+	values := normalizedFields(captureFields([]map[string]any{fields}), fields)
+	if v, ok := fields["previewOrientation"].(int); ok && v > 0 && len(values[metadata.Orientation]) == 0 {
+		values[metadata.Orientation] = []string{fmt.Sprint(v)}
+	}
+	for _, packet := range nativePacketKeys {
+		if data, ok := fields[packet.key].([]byte); ok {
+			block := metadata.NativeBlock{Standard: packet.standard, Name: packet.name, Source: source, Data: data}
+			if packet.standard == "EXIF" {
+				r.FieldSources.RecordBlock(len(r.Native), block, values)
+				values = nil
+			}
+			r.Native = append(r.Native, block)
+		}
+	}
+	r.FieldSources.Record("RAW", source, values)
 }
 
 func captureFields(sources []map[string]any) *metadata.CameraMetadata {

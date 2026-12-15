@@ -103,6 +103,9 @@ func TestEXIFAndXMP(t *testing.T) {
 		{Op: metadata.Set, Field: metadata.Description, Values: []string{"Original"}},
 	})
 	m := read(t, a, data)
+	if s := m.SourcesFor(metadata.Description); len(s) != 1 || s[0].Standard != "EXIF" || s[0].Source == "" || !s[0].Selected {
+		t.Fatal(s)
+	}
 	if len(m.Native) != 1 || m.Native[0].Standard != "EXIF" || !bytes.Equal(m.Native[0].Data[:4], make([]byte, 4)) {
 		t.Fatalf("unexpected EXIF item: %+v", m.Native)
 	}

@@ -52,7 +52,11 @@ func TestMetadataCLIEditAndInspect(t *testing.T) {
 		t.Fatalf("metadata %+v", m)
 	}
 	out, stderr, code := runCLI(t, "-metadata", dst)
-	if code != 0 || !strings.Contains(out, "Küste") || !strings.Contains(out, "2026") {
+	if sources := m.SourcesFor(metadata.Authors); len(sources) != 1 || sources[0].Standard != "PNG" || sources[0].Name != "Author" ||
+		!sources[0].Selected || !slices.Equal(sources[0].Values, m.Fields[metadata.Authors]) || len(m.Conflicts) != 0 {
+		t.Fatal(m.FieldSources)
+	}
+	if code != 0 || !strings.Contains(out, "fieldSources=") || !strings.Contains(out, "Küste") || !strings.Contains(out, "2026") {
 		t.Fatalf("read exit=%d %s %s", code, out, stderr)
 	}
 	_, stderr, code = runCLI(t, "-set-title=", "-remove-metadata", "authors", dst)

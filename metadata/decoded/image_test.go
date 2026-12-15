@@ -36,6 +36,9 @@ func TestFromImagePreservesSources(t *testing.T) {
 		!slices.Equal(m.Fields[metadata.Comments], []string{"first", "last"}) {
 		t.Fatal(m)
 	}
+	if s := m.SourcesFor(metadata.Comments); len(s) != 1 || s[0].Standard != "decoder" || !s[0].Selected {
+		t.Fatal(s)
+	}
 	if _, ok := m.Fields[metadata.Authors]; ok {
 		t.Fatal("guessed text encoding")
 	}

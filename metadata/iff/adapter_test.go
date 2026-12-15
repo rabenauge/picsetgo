@@ -370,3 +370,20 @@ func TestWrappedANIMInitialBitmap(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestFrameSourcesAreScoped(t *testing.T) {
+	name := func(v string) []byte { return chunk("NAME", []byte(v), 0) }
+	data := form("ANIM", name("global"), form("ILBM", bitmapHeader(), name("first"), name(""), chunk("BODY", []byte{2, 1, 9}, 0)))
+	m, err := registry(t).Read(t.Context(), "iff", bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := m.SourcesFor(metadata.Title); len(s) != 1 || s[0].Values[0] != "global" || len(m.Conflicts) != 0 {
+		t.Fatal(s, m.Conflicts)
+	}
+	s := m.FrameSources[0][metadata.Title]
+	if len(s) != 2 || !s[0].Selected || s[0].Values[0] != "" || s[1].Values[0] != "first" ||
+		s[0].Name != "NAME" || !slices.Equal(m.FrameConflicts[0], []metadata.Field{metadata.Title}) {
+		t.Fatal(s, m.FrameConflicts)
+	}
+}

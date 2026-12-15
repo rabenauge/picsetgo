@@ -13,8 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
-	"slices"
 	"strconv"
 
 	"github.com/rabenauge/picsetgo/metadata"
@@ -69,11 +69,37 @@ type source struct {
 	duplicate, opaque bool
 }
 
+var fieldPriority = [...]uint16{xmpID, iptcID, exifID, exif3ID}
+
 type resourceMetadata struct {
 	sources  map[uint16]*source
 	fields   metadata.Fields
 	warnings []string
 	size     int
+}
+
+func resourceFields(id uint16, data []byte) (fields metadata.Fields, parseErr error) {
+	switch id {
+	case exifID, exif3ID:
+		fields, parseErr = packet.ParseEXIF(data, maxMetadata)
+		if parseErr != nil {
+			parseErr = fmt.Errorf("%w: PSD EXIF: %v", metadata.ErrUnsupported, parseErr)
+		}
+		for f := range fields {
+			if !metadata.PhotoField(f) {
+				delete(fields, f)
+			}
+		}
+	case iptcID:
+		fields, parseErr = packet.ParseIIM(data, maxMetadata)
+	case xmpID:
+		if packet.WideXMP(data) {
+			parseErr = fmt.Errorf("%w: UTF-16/32 XMP is available as native data", metadata.ErrUnsupported)
+		} else {
+			fields, parseErr = packet.ParseXMP(data, maxMetadata)
+		}
+	}
+	return fields, parseErr
 }
 
 func open(ctx context.Context, src io.Reader) (*document, *resourceMetadata, error) {
@@ -111,26 +137,7 @@ func open(ctx context.Context, src io.Reader) (*document, *resourceMetadata, err
 		s := &source{data: r.data}
 		m.sources[r.id] = s
 		var parseErr error
-		switch r.id {
-		case exifID, exif3ID:
-			s.fields, parseErr = packet.ParseEXIF(r.data, maxMetadata)
-			if parseErr != nil {
-				parseErr = fmt.Errorf("%w: PSD EXIF: %v", metadata.ErrUnsupported, parseErr)
-			}
-			for f := range s.fields {
-				if !metadata.PhotoField(f) {
-					delete(s.fields, f)
-				}
-			}
-		case iptcID:
-			s.fields, parseErr = packet.ParseIIM(r.data, maxMetadata)
-		case xmpID:
-			if packet.WideXMP(r.data) {
-				parseErr = fmt.Errorf("%w: UTF-16/32 XMP is available as native data", metadata.ErrUnsupported)
-			} else {
-				s.fields, parseErr = packet.ParseXMP(r.data, maxMetadata)
-			}
-		}
+		s.fields, parseErr = resourceFields(r.id, r.data)
 		if parseErr != nil {
 			if !errors.Is(parseErr, metadata.ErrUnsupported) {
 				return nil, nil, fmt.Errorf("PSD %s: %w", name.name, parseErr)
@@ -139,30 +146,31 @@ func open(ctx context.Context, src io.Reader) (*document, *resourceMetadata, err
 			m.warnings = append(m.warnings, parseErr.Error())
 		}
 	}
-	for _, id := range []uint16{xmpID, iptcID, exifID, exif3ID} {
+	for _, id := range fieldPriority {
 		if s := m.sources[id]; s != nil {
-			for f := range packet.XMPFieldOrder() {
-				if values := s.fields[f]; len(values) > 0 {
-					if prior, ok := m.fields[f]; !ok {
-						m.fields[f] = values
-					} else if !slices.Equal(prior, values) {
-						m.warnings = append(m.warnings, fmt.Sprintf("PSD: conflicting %s in metadata resources, using first value", f))
-					}
-				}
+			for _, f := range packet.FillMissing(m.fields, s.fields) {
+				m.warnings = append(m.warnings, fmt.Sprintf("PSD: conflicting %s in metadata resources, using first value", f))
 			}
 		}
 	}
 	// Both 16.16 densities are in pixels per inch regardless of display units.
 	hasResolution := len(m.fields[metadata.XResolution])+len(m.fields[metadata.YResolution])+len(m.fields[metadata.ResolutionUnit]) > 0
 	if s := m.sources[resolutionID]; s != nil && len(s.data) == 16 && !s.duplicate && !hasResolution {
-		x, y := binary.BigEndian.Uint32(s.data), binary.BigEndian.Uint32(s.data[8:])
-		if x > 0 && y > 0 {
-			m.fields[metadata.XResolution] = []string{strconv.FormatFloat(float64(x)/65536, 'f', -1, 64)}
-			m.fields[metadata.YResolution] = []string{strconv.FormatFloat(float64(y)/65536, 'f', -1, 64)}
-			m.fields[metadata.ResolutionUnit] = []string{"2"}
-		}
+		maps.Copy(m.fields, resolutionFields(s.data))
 	}
 	return d, m, ctx.Err()
+}
+
+func resolutionFields(data []byte) metadata.Fields {
+	x, y := binary.BigEndian.Uint32(data), binary.BigEndian.Uint32(data[8:])
+	if x == 0 || y == 0 {
+		return nil
+	}
+	return metadata.Fields{
+		metadata.XResolution:    {strconv.FormatFloat(float64(x)/65536, 'f', -1, 64)},
+		metadata.YResolution:    {strconv.FormatFloat(float64(y)/65536, 'f', -1, 64)},
+		metadata.ResolutionUnit: {"2"},
+	}
 }
 
 func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
@@ -178,12 +186,39 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	tech.SetChannels(int(be.Uint16(d.before[12:])), int(be.Uint16(d.before[22:])))
 	tech.ColorModel = map[uint16]string{0: "Bitmap", 1: "Gray", 2: "Indexed", 3: "RGB", 4: "CMYK", 7: "Multichannel", 8: "Duotone", 9: "Lab"}[be.Uint16(d.before[24:])]
 	result := &metadata.Metadata{Technical: tech, Format: "psd", Variant: d.variant, Width: d.width, Height: d.height, Fields: m.fields, Warnings: m.warnings}
+	nativeIndex := make(map[uint16][]int)
 	for _, r := range d.resources {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		if name, ok := resourceNames[r.id]; ok && r.sig == "8BIM" {
+			nativeIndex[r.id] = append(nativeIndex[r.id], len(result.Native))
 			result.Native = append(result.Native, metadata.NativeBlock{Standard: name.standard, Name: name.name, Data: bytes.Clone(r.data)})
+		}
+	}
+	for _, id := range fieldPriority {
+		if s := m.sources[id]; s != nil {
+			i := nativeIndex[id][0]
+			result.FieldSources.RecordBlock(i, result.Native[i], s.fields)
+		}
+	}
+	for _, i := range nativeIndex[resolutionID] {
+		if data := result.Native[i].Data; len(data) == 16 {
+			result.FieldSources.RecordBlock(i, result.Native[i], resolutionFields(data))
+		}
+	}
+	for _, id := range fieldPriority {
+		indices := nativeIndex[id]
+		if len(indices) < 2 {
+			continue
+		}
+		for _, i := range indices[1:] {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if fields, err := resourceFields(id, result.Native[i].Data); err == nil {
+				result.FieldSources.RecordBlock(i, result.Native[i], fields)
+			}
 		}
 	}
 	return result.WithDetails(), nil

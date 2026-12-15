@@ -14,6 +14,7 @@ import (
 
 type photoPacket struct {
 	start, end int
+	blockIndex int // Associated PNG text block for XMP.
 	standard   string
 	data       []byte
 }

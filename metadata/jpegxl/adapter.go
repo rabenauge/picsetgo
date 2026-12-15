@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 
 	"github.com/andybalholm/brotli"
 	"github.com/rabenauge/picsetgo/metadata"
@@ -48,12 +47,13 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 }
 
 type textPacket struct {
-	index     int
-	kind      string
-	data      []byte
-	fields    metadata.Fields
-	tiffStart int
-	opaque    bool
+	nativeIndex int
+	index       int
+	kind        string
+	data        []byte
+	fields      metadata.Fields
+	tiffStart   int
+	opaque      bool
 }
 
 type inspection struct {
@@ -139,7 +139,7 @@ func (d *document) inspect(ctx context.Context) (*inspection, error) {
 			return nil, fmt.Errorf("%w: too many JPEG XL metadata boxes", metadata.ErrUnsupported)
 		}
 		out.size += len(data)
-		p := textPacket{kind: kind, index: i, data: data}
+		p := textPacket{nativeIndex: len(out.info.Native), kind: kind, index: i, data: data}
 		standard := "JUMBF"
 		switch kind {
 		case exifBox:
@@ -202,16 +202,9 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			if p.kind != kind {
 				continue
 			}
-			for field := range packet.XMPFieldOrder() {
-				values := p.fields[field]
-				if len(values) == 0 {
-					continue
-				}
-				if previous, ok := out.info.Fields[field]; !ok {
-					out.info.Fields[field] = values
-				} else if !slices.Equal(previous, values) {
-					out.info.Warnings = append(out.info.Warnings, fmt.Sprintf("JPEG XL: conflicting %s metadata; using the first value in XMP, then EXIF order", field))
-				}
+			out.info.FieldSources.RecordBlock(p.nativeIndex, out.info.Native[p.nativeIndex], p.fields)
+			for _, field := range packet.FillMissing(out.info.Fields, p.fields) {
+				out.info.Warnings = append(out.info.Warnings, fmt.Sprintf("JPEG XL: conflicting %s metadata; using the first value in XMP, then EXIF order", field))
 			}
 		}
 	}

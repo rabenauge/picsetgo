@@ -100,6 +100,24 @@ func TestJPEGSyncsEXIFIPTCAndXMP(t *testing.T) {
 	if err != nil || !slices.Equal(initial.Fields[metadata.Authors], []string{"XMP author"}) || len(initial.Warnings) == 0 {
 		t.Fatal(initial, err)
 	}
+	origins := initial.SourcesFor(metadata.Authors)
+	if len(origins) != 3 || !slices.Equal(initial.Conflicts, []metadata.Field{metadata.Authors}) {
+		t.Fatal(origins, initial.Conflicts)
+	}
+	for i, standard := range []string{"XMP", "IPTC", "EXIF"} {
+		s := origins[i]
+		want := []string{"XMP author", "old author", "old author"}[i]
+		if s.Standard != standard || s.Selected != (i == 0) || !slices.Equal(s.Values, []string{want}) ||
+			s.NativeIndex == nil || initial.Native[*s.NativeIndex].Standard != standard {
+			t.Fatal(s)
+		}
+	}
+	origins[0].Values[0] = "changed"
+	*origins[0].NativeIndex = -1
+	if s := initial.WithDetails().SourcesFor(metadata.Authors); len(s) != 3 || *s[0].NativeIndex < 0 ||
+		s[0].Values[0] != "XMP author" || initial.Fields[metadata.Authors][0] != "XMP author" {
+		t.Fatal("sources share state or depend on projection count", s)
+	}
 	var output bytes.Buffer
 	patch := metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"new author"}}}
 	err = (Adapter{}).Rewrite(t.Context(), bytes.NewReader(data), &output, patch)
@@ -109,6 +127,9 @@ func TestJPEGSyncsEXIFIPTCAndXMP(t *testing.T) {
 	doc, err := (Adapter{}).Read(t.Context(), bytes.NewReader(output.Bytes()))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(doc.Conflicts) != 0 || len(doc.SourcesFor(metadata.Authors)) != 3 {
+		t.Fatal("synchronized values", doc.FieldSources, doc.Conflicts)
 	}
 	for _, std := range []string{"EXIF", "IPTC", "XMP"} {
 		block := slices.IndexFunc(doc.Native, func(b metadata.NativeBlock) bool { return b.Standard == std })

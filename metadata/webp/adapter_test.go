@@ -151,6 +151,10 @@ func TestConflictingPacketsAndEXIFPrefix(t *testing.T) {
 		if err != nil || !slices.Equal(m.Fields[metadata.Authors], set[0].Values) || len(m.Native) != 3 || len(m.Warnings) == 0 {
 			t.Fatal(m, err)
 		}
+		if s := m.SourcesFor(metadata.Authors); len(s) != 2 || s[0].Standard != "XMP" || s[1].Standard != "EXIF" ||
+			!s[0].Selected || s[1].Selected || s[1].Values[0] != "camera" || !slices.Contains(m.Conflicts, metadata.Authors) {
+			t.Fatal(s, m.Conflicts)
+		}
 		var out bytes.Buffer
 		if err := a.Rewrite(t.Context(), bytes.NewReader(input), &out, set); !errors.Is(err, metadata.ErrUnsupported) || out.Len() != 0 {
 			t.Fatal("partial update of incompatible EXIF", err)
@@ -199,6 +203,17 @@ func TestDuplicateAndUnknownMetadata(t *testing.T) {
 	a := webp.Adapter{}
 	title := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"first"}}}
 	ch := chunksOf(t, updated(t, a, fixture(t, lossy), title))
+	title[0].Values = []string{"second"}
+	other := chunksOf(t, updated(t, a, fixture(t, lossy), title))
+	duplicate, err := a.Read(t.Context(), bytes.NewReader(riff(ch[0], ch[1], ch[2], other[2])))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := duplicate.SourcesFor(metadata.Title); len(s) != 2 || !s[0].Selected || s[1].Values[0] != "second" ||
+		!slices.Equal(duplicate.Conflicts, []metadata.Field{metadata.Title}) {
+		t.Fatal(s, duplicate.Conflicts)
+	}
+	title[0].Values = []string{"first"}
 	// The second packet is opaque to first-packet readers.
 	src := riff(ch[0], ch[1], ch[2], chunkBytes("XMP ", []byte("private duplicate")))
 	src = append(src, 0xde, 0xad)

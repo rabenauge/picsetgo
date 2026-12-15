@@ -200,12 +200,14 @@ func (c *CameraMetadata) measurements() map[Field]**float64 {
 	}
 }
 
-// WithDetails projects normalized fields into typed JSON sections. Native
-// camera details from a read-only importer are retained as fallbacks.
+// WithDetails resolves source selection and conflicts and projects normalized
+// fields into typed JSON sections. Native camera details from a read-only
+// importer are retained as fallbacks.
 func (m *Metadata) WithDetails() *Metadata {
 	if m == nil {
 		return nil
 	}
+	m.resolveSources()
 	first := func(f Field) string {
 		if len(m.Fields[f]) > 0 {
 			return m.Fields[f][0]

@@ -273,6 +273,19 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	for i := range m.Native {
 		m.Native[i].Data = bytes.Clone(m.Native[i].Data)
 	}
+	for i, block := range m.Native {
+		if block.Standard == "XMP" {
+			m.FieldSources.RecordBlock(i, block, s.xmpFields)
+		}
+	}
+	m.FieldSources.Record("EXIF", "IFD", s.capture)
+	for f, values := range s.ifdFields {
+		name := textTags[nativeTags[f]].name
+		i := slices.IndexFunc(m.Native, func(b metadata.NativeBlock) bool { return b.Source == "IFD" && b.Name == name })
+		if i >= 0 {
+			m.FieldSources.RecordBlock(i, m.Native[i], metadata.Fields{f: values})
+		}
+	}
 	for field := range packet.XMPFieldOrder() {
 		x, n := s.xmpFields[field], s.ifdFields[field]
 		if v := s.capture[field]; len(v) > 0 {

@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
@@ -53,6 +52,7 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 }
 
 type textPacket struct {
+	nativeIndex  int
 	index        int
 	standard, id string
 	data         []byte
@@ -120,7 +120,7 @@ func (out *inspection) readUUID(index int, payload []byte) error {
 		return fmt.Errorf("JP2: short UUID box")
 	}
 	id, data := string(payload[:16]), payload[16:]
-	p := textPacket{index: index, id: id, data: data}
+	p := textPacket{nativeIndex: len(out.info.Native), index: index, id: id, data: data}
 	var standard string
 	switch id {
 	case exifUUID, adobeEXIFUUID:
@@ -187,14 +187,9 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			if p.standard != standard {
 				continue
 			}
-			for field := range packet.XMPFieldOrder() {
-				values := p.fields[field]
-				if len(values) == 0 {
-					continue
-				}
-				if previous, ok := out.info.Fields[field]; !ok {
-					out.info.Fields[field] = values
-				} else if !slices.Equal(previous, values) && !conflicts[field] {
+			out.info.FieldSources.RecordBlock(p.nativeIndex, out.info.Native[p.nativeIndex], p.fields)
+			for _, field := range packet.FillMissing(out.info.Fields, p.fields) {
+				if !conflicts[field] {
 					conflicts[field] = true
 					out.info.Warnings = append(out.info.Warnings, fmt.Sprintf("JP2: conflicting %s packets; using the first packet in XMP, then EXIF order", field))
 				}

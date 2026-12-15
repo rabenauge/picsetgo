@@ -327,6 +327,10 @@ func TestTextAlsoInXMP(t *testing.T) {
 	if err != nil || len(m.Warnings) == 0 || !slices.Equal(m.Fields[metadata.Title], []string{"preferred"}) || !slices.Equal(m.Fields[metadata.Authors], []string{"A"}) {
 		t.Fatal(m, err)
 	}
+	if s := m.SourcesFor(metadata.Title); len(s) != 2 || !s[0].Selected || s[0].Standard != "PNG" || s[1].Standard != "XMP" ||
+		s[1].Values[0] != "embedded" || s[1].NativeIndex == nil || *s[1].NativeIndex != 0 || !slices.Equal(m.Conflicts, []metadata.Field{metadata.Title}) {
+		t.Fatal(s, m.Conflicts)
+	}
 	var out bytes.Buffer
 	p := metadata.Patch{{Op: metadata.Remove, Field: metadata.Title}, {Op: metadata.Add, Field: metadata.Authors, Values: []string{"B"}}}
 	if err = a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {

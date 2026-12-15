@@ -100,6 +100,9 @@ func TestKTX1RegistryRoundTrip(t *testing.T) {
 			if want := []metadata.TextureLevel{{Width: 2, Height: 2}, {Width: 1, Height: 1}}; !reflect.DeepEqual(m.Texture.MipmapLevels, want) {
 				t.Fatalf("mipmap dimensions = %+v", m.Texture.MipmapLevels)
 			}
+			if s := m.SourcesFor(ktx.Key("acme.title")); len(s) != 1 || s[0].Name != "acme.title" || !s[0].Selected {
+				t.Fatal(s)
+			}
 			if !reflect.DeepEqual(m.Fields[ktx.Key("acme.title")], []string{"Before"}) || !bytes.Equal(m.Native[0].Data, []byte{0xff, 0, 3}) {
 				t.Fatalf("fields=%v, native=%v", m.Fields, m.Native)
 			}

@@ -176,6 +176,9 @@ func TestUUIDPacketsAndExtendedSize(t *testing.T) {
 		len(m.Native) != 4 || len(m.Warnings) != 1 {
 		t.Fatalf("unexpected source metadata: %+v", m)
 	}
+	if m := read(t, data); len(m.SourcesFor(metadata.Description)) != 3 || len(m.Conflicts) != 1 {
+		t.Fatal(m.FieldSources, m.Conflicts)
+	}
 	out := rewrite(t, Adapter{}, data, setDescription("Synchronized"))
 	m := read(t, out)
 	if !reflect.DeepEqual(m.Fields[metadata.Description], []string{"Synchronized"}) ||

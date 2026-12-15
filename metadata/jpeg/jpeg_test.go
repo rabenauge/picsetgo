@@ -246,6 +246,9 @@ func TestJFIFDensity(t *testing.T) {
 	if err != nil || m.Technical.DPI == nil || m.Technical.DPI.X != 254 || m.Technical.DPI.Y != 127 || m.Technical.FormatVersion != "1.02" {
 		t.Fatal(m, err)
 	}
+	if s := m.SourcesFor(metadata.XResolution); len(s) != 1 || s[0].Standard != "JFIF" || s[0].Name != "APP0" || !s[0].Selected {
+		t.Fatal(s)
+	}
 	var updated, removed bytes.Buffer
 	if err = r.Update(t.Context(), "jpeg", bytes.NewReader(src), &updated, metadata.Patch{{Op: metadata.Set, Field: "dpi", Values: []string{"300:150"}}}); err != nil {
 		t.Fatal(err)

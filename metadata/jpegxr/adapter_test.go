@@ -215,6 +215,10 @@ func TestNativeAndXMPWithUnchangedPackets(t *testing.T) {
 	if !reflect.DeepEqual(m.Fields[metadata.Title], []string{"XMP title"}) || len(m.Warnings) != 1 {
 		t.Fatalf("unexpected conflicts: %+v", m)
 	}
+	if s := m.SourcesFor(metadata.Title); len(s) != 2 || !s[0].Selected || s[1].Source != "IFD" ||
+		!slices.Equal(m.Conflicts, []metadata.Field{metadata.Title}) {
+		t.Fatal(s, m.Conflicts)
+	}
 	out := rewrite(t, a, src, title("Zusammengeführt"))
 	m = read(t, a, out)
 	if !reflect.DeepEqual(m.Fields[metadata.Title], []string{"Zusammengeführt"}) || len(m.Warnings) != 0 {

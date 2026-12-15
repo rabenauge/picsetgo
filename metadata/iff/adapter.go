@@ -102,6 +102,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 }
 
 func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields metadata.Fields, frame *int) error {
+	var sources metadata.FieldSources
 	primary := (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0)
 	var mode uint32
 	for _, c := range g.chunks {
@@ -174,7 +175,25 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 			m.Warnings = append(m.Warnings, fmt.Sprintf("IFF %s contains text outside printable ASCII and LF", id))
 			continue
 		}
-		fields[field] = append(fields[field], string(data))
+		value := string(data)
+		fields[field] = append(fields[field], value)
+		if field != metadata.Comments {
+			i := len(m.Native) - 1
+			sources.RecordBlock(i, m.Native[i], metadata.Fields{field: {value}})
+		}
+	}
+	for _, list := range sources {
+		slices.Reverse(list) // The last property wins.
+	}
+	sources.Record("IFF", "ANNO", metadata.Fields{metadata.Comments: fields[metadata.Comments]})
+	if frame == nil {
+		sources.Record("IFF", "BMHD", metadata.Fields{metadata.PixelAspectRatio: m.Fields[metadata.PixelAspectRatio]})
+		m.FieldSources = sources
+	} else if len(sources) > 0 {
+		if m.FrameSources == nil {
+			m.FrameSources = make(map[int]metadata.FieldSources)
+		}
+		m.FrameSources[*frame] = sources
 	}
 	if t := m.Technical; primary && t.BitsPerPixel >= 1 && t.BitsPerPixel <= 8 {
 		t.SetChannels(1, t.BitsPerPixel)

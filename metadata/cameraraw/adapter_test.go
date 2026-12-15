@@ -205,6 +205,13 @@ func TestNativePacketsAndCaptureFallbackAcrossPreviewSources(t *testing.T) {
 		}
 	}
 	const smallSource = "IFD0.next.JPEGInterchangeFormat"
+	if s := m.SourcesFor(metadata.DateTimeOriginal); len(s) != 2 || !s[0].Selected || s[0].Values[0] != recent ||
+		s[1].Source != smallSource || s[1].Values[0] != other || len(m.Conflicts) != 1 || m.Conflicts[0] != metadata.DateTimeOriginal {
+		t.Fatal(s, m.Conflicts)
+	}
+	if s := m.SourcesFor(metadata.OffsetTimeOriginal); len(s) != 1 || s[0].Selected {
+		t.Fatal("offset of another timestamp selected", s)
+	}
 	if len(native) != 2 || native["container"] != string(rootXMP) || native[smallSource] != "<small/>" {
 		t.Fatalf("XMP sources = %q", native)
 	}

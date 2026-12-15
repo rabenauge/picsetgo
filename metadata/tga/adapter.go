@@ -87,6 +87,8 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		} else {
 			m.Fields, m.Warnings = readFields(d.extension)
 			readNumbers(d.extension, m.Fields)
+			i := len(m.Native) - 1
+			m.FieldSources.RecordBlock(i, m.Native[i], m.Fields)
 			switch d.extension[494] {
 			case 3:
 				tech.AlphaMode = "Straight"

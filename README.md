@@ -356,6 +356,22 @@ fails if none can be copied. `-metadata-strict` aborts on any skipped field.
 File-specific write errors always abort the operation. Ordinary field
 removal can leave old bytes in the file.
 
+### Metadata sources and conflicts
+
+`-metadata` and `-metadata-json` show the chosen fields and the decoded
+declarations in `fieldSources`. For example, JPEG prefers XMP authors
+over IPTC and EXIF authors. In Go, `m.SourcesFor(metadata.Authors)` returns
+a snapshot in priority order. `selected` marks the chosen declaration.
+Where a single native block supplies the values, `nativeIndex` can link to
+the zero-based entry in `native`. Opaque data stays in the native blocks.
+
+`conflicts` lists fields with different ordered value lists in the same file.
+An empty string counts as a value. Multiple authors in a single list and
+identical copies in several packets are both valid. IFF ANIM reports frame
+text separately in `frameSources` and `frameConflicts` by zero-based index.
+Source values may contain personal data, including values hidden by another
+standard. Review inspection output before sharing it.
+
 ### Additional descriptive fields
 
 `Metadata.Descriptive` and the JSON `descriptive` object group the global

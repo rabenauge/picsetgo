@@ -29,9 +29,19 @@
 // The Fields map in [Metadata] holds ordered lists of UTF-8 strings.
 // An absent key and a present empty string have different meanings. [Metadata]
 // also reports image dimensions, frame or page information, original [NativeBlock]
-// payloads and warnings. Check the warnings when several standards describe
-// the same field. Native blocks may include private data and are base64-encoded
-// by encoding/json.
+// payloads and warnings. Native blocks may include private data and are
+// base64-encoded by encoding/json.
+//
+// [Metadata.SourcesFor] returns the decoded declarations of a field in
+// priority order. Selected identifies the source used in Fields. Conflicts
+// lists fields whose declarations differ. Check FrameSources and FrameConflicts
+// for frame-local text. Opaque packets remain available in Native.
+//
+//	for _, f := range m.Conflicts {
+//		for _, s := range m.SourcesFor(f) {
+//			fmt.Println(f, s.Standard, s.Name, s.Values, s.Selected)
+//		}
+//	}
 //
 // Descriptive, Camera, GPS, Location, Rights and Technical provide typed views when
 // available. [Custom] stores repeated name=value pairs in PicSetGo XMP.

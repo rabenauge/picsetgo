@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
@@ -141,6 +140,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	if err := d.readProperties(ctx, m, maxMetadata-ps.size); err != nil {
 		return nil, err
 	}
+	base := len(m.Native)
 	for _, p := range ps.list {
 		m.Native = append(m.Native, metadata.NativeBlock{
 			Standard: p.kind, Name: p.kind, Source: fmt.Sprintf("item %d", p.id), Data: bytes.Clone(p.data),
@@ -149,29 +149,29 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			m.Warnings = append(m.Warnings, p.unsupported.Error())
 		}
 	}
+	var repeated []int
 	for _, kind := range []string{xmpKind, exifKind} {
-		first := true
-		for _, p := range ps.list {
+		count := 0
+		for i, p := range ps.list {
 			if p.kind != kind {
 				continue
 			}
-			if !first {
+			count++
+			if count == 2 {
 				m.Warnings = append(m.Warnings, fmt.Sprintf("HEIF: repeated %s items describe the primary image", kind))
-				break
 			}
-			first = false
-			for field := range packet.XMPFieldOrder() {
-				values := p.fields[field]
-				if len(values) == 0 {
-					continue
-				}
-				if previous, ok := m.Fields[field]; !ok {
-					m.Fields[field] = values
-				} else if !slices.Equal(previous, values) {
-					m.Warnings = append(m.Warnings, fmt.Sprintf("HEIF: conflicting %s in XMP and EXIF; using XMP", field))
-				}
+			if count > 1 {
+				repeated = append(repeated, i)
+				continue
+			}
+			m.FieldSources.RecordBlock(base+i, m.Native[base+i], p.fields)
+			for _, field := range packet.FillMissing(m.Fields, p.fields) {
+				m.Warnings = append(m.Warnings, fmt.Sprintf("HEIF: conflicting %s in XMP and EXIF; using XMP", field))
 			}
 		}
+	}
+	for _, i := range repeated {
+		m.FieldSources.RecordBlock(base+i, m.Native[base+i], ps.list[i].fields)
 	}
 	return m.WithDetails(), nil
 }

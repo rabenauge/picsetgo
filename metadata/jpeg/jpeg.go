@@ -98,27 +98,19 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 			}
 		}
 	}
+	m.FieldSources.Record("COM", "COM", m.Fields)
 	for _, standard := range []string{"XMP", "IPTC", "EXIF"} {
-		for _, s := range d.segments {
+		for i, s := range d.segments {
 			if s.kind != standard {
 				continue
 			}
-			for field := range packet.XMPFieldOrder() {
-				v, ok := s.fields[field]
-				if !ok || len(v) == 0 {
-					continue
-				}
-				if prev, ok := m.Fields[field]; ok {
-					if !slices.Equal(prev, v) {
-						m.Warnings = append(m.Warnings, fmt.Sprintf("conflicting %s in %s; see native segments", field, standard))
-					}
-				} else {
-					m.Fields[field] = v
-				}
+			m.FieldSources.RecordBlock(i, m.Native[i], s.fields)
+			for _, field := range packet.FillMissing(m.Fields, s.fields) {
+				m.Warnings = append(m.Warnings, fmt.Sprintf("conflicting %s in %s; see native segments", field, standard))
 			}
 		}
 	}
-	for _, s := range d.segments {
+	for i, s := range d.segments {
 		if !s.jfif() {
 			continue
 		}
@@ -129,12 +121,21 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 			continue
 		}
 		// Never mix a partial EXIF/XMP declaration with JFIF axes or units.
-		if len(m.Fields[metadata.XResolution])+len(m.Fields[metadata.YResolution])+len(m.Fields[metadata.ResolutionUnit]) == 0 {
+		fallback := len(m.Fields[metadata.XResolution])+len(m.Fields[metadata.YResolution])+len(m.Fields[metadata.ResolutionUnit]) == 0
+		if fallback {
 			m.Technical.PixelAspectRatio = new(float64(y) / float64(x))
-			if b[7] != 0 {
-				m.Fields[metadata.XResolution] = []string{strconv.Itoa(int(x))}
-				m.Fields[metadata.YResolution] = []string{strconv.Itoa(int(y))}
-				m.Fields[metadata.ResolutionUnit] = []string{strconv.Itoa(int(b[7]) + 1)}
+		}
+		if b[7] != 0 {
+			density := metadata.Fields{
+				metadata.XResolution:    {strconv.Itoa(int(x))},
+				metadata.YResolution:    {strconv.Itoa(int(y))},
+				metadata.ResolutionUnit: {strconv.Itoa(int(b[7]) + 1)},
+			}
+			block := m.Native[i]
+			block.Standard = "JFIF"
+			m.FieldSources.RecordBlock(i, block, density)
+			if fallback {
+				maps.Copy(m.Fields, density)
 			}
 		}
 		break

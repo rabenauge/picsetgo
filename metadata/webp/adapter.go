@@ -63,6 +63,20 @@ type packets struct {
 	size   int
 }
 
+func decodePacket(kind string, data []byte) (fields metadata.Fields, err error) {
+	switch kind {
+	case exifKind:
+		fields, err = packet.ParseEXIF(bytes.TrimPrefix(data, []byte(exifPrefix)), maxMetadata)
+	case xmpKind:
+		if packet.WideXMP(data) {
+			err = fmt.Errorf("%w: WebP UTF-16/32 XMP is available as native data", metadata.ErrUnsupported)
+		} else {
+			fields, err = packet.ParseXMP(data, maxMetadata)
+		}
+	}
+	return fields, err
+}
+
 // RIFF permits readers to use the first EXIF/XMP chunk of each kind. Keep
 // later occurrences available as native data without merging shadowed fields.
 func readPackets(ctx context.Context, d *container) (packets, error) {
@@ -87,18 +101,7 @@ func readPackets(ctx context.Context, d *container) (packets, error) {
 			first.duplicate = true
 			continue
 		}
-		var fields metadata.Fields
-		var err error
-		switch ch.kind {
-		case exifKind:
-			fields, err = packet.ParseEXIF(bytes.TrimPrefix(ch.data, []byte(exifPrefix)), maxMetadata)
-		case xmpKind:
-			if packet.WideXMP(ch.data) {
-				err = fmt.Errorf("%w: WebP UTF-16/32 XMP is available as native data", metadata.ErrUnsupported)
-			} else {
-				fields, err = packet.ParseXMP(ch.data, maxMetadata)
-			}
-		}
+		fields, err := decodePacket(ch.kind, ch.data)
 		if err != nil && !errors.Is(err, metadata.ErrUnsupported) {
 			return ps, fmt.Errorf("WebP %s: %w", ch.kind, err)
 		}
@@ -172,17 +175,24 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			m.Warnings = append(m.Warnings, s.unsupported.Error())
 			continue
 		}
-		for field := range packet.XMPFieldOrder() {
-			values := s.fields[field]
-			if len(values) == 0 {
-				continue
+		i := slices.IndexFunc(m.Native, func(b metadata.NativeBlock) bool { return b.Name == kind })
+		m.FieldSources.RecordBlock(i, m.Native[i], s.fields)
+		for _, field := range packet.FillMissing(m.Fields, s.fields) {
+			m.Warnings = append(m.Warnings, fmt.Sprintf("WebP: conflicting %s in XMP and EXIF; using XMP", field))
+		}
+	}
+	// Later chunks can explain a discrepancy but never supply missing fields.
+	seen := map[string]bool{}
+	for i, b := range m.Native {
+		if seen[b.Name] {
+			if err := ctx.Err(); err != nil {
+				return nil, err
 			}
-			if previous, ok := m.Fields[field]; !ok {
-				m.Fields[field] = values
-			} else if !slices.Equal(previous, values) {
-				m.Warnings = append(m.Warnings, fmt.Sprintf("WebP: conflicting %s in XMP and EXIF; using XMP", field))
+			if fields, err := decodePacket(b.Name, b.Data); err == nil {
+				m.FieldSources.RecordBlock(i, b, fields)
 			}
 		}
+		seen[b.Name] = true
 	}
 	if b := d.animation; b != nil {
 		a := &metadata.AnimationMetadata{LoopCount: new(uint32(binary.LittleEndian.Uint16(b[4:]))), BackgroundColor: fmt.Sprintf("#%02x%02x%02x%02x", b[2], b[1], b[0], b[3])}

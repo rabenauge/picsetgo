@@ -89,6 +89,7 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 		}
 		m.Hardware = &metadata.HardwareMetadata{System: img.Hardware.SystemName(), Fields: hw}
 	}
+	m.FieldSources.Record("decoder", img.Format, m.Fields)
 	return m.WithDetails(), nil
 }
 

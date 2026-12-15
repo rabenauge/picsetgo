@@ -22,7 +22,6 @@ import (
 	"hash/crc32"
 	"io"
 	"math"
-	"slices"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -146,6 +145,14 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			Data:     bytes.Clone(data[t.start+8 : t.end-4]),
 		})
 	}
+	for _, mapping := range mappings {
+		result.FieldSources.Record("PNG", mapping.keyword, metadata.Fields{mapping.field: result.Fields[mapping.field]})
+	}
+	for i, t := range doc.blocks {
+		if physical(t.field) || t.field == metadata.Gamma {
+			result.FieldSources.RecordBlock(i, result.Native[i], metadata.Fields{t.field: {t.value}})
+		}
+	}
 	for _, standard := range []string{"XMP", "EXIF"} {
 		for _, pkt := range doc.packets {
 			if pkt.standard != standard {
@@ -159,16 +166,16 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 				result.Warnings = append(result.Warnings, "PNG: opaque "+standard+" packet")
 				continue
 			}
-			for f := range packet.XMPFieldOrder() {
-				v := src.Fields[f]
-				if len(v) == 0 {
-					continue
-				}
-				if old := result.Fields[f]; len(old) == 0 {
-					result.Fields[f] = v
-				} else if !slices.Equal(old, v) {
-					result.Warnings = append(result.Warnings, fmt.Sprintf("PNG: conflicting %s in %s, using first value", f, standard))
-				}
+			if standard == "XMP" {
+				block := result.Native[pkt.blockIndex]
+				block.Standard, block.Source = "XMP", "XML:com.adobe.xmp"
+				result.FieldSources.RecordBlock(pkt.blockIndex, block, src.Fields)
+			} else {
+				i := len(result.Native) - 1
+				result.FieldSources.RecordBlock(i, result.Native[i], src.Fields)
+			}
+			for _, f := range packet.FillMissing(result.Fields, src.Fields) {
+				result.Warnings = append(result.Warnings, fmt.Sprintf("PNG: conflicting %s in %s, using first value", f, standard))
 			}
 		}
 	}
