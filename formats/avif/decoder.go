@@ -1,5 +1,7 @@
 // Package avif registers a primary-image decoder and still-image encoder for
 // AVIF using github.com/gen2brain/gav1d without native dependencies.
+// For primary-item metadata edits that preserve the image, see
+// [github.com/rabenauge/picsetgo/metadata/heif].
 package avif
 
 import (

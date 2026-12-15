@@ -1,7 +1,8 @@
 // Package iff reads and losslessly rewrites metadata in EA IFF bitmap and
-// ANIM files. Register Adapter{} under "iff". Global fields refer to the
+// ANIM files. Register [Adapter] under "iff". Global fields refer to the
 // outer FORM, except for the global pixel aspect ratio in the first bitmap
-// header. Frame indices count direct ILBM FORM children of an ANIM.
+// header. Zero-based frame indices count direct ILBM FORM children of an
+// ANIM. Header information includes bit depth, compression and masking.
 //
 // NAME, AUTH and (c) are single properties. ANNO may repeat. Normalized
 // values use printable ASCII and LF. TEXT has no descriptive-field mapping
@@ -89,11 +90,11 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	m := &metadata.Metadata{Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
+	m := &metadata.Metadata{Technical: &metadata.TechnicalMetadata{ByteOrder: "big"}, Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
 	if err := readFields(ctx, m, &d.root, m.Fields, nil); err != nil {
 		return nil, err
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields metadata.Fields, frame *int) error {
@@ -124,11 +125,28 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 		case "BMHD":
 			if (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0) {
 				m.Width, m.Height = int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:]))
+				t := m.Technical
+				t.BitsPerPixel = int(data[8])
+				t.Compression = map[byte]string{0: "None", 1: "ByteRun1", 2: "Vertical RLE"}[data[10]]
+				if t.Compression != "" {
+					t.Lossless = new(true)
+				}
+				if data[9] <= 2 {
+					t.HasAlpha = new(data[9] != 0)
+				}
+				if data[8] == 24 {
+					t.SetChannels(3, 8)
+					t.ColorModel = "RGB"
+				}
 				if data[14] != 0 && data[15] != 0 {
 					m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", data[14], data[15])}
 				}
 			}
-		case "TEXT", "CAMG", "CMAP", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
+		case "CMAP":
+			if (frame == nil || *frame == 0) && len(data)%3 == 0 {
+				m.Technical.PaletteSize = len(data) / 3
+			}
+		case "TEXT", "CAMG", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
 			// Retain the native technical or unmapped text chunk.
 		default:
 			continue

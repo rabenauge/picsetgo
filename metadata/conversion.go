@@ -13,18 +13,28 @@ import (
 type Policy string
 
 const (
-	PolicyPreserve      Policy = "preserve"
-	PolicyNone          Policy = "none"
-	PolicyDescriptive   Policy = "descriptive"
-	PolicyTechnical     Policy = "technical"
+	// PolicyPreserve attempts to transfer all normalized fields, including personal data.
+	PolicyPreserve Policy = "preserve"
+	// PolicyNone omits source metadata and requires no source fields.
+	PolicyNone Policy = "none"
+	// PolicyDescriptive includes text, contact details, rights and the OpenEXR owner.
+	PolicyDescriptive Policy = "descriptive"
+	// PolicyTechnical selects capture settings and image declarations.
+	// The destination encoder controls orientation, color space and texture layout.
+	PolicyTechnical Policy = "technical"
+	// PolicyCopyrightOnly selects the copyright notice alone.
 	PolicyCopyrightOnly Policy = "copyright-only"
-	PolicyPrivacy       Policy = "privacy"
-	PolicyCustom        Policy = "custom"
-	PolicyStrict        Policy = "strict"
+	// PolicyPrivacy selects title, copyright, pixel aspect ratio and pixel density.
+	PolicyPrivacy Policy = "privacy"
+	// PolicyCustom requires a nonempty selection of fields.
+	PolicyCustom Policy = "custom"
+	// PolicyStrict selects all fields or an explicit subset and rejects any loss.
+	PolicyStrict Policy = "strict"
 )
 
-// ConversionOptions is opt-in. Strict makes any policy fail on a skipped
-// selected field. PolicyStrict selects Preserve or the supplied Fields.
+// ConversionOptions requires an explicit policy. Only [PolicyCustom] and
+// [PolicyStrict] accept Fields. Strict makes any policy fail on a skipped
+// selected field. A strict failure retains the reasons and clears the patch.
 type ConversionOptions struct {
 	Policy Policy
 	Fields []Field
@@ -57,7 +67,7 @@ func (o ConversionOptions) Validate() error {
 		return fmt.Errorf("%w: unknown metadata policy %q", ErrInvalidPatch, o.Policy)
 	}
 	for _, f := range o.Fields {
-		if !slices.Contains(sharedText, f) && !technical(f) && !PhotoField(f) && f != "owner" {
+		if !slices.Contains(sharedText, f) && !technical(f) && !ExtendedField(f) && f != "owner" {
 			return fmt.Errorf("%w: unknown conversion field %q", ErrInvalidPatch, f)
 		}
 	}
@@ -71,7 +81,7 @@ func (o ConversionOptions) selects(f Field) bool {
 	case PolicyCopyrightOnly:
 		return f == Copyright
 	case PolicyDescriptive:
-		return rightsField(f) || slices.Contains(sharedText, f) || f == "owner"
+		return rightsField(f) || slices.Contains(extraText, f) || slices.Contains(sharedText, f) || f == "owner"
 	case PolicyTechnical:
 		return technical(f)
 	case PolicyPrivacy:

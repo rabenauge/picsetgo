@@ -2,32 +2,24 @@
 
 ## Unreleased
 
-- Query registered metadata adapters, supported operations and field limits with `Registry.Formats`, `Registry.Capabilities` and `-metadata-capabilities`.
-- Read and edit camera, lens, exposure, time, GPS, resolution, orientation, color space and rights fields without re-encoding pixels. Expose typed sections in metadata JSON and additional read-only Camera RAW fields.
+### Metadata
 
-- Remove GPS, serial numbers, personal details, previews, history and comments without re-encoding images. Add `-strip-metadata`, `-keep-copyright`, `Registry.Sanitize` and `Registry.SanitizeFile` with staged file replacement.
-- Select metadata during image conversion with `-metadata-policy`, `-metadata-fields` and `-metadata-strict` or the Go APIs `Registry.PlanConversion` and `decoded.EncodeBytes`.
-- Read, edit and convert pixel aspect ratios in IFF and PNG, including absolute pixel density in PNG.
-- Detect metadata formats by content with `metadata/all`, edit files via staged replacement and plan transfers of shared descriptive fields.
-- Inspect, edit and copy metadata from the CLI with `-metadata`, `-metadata-json`, `-set-metadata`, `-add-metadata`, `-remove-metadata` and `-copy-metadata`.
-- Support ILBM files whose FORM size excludes the final BODY padding byte.
-- Edit descriptive metadata in IFF, PNG, JPEG, WebP, TIFF, PSD/PSB, TGA, GIF and OpenEXR without re-encoding pixels.
-- Read and edit Radiance HDR comments in RGBE and XYZE images without re-encoding pixels.
-- Read Camera RAW capture metadata and embedded preview information without decoding pixels.
-- Read and edit native KTX1 and KTX2 keys while preserving stored texture and mipmap data.
-- Edit DDS alpha declarations and matching DX10 sRGB formats without changing stored texture data, mipmaps, arrays or cube faces.
-- Inspect DDS texture formats, mipmaps, arrays and cubemap faces from legacy and DX10 headers.
-- Read and edit descriptive EXIF and XMP in AVIF and HEIC/HEIF still images while preserving encoded image items.
-- Read JPEG XL EXIF, XMP and ICC profiles and edit descriptive fields without changing the image codestream.
-- Read JP2 ICC profiles and native metadata, edit JP2 EXIF and XMP without changing codestreams, and inspect raw J2K headers.
-- Read JPEG XR metadata and edit per-image XMP and native descriptive fields without changing the image or alpha codestreams.
-- Export multi-size Windows icons (`.ico`) with transparency, the CLI and the WASM demo.
-- Export lossless or adjustable-quality WebP still images with transparency in Go, the CLI and the WASM demo.
-- Decode ETC1S and UASTC LDR textures in Basis Universal and KTX2 files.
-- Decode ETC1, ETC2, EAC and ASTC 2D LDR textures, including standalone PKM and ASTC files.
-- Read PVRTC2 textures in PVR v2/v3, KTX1 and KTX2, and export KTX2 at 2 or 4 bpp.
-- Speed up decoding for images
-- Add previews, format and metadata display, export settings and GitHub Pages support to the WASM demo.
+- Inspect metadata across 21 formats in Go and the CLI. Detect files by content and query supported operations and field limits with `-metadata-capabilities`. Camera RAW and raw J2K are read-only.
+- Edit camera, GPS, rights and 22 new descriptive fields without re-encoding pixels. View technical image properties in `Metadata.Technical` and `-metadata-json`.
+- Copy selected fields between images or choose a conversion policy with `-metadata-policy`. **Copying `all` includes sensitive data such as GPS coordinates and serial numbers.**
+- Remove personal data, previews, history and comments or strip metadata while optionally keeping copyright notices. File edits use staged replacement.
+- Edit IFF and PNG pixel aspect ratios, PNG pixel density, KTX1/KTX2 keys and DDS alpha and DX10 sRGB declarations.
+
+### Image and texture support
+
+- Export multi-size ICO files and lossless or adjustable-quality WebP stills with transparency in Go, the CLI and the WASM demo.
+- Decode ETC1S and UASTC LDR in Basis Universal and KTX2, plus ETC1, ETC2, EAC and ASTC 2D LDR textures, including standalone PKM and ASTC files.
+- Read PVRTC2 in PVR v2/v3 and KTX1/KTX2, and export PVRTC2 in KTX2 at 2 or 4 bpp.
+- Speed up image decoding and accept ILBM files whose FORM size excludes the final BODY padding byte.
+
+### WASM demo
+
+- Add previews, format and metadata display, export settings and GitHub Pages support.
 
 ## picsetgo V 0.6.1
 

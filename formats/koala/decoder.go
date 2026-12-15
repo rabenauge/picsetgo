@@ -1,5 +1,6 @@
-// Package koala registers a decoder for C64 KoalaPainter / Advanced Art Studio
-// multicolor bitmap files.
+// Package koala decodes C64 KoalaPainter and Advanced Art Studio multicolor
+// bitmaps. The registered [Encoder] writes KoalaPainter files from 160×200
+// logical pixels or a 320×200 image with matching horizontal pixel pairs.
 package koala
 
 import (

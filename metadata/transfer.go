@@ -2,14 +2,18 @@ package metadata
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
-// TransferOptions selects normalized descriptive fields. A nil Fields slice
-// selects all seven shared fields. Strict rejects the entire patch if any
-// selected value present in the source cannot be represented.
+// TransferOptions selects global fields for [Registry.MapToFormat]. The zero
+// value copies the seven shared text fields. A non-nil Fields slice selects
+// exactly those keys, including none for an empty slice. All and Fields are
+// mutually exclusive. Strict rejects the patch if a selected source value
+// cannot be represented. Missing source fields leave the destination intact.
 type TransferOptions struct {
 	Fields []Field
+	All    bool // Include all portable fields, including location and serial numbers.
 	Strict bool
 }
 
@@ -26,9 +30,9 @@ type TransferPlan struct {
 	Skipped []SkippedField `json:"skipped,omitempty"`
 }
 
-// MapToFormat plans a copy of global descriptive fields. Set replaces all
+// MapToFormat plans a copy of global text and capture fields. Set replaces all
 // existing values for a copied field. Absent and unselected fields remain
-// untouched. Native packets, frame fields and technical keys are never copied.
+// untouched. Native packets, frame fields and pixel layout declarations are never copied.
 func (r *Registry) MapToFormat(src Fields, format string, opts TransferOptions) (TransferPlan, error) {
 	var plan TransferPlan
 	e, err := r.lookup(format)
@@ -38,13 +42,21 @@ func (r *Registry) MapToFormat(src Fields, format string, opts TransferOptions) 
 	if !e.caps.CanRewriteLosslessly {
 		return plan, fmt.Errorf("%w: %q has no lossless metadata writer", ErrUnsupported, format)
 	}
+	if opts.All && opts.Fields != nil {
+		return plan, fmt.Errorf("%w: choose All or Fields", ErrInvalidPatch)
+	}
+	portable := func(f Field) bool {
+		return slices.Contains(sharedText, f) || ExtendedField(f) && f != Orientation && f != ColorSpace
+	}
 	for _, f := range opts.Fields {
-		if !slices.Contains(sharedText, f) {
-			return plan, fmt.Errorf("%w: %q is not a shared descriptive field", ErrUnsupported, f)
+		if !portable(f) {
+			return plan, fmt.Errorf("%w: %q is not a portable metadata field", ErrUnsupported, f)
 		}
 	}
 	fields := opts.Fields
-	if fields == nil {
+	if opts.All {
+		fields = slices.DeleteFunc(slices.Sorted(maps.Keys(src)), func(f Field) bool { return !portable(f) })
+	} else if fields == nil {
 		fields = sharedText
 	}
 	if len(fields) == 0 {

@@ -26,7 +26,7 @@ func (o *metadataOptions) conversionFlags(fs *flag.FlagSet) {
 		o.transfer.Policy = metadata.Policy(policy)
 		return nil
 	})
-	fs.Func("metadata-fields", "comma-separated metadata field names for custom or strict conversion", func(s string) error {
+	fs.Func("metadata-fields", "comma-separated fields for copying or custom/strict conversion (all explicitly includes GPS and serials when copying)", func(s string) error {
 		for _, f := range strings.Split(s, ",") {
 			o.transfer.Fields = append(o.transfer.Fields, metadata.Field(strings.TrimSpace(f)))
 		}

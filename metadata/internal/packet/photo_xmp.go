@@ -21,11 +21,15 @@ const (
 	altitudeRef metadata.Field = "_altitudeRef"
 )
 
-var prefixes = map[string]string{dcNS: "dc", xmpNS: "xmp", tiffNS: "tiff", exifNS: "exif", exifEXNS: "exifEX", auxNS: "aux", rightsNS: "xmpRights", ccNS: "cc"}
+var prefixes = map[string]string{photoshopNS: "photoshop", iptcNS: "Iptc4xmpCore", mediaNS: "xmpMM", picsetgoNS: "picsetgo",
+	dcNS: "dc", xmpNS: "xmp", tiffNS: "tiff", exifNS: "exif", exifEXNS: "exifEX", auxNS: "aux", rightsNS: "xmpRights", ccNS: "cc"}
 
 // Adobe applications also use the older auxiliary namespace.
 func (t propertyType) matches(n xml.Name) bool {
 	if n == t.name {
+		return true
+	}
+	if t.field == metadata.Source && n.Space == dcNS && n.Local == "source" {
 		return true
 	}
 	if n.Space != auxNS {

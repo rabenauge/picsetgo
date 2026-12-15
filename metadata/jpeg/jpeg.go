@@ -1,7 +1,12 @@
-// Package jpeg reads and rewrites descriptive metadata in JPEG marker segments.
-// Pixel scans are copied verbatim. Existing copies of a patched field in EXIF,
-// IPTC/IIM and standard XMP are edited together. New descriptive fields use
-// standard XMP, and Comments use JPEG COM. Reading prefers XMP, IPTC, then EXIF.
+// Package jpeg reads and edits JPEG metadata under the registry key "jpeg".
+// [Adapter] reports image properties from the headers and copies compressed
+// scans verbatim, including progressive scans.
+//
+// For descriptive, camera, GPS and rights fields, reads prefer standard XMP,
+// then IPTC/IIM, then EXIF. Edits update recognized copies and must fit each
+// native encoding and segment size. New fields use XMP by default. Comments
+// use JPEG COM markers. ICC and extended XMP data are available as native
+// blocks.
 package jpeg
 
 import (
@@ -22,12 +27,12 @@ import (
 )
 
 // Adapter handles a single JPEG codestream, including progressive scans.
-// Extended XMP packets are available as native data. Descriptive edits to
-// such packets and writes to multi-picture files require offset reconciliation.
+// The writer rejects multi-picture files and refuses to synchronize fields
+// when extended XMP or opaque metadata prevents reliable updates.
 type Adapter struct {
-	// NewFieldStandard selects storage for a previously absent descriptive
-	// field. The default is "XMP". "EXIF" and "IPTC" use their native field
-	// and character limits. Existing copies are always edited in place.
+	// NewFieldStandard defaults to "XMP". "EXIF" and "IPTC" apply native
+	// field and character limits. Extended fields with no matching native
+	// mapping use XMP. Existing copies keep their original standards.
 	NewFieldStandard string
 }
 
@@ -76,7 +81,7 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 	if err != nil {
 		return nil, err
 	}
-	m := &metadata.Metadata{Format: "jpeg", Width: d.width, Height: d.height, Fields: metadata.Fields{}, Warnings: d.warnings}
+	m := &metadata.Metadata{Format: "jpeg", Technical: &d.tech, Width: d.width, Height: d.height, Fields: metadata.Fields{}, Warnings: d.warnings}
 	for _, s := range d.segments {
 		name := s.kind
 		if s.id != 0xfe {
@@ -214,7 +219,7 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 				continue
 			}
 			dest := preferred
-			if metadata.PhotoField(ch.Field) && (standard == "IPTC" || standard == "EXIF" && !packet.SupportsEXIFField(ch.Field)) {
+			if metadata.ExtendedField(ch.Field) && (standard == "IPTC" && !packet.SupportsIIMField(ch.Field) || standard == "EXIF" && !packet.SupportsEXIFField(ch.Field)) {
 				dest = firstXMP
 			}
 			indices = []int{dest}

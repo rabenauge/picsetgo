@@ -1,3 +1,5 @@
+// Package tiffcodec checks TIFF preview dimensions and memory limits before
+// pixel decoding.
 package tiffcodec
 
 import (

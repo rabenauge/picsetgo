@@ -38,7 +38,8 @@ type entry struct {
 	caps    Capabilities
 }
 
-// Registry dispatches by explicit format name. Its zero value is ready to use.
+// Registry selects adapters by format key. Its zero value accepts explicit
+// keys. [NewRegistry] can also enable content detection for file operations.
 // Registry methods are safe for concurrent calls. Registered adapters must
 // support concurrent calls on independent streams.
 type Registry struct {
@@ -113,9 +114,13 @@ func (r *Registry) Read(ctx context.Context, format string, src io.Reader) (*Met
 	if src == nil {
 		return nil, errors.New("metadata: missing input stream")
 	}
+	size := inputSize(src)
 	m, err := reader.Read(ctx, src)
-	if err == nil {
+	if err == nil && m != nil {
 		m = m.WithDetails()
+		if m.Technical.FileSize == 0 {
+			m.Technical.FileSize = size
+		}
 	}
 	return m, err
 }

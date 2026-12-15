@@ -24,6 +24,8 @@ const (
 	KeepCopyright
 )
 
+// Validate checks the action mask. KeepCopyright requires either
+// RemovePersonalData or StripMetadata.
 func (p Privacy) Validate() error {
 	if p == 0 || p >= KeepCopyright<<1 || p&KeepCopyright != 0 && p&(StripMetadata|RemovePersonalData) == 0 {
 		return fmt.Errorf("%w: choose privacy actions, optionally keep copyright with strip or personal data removal", ErrInvalidPatch)

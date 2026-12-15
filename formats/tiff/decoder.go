@@ -1,4 +1,7 @@
-// Package tiff registers a decoder for classic TIFF images.
+// Package tiff registers a decoder and an encoder for classic TIFF images.
+// [Encoder] writes the primary image with lossless Deflate compression by
+// default. Use [github.com/rabenauge/picsetgo/metadata/tiff] to inspect or
+// edit an existing TIFF or BigTIFF page without decoding pixels.
 package tiff
 
 import (

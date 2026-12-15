@@ -1,4 +1,6 @@
 // Package radiance reads and writes Radiance RGBE and XYZE images.
+// For header comment edits that preserve the pixel data, see
+// [github.com/rabenauge/picsetgo/metadata/radiance].
 package radiance
 
 import (

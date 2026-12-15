@@ -1,3 +1,6 @@
+// Package jxl implements the JPEG XL decoder used by PicSetGo.
+// [ReadImageHeader] inspects codestream headers. [Limits] bounds the
+// resources used during decoding.
 package jxl
 
 import (

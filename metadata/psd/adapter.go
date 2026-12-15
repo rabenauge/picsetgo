@@ -1,11 +1,15 @@
-// Package psd reads and edits document-level Photoshop image resources.
-// Register Adapter{} under "psd" for both PSD and PSB files.
+// Package psd reads and edits document-level Photoshop image resources
+// under the registry key "psd" for both PSD and PSB files. [Adapter] handles
+// XMP, EXIF and IPTC/IIM and exposes embedded ICC data. Copyright and
+// software are read-only fields. Resource edits preserve layers and the
+// composite image.
 package psd
 
 import (
 	"bytes"
 	"context"
 	"crypto/md5" // Photoshop's IPTC digest resource is defined as MD5.
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -151,7 +155,14 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	result := &metadata.Metadata{Format: "psd", Variant: d.variant, Width: d.width, Height: d.height, Fields: m.fields, Warnings: m.warnings}
+	be := binary.BigEndian
+	tech := &metadata.TechnicalMetadata{ByteOrder: "big", Compression: d.compression, FormatVersion: fmt.Sprint(be.Uint16(d.before[4:]))}
+	if tech.Compression != "" {
+		tech.Lossless = new(true)
+	}
+	tech.SetChannels(int(be.Uint16(d.before[12:])), int(be.Uint16(d.before[22:])))
+	tech.ColorModel = map[uint16]string{0: "Bitmap", 1: "Gray", 2: "Indexed", 3: "RGB", 4: "CMYK", 7: "Multichannel", 8: "Duotone", 9: "Lab"}[be.Uint16(d.before[24:])]
+	result := &metadata.Metadata{Technical: tech, Format: "psd", Variant: d.variant, Width: d.width, Height: d.height, Fields: m.fields, Warnings: m.warnings}
 	for _, r := range d.resources {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -199,7 +210,7 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 		}
 		if !found && change.Op != metadata.Remove {
 			id := uint16(xmpID)
-			if a.NewFieldStandard == "IPTC" && !metadata.PhotoField(f) {
+			if a.NewFieldStandard == "IPTC" && (!metadata.ExtendedField(f) || packet.SupportsIIMField(f)) {
 				id = iptcID
 			}
 			pending[id] = append(pending[id], change)

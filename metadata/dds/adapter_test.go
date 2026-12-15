@@ -149,6 +149,9 @@ func TestUncompressedMasksRemainExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if m.Technical == nil || m.Technical.ColorModel != "RGB" || !reflect.DeepEqual(m.Technical.BitsPerChannel, []int{5, 6, 5}) || m.Technical.HasAlpha == nil || *m.Technical.HasAlpha {
+		t.Fatal(m.Technical)
+	}
 	var details struct {
 		Pitch        uint32    `json:"pitch"`
 		ChannelMasks [4]uint32 `json:"channelMasks"`

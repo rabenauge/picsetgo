@@ -1,4 +1,7 @@
 // Package png registers a decoder for Portable Network Graphics images.
+// PicSetGo includes a PNG encoder by default. To edit text, physical
+// dimensions, EXIF or XMP while preserving image data, see
+// [github.com/rabenauge/picsetgo/metadata/png].
 package png
 
 import (

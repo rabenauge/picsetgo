@@ -1,4 +1,6 @@
 // Package ktx2 reads and writes Khronos KTX 2.0 textures.
+// For texture layout inspection and key/value edits, see
+// [github.com/rabenauge/picsetgo/metadata/ktx].
 package ktx2
 
 import (

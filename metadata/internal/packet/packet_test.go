@@ -257,3 +257,30 @@ func TestPhotoAuxXMP(t *testing.T) {
 		t.Fatal(string(out), err)
 	}
 }
+
+func TestXMPContactEditsPreserveSiblings(t *testing.T) {
+	b := []byte(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:i="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/" xmlns:p="http://ns.adobe.com/photoshop/1.0/" p:Source="Archive"><i:CreatorContactInfo rdf:parseType="Resource"><i:CiEmailWork>old@example.org</i:CiEmailWork><i:CiTelWork>1234</i:CiTelWork></i:CreatorContactInfo></rdf:Description></rdf:RDF>`)
+	f, err := ParseXMP(b, 65535)
+	if err != nil || !slices.Equal(f["contact"], []string{"old@example.org"}) || !slices.Equal(f["source"], []string{"Archive"}) {
+		t.Fatal(f, err)
+	}
+	out, err := RewriteXMP(b, metadata.Patch{{Field: "website", Op: metadata.Set, Values: []string{"https://example.net"}}, {Field: "contact", Op: metadata.Remove}}, 65535)
+	if err != nil || bytes.Contains(out, []byte("old@example")) || !bytes.Contains(out, []byte("<i:CiTelWork>1234</i:CiTelWork>")) || bytes.Count(out, []byte("CreatorContactInfo")) != 2 {
+		t.Fatal(string(out), err)
+	}
+	fields, err := ParseXMP(out, 65535)
+	if err != nil || !slices.Equal(fields["website"], []string{"https://example.net"}) {
+		t.Fatal(fields, err)
+	}
+}
+func TestIIMAttribution(t *testing.T) {
+	b := []byte{28, 2, 110, 0, 3, 'A', 'd', 'a', 28, 2, 115, 0, 3, 'N', 'Y', 'C'}
+	f, err := ParseIIM(b, 65535)
+	if err != nil || !slices.Equal(f["credit"], []string{"Ada"}) || !slices.Equal(f["source"], []string{"NYC"}) {
+		t.Fatal(f, err)
+	}
+	out, err := RewriteIIM(b, metadata.Patch{{Field: "credit", Op: metadata.Set, Values: []string{"Bob"}}}, 65535)
+	if err != nil || !bytes.Equal(out, bytes.Replace(b, []byte("Ada"), []byte("Bob"), 1)) {
+		t.Fatal(out, err)
+	}
+}

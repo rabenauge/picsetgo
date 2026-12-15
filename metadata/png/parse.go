@@ -21,6 +21,7 @@ type metadataBlock struct {
 }
 
 type document struct {
+	tech          metadata.TechnicalMetadata
 	width, height int
 	color, depth  byte
 	blocks        []metadataBlock
@@ -88,12 +89,23 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			if !validDepth(doc.color, doc.depth) || payload[10] != 0 || payload[11] != 0 || payload[12] > 1 {
 				return nil, errors.New("png: invalid IHDR parameters")
 			}
+			doc.tech = metadata.TechnicalMetadata{FileSize: int64(len(data)), Compression: "DEFLATE", Lossless: new(true), ByteOrder: "big", Interlaced: new(payload[12] == 1), HasAlpha: new(doc.color == 4 || doc.color == 6)}
+			doc.tech.ColorModel = map[byte]string{0: "Gray", 2: "RGB", 3: "Indexed", 4: "GrayAlpha", 6: "RGBA"}[doc.color]
+			doc.tech.SetChannels(map[byte]int{0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[doc.color], int(doc.depth))
 		case "eXIf":
 			exifSize += len(payload)
 			if exifSize > maxTextBytes || len(doc.packets) >= maxTextChunks {
 				return nil, errors.New("png: EXIF exceeds metadata limits")
 			}
 			doc.packets = append(doc.packets, photoPacket{pos, end, "EXIF", payload})
+		case "gAMA":
+			if len(payload) == 4 && binary.BigEndian.Uint32(payload) > 0 {
+				doc.tech.Gamma = new(float64(binary.BigEndian.Uint32(payload)) / 100000)
+			}
+		case "tRNS":
+			if doc.color == 0 || doc.color == 2 || doc.color == 3 {
+				doc.tech.HasAlpha = new(true)
+			}
 		case "pHYs":
 			if hasPhysical || hasIDAT || size != 9 || payload[8] > 1 {
 				return nil, errors.New("png: invalid pHYs chunk")
@@ -111,6 +123,9 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			}
 			doc.blocks = append(doc.blocks, metadataBlock{start: pos, end: end, field: field, value: fmt.Sprintf("%d:%d", x, y)})
 		case "PLTE":
+			if doc.color == 3 {
+				doc.tech.PaletteSize = len(payload) / 3
+			}
 			if palette || hasIDAT || doc.color == 0 || doc.color == 4 || size == 0 || size > 768 || size%3 != 0 || (doc.color == 3 && size/3 > 1<<doc.depth) {
 				return nil, errors.New("png: invalid PLTE")
 			}

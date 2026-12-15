@@ -1,6 +1,3 @@
-// Package metadata provides the shared model and adapter contracts for reading
-// and editing image metadata without decoding pixels. A Registry contains only
-// the adapters explicitly registered by its caller. The core imports no codecs.
 package metadata
 
 import "encoding/json"
@@ -112,9 +109,11 @@ type TextureMetadata struct {
 	BytesPerBlock          uint16         `json:"bytesPerBlock,omitempty"`
 }
 
-// Metadata keeps normalized text, technical information and native sources
-// separate. Unknown dimensions are zero and omitted from JSON. DecoderFields
-// holds additional format-specific fields as a JSON object.
+// Metadata describes a container or a decoded image. Fields holds global
+// normalized values and FrameFields holds values by zero-based frame index.
+// Camera, GPS, Rights, Technical and Texture report details when available.
+// Unknown dimensions are zero and omitted from JSON. Native retains original
+// payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
 	Format        string             `json:"format,omitempty"`
 	Variant       string             `json:"variant,omitempty"`

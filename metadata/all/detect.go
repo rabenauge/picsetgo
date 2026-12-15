@@ -1,4 +1,13 @@
-// Package all provides an opt-in registry of PicSetGo metadata adapters.
+// Package all builds a metadata registry with content detection. Call
+// [NewRegistry] to get an independent registry. An empty format key on a file
+// operation requests [Detect]. Streams and legacy TGA files without a footer
+// require an explicit key.
+//
+// A full build supports avif, cameraraw, dds, gif, heic, heif, iff, j2k,
+// jp2, jpeg, jpegxl, jpegxr, ktx1, ktx2, openexr, png, psd, radiance, tga,
+// tiff and webp. The cameraraw and j2k adapters are read-only. Selective
+// builds may include fewer adapters. Use the registry's Formats and
+// Capabilities methods to discover available operations.
 package all
 
 import (

@@ -1,5 +1,7 @@
-// Package jpegxl reads and edits JPEG XL metadata without decoding image
-// frames. Register Adapter{} under "jpegxl".
+// Package jpegxl reads and edits JPEG XL metadata under the registry key
+// "jpegxl". [Adapter] handles both bare codestreams and boxed files.
+// Adding EXIF or XMP to a bare codestream wraps it in a JPEG XL container.
+// The codestream bytes remain unchanged.
 package jpegxl
 
 import (
@@ -103,7 +105,18 @@ func (d *document) inspect(ctx context.Context) (*inspection, error) {
 		return nil, err
 	}
 	w, hgt := h.OrientedSize()
-	info := metadata.Metadata{Format: "jpegxl", Variant: "codestream", Width: w, Height: hgt, Fields: metadata.Fields{}}
+	tech := &metadata.TechnicalMetadata{Compression: "JPEG XL", HasAlpha: new(h.AlphaChannel() >= 0), ColorModel: "RGB", Orientation: int(h.Orientation)}
+	depths := []int{int(h.BitDepth.BitsPerSample)}
+	if h.IsGrey() {
+		tech.ColorModel = "Gray"
+	} else {
+		depths = append(depths, depths[0], depths[0])
+	}
+	for _, ch := range h.ExtraChannels {
+		depths = append(depths, int(ch.BitDepth.BitsPerSample))
+	}
+	tech.SetChannelDepths(depths...)
+	info := metadata.Metadata{Technical: tech, Format: "jpegxl", Variant: "codestream", Width: w, Height: hgt, Fields: metadata.Fields{}}
 	if d.boxes != nil {
 		info.Variant = "container"
 	}

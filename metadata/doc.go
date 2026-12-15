@@ -1,0 +1,98 @@
+// Package metadata reads, edits and transfers image metadata without decoding
+// pixels. It provides the shared model and registry using only the Go standard
+// library. Each format adapter understands its own container.
+//
+// # Choosing adapters
+//
+// For content detection and the adapters included in the build, import
+// [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry.
+// File methods accept an empty format key to request detection.
+//
+//	registry, err := all.NewRegistry()
+//	if err != nil {
+//		return err
+//	}
+//	m, err := registry.ReadFile(ctx, "", "photo.jpg")
+//	if err != nil {
+//		return err
+//	}
+//	fmt.Println(m.Format, m.Width, m.Height, m.Fields[metadata.Title])
+//
+// For a smaller dependency set, register individual adapters with a zero-value
+// [Registry]. For example, importing [github.com/rabenauge/picsetgo/metadata/png]
+// lets you call registry.Register(png.Adapter{}). Use [NewRegistry] to supply
+// your own file detector. Stream methods always take an explicit format key.
+// [Registry.Formats] lists the keys available in the current registry.
+//
+// # Reading an image
+//
+// The Fields map in [Metadata] holds ordered lists of UTF-8 strings.
+// An absent key and a present empty string have different meanings. [Metadata]
+// also reports image dimensions, frame or page information, original [NativeBlock]
+// payloads and warnings. Check the warnings when several standards describe
+// the same field. Native blocks may include private data and are base64-encoded
+// by encoding/json.
+//
+// Camera, GPS, Rights and Technical provide typed views when available.
+// GPS coordinates use signed decimal degrees. [TechnicalMetadata] describes
+// the stored image, including sample depths, compression and transparency
+// when known. A nil boolean means unknown. A non-nil false is an explicit
+// result. Check the Fields map in [Capabilities] before editing a key.
+// An orientation change leaves the stored pixels intact.
+//
+// # Editing metadata
+//
+// Use [Registry.Capabilities] to build a field selector. [FieldCapabilities]
+// specifies the available operations for each field. [FieldConstraints]
+// describes value syntax, limits and units. [Registry.Validate] checks a
+// [Patch] before opening the file. The writer also checks the actual layout,
+// native encodings and available space.
+//
+// A patch applies changes in order. [Set] replaces all values, [Add] appends
+// to a multi-value field and [Remove] deletes the field. Leave Frame nil in
+// a [Change] for global metadata. Frame indices start at zero.
+//
+//	patch := metadata.Patch{
+//		{Op: metadata.Set, Field: metadata.Title, Values: []string{"North Sea"}},
+//		{Op: metadata.Add, Field: metadata.Keywords, Values: []string{"coast"}},
+//	}
+//	err = registry.RewriteFile(ctx, "", "photo.jpg", "edited.jpg", patch)
+//
+// [Registry.RewriteFile] preserves the source format regardless of the
+// destination extension. [Registry.UpdateFile] replaces the input in place.
+// Both stage the result in the destination directory before renaming it.
+// With [Registry.Update], supply separate input and output streams and discard
+// partial output on error. Use errors.Is with [ErrUnsupported] for unavailable
+// operations and [ErrInvalidPatch] for invalid changes.
+//
+// # Copying and converting
+//
+// To copy between existing images, pass the source fields and destination
+// format to [Registry.MapToFormat]. Check the returned [TransferPlan] for
+// skipped fields before applying its patch to the destination. The zero value
+// of [TransferOptions] selects title, authors, comments, copyright, description,
+// keywords and software. Use Fields for an explicit selection. All includes
+// portable fields such as GPS, serial numbers, contacts and license terms.
+// Strict rejects the plan if a selected source value cannot be transferred.
+//
+// For a newly encoded image, [Registry.PlanConversion] selects fields using
+// [ConversionOptions]. The [github.com/rabenauge/picsetgo/metadata/decoded]
+// package connects these policies to pixel encoding. [PolicyPreserve] can
+// transfer personal data. [PolicyPrivacy] selects only title, copyright,
+// pixel aspect ratio and pixel density.
+// Both copying and conversion work with normalized values. Raw packets stay
+// with their original containers.
+//
+// # Removing sensitive information
+//
+// Ordinary edits can leave unreferenced bytes behind. Use [Registry.Sanitize]
+// or [Registry.SanitizeFile] for targeted removal. Check CanSanitize in
+// [Capabilities] and combine [Privacy] flags with bitwise OR. This example
+// keeps copyright notices while removing recognized personal information.
+//
+//	actions := metadata.RemovePersonalData | metadata.KeepCopyright
+//	err = registry.SanitizeFile(ctx, "", "photo.jpg", "public.jpg", actions)
+//
+// Review the result before publishing. Retained text, private fields and the
+// visible image can still identify people.
+package metadata

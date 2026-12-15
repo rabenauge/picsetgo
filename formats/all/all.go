@@ -1,5 +1,11 @@
-// Package all registers all bundled registry decoders and available encoders.
-// Explicit context APIs for headerless/native formats are used directly.
+// Package all registers the bundled PicSetGo decoders and encoders.
+// Import it for side effects in programs that use the codec registry.
+//
+//	import _ "github.com/rabenauge/picsetgo/formats/all"
+//
+// Headerless formats with explicit layout options have separate APIs.
+// Use [github.com/rabenauge/picsetgo/metadata/all] to build a metadata
+// registry with file detection.
 package all
 
 import (

@@ -1,5 +1,12 @@
-// Package dds reads and losslessly edits DirectDraw Surface header metadata. Register Adapter{}
-// under "dds" for legacy DDS and DDS files with the DX10 extension.
+// Package dds reads and edits DirectDraw Surface headers under the registry
+// key "dds". [Adapter] reports the texture layout, mipmaps, GPU compression
+// and alpha interpretation for legacy and DX10 headers.
+//
+// [AlphaMode] changes the DX10 alpha declaration or switches between matching
+// legacy DXT2/DXT3 and DXT4/DXT5 codes. Only DX10 supports removing the
+// alpha declaration. [SRGB] requires a matching pair of linear and sRGB
+// DXGI formats. Edits preserve the texture bytes, so changing a declaration
+// can affect rendering. DDS has no privacy cleanup operation.
 package dds
 
 import (
@@ -54,6 +61,21 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		return nil, err
 	}
 	t := m.Texture
+	if h.FourCC == "" && h.PixelFlags&0x40 != 0 {
+		depths := []int{}
+		for _, mask := range h.Masks {
+			if mask != 0 {
+				depths = append(depths, bits.OnesCount32(mask))
+			}
+		}
+		alpha := h.Masks[3] != 0
+		tech := &metadata.TechnicalMetadata{ColorModel: "RGB", HasAlpha: new(alpha), Compression: "None", Lossless: new(true)}
+		if alpha {
+			tech.ColorModel = "RGBA"
+		}
+		tech.SetChannelDepths(depths...)
+		m.Technical = tech
+	}
 	m.Fields = metadata.Fields{}
 	if t.AlphaMode != "" {
 		m.Fields[AlphaMode] = []string{t.AlphaMode}
@@ -72,7 +94,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 func inspectTexture(h ddsfile.Header) (*metadata.Metadata, error) {

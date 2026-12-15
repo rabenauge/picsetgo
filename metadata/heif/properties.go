@@ -10,6 +10,12 @@ import (
 )
 
 func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, limit int) error {
+	if m.Technical == nil {
+		m.Technical = &metadata.TechnicalMetadata{}
+	}
+	if len(d.auxiliary) == 0 {
+		m.Technical.HasAlpha = new(false)
+	}
 	iprp := d.tables["iprp"]
 	if iprp.raw == nil {
 		return nil
@@ -72,12 +78,34 @@ func (d *container) readProperties(ctx context.Context, m *metadata.Metadata, li
 				if index > len(properties) {
 					return fmt.Errorf("%w: ipma property index", errMalformed)
 				}
+				if d.auxiliary[id] && index > 0 {
+					prop := properties[index-1]
+					if prop.kind == "auxC" && len(prop.payload) > 4 {
+						urn, _, _ := bytes.Cut(prop.payload[4:], []byte{0})
+						switch string(urn) {
+						case "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha", "urn:mpeg:hevc:2015:auxid:1":
+							m.Technical.HasAlpha = new(true)
+							m.Technical.AlphaMode = "Straight"
+							if d.premultiplied[id] {
+								m.Technical.AlphaMode = "Premultiplied"
+							}
+						}
+					}
+				}
 				if id != d.primary || index == 0 || seen[index] {
 					continue
 				}
 				seen[index] = true
 				b := properties[index-1]
 				switch b.kind {
+				case "pixi":
+					if len(b.payload) >= 5 && b.payload[0] == 0 && int(b.payload[4]) == len(b.payload)-5 {
+						depths := make([]int, int(b.payload[4]))
+						for i := range depths {
+							depths[i] = int(b.payload[5+i])
+						}
+						m.Technical.SetChannelDepths(depths...)
+					}
 				case "ispe":
 					p, err := fullBox(b, 0)
 					if err != nil {

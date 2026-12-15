@@ -16,6 +16,34 @@
 // Import formats/webp to export static WebP images losslessly by default,
 // or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
 //
+// # Metadata
+//
+// [Image] carries decoder-specific information in Meta, Hardware and Warnings.
+// Use [github.com/rabenauge/picsetgo/metadata] to inspect the original file,
+// edit its metadata without re-encoding pixels or copy selected fields to
+// another image. The metadata registry is independent of the codec registry.
+//
+// Import [github.com/rabenauge/picsetgo/metadata/all] for a registry with
+// content detection. A full build provides 21 format keys. Call Formats and
+// Capabilities to discover the fields and operations available in your build.
+//
+//	registry, err := all.NewRegistry()
+//	if err != nil {
+//		return err
+//	}
+//	m, err := registry.ReadFile(ctx, "", "photo.jpg")
+//	if err != nil {
+//		return err
+//	}
+//	fmt.Println(m.Format, m.Width, m.Height, m.Technical)
+//
+// The metadata API exposes descriptive fields, camera settings, GPS coordinates,
+// license terms, technical image properties and native blocks when available.
+// Use RewriteFile for a separate output, UpdateFile for an in-place edit,
+// MapToFormat for a copy plan and SanitizeFile to remove sensitive information.
+// The [github.com/rabenauge/picsetgo/metadata/decoded] package can snapshot a
+// decoded image and apply a metadata policy during conversion.
+//
 // # Supported Input Formats
 //
 // Standard and modern graphics:
@@ -109,6 +137,14 @@
 //   - X11 Window Dump (XWD)
 //   - Wireless Bitmap (WBMP)
 //
+// # Native graphics APIs
+//
+// Use formats/amigaraw and formats/c64raw for headerless data with a known
+// layout. The formats/amigaplanar and formats/c64bitmap packages prepare
+// native rasters for export. The formats/atari8 and formats/atarist packages
+// provide explicit operations for Atari graphics outside the decoder registry.
+// Use [DecodeWithPalette] for a texture with a separate palette.
+//
 // # Standard Image Integration
 //
 // A *[Image] implements [image.Image], so you can pass a decoded image
@@ -131,7 +167,7 @@
 //   - Image conversion and export
 //   - Embedded thumbnail extraction
 //   - Camera RAW preview extraction
-//   - Metadata inspection
+//   - Metadata inspection, lossless editing, copying and privacy cleanup
 //   - Animation decoding and export
 //   - Native HDR floating-point image data
 //   - 16-bit channel precision
@@ -149,11 +185,15 @@
 // Linux, FreeBSD, macOS, Windows and WebAssembly.
 //
 // HEIC decoding requires cgo, the libheif build tag and a native libheif
-// installation with an HEVC decoder.
+// installation with an HEVC decoder. The HEIF metadata adapter can inspect
+// and edit supported still-image containers in a pure Go build.
 //
 // # Limitations
 //
-// Camera RAW support is limited to extracting embedded, camera-rendered images.
+// Camera RAW pixel decoding uses embedded, camera-rendered previews. The
+// read-only metadata adapter can inspect capture and sensor information
+// even when a recognized file has no usable preview. Sensor development
+// is outside the scope of the decoder.
 //
 // Photoshop import reads the saved composite image and embedded thumbnails.
 // A document needs a saved composite for full-resolution decoding.

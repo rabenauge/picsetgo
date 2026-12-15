@@ -1,4 +1,6 @@
-// Package packet reads and rewrites descriptive EXIF and XMP payloads.
+// Package packet parses and rewrites EXIF, XMP and IPTC/IIM data for the
+// metadata adapters. It maps descriptive, capture, GPS and rights fields,
+// plans changes across copies and filters recognized private information.
 package packet
 
 import (

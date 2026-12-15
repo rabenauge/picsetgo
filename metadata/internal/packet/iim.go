@@ -31,10 +31,17 @@ type iimField struct {
 
 var iimFields = []iimField{
 	{5, metadata.Title, 64, false},
+	{15, metadata.CategoryCode, 3, false},
+	{20, metadata.Category, 32, true},
 	{25, metadata.Keywords, 64, true},
 	{80, metadata.Authors, 32, true},
+	{105, metadata.Subtitle, 256, false},
+	{110, metadata.Credit, 32, false},
+	{115, metadata.Source, 32, false},
 	{116, metadata.Copyright, 128, false},
+	{118, metadata.Contact, 128, false},
 	{120, metadata.Description, 2000, false},
+	{135, metadata.Language, 3, false},
 }
 
 func readIIM(raw []byte, limit int) ([]iimDataset, error) {

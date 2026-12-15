@@ -1,5 +1,7 @@
 // Package jpegxr reads and edits JPEG XR, Windows Media Photo and HD Photo
-// metadata without decoding samples. Register Adapter{} under "jpegxr".
+// metadata under the registry key "jpegxr". [Adapter] selects one page,
+// starting at zero. It handles native UTF-8 directory tags, EXIF and XMP
+// while preserving the encoded image and any separate alpha stream.
 package jpegxr
 
 import (
@@ -259,8 +261,11 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		return nil, err
 	}
 	m := &metadata.Metadata{
-		Format: "jpegxr", Width: w, Height: h, PageIndex: &a.Page, PageCount: len(d.pages),
+		Technical: &metadata.TechnicalMetadata{FileSize: int64(len(d.data)), Compression: "JPEG XR", ByteOrder: "little", FormatVersion: fmt.Sprint(d.data[3])}, Format: "jpegxr", Width: w, Height: h, PageIndex: &a.Page, PageCount: len(d.pages),
 		Fields: make(metadata.Fields), Native: s.native, Warnings: s.warnings, DecoderFields: details,
+	}
+	if p.alpha.end > p.alpha.start {
+		m.Technical.HasAlpha = new(true)
 	}
 	if s.camera.Make != "" || s.camera.Model != "" {
 		m.Camera = &s.camera

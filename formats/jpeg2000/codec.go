@@ -1,4 +1,6 @@
-// Package jpeg2000 registers JP2 containers and raw J2K codestreams with Picsetgo.
+// Package jpeg2000 registers decoders and encoders for JP2 containers and
+// raw J2K codestreams. Use [github.com/rabenauge/picsetgo/metadata/jpeg2000]
+// to edit JP2 metadata or inspect a J2K header without decoding samples.
 package jpeg2000
 
 import (

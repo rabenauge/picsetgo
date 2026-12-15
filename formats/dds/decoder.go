@@ -1,4 +1,6 @@
 // Package dds decodes DirectDraw Surface textures.
+// For mipmap information and lossless alpha mode or sRGB header edits, see
+// [github.com/rabenauge/picsetgo/metadata/dds].
 package dds
 
 import (

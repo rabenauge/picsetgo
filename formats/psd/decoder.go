@@ -1,4 +1,6 @@
 // Package psd imports the saved composite image of Photoshop PSD and PSB documents.
+// For document-level metadata edits that preserve layers, see
+// [github.com/rabenauge/picsetgo/metadata/psd].
 package psd
 
 import (

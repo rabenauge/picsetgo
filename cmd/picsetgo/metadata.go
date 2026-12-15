@@ -107,7 +107,7 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 			return
 		}
 		switch f.Name {
-		case "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict":
+		case "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict", "metadata-fields":
 		case "o":
 			if !editing || dst == "" {
 				conflict = f.Name
@@ -175,7 +175,12 @@ func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout,
 			fmt.Fprintf(stderr, "warning: target %q\n", w)
 		}
 		format = target.Format
-		plan, err := r.MapToFormat(source.Fields, format, metadata.TransferOptions{Strict: o.strict})
+		opts := metadata.TransferOptions{Strict: o.strict, Fields: o.transfer.Fields}
+		if len(opts.Fields) == 1 && opts.Fields[0] == "all" {
+			opts.All = true
+			opts.Fields = nil
+		}
+		plan, err := r.MapToFormat(source.Fields, format, opts)
 		if err != nil {
 			return err
 		}
@@ -183,7 +188,7 @@ func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout,
 			fmt.Fprintf(stderr, "warning: skipped %s: %s\n", s.Field, s.Reason)
 		}
 		if len(plan.Patch) == 0 {
-			return fmt.Errorf("no compatible descriptive metadata to copy")
+			return fmt.Errorf("no compatible metadata to copy")
 		}
 		patch = append(plan.Patch, patch...)
 	}

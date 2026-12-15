@@ -1,4 +1,6 @@
 // Package jpeg imports and exports JPEG images using Go's standard library.
+// For EXIF, XMP, IPTC and comment edits that preserve JPEG scans, see
+// [github.com/rabenauge/picsetgo/metadata/jpeg].
 package jpeg
 
 import (

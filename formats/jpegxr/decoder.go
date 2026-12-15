@@ -1,4 +1,6 @@
 // Package jpegxr decodes JPEG XR, HD Photo and Windows Media Photo images.
+// For page-specific metadata edits, see
+// [github.com/rabenauge/picsetgo/metadata/jpegxr].
 package jpegxr
 
 import (

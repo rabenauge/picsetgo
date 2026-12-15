@@ -67,6 +67,9 @@ func TestKTX1RegistryRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			m, err := reg.Read(t.Context(), "ktx1", bytes.NewReader(src))
+			if err == nil && (m.Technical == nil || m.Technical.ColorModel != "RGBA" || m.Technical.BitsPerPixel != 32 || m.Technical.HasAlpha == nil || !*m.Technical.HasAlpha) {
+				t.Fatal(m.Technical)
+			}
 			if err != nil || m.Width != 2 || m.Height != 2 || m.Texture == nil ||
 				m.Texture.MipmapCount != 2 || m.Texture.FaceCount != 1 || m.Texture.GLInternalFormat != 0x8058 {
 				t.Fatalf("read = %+v, %v", m, err)
@@ -223,6 +226,9 @@ func TestKTX2RealignsRGB8AndRemovesKVD(t *testing.T) {
 	b := v2RGB8()
 	r := bytes.NewReader(b)
 	m, err := a.Read(t.Context(), r)
+	if err == nil && (m.Technical == nil || m.Technical.BitsPerPixel != 24) {
+		t.Fatal(m.Technical)
+	}
 	if err != nil || m.Texture == nil || m.Texture.BlockWidth != 1 || m.Texture.BytesPerBlock != 3 || r.Len() != len(b)-156 {
 		t.Fatalf("header = %+v, %v, unread bytes=%d", m, err, r.Len())
 	}

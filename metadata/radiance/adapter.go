@@ -1,5 +1,7 @@
-// Package radiance reads and edits Radiance RGBE and XYZE header comments
-// without decoding pixels. Register Adapter{} under "radiance".
+// Package radiance inspects Radiance RGBE and XYZE files under the registry
+// key "radiance". [Adapter] edits ASCII header comments without decoding
+// pixels. Other records, including exposure and color declarations, remain
+// available as native data.
 package radiance
 
 import (
@@ -169,7 +171,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		variant = "XYZE"
 	}
 	m := &metadata.Metadata{
-		Format: "radiance", Variant: variant, Width: d.header.Width, Height: d.header.Height,
+		Technical: &metadata.TechnicalMetadata{ColorModel: variant, BitsPerPixel: 32, HasAlpha: new(false)}, Format: "radiance", Variant: variant, Width: d.header.Width, Height: d.header.Height,
 		Fields: metadata.Fields{}, Native: make([]metadata.NativeBlock, 0, len(d.lines)-1),
 	}
 	if len(d.comments) != 0 {
@@ -186,7 +188,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			m.Native = append(m.Native, metadata.NativeBlock{Standard: "Radiance", Name: l.nativeName(), Data: []byte(l.raw)})
 		}
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 func appendComment(dst []byte, text, ending string) []byte {

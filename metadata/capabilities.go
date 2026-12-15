@@ -118,6 +118,23 @@ func constraint(format string, f Field) FieldConstraints {
 		}
 	}
 	switch f {
+	case Rating:
+		v.Type = "decimal"
+		v.Syntax = "-1 or 0..5"
+	case CategoryCode:
+		v.Encoding = "printable ASCII"
+		v.MaxBytes = 3
+		v.Syntax = "1..3 characters"
+	case CopyrightYear:
+		v.Type = "integer"
+		v.Syntax = "YYYY, 0001..9999"
+		v.MaxBytes = 4
+	case Language:
+		v.Syntax = "hyphen-separated language subtags"
+		v.MaxBytes = 255
+	case CreatedAt, DigitizedAt:
+		v.Type = "datetime"
+		v.Syntax = "RFC 3339"
 	case ISO, Orientation, Flash, ColorSpace, ResolutionUnit:
 		v.Type = "integer"
 		v.Syntax = "1..65535"

@@ -1,5 +1,7 @@
-// Package gif reads and edits GIF Comment Extensions without decoding frames.
-// Register Adapter{} under "gif" for GIF87a and GIF89a streams.
+// Package gif reads GIF87a and GIF89a metadata under the registry key "gif".
+// [Adapter] reports palette and transparency information and edits textual
+// Comment Extensions without decoding frames. All comments belong to the
+// document, including those between animation frames.
 package gif
 
 import (
@@ -65,11 +67,17 @@ func open(ctx context.Context, src io.Reader) ([]byte, *document, error) {
 }
 
 func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
-	_, d, err := open(ctx, src)
+	data, d, err := open(ctx, src)
 	if err != nil {
 		return nil, err
 	}
 	m := &metadata.Metadata{Format: "gif", Variant: d.version, Width: d.width, Height: d.height, Fields: metadata.Fields{}}
+	m.Technical = &metadata.TechnicalMetadata{FileSize: int64(len(data)), FormatVersion: d.version, ColorModel: "Indexed", ByteOrder: "little", Compression: "LZW", Lossless: new(true), HasAlpha: new(d.transparent), Interlaced: new(d.interlaced)}
+	if data[10]&0x80 != 0 {
+		depth := 1 + int(data[10]&7)
+		m.Technical.PaletteSize = 1 << depth
+		m.Technical.SetChannels(1, depth)
+	}
 	opaque := 0
 	for _, b := range d.comments {
 		if err := ctx.Err(); err != nil {
@@ -85,7 +93,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if opaque != 0 {
 		m.Warnings = append(m.Warnings, fmt.Sprintf("GIF: %d non-text comment extension(s) available as native data", opaque))
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 // One logical comment may occupy several 255-byte data sub-blocks.

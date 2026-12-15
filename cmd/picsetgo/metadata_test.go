@@ -141,3 +141,42 @@ func TestMetadataCLICopy(t *testing.T) {
 		t.Fatal("overwriting metadata source allowed")
 	}
 }
+
+func TestCopySelectedPhotoMetadata(t *testing.T) {
+	src, _ := metadataPNG(t)
+	dst, original := metadataPNG(t)
+	if _, msg, code := runCLI(t, "-set-title", "Sea", "-set-metadata", "cameraModel=OM", "-set-metadata", "cameraSerial=private", "-set-metadata", "gpsLatitude=0", "-set-metadata", "licenseURL=https://example.org", src); code != 0 {
+		t.Fatal(msg)
+	}
+	if _, msg, code := runCLI(t, "-copy-metadata", src, dst); code != 0 {
+		t.Fatal(msg)
+	}
+	if m := cliMetadata(t, dst); m.Camera != nil || m.GPS != nil || len(m.Fields) != 1 {
+		t.Fatal(m.Fields)
+	}
+	if _, msg, code := runCLI(t, "-copy-metadata", src, "-metadata-fields", "cameraModel,gpsLatitude,licenseURL", "-metadata-strict", "-set-metadata", "cameraModel=override", dst); code != 0 {
+		t.Fatal(msg)
+	}
+	m := cliMetadata(t, dst)
+	if m.Camera == nil || m.Camera.Model != "override" || m.Camera.SerialNumber != "" || m.GPS == nil || *m.GPS.Latitude != 0 || m.Rights == nil || m.Rights.LicenseURL != "https://example.org" {
+		t.Fatal(m.Fields)
+	}
+	if _, msg, code := runCLI(t, "-copy-metadata", src, "-metadata-fields", "all", dst); code != 0 {
+		t.Fatal(msg)
+	}
+	if m = cliMetadata(t, dst); m.Camera == nil || m.Camera.SerialNumber != "private" {
+		t.Fatal(m.Fields)
+	}
+	before, err := os.ReadFile(dst)
+	if err != nil || !bytes.Contains(before, original[33:len(original)-12]) {
+		t.Fatal("IDAT changed", err)
+	}
+	for _, value := range []string{"", "typo", "all,title", "iso,"} {
+		if _, _, code := runCLI(t, "-copy-metadata", src, "-metadata-fields", value, dst); code == 0 {
+			t.Fatal(value)
+		}
+	}
+	if after, _ := os.ReadFile(dst); !bytes.Equal(before, after) {
+		t.Fatal("invalid selection changed target")
+	}
+}

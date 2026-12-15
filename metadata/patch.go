@@ -18,8 +18,11 @@ var (
 type Operation string
 
 const (
-	Set    Operation = "set"
-	Add    Operation = "add"
+	// Set replaces the complete list of values.
+	Set Operation = "set"
+	// Add appends values in order to a multi-value field.
+	Add Operation = "add"
+	// Remove deletes the field and requires an empty Values slice.
 	Remove Operation = "remove"
 )
 
@@ -44,7 +47,11 @@ type FieldCapabilities struct {
 	Multiple bool `json:"multiple,omitempty"`
 }
 
-// Capabilities describes the metadata operations offered by a format adapter.
+// Capabilities describes the operations offered by a format adapter.
+// CanWrite, CanAdd and CanRemove summarize support across fields. Consult
+// Fields and FieldConstraints for an individual field. CanRewriteLosslessly
+// means edits preserve encoded pixels. CanSanitize indicates support for
+// privacy cleanup. Both operations can have file-specific restrictions.
 type Capabilities struct {
 	CanWrite               bool                        `json:"canWrite"`
 	CanAdd                 bool                        `json:"canAdd"`
@@ -102,6 +109,9 @@ func (c Capabilities) validateChange(change Change) error {
 			return fmt.Errorf("%w: field accepts one value", ErrInvalidPatch)
 		}
 		for _, v := range change.Values {
+			if err := validateDescription(change.Field, v); err != nil {
+				return err
+			}
 			if err := validatePhotoField(c.Format, change.Field, v); err != nil {
 				return err
 			}

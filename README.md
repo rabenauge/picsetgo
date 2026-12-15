@@ -335,14 +335,70 @@ Use `-set-metadata field=value`, `-add-metadata field=value` and
 are `title`, `authors`, `comments`, `copyright`, `description`, `keywords`
 and `software`. See [Metadata API](#metadata-api) for format restrictions.
 
-`-copy-metadata` reads these seven global fields from the source and replaces
-corresponding values on the target before applying any explicit edits.
-Other target fields remain untouched. Frame fields, technical values and
-native packets stay with their respective images. The CLI warns about
-fields the destination adapter cannot represent and fails if none can be
-copied. Add `-metadata-strict` to fail on any skipped field. File-specific
-write errors always abort the operation. Removing fields can leave old
-bytes in the file and does not guarantee anonymization.
+By default, `-copy-metadata` copies the seven global fields above. Use
+`-metadata-fields` to replace that selection with a comma-separated list.
+The special selection `all` includes **GPS coordinates, camera and lens serial
+numbers, capture dates, contact details and identifiers** when present.
+Review the source before sharing a copy.
+
+```sh
+picsetgo -copy-metadata source.jpg -metadata-fields cameraModel,iso,licenseURL,rating -o result.png target.png
+picsetgo -copy-metadata source.jpg -metadata-fields all -metadata-strict -o result.webp target.webp
+```
+
+A copy replaces selected values present in the source, then applies explicit
+edits in command order. Unselected target fields and fields missing from the
+source remain unchanged. The selection covers shared text, descriptive
+fields, rights, equipment, capture settings, dates, GPS and EXIF resolution.
+Native packets, frames, orientation, color space and pixel layout stay with
+the target. The CLI warns about fields the destination cannot represent and
+fails if none can be copied. `-metadata-strict` aborts on any skipped field.
+File-specific write errors always abort the operation. Ordinary field
+removal can leave old bytes in the file.
+
+### Additional descriptive fields
+
+These keys work with XMP-capable adapters. Use `-set-metadata "rating=4.5"`
+or `-add-metadata "category=Travel"` to edit them. A repeated field accepts
+`-add-metadata` as well as replacement and removal.
+
+| Fields | Values |
+|---|---|
+| `rating`, `label` | A rating of -1 means rejected, 0 means unrated, and values up to 5 can include fractions. Labels are text. |
+| `category`, `categoryCode`, `language` | Repeated category names, a separate one-to-three character ASCII code and repeated language tags such as `de-DE`. |
+| `subtitle`, `source`, `credit` | Headline, source and credit line. |
+| `contributor`, `publisher` | Repeated names. |
+| `contact`, `website` | Work email and URL in the IPTC creator contact structure. |
+| `documentID`, `imageID`, `createdAt`, `digitizedAt` | Identifiers and RFC 3339 timestamps such as `2026-06-01T10:00:00+02:00`. |
+| `creator`, `subject`, `copyrightYear`, `softwareVersion`, `organization`, `projectName` | PicSetGo XMP extension fields. The year takes four digits from 0001 to 9999. |
+
+The mappings use [Dublin Core](https://developer.adobe.com/xmp/docs/xmp-namespaces/dc/),
+[XMP Basic](https://developer.adobe.com/xmp/docs/xmp-namespaces/xmp/),
+[Photoshop](https://developer.adobe.com/xmp/docs/xmp-namespaces/photoshop/)
+and [IPTC contact info](https://exiv2.org/tags-xmp-iptc.html).
+The extension namespace is `https://github.com/rabenauge/picsetgo/ns/1.0/`.
+Other programs may ignore those six properties. The existing `authors` and
+`keywords` keys keep their `dc:creator` and `dc:subject` mappings.
+JPEG and Photoshop also update mapped [IPTC/IIM datasets](https://exiv2.org/iptc.html)
+for categories, headline, source, credit, contact and language. Each existing
+copy must fit its native limits.
+
+### Technical image information
+
+`-metadata-json` and `Metadata.Technical` expose header information without
+decoding pixels. `mimeType` follows the detected format. `fileSize` is the
+remaining image size in bytes when known. `formatVersion`, `byteOrder`,
+`compression`, `lossless`, `interlaced` and `gamma` depend on the format.
+An omitted boolean means unknown. A stored value of `false` is explicit.
+
+`bitDepth` gives uniform sample precision. `bitsPerChannel` lists individual
+precisions, including mixed layouts such as RGB 5/6/5. `bitsPerPixel` describes
+the nominal pixel layout. `channelCount`, `colorModel`, `paletteSize`,
+`hasAlpha` and `alphaMode` report available channel and transparency details.
+An auxiliary alpha image may be separate from the primary channels.
+For multi-page images these properties refer to the selected page or part.
+These header details are read-only and excluded from metadata transfers.
+Use the adapter capabilities to find editable declarations such as orientation.
 
 ### Query metadata capabilities
 
@@ -458,7 +514,7 @@ picsetgo -metadata-policy custom -metadata-fields title,authors -metadata-strict
 |---|---|
 | `preserve` | All compatible normalized fields, including GPS coordinates, serial numbers and matching animation frames. |
 | `none` | No optional source metadata. The encoder still writes required image and playback data. |
-| `descriptive` | The seven shared text fields, rights and license fields, and OpenEXR `owner`. |
+| `descriptive` | The seven shared text fields, additional descriptive fields including contacts, rights and license fields, and OpenEXR `owner`. |
 | `technical` | Compatible pixel geometry, density, resolution, ISO, f-number, exposure time, focal length and flash. The destination encoder determines color space, orientation, swizzle, alpha mode and sRGB declarations. |
 | `copyright-only` | Only `copyright`. |
 | `privacy` | Only `title`, `copyright`, `pixelAspectRatio` and `pixelsPerMeter`. Retained text can identify people. This policy cannot guarantee anonymity. |
@@ -529,7 +585,10 @@ file, so ownership, hard links and extended attributes may change.
 Use a separate destination when these attributes must be retained.
 
 `MapToFormat` returns the proposed patch and a `Skipped` list with reasons.
-Use `TransferOptions.Fields` to select a subset of shared descriptive fields.
+Use `metadata.TransferOptions{Fields: []metadata.Field{metadata.CameraModel, metadata.LicenseURL}}`
+for a selection or `metadata.TransferOptions{All: true}` for all portable
+fields including private information. The two options are mutually exclusive.
+The zero value keeps the seven-field default.
 The writer checks additional constraints of the actual target file.
 
 Use `registry.SanitizeFile` for [privacy cleanup](#remove-sensitive-metadata-without-re-encoding).

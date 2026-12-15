@@ -18,11 +18,12 @@ type commentBlock struct {
 }
 
 type document struct {
-	width, height int
-	version       string
-	end           int
-	headerEnd     int // First block after the optional global color table.
-	comments      []commentBlock
+	transparent, interlaced bool
+	width, height           int
+	version                 string
+	end                     int
+	headerEnd               int // First block after the optional global color table.
+	comments                []commentBlock
 }
 
 func parse(ctx context.Context, data []byte) (*document, error) {
@@ -55,6 +56,9 @@ func scan(ctx context.Context, data []byte, extension func(start, end int) error
 			return &doc, nil
 		case 0x2c:
 			pos, err = skipImage(ctx, data, pos, doc.width, doc.height)
+			if err == nil {
+				doc.interlaced = doc.interlaced || data[start+9]&0x40 != 0
+			}
 		case 0x21:
 			if pos == len(data) {
 				return nil, errors.New("gif: missing extension label")
@@ -80,6 +84,7 @@ func scan(ctx context.Context, data []byte, extension func(start, end int) error
 				if len(data)-pos < 6 || data[pos] != 4 || data[pos+5] != 0 {
 					return nil, errors.New("gif: invalid graphic control extension")
 				}
+				doc.transparent = doc.transparent || data[pos+1]&1 != 0
 				pos += 6
 			default:
 				// Plain text and application extensions have a fixed-size

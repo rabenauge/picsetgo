@@ -56,9 +56,14 @@ func (h codestreamHeader) metadata(format string) (*metadata.Metadata, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &metadata.Metadata{
+	tech := &metadata.TechnicalMetadata{Compression: "JPEG 2000", ByteOrder: "big"}
+	tech.SetChannelDepths(h.details.BitsPerComponent...)
+	if len(h.details.ColorSpaces) == 1 {
+		tech.ColorModel = map[uint32]string{16: "RGB", 17: "Gray", 18: "YCbCr"}[h.details.ColorSpaces[0]]
+	}
+	return (&metadata.Metadata{Technical: tech,
 		Format: format, Width: int(h.width), Height: int(h.height), DecoderFields: details,
-	}, nil
+	}).WithDetails(), nil
 }
 
 func readSIZ(src io.Reader) (codestreamHeader, error) {

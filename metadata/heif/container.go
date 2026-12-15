@@ -124,21 +124,22 @@ type location struct {
 }
 
 type container struct {
-	data          []byte
-	top, children []box
-	meta          box
-	mdat          []box
-	idat          []byte
-	primary       uint32
-	infos         []itemInfo
-	locations     []location
-	locByID       map[uint32]int
-	descriptions  map[uint32]bool // Value identifies a description shared with another image.
-	reserved      map[uint32]bool
-	tables        map[string]box
-	refTargets    int
-	indexSize     int
-	sequence      bool
+	auxiliary, premultiplied map[uint32]bool
+	data                     []byte
+	top, children            []box
+	meta                     box
+	mdat                     []box
+	idat                     []byte
+	primary                  uint32
+	infos                    []itemInfo
+	locations                []location
+	locByID                  map[uint32]int
+	descriptions             map[uint32]bool // Value identifies a description shared with another image.
+	reserved                 map[uint32]bool
+	tables                   map[string]box
+	refTargets               int
+	indexSize                int
+	sequence                 bool
 }
 
 func parseContainer(ctx context.Context, format string, data []byte) (*container, error) {
@@ -371,6 +372,8 @@ func (d *container) parseReferences(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	d.auxiliary = make(map[uint32]bool)
+	d.premultiplied = make(map[uint32]bool)
 	otherDescriptions := make(map[uint32]bool)
 	for _, ref := range refs {
 		if err := ctx.Err(); err != nil {
@@ -394,6 +397,12 @@ func (d *container) parseReferences(ctx context.Context) error {
 		for range count {
 			to := uint32(r.uint(idWidth))
 			d.reserved[to] = true
+			if ref.kind == "auxl" && to == d.primary {
+				d.auxiliary[from] = true
+			}
+			if ref.kind == "prem" && from == d.primary {
+				d.premultiplied[to] = true
+			}
 			primary = primary || to == d.primary
 			other = other || to != d.primary
 		}

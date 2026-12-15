@@ -1,4 +1,6 @@
 // Package ktx1 reads Khronos KTX 1.0 textures.
+// For texture layout inspection and key/value edits, see
+// [github.com/rabenauge/picsetgo/metadata/ktx].
 package ktx1
 
 import (

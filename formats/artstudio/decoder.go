@@ -1,5 +1,6 @@
-// Package artstudio registers a decoder for C64 standard HiRes bitmap files,
-// including the common Art Studio layout.
+// Package artstudio registers a decoder and an encoder for C64 standard
+// HiRes bitmaps. [Encoder] writes the Art Studio layout and checks the
+// 320×200 image against the two-color limit in each 8×8 cell.
 package artstudio
 
 import (

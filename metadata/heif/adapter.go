@@ -1,5 +1,10 @@
-// Package heif inspects and edits metadata associated with the primary item
-// of AVIF, HEIC and generic HEIF still pictures without decoding image data.
+// Package heif inspects and edits the primary image of AVIF, HEIC and HEIF
+// still pictures. Register a separate [Adapter] for each key, using the zero
+// value for "avif" and setting Format for "heic" or "heif".
+//
+// The reader reports available sample depths, associated alpha and color
+// profiles. Edits to EXIF and XMP items preserve encoded image data and
+// require no pixel decoder.
 package heif
 
 import (
@@ -20,9 +25,8 @@ const (
 	maxChanges  = 16 << 10
 )
 
-// Adapter handles one registry format: "avif" (the default), "heic" or "heif"
-// (HEIC and generic HEIF brands). NewFieldStandard selects XMP by default or EXIF for
-// new fields representable in EXIF.
+// Adapter handles one format. Format defaults to "avif". NewFieldStandard
+// defaults to "XMP". Set it to "EXIF" for new fields representable in EXIF.
 type Adapter struct {
 	Format           string
 	NewFieldStandard string
@@ -127,7 +131,13 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	if err != nil {
 		return nil, err
 	}
-	m := &metadata.Metadata{Format: format, Fields: metadata.Fields{}}
+	tech := &metadata.TechnicalMetadata{ByteOrder: "big", FileSize: int64(len(data))}
+	if format == "avif" {
+		tech.Compression = "AV1"
+	} else if format == "heic" {
+		tech.Compression = "HEVC"
+	}
+	m := &metadata.Metadata{Technical: tech, Format: format, Fields: metadata.Fields{}}
 	if err := d.readProperties(ctx, m, maxMetadata-ps.size); err != nil {
 		return nil, err
 	}

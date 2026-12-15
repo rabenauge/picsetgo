@@ -1,5 +1,7 @@
-// Package openexr reads and edits OpenEXR header attributes without a pixel
-// decoder. Register Adapter{} under "openexr" to work with the first part.
+// Package openexr inspects OpenEXR headers under the registry key "openexr".
+// [Adapter] reads channel and compression information and edits comments
+// and [Owner] on one part. Part indices start at zero. Privacy cleanup
+// covers all parts. Pixel chunks retain their original encoding.
 package openexr
 
 import (
@@ -85,7 +87,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	}
 	index := a.Part
 	m := &metadata.Metadata{
-		Format: "openexr", Variant: p.kind, Width: p.width, Height: p.height,
+		Technical: p.technical(), Format: "openexr", Variant: p.kind, Width: p.width, Height: p.height,
 		Fields: metadata.Fields{}, PageIndex: &index, PageCount: len(h.parts),
 		Native: make([]metadata.NativeBlock, 0, len(p.attrs)),
 	}
@@ -106,7 +108,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			}
 		}
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patch metadata.Patch) error {

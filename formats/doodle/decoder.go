@@ -1,4 +1,6 @@
-// Package doodle registers the C64 Doodle bitmap layout (load address $5c00).
+// Package doodle registers a decoder and an encoder for C64 Doodle HiRes
+// bitmaps with load address $5c00. [Encoder] requires a 320×200 image that
+// already meets the format's per-cell color limits.
 package doodle
 
 import (

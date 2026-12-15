@@ -1,5 +1,8 @@
-// Package atari8 provides owned native Atari 8-bit codecs. It does not change
-// the separately registered legacy Graphics 0 screen-dump decoder.
+// Package atari8 decodes and encodes native Atari 8-bit graphics with
+// explicit format, mode and display options. [Decoded] includes rendered
+// pixels, indices and native data. [EncodeContext] packs the native image
+// and register values. The separately registered Graphics 0 screen-dump
+// decoder lives in [github.com/rabenauge/picsetgo/formats/atari8scr].
 package atari8
 
 import (

@@ -1,6 +1,7 @@
 package cameraraw
 
 import (
+	"encoding/binary"
 	"fmt"
 	"io"
 )
@@ -29,6 +30,24 @@ func (w *tiffWalk) images(d *tiffDir, name string) error {
 	if orfMosaic || srfMosaic || cr2Mosaic || d.sensor() {
 		if role == 0 && w.doc.meta["sensorWidth"] == nil {
 			w.dimension(d, 256, 257)
+			if w.doc.meta["sensorWidth"] != nil {
+				w.doc.meta["sensorByteOrder"] = "little"
+				if d.order == binary.BigEndian {
+					w.doc.meta["sensorByteOrder"] = "big"
+				}
+				if n := d.number(258); n > 0 && n <= 64 {
+					w.doc.meta["sensorBitDepth"] = int(n)
+				}
+				if spp > 0 && spp <= 64 {
+					w.doc.meta["sensorChannels"] = int(spp)
+				}
+				if p == 32803 {
+					w.doc.meta["sensorColorModel"] = "CFA"
+				}
+				if v := d.number(259); v != 0 {
+					w.doc.meta["sensorCompression"] = int(v)
+				}
+			}
 		}
 		return w.sensorBlocks(d)
 	}

@@ -1,10 +1,15 @@
-// Package png reads and rewrites PNG text and physical dimensions without decoding pixels.
-// Register Adapter{} with a metadata.Registry under the format name "png".
+// Package png reads and edits PNG metadata under the registry key "png".
+// [Adapter] preserves compressed image data and reads sample depth, color
+// type, transparency and interlacing from the container.
 //
-// Each unlocalized text chunk supplies one value. Localized iTXt chunks (with
-// a language tag or translated keyword) and custom keywords without a mapping
-// are available as native blocks. Edits preserve those chunks byte for byte.
-// Newly supplied text uses uncompressed UTF-8 iTXt with an unspecified language.
+// Each mapped, unlocalized text chunk supplies one value. New text uses
+// uncompressed UTF-8 iTXt. Localized text and unmapped keywords are available
+// as native blocks. The pHYs chunk stores either a pixel aspect ratio or a
+// pixel density in pixels per meter.
+//
+// Extended fields such as rating, capture settings, GPS and rights come
+// from XMP in iTXt and EXIF in eXIf. Reads prefer XMP. Edits update existing
+// copies and store new extended fields in XMP.
 package png
 
 import (
@@ -41,7 +46,7 @@ var mappings = [...]struct {
 	{metadata.Keywords, "Keywords"}, // Custom keyword. Every chunk is one literal value.
 }
 
-// Adapter reads and losslessly rewrites PNG text and physical dimensions.
+// Adapter edits PNG text, pHYs, XMP and eXIf without re-encoding pixels.
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
@@ -50,7 +55,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 		fields[m.field] = metadata.FieldCapabilities{Read: true, Set: true, Add: true, Remove: true, Multiple: true}
 	}
 	for f, c := range packet.XMPFields() {
-		if metadata.PhotoField(f) {
+		if metadata.ExtendedField(f) {
 			fields[f] = c
 		}
 	}
@@ -87,7 +92,7 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 			}
 		}
 		for _, v := range c.Values {
-			if metadata.PhotoField(c.Field) {
+			if metadata.ExtendedField(c.Field) {
 				if err := packet.ValidateXMPText(v); err != nil {
 					return err
 				}
@@ -113,7 +118,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	result := &metadata.Metadata{Format: "png", Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
+	result := &metadata.Metadata{Format: "png", Technical: &doc.tech, Width: doc.width, Height: doc.height, Fields: make(metadata.Fields)}
 	for _, t := range doc.blocks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -141,7 +146,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 				continue
 			}
 			for f, v := range src.Fields {
-				if metadata.PhotoField(f) && len(result.Fields[f]) == 0 && len(v) > 0 {
+				if metadata.ExtendedField(f) && len(result.Fields[f]) == 0 && len(v) > 0 {
 					result.Fields[f] = v
 				}
 			}
@@ -163,7 +168,7 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	}
 	var photo, regular metadata.Patch
 	for _, c := range p {
-		if metadata.PhotoField(c.Field) {
+		if metadata.ExtendedField(c.Field) {
 			photo = append(photo, c)
 		} else {
 			regular = append(regular, c)

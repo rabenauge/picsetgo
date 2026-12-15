@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -337,6 +338,25 @@ func TestSanitizeRepeatedAnimationPackets(t *testing.T) {
 		}
 		if _, err := r.Read(t.Context(), "webp", &out); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestTechnicalWebP(t *testing.T) {
+	for _, tc := range []struct {
+		data, compression string
+		alpha             bool
+	}{
+		{lossy, "VP8", false}, {lossyAlpha, "VP8", true}, {losslessAlpha, "VP8L", true}, {animated, "VP8L", true},
+	} {
+		m, err := (webp.Adapter{}).Read(t.Context(), bytes.NewReader(fixture(t, tc.data)))
+		if err != nil || m.Technical == nil {
+			t.Fatal(m, err)
+		}
+		raw, _ := json.Marshal(m.Technical)
+		var fields map[string]any
+		if json.Unmarshal(raw, &fields) != nil || fields["compression"] != tc.compression || fields["hasAlpha"] != tc.alpha || fields["lossless"] != (tc.compression == "VP8L") {
+			t.Fatal(string(raw))
 		}
 	}
 }

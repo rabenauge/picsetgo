@@ -1,4 +1,7 @@
 // Package gif registers a decoder for GIF and animated GIF images.
+// PicSetGo includes a GIF encoder by default. To edit global comments
+// without decoding animation frames, see
+// [github.com/rabenauge/picsetgo/metadata/gif].
 package gif
 
 import (

@@ -1,6 +1,11 @@
-// Package openexr imports single-part scanline and tiled OpenEXR images in pure
-// Go. The selected HALF/FLOAT RGB(A) or Y(A) channels retain their HDR samples.
-// Decoding uses memory buffers only, including on WebAssembly.
+// Package openexr reads and writes single-part OpenEXR images in pure Go.
+// The decoder reads scanline or tiled data and preserves HDR samples in
+// selected HALF/FLOAT RGB(A) or Y(A) channels. Decoding uses memory buffers
+// only, including on WebAssembly. The registered encoder writes
+// FLOAT scanlines with lossless ZIP compression.
+//
+// Use [github.com/rabenauge/picsetgo/metadata/openexr] to inspect headers or
+// edit comments and owner attributes on a selected part.
 package openexr
 
 import (

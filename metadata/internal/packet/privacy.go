@@ -42,7 +42,7 @@ func PrivateName(name string, p metadata.Privacy) bool {
 		return p.Removes(metadata.RemoveThumbnails)
 	case "rights", "copyright", "copyrightnotice", "rightsholder":
 		return p.Removes(metadata.RemovePersonalData) && p&metadata.KeepCopyright == 0
-	case "creator", "author", "xpauthor", "authors", "artist", "owner", "ownername", "cameraownername",
+	case "organization", "projectname", "headline", "category", "supplementalcategories", "website", "label", "imageid", "digitizedat", "createdat", "creator", "author", "xpauthor", "authors", "artist", "owner", "ownername", "cameraownername",
 		"cameraowner", "byline", "bylinetitle", "authorsposition", "publisher", "contributor", "credit", "source",
 		"contact", "creatorcontactinfo", "email", "url", "address", "phone", "personinimage",
 		"personinimagewdetails", "regioninfo", "regions", "people", "imageuniqueid", "creatorid", "captionwriter",
@@ -162,7 +162,7 @@ func SanitizeIIM(data []byte, p metadata.Privacy, limit int) ([]byte, error) {
 				category = metadata.RemoveGPS
 			case 200, 201, 202:
 				category = metadata.RemoveThumbnails
-			case 40, 120, 121, 122, 4, 12, 20, 22, 25, 30, 35, 37, 38, 45, 47, 50, 55, 60, 62, 63, 70, 80, 85, 103, 110, 115, 116, 118:
+			case 15, 105, 40, 120, 121, 122, 4, 12, 20, 22, 25, 30, 35, 37, 38, 45, 47, 50, 55, 60, 62, 63, 70, 80, 85, 103, 110, 115, 116, 118:
 				category = metadata.RemovePersonalData
 			}
 			if p.Removes(category) {

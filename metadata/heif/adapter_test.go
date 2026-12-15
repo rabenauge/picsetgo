@@ -341,3 +341,13 @@ func TestPrivacyDiscardsObsoletePackets(t *testing.T) {
 		}
 	}
 }
+
+func TestTechnicalAlpha(t *testing.T) {
+	for _, name := range []string{"premultiplied.avif", "alpha.avif", "opaque.avif"} {
+		m := read(t, Adapter{}, fixture(t, name))
+		tech := m.Technical
+		if tech == nil || tech.HasAlpha == nil || *tech.HasAlpha != (name != "opaque.avif") || tech.Compression != "AV1" || (name == "premultiplied.avif" && tech.AlphaMode != "Premultiplied") {
+			t.Fatal(name, tech)
+		}
+	}
+}

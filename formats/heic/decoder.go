@@ -1,5 +1,7 @@
 // Package heic registers a decoder for the primary image in HEIC files.
 // Native decoding requires cgo, libheif and the libheif build tag.
+// For pure Go inspection and editing of primary-item metadata, see
+// [github.com/rabenauge/picsetgo/metadata/heif].
 package heic
 
 import (

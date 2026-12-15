@@ -1,5 +1,9 @@
 // Package cameraraw extracts developed previews stored in camera RAW files.
 // Pixels retain their stored orientation. No sensor processing is performed.
+//
+// [InspectMetadata] reports capture information and available previews
+// without decoding pixels. The read-only [github.com/rabenauge/picsetgo/metadata/cameraraw]
+// adapter exposes these details through the metadata registry.
 package cameraraw
 
 import (

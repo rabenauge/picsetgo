@@ -52,14 +52,9 @@ type GPSMetadata struct {
 	DirectionRef string   `json:"directionRef,omitempty"`
 }
 
-type TechnicalMetadata struct {
-	Orientation    int      `json:"orientation,omitempty"`
-	XResolution    *float64 `json:"xResolution,omitempty"`
-	YResolution    *float64 `json:"yResolution,omitempty"`
-	ResolutionUnit int      `json:"resolutionUnit,omitempty"`
-	ColorSpace     int      `json:"colorSpace,omitempty"`
-}
-
+// RightsMetadata groups copyright notices, rights holders and licensing
+// information. License identifies the license resource. LicenseURL links
+// to a rights statement and UsageTerms holds the default-language terms.
 type RightsMetadata struct {
 	Copyright  []string `json:"copyright,omitempty"`
 	Holders    []string `json:"holders,omitempty"`
@@ -202,9 +197,22 @@ func (m *Metadata) WithDetails() *Metadata {
 	if gps != (GPSMetadata{}) {
 		m.GPS = &gps
 	}
-	tech := TechnicalMetadata{integer(Orientation), number(XResolution), number(YResolution), integer(ResolutionUnit), integer(ColorSpace)}
-	if tech != (TechnicalMetadata{}) {
-		m.Technical = &tech
+	m.technicalDetails()
+	tech := m.Technical
+	if v := integer(Orientation); v > 0 {
+		tech.Orientation = v
+	}
+	if v := number(XResolution); v != nil {
+		tech.XResolution = v
+	}
+	if v := number(YResolution); v != nil {
+		tech.YResolution = v
+	}
+	if v := integer(ResolutionUnit); v > 0 {
+		tech.ResolutionUnit = v
+	}
+	if v := integer(ColorSpace); v > 0 {
+		tech.ColorSpace = v
 	}
 	if len(m.Fields[Copyright])+len(m.Fields[RightsHolder])+len(m.Fields[License])+len(m.Fields[LicenseURL])+len(m.Fields[RightsUsageTerms]) > 0 {
 		m.Rights = &RightsMetadata{slices.Clone(m.Fields[Copyright]), slices.Clone(m.Fields[RightsHolder]), first(License), first(LicenseURL), first(RightsUsageTerms)}
@@ -247,6 +255,7 @@ func CaptureFields(c *CameraMetadata) Fields {
 	return f
 }
 
+// RawCameraFields returns the read-only capture fields of the camera RAW adapter.
 func RawCameraFields() map[Field]FieldCapabilities {
 	m := map[Field]FieldCapabilities{}
 	for _, f := range []Field{CameraMake, CameraModel, CameraSerial, LensMake, LensModel, LensSerial, Flash, ModifiedAt, Orientation, ColorSpace, ResolutionUnit, XResolution, YResolution, ISO, FNumber, FocalLength, ExposureTime, DateTimeOriginal, OffsetTimeOriginal} {

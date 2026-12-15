@@ -26,6 +26,7 @@ type resource struct {
 }
 
 type document struct {
+	compression   string
 	variant       string
 	width, height int
 	resources     []resource
@@ -115,6 +116,9 @@ func parseDocument(ctx context.Context, data []byte) (*document, error) {
 		return nil, fmt.Errorf("psd: layer and mask data: %w", err)
 	}
 	if hasComposite {
+		if len(composite) >= 2 {
+			d.compression = map[uint16]string{0: "None", 1: "RLE", 2: "ZIP", 3: "ZIP prediction"}[be.Uint16(composite)]
+		}
 		if err := d.checkComposite(ctx, composite, channels, depth); err != nil {
 			return nil, err
 		}

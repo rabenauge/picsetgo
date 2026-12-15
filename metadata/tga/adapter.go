@@ -1,6 +1,10 @@
-// Package tga reads and edits the author, comment lines and software ID in
-// the Truevision TGA 2.0 Extension Area. Register Adapter{} under "tga".
-// Raster data, palette entries and private developer data retain their offsets.
+// Package tga reads and edits Truevision TGA metadata under the registry
+// key "tga". Specify this key explicitly for legacy files without a footer.
+// [Adapter] can add a TGA 2.0 Extension Area when writing new text.
+//
+// The author and software ID each allow up to 40 printable ASCII characters.
+// Comments allow four lines of up to 80 characters each. Raster data, palette
+// entries and private developer data retain their offsets.
 package tga
 
 import (
@@ -37,6 +41,36 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		return nil, err
 	}
 	m := &metadata.Metadata{Format: "tga", Variant: "TGA 1.0", Width: d.width, Height: d.height}
+	b := d.data
+	tech := &metadata.TechnicalMetadata{FileSize: int64(len(b)), ByteOrder: "little", Compression: "None", Lossless: new(true), BitsPerPixel: int(b[16]), Interlaced: new(b[17]>>6 != 0)}
+	if b[2] >= 9 {
+		tech.Compression = "RLE"
+	}
+	switch b[2] & 7 {
+	case 1:
+		tech.ColorModel = "Indexed"
+		tech.PaletteSize = int(binary.LittleEndian.Uint16(b[5:]))
+		tech.SetChannels(1, int(b[16]))
+	case 2:
+		tech.ColorModel = "RGB"
+		tech.HasAlpha = new(b[17]&15 != 0)
+		switch b[16] {
+		case 24:
+			tech.SetChannels(3, 8)
+		case 32:
+			if *tech.HasAlpha {
+				tech.ColorModel = "RGBA"
+				tech.SetChannels(4, 8)
+			}
+		}
+	case 3:
+		tech.ColorModel = "Gray"
+		tech.HasAlpha = new(b[17]&15 != 0)
+		if b[16] == 8 {
+			tech.SetChannels(1, 8)
+		}
+	}
+	m.Technical = tech
 	if d.hasFooter {
 		m.Variant = "TGA 2.0"
 	}
@@ -49,9 +83,13 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			m.Warnings = append(m.Warnings, fmt.Sprintf("TGA: %d-byte extension area is available as native data", len(d.extension)))
 		} else {
 			m.Fields, m.Warnings = readFields(d.extension)
+			num, den := binary.LittleEndian.Uint16(d.extension[478:]), binary.LittleEndian.Uint16(d.extension[480:])
+			if num != 0 && den != 0 {
+				tech.Gamma = new(float64(num) / float64(den))
+			}
 		}
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 func (Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {

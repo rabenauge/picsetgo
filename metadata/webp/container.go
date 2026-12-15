@@ -18,6 +18,7 @@ type chunk struct {
 }
 
 type container struct {
+	vp8, vp8l     bool
 	width, height int
 	alpha         bool
 	chunks        []chunk
@@ -133,6 +134,12 @@ func (doc *container) readChunk(ctx context.Context, b []byte) (chunk, error) {
 	}
 	if size%2 != 0 && b[end-1] != 0 {
 		return chunk{}, fmt.Errorf("webp: nonzero %q padding", b[:4])
+	}
+	switch string(b[:4]) {
+	case "VP8 ":
+		doc.vp8 = true
+	case "VP8L":
+		doc.vp8l = true
 	}
 	return chunk{kind: string(b[:4]), raw: b[:end:end], data: b[8 : 8+size : 8+size]}, nil
 }

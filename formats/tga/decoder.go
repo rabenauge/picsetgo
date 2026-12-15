@@ -1,4 +1,6 @@
 // Package tga registers a decoder for Truevision TGA/TARGA images.
+// For TGA 2.0 author, comment and software fields, see
+// [github.com/rabenauge/picsetgo/metadata/tga].
 package tga
 
 import (

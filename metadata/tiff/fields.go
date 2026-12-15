@@ -191,7 +191,7 @@ func (m *pageMetadata) changes(ctx context.Context, p metadata.Patch, standard s
 			continue
 		}
 		dest := xmpTag
-		if standard == "TIFF" && !metadata.PhotoField(change.Field) {
+		if standard == "TIFF" && !metadata.ExtendedField(change.Field) {
 			if s := m.sources[tag]; s != nil && s.structural {
 				if change.Op == metadata.Remove {
 					continue

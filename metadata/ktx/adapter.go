@@ -1,5 +1,10 @@
-// Package ktx reads and rewrites KTX1 and KTX2 metadata without decoding
-// textures. Each version is registered separately in a metadata.Registry.
+// Package ktx inspects texture layouts and rewrites key/value metadata
+// without decoding mipmap levels. Register the zero-value [Adapter] for
+// "ktx1" and a second adapter with Version set to [Version2] for "ktx2".
+//
+// Both versions support [Orientation]. KTX2 also supports [Swizzle] and
+// the software field. Use [Adapter.WithTextKeys] and [Key] for named vendor
+// text fields or [Adapter.RewriteKeys] for arbitrary vendor bytes.
 package ktx
 
 import (
@@ -16,6 +21,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
+// Version selects the container layout and registry key for an [Adapter].
 type Version uint8
 
 const (
@@ -150,7 +156,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	standard := fmt.Sprintf("KTX%d", d.version)
 	m := &metadata.Metadata{
 		Format: caps.Format, Variant: standard, Width: d.width, Height: d.height,
-		Texture: &d.texture, Fields: make(metadata.Fields),
+		Technical: d.technical(), Texture: &d.texture, Fields: make(metadata.Fields),
 	}
 	seen := make(map[string]bool)
 	for _, key := range d.keys {
@@ -177,7 +183,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			Standard: "Khronos Data Format Descriptor", Name: "DFD", Data: bytes.Clone(d.prefix[d.dfdStart:]),
 		})
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {
@@ -336,4 +342,42 @@ func (a Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p m
 		return streamio.Write(ctx, dst, data)
 	}
 	return d.writeKeys(ctx, dst, data, keys)
+}
+
+// Interpret only declared, uncompressed sample layouts. Block-compressed
+// textures keep their original identifiers and block sizes in Texture.
+func (d *document) technical() *metadata.TechnicalMetadata {
+	x := d.texture
+	t := &metadata.TechnicalMetadata{FormatVersion: fmt.Sprint(d.version)}
+	if d.version == Version1 {
+		switch x.GLBaseInternalFormat {
+		case 0x1907:
+			t.ColorModel = "RGB"
+			t.HasAlpha = new(false)
+		case 0x1908:
+			t.ColorModel = "RGBA"
+			t.HasAlpha = new(true)
+		}
+		switch x.GLType {
+		case 0x1400, 0x1401, 0x1402, 0x1403, 0x1404, 0x1405, 0x1406, 0x140b:
+			if t.ColorModel != "" {
+				t.SetChannels(len(t.ColorModel), int(x.TypeSize)*8)
+			}
+		}
+		if x.GLType != 0 {
+			t.Compression = "None"
+			t.Lossless = new(true)
+		}
+	} else if x.BlockWidth == 1 && x.BlockHeight == 1 && x.BlockDepth == 1 && x.BytesPerBlock > 0 {
+		t.BitsPerPixel = int(x.BytesPerBlock) * 8
+		if d.rgbaChannels == 7 || d.rgbaChannels == 15 {
+			t.ColorModel = "RGB"
+			t.HasAlpha = new(d.rgbaChannels == 15)
+			if *t.HasAlpha {
+				t.ColorModel = "RGBA"
+			}
+			t.ChannelCount = len(t.ColorModel)
+		}
+	}
+	return t
 }

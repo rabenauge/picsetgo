@@ -1,6 +1,11 @@
-// Package tiff reads and rewrites metadata on a selected TIFF or
-// BigTIFF page. Pixel strips, tiles, other pages and private data retain
-// their original storage. Register Adapter{} under "tiff" for the first page.
+// Package tiff inspects and edits TIFF and BigTIFF under the registry key
+// "tiff". [Adapter] reads image properties, descriptive fields, camera and
+// GPS tags and rights information for one page. Page zero is the default.
+//
+// Ordinary edits can append a replacement image directory while preserving
+// strips, tiles, other pages and private data at their original offsets.
+// Old metadata bytes can remain in the file. Use [Adapter.Sanitize] for
+// privacy cleanup across all pages.
 package tiff
 
 import (
@@ -20,10 +25,10 @@ const maxMetadata = 16 << 20 // Aggregate recognized tag payloads on one page.
 // ErrPageOutOfRange identifies a page outside the main image directory chain.
 var ErrPageOutOfRange = errors.New("tiff: page out of range")
 
-// Adapter operates on one zero-based main-chain page. Reads prefer XMP over
-// native TIFF text when both describe the same field. Changes update both
-// copies. NewFieldStandard selects "XMP" (the default) or "TIFF" for new
-// fields. Native TIFF text tags have narrower character and value limits.
+// Adapter operates on one zero-based main-chain page. Reads prefer XMP
+// when XMP and native tags describe the same field. Edits update existing
+// copies. NewFieldStandard defaults to "XMP". Set it to "TIFF" for fields
+// with native tags. Native text has narrower character and value limits.
 type Adapter struct {
 	Page             int
 	NewFieldStandard string
@@ -94,7 +99,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		m.native[i].Data = bytes.Clone(m.native[i].Data)
 	}
 	page := &d.pages[a.Page]
-	return (&metadata.Metadata{Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
+	return (&metadata.Metadata{Technical: d.technical(page), Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
 		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, Native: m.native, Warnings: m.warnings}).WithDetails(), nil
 }
 

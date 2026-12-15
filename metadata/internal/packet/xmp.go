@@ -15,10 +15,14 @@ import (
 )
 
 const (
-	rdfNS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-	dcNS  = "http://purl.org/dc/elements/1.1/"
-	xmpNS = "http://ns.adobe.com/xap/1.0/"
-	xmlNS = "http://www.w3.org/XML/1998/namespace"
+	photoshopNS = "http://ns.adobe.com/photoshop/1.0/"
+	iptcNS      = "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"
+	mediaNS     = "http://ns.adobe.com/xap/1.0/mm/"
+	picsetgoNS  = "https://github.com/rabenauge/picsetgo/ns/1.0/"
+	rdfNS       = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	dcNS        = "http://purl.org/dc/elements/1.1/"
+	xmpNS       = "http://ns.adobe.com/xap/1.0/"
+	xmlNS       = "http://www.w3.org/XML/1998/namespace"
 )
 
 type propertyType struct {
@@ -34,6 +38,29 @@ var propertyTypes = []propertyType{
 	{metadata.Authors, xml.Name{Space: dcNS, Local: "creator"}, "Seq"},
 	{metadata.Keywords, xml.Name{Space: dcNS, Local: "subject"}, "Bag"},
 	{metadata.Software, xml.Name{Space: xmpNS, Local: "CreatorTool"}, ""},
+	{metadata.Subtitle, xml.Name{Space: photoshopNS, Local: "Headline"}, ""},
+	{metadata.Contributor, xml.Name{Space: dcNS, Local: "contributor"}, "Bag"},
+	{metadata.Publisher, xml.Name{Space: dcNS, Local: "publisher"}, "Bag"},
+	{metadata.Website, xml.Name{Space: iptcNS, Local: "CiUrlWork"}, ""},
+	{metadata.Contact, xml.Name{Space: iptcNS, Local: "CiEmailWork"}, ""},
+	{metadata.Category, xml.Name{Space: photoshopNS, Local: "SupplementalCategories"}, "Bag"},
+	{metadata.CategoryCode, xml.Name{Space: photoshopNS, Local: "Category"}, ""},
+	{metadata.Rating, xml.Name{Space: xmpNS, Local: "Rating"}, ""},
+	{metadata.Label, xml.Name{Space: xmpNS, Local: "Label"}, ""},
+	{metadata.Language, xml.Name{Space: dcNS, Local: "language"}, "Bag"},
+	{metadata.DocumentID, xml.Name{Space: mediaNS, Local: "DocumentID"}, ""},
+	{metadata.ImageID, xml.Name{Space: exifNS, Local: "ImageUniqueID"}, ""},
+	{metadata.Source, xml.Name{Space: photoshopNS, Local: "Source"}, ""},
+	{metadata.Credit, xml.Name{Space: photoshopNS, Local: "Credit"}, ""},
+	{metadata.CreatedAt, xml.Name{Space: xmpNS, Local: "CreateDate"}, ""},
+	{metadata.DigitizedAt, xml.Name{Space: exifNS, Local: "DateTimeDigitized"}, ""},
+	// Keep these independent from dc:creator (Authors) and dc:subject (Keywords).
+	{metadata.Creator, xml.Name{Space: picsetgoNS, Local: "Creator"}, ""},
+	{metadata.Subject, xml.Name{Space: picsetgoNS, Local: "Subject"}, ""},
+	{metadata.CopyrightYear, xml.Name{Space: picsetgoNS, Local: "CopyrightYear"}, ""},
+	{metadata.SoftwareVersion, xml.Name{Space: picsetgoNS, Local: "SoftwareVersion"}, ""},
+	{metadata.Organization, xml.Name{Space: picsetgoNS, Local: "Organization"}, ""},
+	{metadata.ProjectName, xml.Name{Space: picsetgoNS, Local: "ProjectName"}, ""},
 	{metadata.CameraMake, xml.Name{Space: tiffNS, Local: "Make"}, ""},
 	{metadata.CameraModel, xml.Name{Space: tiffNS, Local: "Model"}, ""},
 	{metadata.CameraSerial, xml.Name{Space: exifEXNS, Local: "BodySerialNumber"}, ""},
@@ -252,23 +279,62 @@ type property struct {
 	attrIndex int // -1 for an element
 }
 
+// IPTC contact fields are properties of the contact resource. Preserve
+// unknown siblings and support older, flat properties on the main subject.
+func (p *xmpPacket) contactResource() (*xmlNode, error) {
+	var node *xmlNode
+	for _, desc := range p.descriptions {
+		for _, n := range desc.children {
+			if n.Name != (xml.Name{Space: iptcNS, Local: "CreatorContactInfo"}) {
+				continue
+			}
+			if node != nil || strings.TrimSpace(n.text.String()) != "" {
+				return nil, fmt.Errorf("%w: ambiguous XMP contact", metadata.ErrUnsupported)
+			}
+			if len(n.children) == 1 && n.children[0].Name == (xml.Name{Space: rdfNS, Local: "Description"}) {
+				node = n.children[0]
+				continue
+			}
+			if kind, _ := attr(n, rdfNS, "parseType"); kind != "Resource" {
+				return nil, fmt.Errorf("%w: unsupported XMP contact", metadata.ErrUnsupported)
+			}
+			node = n
+		}
+	}
+	return node, nil
+}
+
+func (n *xmlNode) properties(typ propertyType, found []property) []property {
+	for i, a := range n.Attr {
+		if typ.matches(a.Name) {
+			found = append(found, property{n, i})
+		}
+	}
+	for _, child := range n.children {
+		if typ.matches(child.Name) {
+			found = append(found, property{child, -1})
+		}
+	}
+	return found
+}
+
 func (p *xmpPacket) properties(typ propertyType) ([]property, error) {
 	var found []property
 	for _, subject := range p.rdf.children {
 		before := len(found)
-		for i, a := range subject.Attr {
-			if typ.matches(a.Name) {
-				found = append(found, property{subject, i})
-			}
-		}
-		for _, n := range subject.children {
-			if typ.matches(n.Name) {
-				found = append(found, property{n, -1})
-			}
-		}
+		found = subject.properties(typ, found)
 		// Only rdf:Description subjects underwent openXMP's identity checks.
 		if len(found) > before && subject.Name != (xml.Name{Space: rdfNS, Local: "Description"}) {
 			return nil, fmt.Errorf("%w: XMP %s on a typed RDF subject", metadata.ErrUnsupported, typ.name.Local)
+		}
+	}
+	if typ.name.Space == iptcNS {
+		node, err := p.contactResource()
+		if err != nil {
+			return nil, err
+		}
+		if node != nil {
+			found = node.properties(typ, found)
 		}
 	}
 	return found, nil
@@ -586,10 +652,21 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]b
 		return nil, err
 	}
 	if len(props) == 0 {
-		if len(p.descriptions) > 0 {
-			return addContent(p.data, p.descriptions[0], renderProperty(typ, values), false), nil
+		rendered := renderProperty(typ, values)
+		if typ.name.Space == iptcNS {
+			node, err := p.contactResource()
+			if err != nil {
+				return nil, err
+			}
+			if node != nil {
+				return addContent(p.data, node, rendered, false), nil
+			}
+			rendered = `<Iptc4xmpCore:CreatorContactInfo xmlns:Iptc4xmpCore="` + iptcNS + `" xmlns:rdf="` + rdfNS + `" rdf:parseType="Resource">` + rendered + "</Iptc4xmpCore:CreatorContactInfo>"
 		}
-		desc := `<rdf:Description xmlns:rdf="` + rdfNS + `" rdf:about="">` + renderProperty(typ, values) + "</rdf:Description>"
+		if len(p.descriptions) > 0 {
+			return addContent(p.data, p.descriptions[0], rendered, false), nil
+		}
+		desc := `<rdf:Description xmlns:rdf="` + rdfNS + `" rdf:about="">` + rendered + "</rdf:Description>"
 		return addContent(p.data, p.rdf, desc, false), nil
 	}
 	v := props[0]

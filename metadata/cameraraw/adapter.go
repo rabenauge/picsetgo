@@ -1,5 +1,8 @@
-// Package cameraraw reads metadata from camera RAW files without decoding
-// pixels. Register Adapter{} under "cameraraw" for automatic detection.
+// Package cameraraw inspects camera RAW files under the read-only registry
+// key "cameraraw". [Adapter] reports available capture settings, sensor
+// information, embedded previews and native metadata without developing
+// sensor data or decoding preview pixels. Set Family on the adapter to
+// supply a family hint when needed.
 package cameraraw
 
 import (
@@ -37,6 +40,16 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		Camera: inspection.Camera, Previews: inspection.Previews,
 		Native: inspection.Native, Warnings: inspection.Warnings,
 	}
+	tech := &metadata.TechnicalMetadata{}
+	tech.ByteOrder, _ = fields["sensorByteOrder"].(string)
+	tech.ColorModel, _ = fields["sensorColorModel"].(string)
+	depth, _ := fields["sensorBitDepth"].(int)
+	channels, _ := fields["sensorChannels"].(int)
+	tech.SetChannels(channels, depth)
+	if v, ok := fields["sensorCompression"].(int); ok {
+		tech.Compression = map[int]string{1: "None", 5: "LZW", 7: "JPEG", 8: "DEFLATE", 34713: "Nikon NEF"}[v]
+	}
+	m.Technical = tech
 	m.Fields = metadata.CaptureFields(m.Camera)
 	if m.Fields == nil {
 		m.Fields = metadata.Fields{}

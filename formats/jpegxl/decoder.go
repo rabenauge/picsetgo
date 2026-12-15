@@ -1,4 +1,6 @@
 // Package jpegxl decodes the first displayed image of a JPEG XL file.
+// For EXIF and XMP edits that preserve the codestream, see
+// [github.com/rabenauge/picsetgo/metadata/jpegxl].
 package jpegxl
 
 import (

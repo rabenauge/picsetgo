@@ -1,3 +1,8 @@
+// Command wasm-example serves the current directory for the PicSetGo
+// WebAssembly demo. Run it from docs/wasm-example after building the demo.
+// The default listen address is :8080. For local access only, use
+//
+//	go run server.go -addr localhost:8080
 package main
 
 import (

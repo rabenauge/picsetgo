@@ -27,6 +27,7 @@ type segment struct {
 }
 
 type document struct {
+	tech          metadata.TechnicalMetadata
 	width, height int
 	insert        int
 	markerCount   int
@@ -137,6 +138,22 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 			}
 			if doc.width != 0 {
 				return nil, fmt.Errorf("%w: hierarchical JPEG", metadata.ErrUnsupported)
+			}
+			doc.tech = metadata.TechnicalMetadata{FileSize: int64(len(data)), Compression: "JPEG", ByteOrder: "big", HasAlpha: new(false), Lossless: new(id&3 == 3)}
+			doc.tech.SetChannels(int(b[5]), int(b[0]))
+			switch b[5] {
+			case 1:
+				doc.tech.ColorModel = "Gray"
+			case 3:
+				if b[6] == 'R' && b[9] == 'G' && b[12] == 'B' {
+					doc.tech.ColorModel = "RGB"
+				} else if b[6] == 1 && b[9] == 2 && b[12] == 3 {
+					doc.tech.ColorModel = "YCbCr"
+				}
+			case 4:
+				if b[6] == 'C' && b[9] == 'M' && b[12] == 'Y' && b[15] == 'K' {
+					doc.tech.ColorModel = "CMYK"
+				}
 			}
 			doc.height = int(binary.BigEndian.Uint16(b[1:]))
 			doc.width = int(binary.BigEndian.Uint16(b[3:]))

@@ -1,3 +1,5 @@
+// Package jpegcodec checks JPEG preview dimensions and memory limits before
+// pixel decoding.
 package jpegcodec
 
 import (

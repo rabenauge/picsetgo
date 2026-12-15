@@ -1,3 +1,4 @@
+// Package ddsbptc decodes BC6H and BC7 texture blocks into 4×4 texel arrays.
 package ddsbptc
 
 // BC6H stores four by four texels of three half floats in sixteen bytes. A

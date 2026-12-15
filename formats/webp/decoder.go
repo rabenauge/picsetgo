@@ -1,4 +1,6 @@
 // Package webp registers a decoder and a lossless or lossy encoder for static WebP images.
+// For global EXIF and XMP edits in still or animated files, see
+// [github.com/rabenauge/picsetgo/metadata/webp].
 package webp
 
 import (

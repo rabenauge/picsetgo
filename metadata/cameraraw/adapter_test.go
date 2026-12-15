@@ -57,6 +57,9 @@ func TestRegistryNikonCaptureAndPreviews(t *testing.T) {
 	if m.Format != "cameraraw" || m.Variant != "nef" || m.Width != 2496 || m.Height != 1648 {
 		t.Fatalf("format and sensor dimensions = %s/%s %dx%d", m.Format, m.Variant, m.Width, m.Height)
 	}
+	if m.Technical == nil || m.Technical.FileSize != int64(len(data)) || m.Technical.MIMEType != "image/x-nikon-nef" || m.Technical.BitDepth != 12 || m.Technical.ColorModel != "CFA" {
+		t.Fatal(m.Technical)
+	}
 	c := m.Camera
 	if c == nil || c.Make != "NIKON CORPORATION" || c.Model != "NIKON D2H" || c.ISO != 200 ||
 		c.DateTimeOriginal != "2005:09:24 13:23:28" || c.OffsetTimeOriginal != "" ||

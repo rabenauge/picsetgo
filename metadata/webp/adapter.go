@@ -1,6 +1,7 @@
-// Package webp reads and edits global EXIF and XMP in still and animated WebP
-// containers. Register Adapter{} under "webp". Image, alpha and frame payloads
-// remain in their original encoding.
+// Package webp reads and edits global EXIF and XMP in still and animated
+// WebP containers under the registry key "webp". [Adapter] inspects VP8
+// and VP8L image properties and exposes native ICC profiles. Metadata edits
+// preserve the encoded image, alpha and animation frame payloads.
 package webp
 
 import (
@@ -27,9 +28,8 @@ const (
 	maxChanges  = 16 << 10
 )
 
-// Adapter updates all existing normalized copies of a field. NewFieldStandard
-// selects the storage for an absent field: "" (default) or "XMP", or "EXIF"
-// for the subset representable in EXIF.
+// Adapter updates existing copies of a field. NewFieldStandard defaults
+// to "XMP". Set it to "EXIF" for new fields representable in EXIF.
 type Adapter struct {
 	NewFieldStandard string
 }
@@ -116,7 +116,24 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err != nil {
 		return nil, err
 	}
-	m := &metadata.Metadata{Format: "webp", Width: d.width, Height: d.height, Fields: metadata.Fields{}}
+	tech := &metadata.TechnicalMetadata{FileSize: int64(len(data)), ByteOrder: "little", Lossless: new(!d.vp8), HasAlpha: new(d.alpha), ColorModel: "RGB", Compression: "VP8L"}
+	if d.vp8 {
+		tech.Compression = "VP8"
+		tech.ColorModel = "YCbCr"
+		if d.vp8l {
+			tech.Compression = "VP8/VP8L"
+			tech.ColorModel = ""
+		}
+	}
+	channels := 3
+	if d.alpha {
+		channels++
+		if tech.ColorModel != "" {
+			tech.ColorModel += "A"
+		}
+	}
+	tech.SetChannels(channels, 8)
+	m := &metadata.Metadata{Technical: tech, Format: "webp", Width: d.width, Height: d.height, Fields: metadata.Fields{}}
 	for _, ch := range d.chunks {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -192,7 +209,7 @@ func (a Adapter) edit(ps packets, p metadata.Patch) (map[string][]byte, error) {
 		}
 		if !found && (change.Op != metadata.Remove || created[change.Field]) {
 			dest := preferred
-			if metadata.PhotoField(change.Field) && !packet.SupportsEXIFField(change.Field) {
+			if metadata.ExtendedField(change.Field) && !packet.SupportsEXIFField(change.Field) {
 				dest = xmpKind
 			}
 			pending[dest] = append(pending[dest], change)
