@@ -46,6 +46,11 @@ type HardwareMetadata struct {
 // CameraMetadata reports capture fields available from the source. EXIF date
 // and offset strings are kept as recorded, with absent values left empty.
 type CameraMetadata struct {
+	SerialNumber       string   `json:"serialNumber,omitempty"`
+	LensMake           string   `json:"lensMake,omitempty"`
+	LensSerialNumber   string   `json:"lensSerialNumber,omitempty"`
+	Flash              *int     `json:"flash,omitempty"` // EXIF flash bit field, including zero.
+	ModifiedAt         string   `json:"modifiedAt,omitempty"`
 	Make               string   `json:"make,omitempty"`
 	Model              string   `json:"model,omitempty"`
 	LensModel          string   `json:"lensModel,omitempty"`
@@ -111,19 +116,22 @@ type TextureMetadata struct {
 // separate. Unknown dimensions are zero and omitted from JSON. DecoderFields
 // holds additional format-specific fields as a JSON object.
 type Metadata struct {
-	Format        string            `json:"format,omitempty"`
-	Variant       string            `json:"variant,omitempty"`
-	Width         int               `json:"width,omitempty"`
-	Height        int               `json:"height,omitempty"`
-	Fields        Fields            `json:"fields,omitempty"`
-	PageIndex     *int              `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
-	PageCount     int               `json:"pageCount,omitempty"`
-	FrameFields   []Fields          `json:"frameFields,omitempty"`
-	Camera        *CameraMetadata   `json:"camera,omitempty"`
-	Previews      []PreviewInfo     `json:"previews,omitempty"`
-	Texture       *TextureMetadata  `json:"texture,omitempty"`
-	Native        []NativeBlock     `json:"native,omitempty"`
-	DecoderFields json.RawMessage   `json:"decoderFields,omitempty"`
-	Hardware      *HardwareMetadata `json:"hardware,omitempty"`
-	Warnings      []string          `json:"warnings,omitempty"`
+	Format        string             `json:"format,omitempty"`
+	Variant       string             `json:"variant,omitempty"`
+	Width         int                `json:"width,omitempty"`
+	Height        int                `json:"height,omitempty"`
+	Fields        Fields             `json:"fields,omitempty"`
+	PageIndex     *int               `json:"pageIndex,omitempty"` // Zero-based selected page, if applicable.
+	PageCount     int                `json:"pageCount,omitempty"`
+	FrameFields   []Fields           `json:"frameFields,omitempty"`
+	GPS           *GPSMetadata       `json:"gps,omitempty"`
+	Technical     *TechnicalMetadata `json:"technical,omitempty"`
+	Rights        *RightsMetadata    `json:"rights,omitempty"`
+	Camera        *CameraMetadata    `json:"camera,omitempty"`
+	Previews      []PreviewInfo      `json:"previews,omitempty"`
+	Texture       *TextureMetadata   `json:"texture,omitempty"`
+	Native        []NativeBlock      `json:"native,omitempty"`
+	DecoderFields json.RawMessage    `json:"decoderFields,omitempty"`
+	Hardware      *HardwareMetadata  `json:"hardware,omitempty"`
+	Warnings      []string           `json:"warnings,omitempty"`
 }

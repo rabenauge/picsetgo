@@ -30,7 +30,7 @@ func textCapabilities() metadata.Capabilities {
 	for _, l := range textLayouts {
 		fields[l.field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Multiple: l.rows > 1, Add: l.rows > 1}
 	}
-	return metadata.Capabilities{Format: "tga", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}
+	return metadata.Capabilities{Format: "tga", SupportedStandards: []string{"TGA"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func printableASCII(s string) bool {

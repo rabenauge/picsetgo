@@ -26,6 +26,8 @@ const (
 )
 
 type document struct {
+	photoRows                         [][]byte
+	photoTail                         []byte
 	data                              []byte
 	order                             binary.ByteOrder
 	big                               bool
@@ -361,18 +363,29 @@ func (d *document) rewrite(ctx context.Context, dst io.Writer, page int, changes
 	if page < 0 || page >= len(d.pages) {
 		return fmt.Errorf("%w: %d", ErrPageOutOfRange, page)
 	}
-	if len(changes) == 0 {
+	if len(changes) == 0 && d.photoRows == nil {
 		return streamio.Write(ctx, dst, d.data)
 	}
 	if d.declaresIFDsBeforeData() {
 		return fmt.Errorf("%w: appending TIFF directories would break the declared IFD-before-data layout", metadata.ErrUnsupported)
 	}
 	tail := directoryTail{size: len(d.data), alignment: d.countSize}
+	if err := tail.add(d.photoTail); err != nil {
+		return err
+	}
 	target := d.pages[page]
 	records := make([][]byte, 0, len(target.entries))
-	for _, e := range target.entries {
-		if _, changed := changes[e.tag]; !changed {
-			records = append(records, e.raw)
+	if d.photoRows != nil {
+		for _, raw := range d.photoRows {
+			if _, changed := changes[d.order.Uint16(raw)]; !changed {
+				records = append(records, raw)
+			}
+		}
+	} else {
+		for _, e := range target.entries {
+			if _, changed := changes[e.tag]; !changed {
+				records = append(records, e.raw)
+			}
 		}
 	}
 	for _, tag := range slices.Sorted(maps.Keys(changes)) {

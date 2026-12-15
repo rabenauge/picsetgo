@@ -16,6 +16,7 @@ import (
 )
 
 type metadataOptions struct {
+	capabilities     string
 	text, json       bool
 	format, copyFrom string
 	strict           bool
@@ -26,6 +27,13 @@ type metadataOptions struct {
 
 func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 	o := new(metadataOptions)
+	fs.Func("metadata-capabilities", "print metadata capabilities as JSON for a format key or all", func(key string) error {
+		if key == "" || o.capabilities != "" {
+			return fmt.Errorf("expected one format key or all")
+		}
+		o.capabilities = key
+		return nil
+	})
 	o.conversionFlags(fs)
 	o.privacyFlags(fs)
 	fs.BoolVar(&o.text, "metadata", false, "show metadata without decoding pixels")
@@ -214,7 +222,7 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 		name  string
 		value any
 	}{
-		{"camera", m.Camera}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
+		{"camera", m.Camera}, {"gps", m.GPS}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
 	} {
 		data, err := json.Marshal(item.value)
 		if err != nil {
@@ -261,4 +269,44 @@ func (o *metadataOptions) privacyFlags(fs *flag.FlagSet) {
 			return nil
 		})
 	}
+}
+
+// Capability queries never open or edit an image.
+func (o *metadataOptions) describe(fs *flag.FlagSet, stdout, stderr io.Writer) int {
+	if fs.NArg() != 0 || fs.NFlag() != 1 || o.capabilities == "" {
+		fmt.Fprintln(stderr, "error: use -metadata-capabilities with a single format key or all")
+		return 2
+	}
+	r, err := all.NewRegistry()
+	if err != nil {
+		fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	key := strings.ToLower(o.capabilities)
+	var result any
+	if key == "all" {
+		formats := map[string]metadata.Capabilities{}
+		for _, format := range r.Formats() {
+			c, e := r.Capabilities(format)
+			if e != nil {
+				fmt.Fprintln(stderr, "error:", e)
+				return 1
+			}
+			formats[format] = c
+		}
+		result = formats
+	} else {
+		result, err = r.Capabilities(key)
+		if err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 2
+		}
+	}
+	enc := json.NewEncoder(stdout)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(result); err != nil {
+		fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	return 0
 }

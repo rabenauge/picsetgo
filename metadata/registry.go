@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"sync"
 )
 
@@ -66,7 +65,7 @@ func (r *Registry) Register(adapter CapabilityProvider) error {
 			return fmt.Errorf("metadata: inconsistent %q capabilities for %q", key, c.Format)
 		}
 	}
-	c.Fields = maps.Clone(c.Fields)
+	c = c.Describe()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.formats[c.Format]; ok {
@@ -92,9 +91,10 @@ func (r *Registry) lookup(format string) (entry, error) {
 // Capabilities returns an independent snapshot of a format's capabilities.
 func (r *Registry) Capabilities(format string) (Capabilities, error) {
 	e, err := r.lookup(format)
-	c := e.caps
-	c.Fields = maps.Clone(c.Fields)
-	return c, err
+	if err != nil {
+		return Capabilities{}, err
+	}
+	return e.caps.Describe(), nil
 }
 
 // Read uses the selected format's metadata reader.
@@ -113,7 +113,11 @@ func (r *Registry) Read(ctx context.Context, format string, src io.Reader) (*Met
 	if src == nil {
 		return nil, errors.New("metadata: missing input stream")
 	}
-	return reader.Read(ctx, src)
+	m, err := reader.Read(ctx, src)
+	if err == nil {
+		m = m.WithDetails()
+	}
+	return m, err
 }
 
 func (e entry) validate(p Patch) error {

@@ -19,6 +19,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -48,10 +49,15 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	for _, m := range mappings {
 		fields[m.field] = metadata.FieldCapabilities{Read: true, Set: true, Add: true, Remove: true, Multiple: true}
 	}
+	for f, c := range packet.XMPFields() {
+		if metadata.PhotoField(f) {
+			fields[f] = c
+		}
+	}
 	for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter} {
 		fields[f] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
 	}
-	return metadata.Capabilities{Format: "png", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}
+	return metadata.Capabilities{Format: "png", SupportedStandards: []string{"PNG", "EXIF", "XMP"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -81,6 +87,11 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 			}
 		}
 		for _, v := range c.Values {
+			if metadata.PhotoField(c.Field) {
+				if err := packet.ValidateXMPText(v); err != nil {
+					return err
+				}
+			}
 			if len(v) > maxTextBytes-size-overhead {
 				return fmt.Errorf("%w: PNG text exceeds %d bytes", metadata.ErrInvalidPatch, maxTextBytes)
 			}
@@ -116,7 +127,27 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			Data:     bytes.Clone(data[t.start+8 : t.end-4]),
 		})
 	}
-	return result, nil
+	for _, standard := range []string{"XMP", "EXIF"} {
+		for _, pkt := range doc.packets {
+			if pkt.standard != standard {
+				continue
+			}
+			if standard == "EXIF" {
+				result.Native = append(result.Native, metadata.NativeBlock{Standard: "EXIF", Name: "eXIf", Data: bytes.Clone(pkt.data)})
+			}
+			src := pkt.source()
+			if src.Opaque {
+				result.Warnings = append(result.Warnings, "PNG: opaque "+standard+" packet")
+				continue
+			}
+			for f, v := range src.Fields {
+				if metadata.PhotoField(f) && len(result.Fields[f]) == 0 && len(v) > 0 {
+					result.Fields[f] = v
+				}
+			}
+		}
+	}
+	return result.WithDetails(), nil
 }
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {
@@ -130,7 +161,22 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	if err != nil {
 		return err
 	}
-	doc, err := parse(ctx, data, false)
+	var photo, regular metadata.Patch
+	for _, c := range p {
+		if metadata.PhotoField(c.Field) {
+			photo = append(photo, c)
+		} else {
+			regular = append(regular, c)
+		}
+	}
+	p = regular
+	doc, err := parse(ctx, data, len(photo) > 0)
+	if err == nil && len(photo) > 0 {
+		data, err = doc.rewritePhotos(ctx, data, photo)
+		if err == nil {
+			doc, err = parse(ctx, data, false)
+		}
+	}
 	if err != nil {
 		return err
 	}

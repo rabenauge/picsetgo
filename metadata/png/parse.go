@@ -1,6 +1,7 @@
 package png
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -23,6 +24,7 @@ type document struct {
 	width, height int
 	color, depth  byte
 	blocks        []metadataBlock
+	packets       []photoPacket
 }
 
 func parse(ctx context.Context, data []byte, readValues bool) (*document, error) {
@@ -31,6 +33,7 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 	}
 	var doc document
 	var palette, hasIDAT, endedIDAT, hasPhysical bool
+	var exifSize int
 	var stored, inflated, imageBytes, textCount int
 	for pos := 8; pos < len(data); {
 		if err := ctx.Err(); err != nil {
@@ -85,6 +88,12 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			if !validDepth(doc.color, doc.depth) || payload[10] != 0 || payload[11] != 0 || payload[12] > 1 {
 				return nil, errors.New("png: invalid IHDR parameters")
 			}
+		case "eXIf":
+			exifSize += len(payload)
+			if exifSize > maxTextBytes || len(doc.packets) >= maxTextChunks {
+				return nil, errors.New("png: EXIF exceeds metadata limits")
+			}
+			doc.packets = append(doc.packets, photoPacket{pos, end, "EXIF", payload})
 		case "pHYs":
 			if hasPhysical || hasIDAT || size != 9 || payload[8] > 1 {
 				return nil, errors.New("png: invalid pHYs chunk")
@@ -126,6 +135,9 @@ func parse(ctx context.Context, data []byte, readValues bool) (*document, error)
 			t, err := readText(kind, payload, maxTextBytes-inflated, readValues)
 			if err != nil {
 				return nil, fmt.Errorf("png: %s at offset %d: %w", kind, pos, err)
+			}
+			if key, _, _ := bytes.Cut(payload, []byte{0}); readValues && bytes.EqualFold(key, []byte("XML:com.adobe.xmp")) {
+				doc.packets = append(doc.packets, photoPacket{pos, end, "XMP", []byte(t.value)})
 			}
 			inflated += t.inflated
 			t.start, t.end = pos, end

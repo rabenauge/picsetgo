@@ -30,11 +30,11 @@ type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	return metadata.Capabilities{
-		Format: "radiance", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
+		Format: "radiance", SupportedStandards: []string{"Radiance"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
 			metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true},
 		},
-	}
+	}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {

@@ -208,3 +208,28 @@ func TestAddingMetadataPreservesLeadingExif(t *testing.T) {
 		t.Fatal("moved leading EXIF", err)
 	}
 }
+
+func TestMixedNativePhotoAndRights(t *testing.T) {
+	a := Adapter{NewFieldStandard: "EXIF"}
+	src := sourceJPEG(t)
+	var out bytes.Buffer
+	p := metadata.Patch{{Field: metadata.CameraSerial, Op: metadata.Set, Values: []string{"private-id"}}, {Field: metadata.GPSLatitude, Op: metadata.Set, Values: []string{"-42.1"}}, {Field: metadata.LicenseURL, Op: metadata.Set, Values: []string{"https://example.net/"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(out.Bytes()[6:], []byte(exifID)) || !bytes.Contains(out.Bytes(), []byte("WebStatement")) {
+		t.Fatal("missing EXIF or XMP")
+	}
+	m, err := a.Read(t.Context(), bytes.NewReader(out.Bytes()))
+	if err != nil || m.Camera == nil || m.Camera.SerialNumber != "private-id" || m.GPS == nil || *m.GPS.Latitude != -42.1 || m.Rights == nil || m.Rights.LicenseURL != "https://example.net/" {
+		t.Fatal(m, err)
+	}
+	var clean bytes.Buffer
+	if err := a.Sanitize(t.Context(), &out, &clean, metadata.RemoveGPS|metadata.RemoveCameraSerial); err != nil || bytes.Contains(clean.Bytes(), []byte("private-id")) {
+		t.Fatal(err)
+	}
+	m, err = a.Read(t.Context(), &clean)
+	if err != nil || m.GPS != nil || m.Camera != nil || m.Rights == nil {
+		t.Fatal(m, err)
+	}
+}

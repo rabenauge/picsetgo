@@ -1,4 +1,4 @@
-// Package tiff reads and rewrites descriptive metadata on a selected TIFF or
+// Package tiff reads and rewrites metadata on a selected TIFF or
 // BigTIFF page. Pixel strips, tiles, other pages and private data retain
 // their original storage. Register Adapter{} under "tiff" for the first page.
 package tiff
@@ -30,7 +30,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "tiff", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	return metadata.Capabilities{Format: "tiff", SupportedStandards: []string{"TIFF", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -61,6 +61,19 @@ func (a Adapter) open(ctx context.Context, src io.Reader) (*document, *pageMetad
 		return nil, nil, fmt.Errorf("%w: index %d for %d pages", ErrPageOutOfRange, a.Page, len(d.pages))
 	}
 	m, err := readFields(ctx, d.pages[a.Page])
+	if err == nil {
+		photo := packet.PhotoDirectory{Data: d.data, Order: d.order, Big: d.big}
+		for _, e := range d.pages[a.Page].entries {
+			photo.Entries = append(photo.Entries, e.raw)
+		}
+		m.photo = photo
+		m.capture = photo.Read()
+		for f, v := range m.capture {
+			if len(m.fields[f]) == 0 {
+				m.fields[f] = v
+			}
+		}
+	}
 	return d, m, err
 }
 
@@ -81,8 +94,8 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		m.native[i].Data = bytes.Clone(m.native[i].Data)
 	}
 	page := &d.pages[a.Page]
-	return &metadata.Metadata{Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
-		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, Native: m.native, Warnings: m.warnings}, nil
+	return (&metadata.Metadata{Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
+		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, Native: m.native, Warnings: m.warnings}).WithDetails(), nil
 }
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {
@@ -100,9 +113,35 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 	if standard == "" {
 		standard = "XMP"
 	}
-	changes, err := m.changes(ctx, p, standard)
+	var native, other metadata.Patch
+	for _, c := range p {
+		if metadata.PhotoField(c.Field) && packet.SupportsEXIFField(c.Field) {
+			x := m.sources[xmpTag]
+			if x != nil && (x.opaque || x.duplicate) {
+				return fmt.Errorf("%w: ambiguous TIFF XMP", metadata.ErrUnsupported)
+			}
+			inXMP := false
+			if x != nil {
+				_, inXMP = x.fields[c.Field]
+			}
+			if len(m.capture[c.Field]) > 0 || !inXMP && standard == "TIFF" {
+				native = append(native, c)
+				if !inXMP {
+					continue
+				}
+			}
+		}
+		other = append(other, c)
+	}
+	changes, err := m.changes(ctx, other, standard)
 	if err != nil {
 		return err
+	}
+	if len(native) > 0 {
+		d.photoRows, d.photoTail, err = m.photo.Edit(native, maxMetadata)
+		if err != nil {
+			return err
+		}
 	}
 	return d.rewrite(ctx, dst, a.Page, changes)
 }

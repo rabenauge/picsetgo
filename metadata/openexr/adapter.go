@@ -27,12 +27,12 @@ type Adapter struct {
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	return metadata.Capabilities{
-		Format: "openexr", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
+		Format: "openexr", SupportedStandards: []string{"OpenEXR"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
 			metadata.Comments: {Read: true, Set: true, Remove: true},
 			Owner:             {Read: true, Set: true, Remove: true},
 		},
-	}
+	}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {

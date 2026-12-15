@@ -344,6 +344,58 @@ copied. Add `-metadata-strict` to fail on any skipped field. File-specific
 write errors always abort the operation. Removing fields can leave old
 bytes in the file and does not guarantee anonymization.
 
+### Query metadata capabilities
+
+Run `picsetgo -metadata-capabilities jpeg` for one adapter or
+`picsetgo -metadata-capabilities all` for a JSON object keyed by format.
+Both commands work without an input image. Selective builds list only the
+adapters they include.
+
+In Go, `registry.Formats()` returns the sorted keys. Call
+`caps, err := registry.Capabilities("jpeg")` for an independent snapshot.
+`CanWrite`, `CanAdd` and `CanRemove` indicate whether at least one normalized
+field supports the operation. Use `caps.Fields[metadata.ISO].Set` for the
+specific operation and `caps.FieldConstraints[metadata.ISO]` for its accepted
+syntax, encoding, units and limits. Missing limits are unspecified.
+`SupportedStandards` includes native packets that may be read-only.
+`SupportsRawMetadata` refers to original blocks in `Native`.
+`SupportsCustomFields` includes KTX vendor keys configured with `WithTextKeys`.
+Validate edits with `registry.Validate(format, patch)`. The writer also checks
+the actual packets, remaining space, duplicate tags and file layout.
+
+### Photo and rights fields
+
+The same keys work in `Metadata.Fields`, CLI edits and custom conversion
+policies. JSON also includes typed `camera`, `gps`, `technical` and `rights`
+sections when available. Missing coordinates and an absent flash flag are
+distinct from a measured zero.
+
+| Group | Keys and values |
+|---|---|
+| Equipment | `cameraMake`, `cameraModel`, `cameraSerial`, `lensMake`, `lensModel`, `lensSerial` |
+| Capture | `iso`, `fNumber`, `exposureTime` in seconds (for example `1/125`), `focalLength` in mm, `flash` as a 7-bit EXIF mask |
+| Time | `dateTimeOriginal` and `modifiedAt` use `YYYY:MM:DD HH:MM:SS`. `offsetTimeOriginal` uses a signed offset such as `+02:00`. |
+| Position | `gpsLatitude` and `gpsLongitude` in decimal degrees, south and west negative. `gpsAltitude` in meters. `gpsDirection` in degrees from 0 up to 360 exclusive. `gpsDirectionRef` is `T` or `M`. |
+| Image | `xResolution`, `yResolution` and the EXIF codes `resolutionUnit`, `orientation` and `colorSpace`. KTX keeps its own axis syntax for `orientation`. |
+| Rights | `rightsHolder` accepts multiple values. `license` maps to the Creative Commons license resource, `licenseURL` to the rights statement and `rightsUsageTerms` to the default language alternative. |
+
+```sh
+picsetgo -set-metadata "iso=400" -set-metadata "exposureTime=1/125" -o edited.jpg photo.jpg
+picsetgo -add-metadata "rightsHolder=Ada" -set-metadata "rightsUsageTerms=Private use" -o licensed.png picture.png
+picsetgo -metadata-json edited.jpg
+```
+
+JPEG, PNG, WebP, TIFF, PSD/PSB, AVIF, HEIC, HEIF, JPEG XL, JP2 and JPEG XR
+use XMP for new photo and rights fields by default. Existing native photo
+tags are updated where supported. Native EXIF text must fit its encoding.
+Editing orientation changes the display instruction and leaves stored
+pixels untouched. For privacy cleanup use the dedicated removal options
+below. Ordinary field removal can leave unreferenced bytes behind.
+
+The mappings follow the [EXIF tag tables](https://exiv2.org/tags.html),
+[EXIF properties in XMP](https://developer.adobe.com/xmp/docs/xmp-namespaces/exif/)
+and [XMP rights properties](https://developer.adobe.com/xmp/docs/xmp-namespaces/xmp-rights/).
+
 ### Remove sensitive metadata without re-encoding
 
 **Use `-o` to keep the original.** With no output path the CLI replaces
@@ -404,10 +456,10 @@ picsetgo -metadata-policy custom -metadata-fields title,authors -metadata-strict
 
 | Policy | Source metadata selected |
 |---|---|
-| `preserve` | All compatible normalized fields, including matching animation frames. |
+| `preserve` | All compatible normalized fields, including GPS coordinates, serial numbers and matching animation frames. |
 | `none` | No optional source metadata. The encoder still writes required image and playback data. |
-| `descriptive` | The seven shared text fields and OpenEXR `owner`. |
-| `technical` | Compatible pixel geometry and density. The destination encoder determines orientation, swizzle, alpha mode and sRGB declarations. |
+| `descriptive` | The seven shared text fields, rights and license fields, and OpenEXR `owner`. |
+| `technical` | Compatible pixel geometry, density, resolution, ISO, f-number, exposure time, focal length and flash. The destination encoder determines color space, orientation, swizzle, alpha mode and sRGB declarations. |
 | `copyright-only` | Only `copyright`. |
 | `privacy` | Only `title`, `copyright`, `pixelAspectRatio` and `pixelsPerMeter`. Retained text can identify people. This policy cannot guarantee anonymity. |
 | `custom` | The comma-separated field names in `-metadata-fields`. |
@@ -521,11 +573,11 @@ frame count determine which fields can be transferred.
 | Registry key | Descriptive metadata | Editing behavior |
 |---|---|---|
 | `iff` | ILBM, ACBM, PBM and ANIM. Title (`NAME`), author (`AUTH`), copyright (`(c) `), repeated comments (`ANNO`). | Global text edits target the outer FORM. Set `Change.Frame` to a zero-based index for a direct ILBM frame of ANIM. Text accepts printable ASCII and LF. Set `pixelAspectRatio` in BMHD (first frame for ANIM), with both values in 1..255. Unmapped `TEXT` and recognized technical chunks are accessible in `Native`. |
-| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
-| `jpeg` | Standard XMP, EXIF IFD0 text, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
-| `webp` | Global XMP and EXIF IFD0 text in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for new IFD0 fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
-| `tiff` | Per-page XMP and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create a native text tag. |
-| `psd` | Document-level XMP and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
+| `png` | `tEXt`, `zTXt` and `iTXt`. Title, author, description, comment, copyright, software and the custom `Keywords` keyword. Photo fields use eXIf and XMP. | Each unlocalized chunk supplies one value. New values use UTF-8 iTXt. Set or remove `pixelAspectRatio` or `pixelsPerMeter` in the same pHYs chunk. Localized iTXt, unknown chunks, IDAT and APNG frame data are preserved during normalized edits. |
+| `jpeg` | Standard XMP, EXIF text and photo tags, Photoshop IPTC/IIM and COM. | Reads prefer XMP, then IPTC, then EXIF. Edits update existing copies of the field. New descriptive fields default to XMP. Use `jpeg.Adapter{NewFieldStandard: "EXIF"}` or `"IPTC"` to select native storage for a new field. Comments use COM. |
+| `webp` | Global XMP and EXIF text and photo tags in still and animated WebP. ICC profiles are available in `Native`. | Edits update existing copies in both standards. New fields use XMP by default. Use `webp.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. Simple VP8 and VP8L images gain a VP8X header when the first metadata chunk is added. |
+| `tiff` | Per-page XMP, EXIF and native ImageDescription, Artist, Copyright and Software tags in classic TIFF and BigTIFF, in either byte order. | Reads prefer XMP. Edits update existing copies. New fields use XMP by default. Use `tiff.Adapter{NewFieldStandard: "TIFF"}` to create supported native tags. |
+| `psd` | Document-level XMP, EXIF photo tags and IPTC/IIM in PSD and PSB. Embedded ICC profiles are available in `Native`. | New fields use XMP by default. Use `psd.Adapter{NewFieldStandard: "IPTC"}` to create a supported IIM field. Edits synchronize existing XMP and IIM copies. |
 | `tga` | Author name, author comment lines and software ID from the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
@@ -533,8 +585,8 @@ frame count determine which fields can be transferred.
 | `cameraraw` | Capture information, stored previews and available EXIF, XMP, IPTC and ICC packets from supported Camera RAW families. | Read-only. |
 | `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
 | `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Edit `alphaMode` in DX10 and standard DXT2–DXT5 files. Set `sRGB` on matching DXGI formats. |
-| `avif`, `heic`, `heif` | The primary picture's XMP, EXIF IFD0 text, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
-| `jpegxl` | Document-level XMP and EXIF IFD0 text, oriented dimensions and any embedded ICC profile. XML and JUMBF boxes are available in `Native`. | New fields use XMP by default. Use `jpegxl.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. The first metadata edit on a raw codestream wraps it in a JPEG XL container. |
+| `avif`, `heic`, `heif` | The primary picture's XMP, EXIF text and photo tags, ICC profiles and coded dimensions. | Edit the primary picture's descriptive fields in still containers. New fields use XMP by default. Use `heif.Adapter{NewFieldStandard: "EXIF"}` to store supported new fields in EXIF. |
+| `jpegxl` | Document-level XMP and EXIF text and photo tags, oriented dimensions and any embedded ICC profile. XML and JUMBF boxes are available in `Native`. | New fields use XMP by default. Use `jpegxl.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. The first metadata edit on a raw codestream wraps it in a JPEG XL container. |
 | `jp2` | XMP and EXIF from UUID boxes, plus ICC profiles, native IPTC, XML and other UUID payloads. | Edit document-level EXIF and XMP. New fields use XMP by default. Use `jpeg2000.Adapter{NewFieldStandard: "EXIF"}` for supported new EXIF fields. |
 | `j2k` | Raw JPEG 2000 dimensions, component precisions, signedness and tile dimensions from the SIZ marker. | Read-only. |
 | `jpegxr` | Per-image XMP and native UTF-8 fields in JPEG XR, Windows Media Photo and HD Photo. ICC, IPTC and original EXIF and GPS directory data are available in `Native`. | Set `Page` to select a zero-based directory. New fields use XMP by default. Use `jpegxr.Adapter{NewFieldStandard: "JXR"}` for supported new UTF-8 tags. |
@@ -542,7 +594,7 @@ frame count determine which fields can be transferred.
 JPEG, WebP, TIFF, Photoshop and HEIF XMP support Dublin Core title, description, rights, creator and subject,
 plus XMP CreatorTool. Setting a language alternative edits `x-default` and
 preserves translations. Removing the field removes its alternatives. EXIF
-supports description, artist, copyright and software. IPTC supports object
+supports description, artist, copyright, software and the photo fields above. IPTC supports object
 name, by-line, caption, copyright and keywords. Native length and encoding
 constraints apply to each edited copy. Extended XMP is available as raw data.
 Descriptive edits involving Extended XMP and edits to multi-picture JPEGs

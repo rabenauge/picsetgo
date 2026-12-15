@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sort"
 	"unicode/utf8"
@@ -31,9 +32,9 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	c := metadata.Capabilities{Format: "jpeg", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
 	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
-	return c
+	return c.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -110,7 +111,7 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 			}
 		}
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }
 
 type replacement struct {
@@ -180,9 +181,13 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 	}
 	targets := map[metadata.Field][]int{}
 	preferred := -1
+	firstXMP := -2
 	photoshopSegments := 0
 	var opaque bool
 	for i, s := range d.segments {
+		if s.kind == "XMP" && firstXMP < 0 {
+			firstXMP = i
+		}
 		if s.kind == standard && preferred < 0 {
 			preferred = i
 		}
@@ -208,7 +213,11 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 			if ch.Op == metadata.Remove {
 				continue
 			}
-			indices = []int{preferred}
+			dest := preferred
+			if metadata.PhotoField(ch.Field) && (standard == "IPTC" || standard == "EXIF" && !packet.SupportsEXIFField(ch.Field)) {
+				dest = firstXMP
+			}
+			indices = []int{dest}
 			targets[ch.Field] = indices
 		}
 		work += len(indices)
@@ -220,12 +229,18 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 		}
 	}
 	allocated := 0
-	for i, changes := range bySegment {
+	// Emit a new native packet before a new XMP packet at the same offset.
+	indices := slices.Sorted(maps.Keys(bySegment))
+	for _, i := range slices.Backward(indices) {
+		changes := bySegment[i]
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		s := segment{start: d.insert, end: d.insert, id: 0xe1, kind: standard}
-		if standard == "IPTC" {
+		if i == -2 {
+			s.kind = "XMP"
+		}
+		if s.kind == "IPTC" {
 			s.id = 0xed
 		}
 		if i >= 0 {

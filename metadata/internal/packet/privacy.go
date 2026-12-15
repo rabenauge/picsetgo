@@ -46,7 +46,7 @@ func PrivateName(name string, p metadata.Privacy) bool {
 		"cameraowner", "byline", "bylinetitle", "authorsposition", "publisher", "contributor", "credit", "source",
 		"contact", "creatorcontactinfo", "email", "url", "address", "phone", "personinimage",
 		"personinimagewdetails", "regioninfo", "regions", "people", "imageuniqueid", "creatorid", "captionwriter",
-		"writer", "description", "subject", "keywords", "caption", "instructions", "usageterms", "webstatement",
+		"writer", "description", "subject", "keywords", "caption", "instructions", "usageterms", "license", "licenseurl", "offsettimeoriginal", "webstatement",
 		"marked", "licensor", "copyrightowner", "imagecreator", "about", "serial", "identifier", "nickname",
 		"hostcomputer", "user", "username", "datetimeoriginal", "datetimedigitized", "createdate", "datecreated",
 		"creationtime", "date", "timecreated", "datetime", "datetimecreated", "makernote", "capdate", "utcoffset":

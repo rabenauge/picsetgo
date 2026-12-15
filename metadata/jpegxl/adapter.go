@@ -26,14 +26,14 @@ const (
 	jumbfBox         = "jumb"
 )
 
-// Adapter updates descriptive EXIF and XMP. New fields use XMP by default.
-// Set NewFieldStandard to "EXIF" to create supported new fields in EXIF IFD0.
+// Adapter updates EXIF and XMP fields. New fields use XMP by default.
+// Set NewFieldStandard to "EXIF" to create supported new fields in EXIF.
 type Adapter struct {
 	NewFieldStandard string
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "jpegxl", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	return metadata.Capabilities{Format: "jpegxl", SupportedStandards: []string{"EXIF", "XMP", "ICC", "JUMBF"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -202,5 +202,5 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			}
 		}
 	}
-	return &out.info, nil
+	return out.info.WithDetails(), nil
 }

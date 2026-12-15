@@ -31,11 +31,11 @@ const (
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "dds", CanRead: true, CanRewriteLosslessly: true,
+	return metadata.Capabilities{Format: "dds", SupportedStandards: []string{"DDS"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
 			AlphaMode: {Read: true, Set: true, Remove: true},
 			SRGB:      {Read: true, Set: true},
-		}}
+		}}.Describe()
 }
 
 func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {

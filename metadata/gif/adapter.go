@@ -19,8 +19,8 @@ import (
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "gif", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
-		Fields: map[metadata.Field]metadata.FieldCapabilities{metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true}}}
+	return metadata.Capabilities{Format: "gif", SupportedStandards: []string{"GIF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
+		Fields: map[metadata.Field]metadata.FieldCapabilities{metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true}}}.Describe()
 }
 
 func commentText(b []byte) bool {

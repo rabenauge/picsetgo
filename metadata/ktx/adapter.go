@@ -74,7 +74,7 @@ func (a Adapter) Capabilities() metadata.Capabilities {
 		return metadata.Capabilities{}
 	}
 	c := metadata.Capabilities{
-		Format: fmt.Sprintf("ktx%d", version), CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
+		Format: fmt.Sprintf("ktx%d", version), SupportedStandards: []string{fmt.Sprintf("KTX%d", version)}, SupportsRawMetadata: true, SupportsCustomFields: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: make(map[metadata.Field]metadata.FieldCapabilities),
 	}
 	edit := metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
@@ -85,7 +85,7 @@ func (a Adapter) Capabilities() metadata.Capabilities {
 	for _, key := range a.textKeys {
 		c.Fields[Key(key)] = edit
 	}
-	return c
+	return c.Describe()
 }
 
 func fieldKey(f metadata.Field) string {

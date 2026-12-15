@@ -50,7 +50,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "jpegxr", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	return metadata.Capabilities{Format: "jpegxr", SupportedStandards: []string{"JXR", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -67,6 +67,7 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 
 var nativeTags = map[metadata.Field]uint16{
 	metadata.Title: tagTitle, metadata.Description: tagDescription, metadata.Authors: tagAuthors,
+	metadata.CameraMake: tagMake, metadata.CameraModel: tagModel, metadata.ModifiedAt: tagDate,
 	metadata.Software: tagSoftware, metadata.Copyright: tagCopyright,
 }
 
@@ -77,11 +78,13 @@ var textTags = map[uint16]struct {
 	tagTitle: {"DocumentName", metadata.Title}, tagDescription: {"ImageDescription", metadata.Description},
 	tagSoftware: {"Software", metadata.Software}, tagAuthors: {"Artist", metadata.Authors},
 	tagCopyright: {"Copyright", metadata.Copyright},
-	tagMake:      {"EquipmentMake", ""}, tagModel: {"EquipmentModel", ""}, tagPageName: {"PageName", ""},
-	tagDate: {"DateTime", ""}, tagHost: {"HostComputer", ""},
+	tagMake:      {"EquipmentMake", metadata.CameraMake}, tagModel: {"EquipmentModel", metadata.CameraModel}, tagPageName: {"PageName", ""},
+	tagDate: {"DateTime", metadata.ModifiedAt}, tagHost: {"HostComputer", ""},
 }
 
 type inspection struct {
+	photo     packet.PhotoDirectory
+	capture   metadata.Fields
 	native    []metadata.NativeBlock
 	ifdFields metadata.Fields
 	xmpFields metadata.Fields
@@ -113,7 +116,7 @@ func (a Adapter) open(ctx context.Context, src io.Reader) (*document, *inspectio
 }
 
 func (d *document) inspect(ctx context.Context, p *page) (*inspection, error) {
-	out := &inspection{ifdFields: make(metadata.Fields)}
+	out := &inspection{ifdFields: make(metadata.Fields), photo: packet.PhotoDirectory{Data: d.data, Order: le, NoChildNext: true}}
 	for _, e := range p.entries {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -154,11 +157,13 @@ func (d *document) inspect(ctx context.Context, p *page) (*inspection, error) {
 				return nil, err
 			}
 		case tagEXIF, tagGPS:
+			out.photo.Entries = append(out.photo.Entries, e[:])
 			if err := out.readChildDirectory(ctx, d, e); err != nil {
 				return nil, err
 			}
 		}
 	}
+	out.capture = out.photo.Read()
 	return out, nil
 }
 
@@ -265,6 +270,9 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	}
 	for field := range packet.XMPFieldOrder() {
 		x, n := s.xmpFields[field], s.ifdFields[field]
+		if v := s.capture[field]; len(v) > 0 {
+			n = v
+		}
 		switch {
 		case len(x) != 0:
 			m.Fields[field] = x
@@ -275,5 +283,5 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			m.Fields[field] = n
 		}
 	}
-	return m, nil
+	return m.WithDetails(), nil
 }

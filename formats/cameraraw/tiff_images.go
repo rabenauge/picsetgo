@@ -283,7 +283,7 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 	for _, t := range []struct {
 		id  uint16
 		key string
-	}{{271, "make"}, {272, "model"}, {306, "dateTime"}, {36867, "dateTimeOriginal"}, {36881, "offsetTimeOriginal"}, {42036, "lensModel"}} {
+	}{{271, "make"}, {272, "model"}, {306, "dateTime"}, {36867, "dateTimeOriginal"}, {36881, "offsetTimeOriginal"}, {42033, "cameraSerial"}, {42035, "lensMake"}, {42036, "lensModel"}, {42037, "lensSerial"}} {
 		s, err := d.ascii(t.id)
 		if err != nil {
 			if fatalError(err) {
@@ -296,6 +296,15 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 			w.doc.meta[t.key] = s
 		}
 	}
+	if f := d.fields[37385]; f.typ == 3 && f.count == 1 {
+		w.doc.meta["flash"] = int(d.number(37385))
+	}
+	if v := d.number(40961); v > 0 {
+		w.doc.meta["colorSpace"] = int(v)
+	}
+	if v := d.number(296); v > 0 {
+		w.doc.meta["resolutionUnit"] = int(v)
+	}
 	if iso := d.number(34855); iso > 0 {
 		w.doc.meta["iso"] = int(iso)
 	}
@@ -306,7 +315,7 @@ func (w *tiffWalk) metadata(d *tiffDir, name string, exif bool) error {
 	for _, t := range []struct {
 		id  uint16
 		key string
-	}{{33434, "exposureTime"}, {33437, "fNumber"}, {37386, "focalLength"}} {
+	}{{33434, "exposureTime"}, {33437, "fNumber"}, {37386, "focalLength"}, {282, "xResolution"}, {283, "yResolution"}} {
 		f := d.fields[t.id]
 		if f.typ != 5 || f.count != 1 {
 			continue

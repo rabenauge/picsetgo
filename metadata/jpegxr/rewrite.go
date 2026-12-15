@@ -32,11 +32,41 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patc
 	if err != nil {
 		return err
 	}
-	edits, err := a.edits(m, patch)
+	if len(patch) > 0 && m.xmpError != nil {
+		return m.xmpError
+	}
+	var photo, rest metadata.Patch
+	for _, c := range patch {
+		if _, ok := m.capture[c.Field]; ok {
+			photo = append(photo, c)
+			if _, present := m.xmpFields[c.Field]; !present {
+				continue
+			}
+		}
+		rest = append(rest, c)
+	}
+	edits, err := a.edits(m, rest)
 	if err != nil {
 		return err
 	}
-	if len(edits) == 0 {
+	var tail []byte
+	changedPhoto := false
+	if len(photo) > 0 {
+		var pointers [][]byte
+		pointers, tail, err = m.photo.Edit(photo, maxMetadata-m.size)
+		if err != nil {
+			return err
+		}
+		if pointers != nil {
+			page := &d.pages[a.Page]
+			page.entries = slices.DeleteFunc(page.entries, func(e entry) bool { return e.tag() == tagEXIF || e.tag() == tagGPS })
+			for _, raw := range pointers {
+				page.entries = append(page.entries, entry(raw))
+			}
+			changedPhoto = true
+		}
+	}
+	if len(edits) == 0 && !changedPhoto {
 		return streamio.Write(ctx, dst, d.data)
 	}
 	blocks := len(m.native)
@@ -58,7 +88,7 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patc
 	if blocks > maxMetadataBlocks {
 		return fmt.Errorf("%w: too many JPEG XR metadata blocks after rewrite", metadata.ErrUnsupported)
 	}
-	return d.write(ctx, dst, a.Page, edits)
+	return d.write(ctx, dst, a.Page, edits, tail)
 }
 
 func (a Adapter) edits(m *inspection, patch metadata.Patch) (map[uint16]replacement, error) {
@@ -146,7 +176,7 @@ func nativeTextSize(values []string) int {
 	return size
 }
 
-func (d *document) write(ctx context.Context, dst io.Writer, pageIndex int, edits map[uint16]replacement) error {
+func (d *document) write(ctx context.Context, dst io.Writer, pageIndex int, edits map[uint16]replacement, suffix []byte) error {
 	// Copy the chain through the last changed directory and leave every old
 	// file-relative offset intact. Include any page with an EOF-based count.
 	last, entryCount := pageIndex, 0
@@ -157,7 +187,6 @@ func (d *document) write(ctx context.Context, dst io.Writer, pageIndex int, edit
 		}
 	}
 
-	var suffix []byte
 	align := func() {
 		if (len(d.data)+len(suffix))%2 != 0 {
 			suffix = append(suffix, 0)

@@ -29,14 +29,14 @@ const (
 	exifPrefix    = "Exif\x00\x00"
 )
 
-// Adapter edits descriptive EXIF and XMP in a JP2 file. New fields use XMP
-// by default. Set NewFieldStandard to "EXIF" for new IFD0 fields.
+// Adapter edits EXIF and XMP fields in a JP2 file. New fields use XMP
+// by default. Set NewFieldStandard to "EXIF" for supported new fields.
 type Adapter struct {
 	NewFieldStandard string
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "jp2", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	return metadata.Capabilities{Format: "jp2", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "ICC", "GeoTIFF"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -197,5 +197,5 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			}
 		}
 	}
-	return out.info, nil
+	return out.info.WithDetails(), nil
 }

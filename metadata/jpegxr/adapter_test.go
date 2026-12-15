@@ -232,6 +232,13 @@ func TestNativeAndXMPWithUnchangedPackets(t *testing.T) {
 			t.Fatalf("missing original or updated %s field", name)
 		}
 	}
+	if m.Camera == nil || m.Camera.DateTimeOriginal != "2022:03:04 05:06:07" {
+		t.Fatal("missing native EXIF date")
+	}
+	updated := rewrite(t, a, out, metadata.Patch{{Field: metadata.DateTimeOriginal, Op: metadata.Set, Values: []string{"2024:02:03 12:00:00"}}})
+	if read(t, a, updated).Camera.DateTimeOriginal != "2024:02:03 12:00:00" || bytes.Contains(updated, []byte("DateTimeOriginal")) {
+		t.Fatal("native date was not updated")
+	}
 	after := int(le.Uint32(out[4:]))
 	if e := fieldEntry(t, out, after, 0xcafe); le.Uint32(e[8:]) != privateOff ||
 		!bytes.Equal(out[privateOff:privateOff+uint32(len(private))], private) {

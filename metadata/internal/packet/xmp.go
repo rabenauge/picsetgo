@@ -34,6 +34,35 @@ var propertyTypes = []propertyType{
 	{metadata.Authors, xml.Name{Space: dcNS, Local: "creator"}, "Seq"},
 	{metadata.Keywords, xml.Name{Space: dcNS, Local: "subject"}, "Bag"},
 	{metadata.Software, xml.Name{Space: xmpNS, Local: "CreatorTool"}, ""},
+	{metadata.CameraMake, xml.Name{Space: tiffNS, Local: "Make"}, ""},
+	{metadata.CameraModel, xml.Name{Space: tiffNS, Local: "Model"}, ""},
+	{metadata.CameraSerial, xml.Name{Space: exifEXNS, Local: "BodySerialNumber"}, ""},
+	{metadata.LensMake, xml.Name{Space: exifEXNS, Local: "LensMake"}, ""},
+	{metadata.LensModel, xml.Name{Space: exifEXNS, Local: "LensModel"}, ""},
+	{metadata.LensSerial, xml.Name{Space: exifEXNS, Local: "LensSerialNumber"}, ""},
+	{metadata.FocalLength, xml.Name{Space: exifNS, Local: "FocalLength"}, ""},
+	{metadata.ISO, xml.Name{Space: exifNS, Local: "ISOSpeedRatings"}, "Seq"},
+	{metadata.Flash, xml.Name{Space: exifNS, Local: "Flash"}, ""},
+	{metadata.ExposureTime, xml.Name{Space: exifNS, Local: "ExposureTime"}, ""},
+	{metadata.FNumber, xml.Name{Space: exifNS, Local: "FNumber"}, ""},
+	{metadata.DateTimeOriginal, xml.Name{Space: exifNS, Local: "DateTimeOriginal"}, ""},
+	{metadata.OffsetTimeOriginal, xml.Name{Space: exifEXNS, Local: "OffsetTimeOriginal"}, ""},
+	{metadata.ModifiedAt, xml.Name{Space: xmpNS, Local: "ModifyDate"}, ""},
+	{metadata.GPSLatitude, xml.Name{Space: exifNS, Local: "GPSLatitude"}, ""},
+	{metadata.GPSLongitude, xml.Name{Space: exifNS, Local: "GPSLongitude"}, ""},
+	{metadata.GPSAltitude, xml.Name{Space: exifNS, Local: "GPSAltitude"}, ""},
+	{metadata.GPSDirection, xml.Name{Space: exifNS, Local: "GPSImgDirection"}, ""},
+	{metadata.GPSDirectionRef, xml.Name{Space: exifNS, Local: "GPSImgDirectionRef"}, ""},
+	{metadata.Orientation, xml.Name{Space: tiffNS, Local: "Orientation"}, ""},
+	{metadata.ColorSpace, xml.Name{Space: exifNS, Local: "ColorSpace"}, ""},
+	{metadata.ResolutionUnit, xml.Name{Space: tiffNS, Local: "ResolutionUnit"}, ""},
+	{metadata.XResolution, xml.Name{Space: tiffNS, Local: "XResolution"}, ""},
+	{metadata.YResolution, xml.Name{Space: tiffNS, Local: "YResolution"}, ""},
+	{metadata.RightsHolder, xml.Name{Space: rightsNS, Local: "Owner"}, "Bag"},
+	{metadata.RightsUsageTerms, xml.Name{Space: rightsNS, Local: "UsageTerms"}, "Alt"},
+	{metadata.License, xml.Name{Space: ccNS, Local: "license"}, ""},
+	{metadata.LicenseURL, xml.Name{Space: rightsNS, Local: "WebStatement"}, ""},
+	{altitudeRef, xml.Name{Space: exifNS, Local: "GPSAltitudeRef"}, ""},
 }
 
 // Limit the tree as well as the wire size. A small XML element or attribute
@@ -44,7 +73,10 @@ const maxXMLObjects = 1 << 16
 func XMPFields() map[metadata.Field]metadata.FieldCapabilities {
 	fields := make(map[metadata.Field]metadata.FieldCapabilities, len(propertyTypes))
 	for _, typ := range propertyTypes {
-		multi := typ.container == "Seq" || typ.container == "Bag"
+		if typ.field == altitudeRef {
+			continue
+		}
+		multi := typ.container == "Seq" && typ.field != metadata.ISO || typ.container == "Bag"
 		fields[typ.field] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: multi, Multiple: multi}
 	}
 	return fields
@@ -54,7 +86,7 @@ func XMPFields() map[metadata.Field]metadata.FieldCapabilities {
 func XMPFieldOrder() iter.Seq[metadata.Field] {
 	return func(yield func(metadata.Field) bool) {
 		for _, typ := range propertyTypes {
-			if !yield(typ.field) {
+			if typ.field != altitudeRef && !yield(typ.field) {
 				return
 			}
 		}
@@ -225,12 +257,12 @@ func (p *xmpPacket) properties(typ propertyType) ([]property, error) {
 	for _, subject := range p.rdf.children {
 		before := len(found)
 		for i, a := range subject.Attr {
-			if a.Name == typ.name {
+			if typ.matches(a.Name) {
 				found = append(found, property{subject, i})
 			}
 		}
 		for _, n := range subject.children {
-			if n.Name == typ.name {
+			if typ.matches(n.Name) {
 				found = append(found, property{n, -1})
 			}
 		}
@@ -263,6 +295,14 @@ func (v property) values(typ propertyType) (values []string, def *xmlNode, ok bo
 	n := v.node
 	if v.attrIndex >= 0 {
 		return []string{n.Attr[v.attrIndex].Value}, nil, true
+	}
+	if typ.field == metadata.License || typ.field == metadata.LicenseURL {
+		if resource, ok := attr(n, rdfNS, "resource"); ok {
+			return []string{resource}, nil, true
+		}
+	}
+	if typ.field == metadata.Flash && (len(n.children) > 0 || len(n.Attr) > 0 && n.text.Len() == 0) {
+		return parseFlash(n)
 	}
 	if !plain(n, false) {
 		return nil, nil, false
@@ -332,6 +372,7 @@ func ParseXMP(data []byte, limit int) (metadata.Fields, error) {
 			out[typ.field], _, _ = props[0].values(typ)
 		}
 	}
+	normalizeXMP(out)
 	return out, nil
 }
 
@@ -391,11 +432,14 @@ func escapeValues(values []string, limit int) error {
 }
 
 func renderProperty(t propertyType, escaped []string) string {
-	prefix := "dc"
-	if t.name.Space == xmpNS {
-		prefix = "xmp"
-	}
+	prefix := prefixes[t.name.Space]
 	name := prefix + ":" + t.name.Local
+	if t.field == metadata.Flash {
+		return renderFlash(escaped[0])
+	}
+	if t.field == metadata.License || t.field == metadata.LicenseURL {
+		return fmt.Sprintf(`<%s xmlns:%s="%s" xmlns:rdf="%s" rdf:resource="%s"/>`, name, prefix, t.name.Space, rdfNS, escaped[0])
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<%s xmlns:%s="%s" xmlns:rdf="%s">`, name, prefix, t.name.Space, rdfNS)
 	if t.container == "" {
@@ -474,6 +518,10 @@ func RewriteXMP(data []byte, patch metadata.Patch, limit int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	patch, err = xmpChanges(data, patch, limit)
+	if err != nil {
+		return nil, err
+	}
 	for _, typ := range propertyTypes {
 		var edits metadata.Patch
 		for _, ch := range patch {
@@ -516,11 +564,20 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]b
 		old = metadata.Fields{typ.field: vals}
 		def = d
 	}
-	f, err := xmpCapabilities.Apply(old, patch)
-	if err != nil {
-		return nil, err
+	// The public patch has already been validated. At this point values
+	// use XMP wire syntax, including paired coordinates and date offsets.
+	values, keep := old[typ.field]
+	values = slices.Clone(values)
+	for _, ch := range patch {
+		switch ch.Op {
+		case metadata.Set:
+			values, keep = slices.Clone(ch.Values), true
+		case metadata.Add:
+			values, keep = append(values, ch.Values...), true
+		case metadata.Remove:
+			values, keep = nil, false
+		}
 	}
-	values, keep := f[typ.field]
 	if before, present := old[typ.field]; present == keep && slices.Equal(before, values) {
 		return p.data, nil
 	}

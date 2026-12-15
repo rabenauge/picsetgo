@@ -37,7 +37,7 @@ type codestreamDetails struct {
 type CodestreamAdapter struct{}
 
 func (CodestreamAdapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "j2k", CanRead: true}
+	return metadata.Capabilities{Format: "j2k", SupportedStandards: []string{"J2K"}, SupportsRawMetadata: false, SupportsUnicode: false, CanRead: true}.Describe()
 }
 
 func (CodestreamAdapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {

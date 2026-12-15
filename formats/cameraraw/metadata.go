@@ -118,6 +118,13 @@ func captureFields(sources []map[string]any) *metadata.CameraMetadata {
 	c := metadata.CameraMetadata{}
 	c.Make, _ = fields["make"].(string)
 	c.Model, _ = fields["model"].(string)
+	c.SerialNumber, _ = fields["cameraSerial"].(string)
+	c.LensMake, _ = fields["lensMake"].(string)
+	c.LensSerialNumber, _ = fields["lensSerial"].(string)
+	c.ModifiedAt, _ = fields["dateTime"].(string)
+	if v, ok := fields["flash"].(int); ok {
+		c.Flash = &v
+	}
 	c.LensModel, _ = fields["lensModel"].(string)
 	c.ISO, _ = fields["iso"].(int)
 	if v, ok := fields["exposureTime"].(float64); ok {

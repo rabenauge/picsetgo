@@ -14,6 +14,7 @@ import (
 
 	decoder "github.com/rabenauge/picsetgo/formats/psd"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/psd"
 )
 
@@ -279,4 +280,33 @@ func TestPrivacyResources(t *testing.T) {
 			t.Fatal("PSD resources or image")
 		}
 	}
+}
+
+func TestResourcePhoto(t *testing.T) {
+	p := metadata.Patch{{Field: metadata.ISO, Op: metadata.Set, Values: []string{"100"}}}
+	exif, err := packet.RewriteEXIF(nil, p, 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := withResources(swatch(t, "psd"), block("8BIM", 1058, exif))
+	var out bytes.Buffer
+	a := psd.Adapter{}
+	p[0].Values = []string{"250"}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {
+		t.Fatal(err)
+	}
+	m, err := a.Read(t.Context(), &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range m.Native {
+		if n.Standard == "EXIF" {
+			fields, err := packet.ParseEXIF(n.Data, 65535)
+			if err != nil || !slices.Equal(fields[metadata.ISO], []string{"250"}) {
+				t.Fatal(fields, err)
+			}
+			return
+		}
+	}
+	t.Fatal("missing EXIF")
 }

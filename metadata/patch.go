@@ -46,12 +46,22 @@ type FieldCapabilities struct {
 
 // Capabilities describes the metadata operations offered by a format adapter.
 type Capabilities struct {
-	SupportsFrameMetadata bool                        `json:"supportsFrameMetadata,omitempty"`
-	Format                string                      `json:"format"`
-	CanRead               bool                        `json:"canRead"`
-	CanRewriteLosslessly  bool                        `json:"canRewriteLosslessly"`
-	CanSanitize           bool                        `json:"canSanitize,omitempty"`
-	Fields                map[Field]FieldCapabilities `json:"fields,omitempty"`
+	CanWrite               bool                        `json:"canWrite"`
+	CanAdd                 bool                        `json:"canAdd"`
+	CanRemove              bool                        `json:"canRemove"`
+	SupportedStandards     []string                    `json:"supportedStandards"`
+	SupportedFields        []Field                     `json:"supportedFields"`
+	SupportsCustomFields   bool                        `json:"supportsCustomFields"`
+	SupportsUnicode        bool                        `json:"supportsUnicode"`
+	SupportsMultipleValues bool                        `json:"supportsMultipleValues"`
+	SupportsRawMetadata    bool                        `json:"supportsRawMetadata"`
+	FieldConstraints       map[Field]FieldConstraints  `json:"fieldConstraints"`
+	SupportsFrameMetadata  bool                        `json:"supportsFrameMetadata"`
+	Format                 string                      `json:"format"`
+	CanRead                bool                        `json:"canRead"`
+	CanRewriteLosslessly   bool                        `json:"canRewriteLosslessly"`
+	CanSanitize            bool                        `json:"canSanitize,omitempty"`
+	Fields                 map[Field]FieldCapabilities `json:"fields"`
 }
 
 // Validate checks the entire patch against the advertised capabilities.
@@ -92,6 +102,9 @@ func (c Capabilities) validateChange(change Change) error {
 			return fmt.Errorf("%w: field accepts one value", ErrInvalidPatch)
 		}
 		for _, v := range change.Values {
+			if err := validatePhotoField(c.Format, change.Field, v); err != nil {
+				return err
+			}
 			if !utf8.ValidString(v) {
 				return fmt.Errorf("%w: text must be UTF-8", ErrInvalidPatch)
 			}

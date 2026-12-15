@@ -38,6 +38,8 @@ type fieldSource struct {
 }
 
 type pageMetadata struct {
+	photo    packet.PhotoDirectory
+	capture  metadata.Fields
 	fields   metadata.Fields
 	native   []metadata.NativeBlock
 	warnings []string
@@ -189,7 +191,7 @@ func (m *pageMetadata) changes(ctx context.Context, p metadata.Patch, standard s
 			continue
 		}
 		dest := xmpTag
-		if standard == "TIFF" {
+		if standard == "TIFF" && !metadata.PhotoField(change.Field) {
 			if s := m.sources[tag]; s != nil && s.structural {
 				if change.Op == metadata.Remove {
 					continue

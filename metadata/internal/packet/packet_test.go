@@ -174,3 +174,86 @@ func TestEXIFRewriteRespectsSharedTextBudget(t *testing.T) {
 		t.Fatalf("generated unreadable EXIF: %v", err)
 	}
 }
+
+func TestPhotoXMPInterop(t *testing.T) {
+	raw := []byte(`<rdf:RDF xmlns:rdf="` + rdfNS + `"><rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:cc="http://creativecommons.org/ns#" exif:GPSLatitude="33,52,30S" exif:DateTimeOriginal="2024-06-02T18:17:16+02:00" exif:GPSAltitude="9/2" exif:GPSAltitudeRef="1"><exif:ISOSpeedRatings><rdf:Seq><rdf:li>200</rdf:li></rdf:Seq></exif:ISOSpeedRatings><cc:license rdf:resource="https://example.net/"/><exif:Flash rdf:parseType="Resource"><exif:Fired>True</exif:Fired><exif:Mode>1</exif:Mode></exif:Flash></rdf:Description></rdf:RDF>`)
+	f, err := ParseXMP(raw, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, want := range map[metadata.Field]string{metadata.GPSLatitude: "-33.875", metadata.ISO: "200", metadata.GPSAltitude: "-4.5", metadata.Flash: "9", metadata.License: "https://example.net/", metadata.DateTimeOriginal: "2024:06:02 18:17:16", metadata.OffsetTimeOriginal: "+02:00"} {
+		if !slices.Equal(f[k], []string{want}) {
+			t.Errorf("%s %v", k, f[k])
+		}
+	}
+	out, err := RewriteXMP(raw, metadata.Patch{{Field: metadata.GPSAltitude, Op: metadata.Set, Values: []string{"2"}}, {Field: metadata.OffsetTimeOriginal, Op: metadata.Remove}}, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := ParseXMP(out, 1<<20)
+	if err != nil || !slices.Equal(next[metadata.GPSAltitude], []string{"2"}) || len(next[metadata.OffsetTimeOriginal]) > 0 {
+		t.Fatal(next, err)
+	}
+}
+
+func TestNativePhotoEXIF(t *testing.T) {
+	for _, order := range []binary.ByteOrder{binary.BigEndian, binary.LittleEndian} {
+		b := make([]byte, 14)
+		copy(b, "II")
+		if order == binary.BigEndian {
+			copy(b, "MM")
+		}
+		order.PutUint16(b[2:], 42)
+		order.PutUint32(b[4:], 8)
+		fields := metadata.Fields{metadata.Description: {"unchanged"}, metadata.CameraModel: {"Test camera"}, metadata.LensSerial: {"hidden"}, metadata.ExposureTime: {"1/125"}, metadata.FNumber: {"2.8"}, metadata.GPSLatitude: {"-33.875"}, metadata.GPSLongitude: {"151.25"}, metadata.GPSAltitude: {"-7.5"}, metadata.GPSDirection: {"250"}, metadata.GPSDirectionRef: {"M"}, metadata.ISO: {"400"}, metadata.Orientation: {"6"}, metadata.Flash: {"0"}}
+		var p metadata.Patch
+		for f, v := range fields {
+			p = append(p, metadata.Change{Field: f, Op: metadata.Set, Values: v})
+		}
+		body, err := RewriteEXIF(b, p, 65535)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check := func(body []byte) {
+			m, err := ParseEXIF(body, 65535)
+			if err != nil || len(m) != len(fields) {
+				t.Fatal(m, err)
+			}
+			for f, v := range fields {
+				if !slices.Equal(m[f], v) {
+					t.Errorf("%s %s: %v want %v", order, f, m[f], v)
+				}
+			}
+		}
+		check(body)
+		body, err = RewriteEXIF(body, metadata.Patch{{Field: metadata.GPSLatitude, Op: metadata.Remove}, {Field: metadata.LensSerial, Op: metadata.Remove}, {Field: metadata.GPSAltitude, Op: metadata.Set, Values: []string{"0"}}}, 65535)
+		if err != nil {
+			t.Fatal(err)
+		}
+		delete(fields, metadata.GPSLatitude)
+		delete(fields, metadata.LensSerial)
+		fields[metadata.GPSAltitude] = []string{"0"}
+		check(body)
+		dir, _ := readExifDirectory(body, 65535)
+		for _, e := range dir.entries {
+			if order.Uint16(e) == 0x8825 {
+				order.PutUint32(e[8:], 0xffffffff)
+			}
+		}
+		if _, err := RewriteEXIF(body, metadata.Patch{{Field: metadata.GPSLatitude, Op: metadata.Set, Values: []string{"0"}}}, 65535); err == nil {
+			t.Fatal("overwrote invalid GPS pointer")
+		}
+	}
+}
+
+func TestPhotoAuxXMP(t *testing.T) {
+	raw := []byte(`<rdf:RDF xmlns:rdf="` + rdfNS + `"><rdf:Description xmlns:aux="` + auxNS + `" aux:Lens="50mm" aux:SerialNumber="old" aux:LensSerialNumber="lens-id"/></rdf:RDF>`)
+	f, err := ParseXMP(raw, 65535)
+	if err != nil || !slices.Equal(f[metadata.CameraSerial], []string{"old"}) || !slices.Equal(f[metadata.LensSerial], []string{"lens-id"}) || !slices.Equal(f[metadata.LensModel], []string{"50mm"}) {
+		t.Fatal(f, err)
+	}
+	out, err := RewriteXMP(raw, metadata.Patch{{Field: metadata.CameraSerial, Op: metadata.Set, Values: []string{"new"}}}, 65535)
+	if err != nil || bytes.Contains(out, []byte("old")) || !bytes.Contains(out, []byte("new")) {
+		t.Fatal(string(out), err)
+	}
+}

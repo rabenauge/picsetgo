@@ -35,8 +35,11 @@ func TIFFTextTag(f metadata.Field) uint16 {
 	return 0
 }
 
-// SupportsEXIFField reports whether the IFD0 codec handles a normalized field.
-func SupportsEXIFField(f metadata.Field) bool { return TIFFTextTag(f) != 0 }
+// SupportsEXIFField reports whether the EXIF codec handles a normalized field.
+func SupportsEXIFField(f metadata.Field) bool {
+	_, ok := photoTags[f]
+	return ok || TIFFTextTag(f) != 0
+}
 
 type exifDirectory struct {
 	order   binary.ByteOrder
@@ -51,6 +54,7 @@ func ParseEXIF(tiff []byte, limit int) (metadata.Fields, error) {
 	if err != nil {
 		return nil, err
 	}
+	maps.Copy(dir.fields, PhotoDirectory{Data: tiff, Order: dir.order, Entries: dir.entries}.Read())
 	return dir.fields, nil
 }
 
@@ -177,22 +181,45 @@ func RewriteEXIF(tiff []byte, patch metadata.Patch, limit int) ([]byte, error) {
 	for _, field := range exifFields {
 		caps.Fields[field] = metadata.FieldCapabilities{Set: true, Remove: true}
 	}
+	var photos, text metadata.Patch
 	for _, change := range patch {
+		if _, ok := photoTags[change.Field]; ok {
+			photos = append(photos, change)
+			continue
+		}
+		text = append(text, change)
 		if len(change.Values) > 1 {
 			return nil, fmt.Errorf("%w: EXIF %s accepts one value", metadata.ErrUnsupported, change.Field)
 		}
 	}
-	fields, err := caps.Apply(dir.fields, patch)
+	fields, err := caps.Apply(dir.fields, text)
 	if err != nil {
 		return nil, err
 	}
 	changed := make(map[metadata.Field]bool)
-	for _, c := range patch {
+	for _, c := range text {
 		if !slices.Equal(fields[c.Field], dir.fields[c.Field]) {
 			changed[c.Field] = true
 		}
 	}
-	if len(changed) == 0 {
+	var extra []byte
+	if len(photos) > 0 {
+		base := src
+		if tiff == nil {
+			base = src[:8]
+		}
+		entries, tail, err := (PhotoDirectory{Data: base, Order: dir.order, Entries: dir.entries}).Edit(photos, limit-len(base))
+		if err != nil {
+			return nil, err
+		}
+		if entries != nil {
+			dir.entries = entries
+			extra = tail
+		} else {
+			photos = nil
+		}
+	}
+	if len(changed) == 0 && len(photos) == 0 {
 		return tiff, nil
 	}
 
@@ -201,6 +228,7 @@ func RewriteEXIF(tiff []byte, patch metadata.Patch, limit int) ([]byte, error) {
 	if tiff == nil {
 		out = out[:8]
 	}
+	out = append(out, extra...)
 	order := dir.order
 	var entries [][]byte
 	textBytes := 0

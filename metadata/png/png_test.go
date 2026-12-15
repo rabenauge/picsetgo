@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 )
 
 func chunk(kind string, data []byte) []byte {
@@ -245,6 +246,35 @@ func TestPrivacyTextAndXMP(t *testing.T) {
 		}
 		if p != metadata.StripMetadata && (!bytes.Contains(out.Bytes(), title) || !bytes.Contains(out.Bytes(), []byte("keep"))) {
 			t.Fatal("lost unrelated text")
+		}
+	}
+}
+
+func TestPhotoPNGPackets(t *testing.T) {
+	change := metadata.Change{Field: metadata.GPSLongitude, Op: metadata.Set, Values: []string{"-17.5"}}
+	exif, err := packet.RewriteEXIF(nil, metadata.Patch{change}, 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	xmp, err := packet.RewriteXMP(nil, metadata.Patch{change}, 65535)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idat := chunk("IDAT", compressed(t, []byte{0, 15, 30, 45}))
+	src := pngFile(header(), chunk("eXIf", exif), chunk("iTXt", append([]byte("XML:com.adobe.xmp\x00\x01\x00\x00\x00"), compressed(t, xmp)...)), idat, chunk("IEND", nil))
+	a := Adapter{}
+	change.Values = []string{"22.5"}
+	var out bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, metadata.Patch{change}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := parse(t.Context(), out.Bytes(), true)
+	if err != nil || len(doc.packets) != 2 || !bytes.Contains(out.Bytes(), idat) {
+		t.Fatal(doc, err)
+	}
+	for _, pkt := range doc.packets {
+		if !slices.Equal(pkt.source().Fields[metadata.GPSLongitude], change.Values) {
+			t.Fatal(pkt.standard)
 		}
 	}
 }

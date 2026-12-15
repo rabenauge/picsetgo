@@ -187,3 +187,27 @@ func TestCLIPrivacyEditing(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCLICapabilitiesAndPhoto(t *testing.T) {
+	stdout, msg, code := runCLI(t, "-metadata-capabilities", "jpeg")
+	if code != 0 || !strings.Contains(stdout, `"gpsLatitude"`) || !strings.Contains(stdout, `"supportedStandards"`) {
+		t.Fatal(code, msg, stdout)
+	}
+	stdout, msg, code = runCLI(t, "-metadata-capabilities", "all")
+	if code != 0 || !strings.Contains(stdout, `"ktx2"`) {
+		t.Fatal(code, msg)
+	}
+	in, _ := metadataPNG(t)
+	if _, msg, code = runCLI(t, "-set-metadata", "gpsLatitude=0", "-set-metadata", "cameraModel=OM", "-set-metadata", "iso=100", in); code != 0 {
+		t.Fatal(msg)
+	}
+	stdout, msg, code = runCLI(t, "-metadata-json", in)
+	if code != 0 || !strings.Contains(stdout, `"latitude": 0`) || !strings.Contains(stdout, `"model": "OM"`) {
+		t.Fatal(code, msg, stdout)
+	}
+	for _, args := range [][]string{{"-metadata-capabilities=", "-metadata-json", in}, {"-metadata-capabilities", "all", "-metadata-capabilities", "jpeg"}, {"-metadata-capabilities", "wrong"}, {"-metadata-capabilities", "jpeg", "-strip-metadata", in}, {"-metadata-capabilities", "all", "-metadata-policy", "none", in}} {
+		if _, _, code := runCLI(t, args...); code == 0 {
+			t.Fatal(args)
+		}
+	}
+}

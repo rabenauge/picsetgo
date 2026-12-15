@@ -29,13 +29,13 @@ const (
 
 // Adapter updates all existing normalized copies of a field. NewFieldStandard
 // selects the storage for an absent field: "" (default) or "XMP", or "EXIF"
-// for the subset representable in IFD0.
+// for the subset representable in EXIF.
 type Adapter struct {
 	NewFieldStandard string
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "webp", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	return metadata.Capabilities{Format: "webp", SupportedStandards: []string{"EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -163,7 +163,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			}
 		}
 	}
-	return m, nil
+	return m.WithDetails(), nil
 }
 
 // Resolve destinations before applying any changes. A field created during
@@ -191,7 +191,11 @@ func (a Adapter) edit(ps packets, p metadata.Patch) (map[string][]byte, error) {
 			}
 		}
 		if !found && (change.Op != metadata.Remove || created[change.Field]) {
-			pending[preferred] = append(pending[preferred], change)
+			dest := preferred
+			if metadata.PhotoField(change.Field) && !packet.SupportsEXIFField(change.Field) {
+				dest = xmpKind
+			}
+			pending[dest] = append(pending[dest], change)
 			created[change.Field] = true
 		}
 	}

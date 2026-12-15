@@ -35,7 +35,7 @@ var sharedText = []Field{Authors, Comments, Copyright, Description, Keywords, So
 
 func technical(f Field) bool {
 	switch f {
-	case PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
+	case XResolution, YResolution, ResolutionUnit, ColorSpace, FocalLength, ISO, FNumber, ExposureTime, Flash, PixelAspectRatio, PixelsPerMeter, "orientation", "swizzle", "alphaMode", "sRGB":
 		return true
 	}
 	return false
@@ -57,7 +57,7 @@ func (o ConversionOptions) Validate() error {
 		return fmt.Errorf("%w: unknown metadata policy %q", ErrInvalidPatch, o.Policy)
 	}
 	for _, f := range o.Fields {
-		if !slices.Contains(sharedText, f) && !technical(f) && f != "owner" {
+		if !slices.Contains(sharedText, f) && !technical(f) && !PhotoField(f) && f != "owner" {
 			return fmt.Errorf("%w: unknown conversion field %q", ErrInvalidPatch, f)
 		}
 	}
@@ -71,7 +71,7 @@ func (o ConversionOptions) selects(f Field) bool {
 	case PolicyCopyrightOnly:
 		return f == Copyright
 	case PolicyDescriptive:
-		return slices.Contains(sharedText, f) || f == "owner"
+		return rightsField(f) || slices.Contains(sharedText, f) || f == "owner"
 	case PolicyTechnical:
 		return technical(f)
 	case PolicyPrivacy:
@@ -123,7 +123,7 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 			// Pixel encoders produce their own storage layout. Applying a source
 			// swizzle, orientation or alpha declaration could transform pixels twice.
 			switch f {
-			case "orientation", "swizzle", "alphaMode", "sRGB":
+			case ColorSpace, "orientation", "swizzle", "alphaMode", "sRGB":
 				skip(f, fmt.Errorf("%w: determined by the destination pixel encoder", ErrUnsupported))
 				continue
 			case PixelsPerMeter:

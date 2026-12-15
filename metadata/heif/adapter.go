@@ -22,7 +22,7 @@ const (
 
 // Adapter handles one registry format: "avif" (the default), "heic" or "heif"
 // (HEIC and generic HEIF brands). NewFieldStandard selects XMP by default or EXIF for
-// new fields representable as EXIF IFD0 text.
+// new fields representable in EXIF.
 type Adapter struct {
 	Format           string
 	NewFieldStandard string
@@ -35,7 +35,7 @@ func (a Adapter) Capabilities() metadata.Capabilities {
 	}
 	switch format {
 	case "avif", "heic", "heif":
-		return metadata.Capabilities{Format: format, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+		return metadata.Capabilities{Format: format, SupportedStandards: []string{"EXIF", "XMP", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}.Describe()
 	default:
 		return metadata.Capabilities{}
 	}
@@ -163,7 +163,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			}
 		}
 	}
-	return m, nil
+	return m.WithDetails(), nil
 }
 
 type itemEdit struct {

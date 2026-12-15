@@ -17,6 +17,8 @@ import (
 )
 
 const (
+	exifID      = 1058
+	exif3ID     = 1059
 	iptcID      = 1028
 	iccID       = 1039
 	xmpID       = 1060
@@ -25,13 +27,14 @@ const (
 )
 
 var resourceNames = map[uint16]struct{ standard, name string }{
+	exifID: {"EXIF", "ExifData1"}, exif3ID: {"EXIF", "ExifData3"},
 	iptcID:   {"IPTC", "IPTC-NAA"},
 	iccID:    {"ICC", "ICCProfile"},
 	xmpID:    {"XMP", "XMP"},
 	digestID: {"Photoshop", "IPTCDigest"},
 }
 
-// Adapter reads XMP first and updates all existing XMP and IPTC copies of
+// Adapter reads XMP first and updates existing XMP, EXIF and IPTC copies of
 // an edited field. NewFieldStandard selects "XMP" (the default) or "IPTC".
 type Adapter struct{ NewFieldStandard string }
 
@@ -39,7 +42,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	fields := packet.XMPFields()
 	fields[metadata.Copyright] = metadata.FieldCapabilities{Read: true}
 	fields[metadata.Software] = metadata.FieldCapabilities{Read: true}
-	return metadata.Capabilities{Format: "psd", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}
+	return metadata.Capabilities{Format: "psd", SupportedStandards: []string{"Photoshop", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {
@@ -100,6 +103,16 @@ func open(ctx context.Context, src io.Reader) (*document, *resourceMetadata, err
 		m.sources[r.id] = s
 		var parseErr error
 		switch r.id {
+		case exifID, exif3ID:
+			s.fields, parseErr = packet.ParseEXIF(r.data, maxMetadata)
+			if parseErr != nil {
+				parseErr = fmt.Errorf("%w: PSD EXIF: %v", metadata.ErrUnsupported, parseErr)
+			}
+			for f := range s.fields {
+				if !metadata.PhotoField(f) {
+					delete(s.fields, f)
+				}
+			}
 		case iptcID:
 			s.fields, parseErr = packet.ParseIIM(r.data, maxMetadata)
 		case xmpID:
@@ -117,14 +130,14 @@ func open(ctx context.Context, src io.Reader) (*document, *resourceMetadata, err
 			m.warnings = append(m.warnings, parseErr.Error())
 		}
 	}
-	for _, id := range []uint16{xmpID, iptcID} {
+	for _, id := range []uint16{xmpID, iptcID, exifID, exif3ID} {
 		if s := m.sources[id]; s != nil {
 			for f := range packet.XMPFieldOrder() {
 				if values := s.fields[f]; len(values) > 0 {
 					if prior, ok := m.fields[f]; !ok {
 						m.fields[f] = values
 					} else if !slices.Equal(prior, values) {
-						m.warnings = append(m.warnings, fmt.Sprintf("PSD: conflicting %s in XMP and IPTC, using XMP", f))
+						m.warnings = append(m.warnings, fmt.Sprintf("PSD: conflicting %s in metadata resources, using first value", f))
 					}
 				}
 			}
@@ -147,7 +160,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 			result.Native = append(result.Native, metadata.NativeBlock{Standard: name.standard, Name: name.name, Data: bytes.Clone(r.data)})
 		}
 	}
-	return result, nil
+	return result.WithDetails(), nil
 }
 
 // Apply the patch to the visible fields first. Appending a keyword to a
@@ -171,9 +184,9 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 			change.Op, change.Values = metadata.Set, values
 		}
 		found := false
-		for _, id := range []uint16{xmpID, iptcID} {
+		for _, id := range []uint16{xmpID, iptcID, exifID, exif3ID} {
 			s := m.sources[id]
-			if s == nil || (id == iptcID && !packet.SupportsIIMField(f)) {
+			if s == nil || ((id == exifID || id == exif3ID) && (!metadata.PhotoField(f) || !packet.SupportsEXIFField(f))) || (id == iptcID && !packet.SupportsIIMField(f)) {
 				continue
 			}
 			if s.duplicate || s.opaque {
@@ -186,14 +199,14 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 		}
 		if !found && change.Op != metadata.Remove {
 			id := uint16(xmpID)
-			if a.NewFieldStandard == "IPTC" {
+			if a.NewFieldStandard == "IPTC" && !metadata.PhotoField(f) {
 				id = iptcID
 			}
 			pending[id] = append(pending[id], change)
 		}
 	}
 	out := make(map[uint16][]byte)
-	for _, id := range []uint16{xmpID, iptcID} {
+	for _, id := range []uint16{xmpID, iptcID, exifID, exif3ID} {
 		patch := pending[id]
 		if len(patch) == 0 {
 			continue
@@ -207,6 +220,8 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 		}
 		if id == xmpID {
 			next, err = packet.RewriteXMP(original, patch, maxMetadata)
+		} else if id == exifID || id == exif3ID {
+			next, err = packet.RewriteEXIF(original, patch, maxMetadata)
 		} else {
 			next, err = packet.RewriteIIM(original, patch, maxMetadata)
 		}

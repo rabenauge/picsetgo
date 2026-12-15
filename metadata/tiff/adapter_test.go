@@ -222,3 +222,26 @@ func TestPrivacyAllPages(t *testing.T) {
 		}
 	}
 }
+
+func TestNativePhotoPage(t *testing.T) {
+	for _, name := range []string{"classic-le", "big-be"} {
+		src := file(t, name)
+		a := tiff.Adapter{Page: 1, NewFieldStandard: "TIFF"}
+		var out, edited bytes.Buffer
+		p := metadata.Patch{{Field: metadata.CameraMake, Op: metadata.Set, Values: []string{"Maker"}}, {Field: metadata.ISO, Op: metadata.Set, Values: []string{"100"}}, {Field: metadata.GPSLatitude, Op: metadata.Set, Values: []string{"-34.125"}}}
+		if err := a.Rewrite(t.Context(), bytes.NewReader(src), &out, p); err != nil {
+			t.Fatal(name, err)
+		}
+		if bytes.Contains(out.Bytes(), []byte("GPSLatitude")) || !bytes.Equal(src[16:], out.Bytes()[16:len(src)]) {
+			t.Fatal("unexpected TIFF layout")
+		}
+		a.NewFieldStandard = ""
+		if err := a.Rewrite(t.Context(), bytes.NewReader(out.Bytes()), &edited, metadata.Patch{{Field: metadata.ISO, Op: metadata.Set, Values: []string{"200"}}, {Field: metadata.Title, Op: metadata.Set, Values: []string{"mixed"}}}); err != nil {
+			t.Fatal(err)
+		}
+		m, err := a.Read(t.Context(), &edited)
+		if err != nil || m.Camera == nil || m.Camera.ISO != 200 || m.Camera.Make != "Maker" || m.GPS == nil || *m.GPS.Latitude != -34.125 || !slices.Equal(m.Fields[metadata.Title], []string{"mixed"}) {
+			t.Fatal(name, m, err)
+		}
+	}
+}

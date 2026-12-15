@@ -19,7 +19,8 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "cameraraw", CanRead: true}
+	fields := metadata.RawCameraFields()
+	return metadata.Capabilities{Format: "cameraraw", SupportedStandards: []string{"RAW", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, Fields: fields}.Describe()
 }
 
 func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
@@ -36,9 +37,18 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 		Camera: inspection.Camera, Previews: inspection.Previews,
 		Native: inspection.Native, Warnings: inspection.Warnings,
 	}
+	m.Fields = metadata.CaptureFields(m.Camera)
+	if m.Fields == nil {
+		m.Fields = metadata.Fields{}
+	}
+	for _, f := range []metadata.Field{metadata.Orientation, metadata.ColorSpace, metadata.ResolutionUnit, metadata.XResolution, metadata.YResolution} {
+		if v, ok := fields[string(f)]; ok {
+			m.Fields[f] = []string{fmt.Sprint(v)}
+		}
+	}
 	m.DecoderFields, err = json.Marshal(fields)
 	if err != nil {
 		return nil, fmt.Errorf("camera RAW metadata: %w", err)
 	}
-	return m, ctx.Err()
+	return m.WithDetails(), ctx.Err()
 }

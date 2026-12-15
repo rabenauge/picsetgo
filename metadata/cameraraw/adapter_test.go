@@ -340,3 +340,20 @@ func TestStalledStream(t *testing.T) {
 		}
 	}
 }
+
+func TestDNGPhotoFields(t *testing.T) {
+	b := make([]byte, 128)
+	copy(b, "II*\x00\x08\x00\x00\x00")
+	binary.LittleEndian.PutUint16(b[8:], 7)
+	writeTag(b[10:], 50706, 1, 4, 0x401)
+	writeTag(b[22:], 42033, 2, 4, 0x434241)
+	writeTag(b[34:], 42035, 2, 4, 0x5a5958)
+	writeTag(b[46:], 42037, 2, 4, 0x333231)
+	writeTag(b[58:], 37385, 3, 1, 0)
+	writeTag(b[70:], 274, 3, 1, 6)
+	writeTag(b[82:], 40961, 3, 1, 1)
+	m, err := (cameraraw.Adapter{}).Read(t.Context(), bytes.NewReader(b))
+	if err != nil || m.Camera == nil || m.Camera.SerialNumber != "ABC" || m.Camera.LensMake != "XYZ" || m.Camera.LensSerialNumber != "123" || m.Camera.Flash == nil || *m.Camera.Flash != 0 || m.Technical == nil || m.Technical.Orientation != 6 || m.Technical.ColorSpace != 1 {
+		t.Fatal(m, err)
+	}
+}
