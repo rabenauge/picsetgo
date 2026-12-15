@@ -23,6 +23,8 @@ try {
     const submit = ui.querySelector("button[type=submit]");
     const fileInput = ui.querySelector("input[type=file]");
     await until(() => [...select.options].some(o => o.value === "j2k"), "WASM exports did not load");
+    const labels = [...select.options].map(option => option.label);
+    assert(labels.every((label, i) => i === 0 || labels[i - 1] <= label), "Save as formats are not alphabetical");
     function choose(blob, name, palette) {
         const files = new DataTransfer();
         if (palette) files.items.add(new File([palette], "colors.bin"));

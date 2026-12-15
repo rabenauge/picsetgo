@@ -153,6 +153,7 @@ export class PicsetgoConverter extends HTMLElement {
                     this.maxInputBytes = data.maxInputBytes;
                     this.maxICCBytes = data.maxICCBytes;
                     this.format.length = 0;
+                    data.formats.sort((a, b) => a.format.localeCompare(b.format, 'en'));
                     for (const { format, description } of data.formats) {
                         const option = new Option(format.toUpperCase(), format);
                         option.title = description;
