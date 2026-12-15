@@ -63,6 +63,13 @@
 // Inspect the original file for native flags, sampler settings, palettes
 // and key/value records. Texture inspection does not validate image data.
 //
+// # Merge and clear
+//
+// [Registry.PlanMerge] compares two normalized scopes. [Registry.PlanClear]
+// plans removals from one scope. [EditOptions] selects fields, groups and
+// optionally a frame. Check the returned error and [EditPlan] before writing
+// its Patch to the target. For privacy cleanup use [Registry.Sanitize].
+//
 // # Editing metadata
 //
 // Use [Registry.Capabilities] to build a field selector. [FieldCapabilities]

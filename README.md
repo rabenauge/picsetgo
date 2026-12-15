@@ -449,6 +449,44 @@ to five decimal places. The writer rejects new gamma values alongside
 positive fraction with 16-bit components. Conversion policies leave gamma
 to the pixel encoder and report a skipped source gamma when selected.
 
+### Merge and clear metadata
+
+```sh
+picsetgo -merge-metadata source.jpg -o merged.png target.png
+picsetgo -merge-metadata source.jpg -metadata-fields authors,keywords -merge-mode union -o merged.png target.png
+picsetgo -merge-metadata source.jpg -metadata-groups camera,lens -merge-mode replace -metadata-strict -o merged.png target.png
+picsetgo -clear-metadata gps,location -o edited.jpg photo.jpg
+picsetgo -clear-metadata descriptive -metadata-frame 0 -o edited.iff animation.iff
+```
+
+Merge and clear edit the target in place unless you supply `-o`. Use each
+operation separately. By default merge considers title, authors, description,
+copyright, comments, keywords and software. `-metadata-fields` selects fields
+by name. `-metadata-groups` selects whole groups. Combining them selects
+their union. Both operations work on global fields by default. An explicit
+`-metadata-frame` selects one zero-based frame on both sides.
+
+| `-merge-mode` | Behavior |
+|---|---|
+| `keep` (default) | Fill missing fields. An explicitly empty value counts as present. |
+| `replace` | Replace the target values for each selected source field. |
+| `union` | Keep the target order and append distinct source values for repeatable fields. Single-value fields keep their existing value. |
+| `error` | Abort the whole edit on different values for a shared field. |
+
+The groups are `descriptive`, `rights`, `camera`, `lens`, `gps`, `location` and
+`custom`. Explicit `all` includes GPS, serial numbers and copyright. Technical,
+animation and texture declarations and unknown vendor fields stay untouched.
+`-metadata-strict` rejects the entire edit if a selected value cannot be
+represented. The CLI reports conflicts and skipped fields. Clearing normalized
+fields is for editing. Use the privacy options below to clean native packets
+and redundant copies.
+
+In Go, `Registry.PlanMerge(source, target, metadata.MergeUnion, opts)` and
+`Registry.PlanClear(target, opts)` take `metadata.EditOptions`. Inspect the
+returned `EditPlan` for conflicts, unchanged fields and skips. On success
+pass its `Patch` to `Registry.Update` or `Registry.RewriteFile` for the target.
+Planning leaves both inputs untouched.
+
 ### Query metadata capabilities
 
 Run `picsetgo -metadata-capabilities jpeg` for one adapter or

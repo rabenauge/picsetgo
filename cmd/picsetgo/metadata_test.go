@@ -258,3 +258,55 @@ func TestCLITextureWithoutRaster(t *testing.T) {
 		t.Fatal("input changed", err)
 	}
 }
+
+func TestMetadataCLIMergeClear(t *testing.T) {
+	src, _ := metadataPNG(t)
+	dst, _ := metadataPNG(t)
+	for _, args := range [][]string{{"-set-title", "source", "-set-author", "Ada", "-set-metadata", "gpsLatitude=10", src}, {"-set-title", "target", "-set-copyright", "holder", "-set-author", "Max", dst}} {
+		if _, msg, code := runCLI(t, args...); code != 0 {
+			t.Fatal(msg)
+		}
+	}
+	before, _ := os.ReadFile(dst)
+	for _, args := range [][]string{
+		{"-merge-metadata", src, "-merge-mode", "error"},
+		{"-merge-metadata", src, "-o", src},
+		{"-clear-metadata", "descriptive", "-set-title", "mixed"},
+		{"-clear-metadata", "technical"},
+		{"-clear-metadata", "wrong"},
+		{"-clear-metadata", "gps", "-strip-metadata"},
+		{"-merge-mode", "replace"},
+		{"-merge-metadata", src, "-metadata-policy", "none"},
+	} {
+		if _, _, code := runCLI(t, append(args, dst)...); code == 0 {
+			t.Fatal(args)
+		}
+	}
+	if b, _ := os.ReadFile(dst); !bytes.Equal(b, before) {
+		t.Fatal("failed edit changed target")
+	}
+	out := filepath.Join(t.TempDir(), "out.png")
+	if _, msg, code := runCLI(t, "-merge-metadata", src, "-merge-mode", "union", "-metadata-fields", "authors,title", "-o", out, dst); code != 0 || !strings.Contains(msg, "title") {
+		t.Fatal(code, msg)
+	}
+	m := cliMetadata(t, out)
+	if !slices.Equal(m.Fields["authors"], []string{"Max", "Ada"}) || !slices.Equal(m.Fields["title"], []string{"target", "source"}) || m.GPS != nil {
+		t.Fatal(m)
+	}
+	if _, msg, code := runCLI(t, "-merge-metadata", src, "-metadata-groups", "gps", out); code != 0 {
+		t.Fatal(msg)
+	}
+	if cliMetadata(t, out).GPS == nil {
+		t.Fatal("missing GPS")
+	}
+	if _, msg, code := runCLI(t, "-clear-metadata", "descriptive,gps", out); code != 0 {
+		t.Fatal(msg)
+	}
+	m = cliMetadata(t, out)
+	if m.GPS != nil || m.Fields["title"] != nil || m.Fields["authors"] != nil || m.Fields["copyright"][0] != "holder" {
+		t.Fatal(m)
+	}
+	if b, _ := os.ReadFile(dst); !bytes.Equal(b, before) {
+		t.Fatal("changed original")
+	}
+}

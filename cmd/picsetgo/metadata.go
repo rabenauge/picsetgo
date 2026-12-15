@@ -16,6 +16,7 @@ import (
 )
 
 type metadataOptions struct {
+	bulk             bulkEdit
 	capabilities     string
 	text, json       bool
 	format, copyFrom string
@@ -34,11 +35,12 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 		o.capabilities = key
 		return nil
 	})
+	o.bulk.flags(fs)
 	o.conversionFlags(fs)
 	o.privacyFlags(fs)
 	fs.BoolVar(&o.text, "metadata", false, "show metadata without decoding pixels")
 	fs.BoolVar(&o.json, "metadata-json", false, "print metadata including native blocks as JSON")
-	fs.BoolVar(&o.strict, "metadata-strict", false, "reject a copy or conversion if a selected field cannot be represented")
+	fs.BoolVar(&o.strict, "metadata-strict", false, "reject a copy, merge, clear or conversion if a selected field cannot be represented")
 	fs.Func("copy-metadata", "copy shared descriptive fields from `source` before edits (edits target unless -o is given)", func(path string) error {
 		if path == "" || o.copyFrom != "" {
 			return fmt.Errorf("expected one metadata source path")
