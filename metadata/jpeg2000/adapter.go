@@ -36,7 +36,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "jp2", CanRead: true, CanRewriteLosslessly: true, Fields: packet.XMPFields()}
+	return metadata.Capabilities{Format: "jp2", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {

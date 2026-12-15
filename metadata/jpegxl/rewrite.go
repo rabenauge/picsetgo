@@ -9,6 +9,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
+	"github.com/rabenauge/picsetgo/metadata/tiff"
 )
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patch metadata.Patch) error {
@@ -120,4 +121,61 @@ func rewritePacket(p textPacket, changes metadata.Patch, limit int) ([]byte, err
 		return nil, err
 	}
 	return append(bytes.Clone(header), data...), nil
+}
+
+// Sanitize filters each EXIF and XMP box, including Brotli-compressed copies.
+// Replacements use ordinary boxes. JPEG reconstruction remains protected.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	d, err := parseDocument(ctx, data)
+	if err != nil {
+		return err
+	}
+	info, err := d.inspect(ctx)
+	if err != nil {
+		return err
+	}
+	if d.boxes == nil {
+		return streamio.Write(ctx, dst, data)
+	}
+	edits := map[int][]byte{}
+	if p.Removes(metadata.StripMetadata) {
+		for i, b := range d.boxes {
+			switch b.kind {
+			case "jxlc", "jxlp", "jxll":
+			default:
+				edits[i] = nil
+			}
+		}
+	}
+	for _, item := range info.packets {
+		var next []byte
+		if item.kind == exifBox {
+			next, err = tiff.SanitizeEXIF(ctx, item.data[item.tiffStart:], p)
+			if len(next) > 0 {
+				next = append(make([]byte, 4), next...)
+			}
+		} else {
+			next, err = packet.SanitizeXMP(item.data, p, maxMetadata)
+		}
+		if err != nil {
+			return err
+		}
+		info.size += len(next) - len(item.data)
+		if info.size > maxMetadata {
+			return metadataLimit()
+		}
+		if len(next) == 0 {
+			edits[item.index] = nil
+		} else {
+			edits[item.index] = append(boxHeader(item.kind, len(next)), next...)
+		}
+	}
+	return d.write(ctx, dst, edits, nil)
 }

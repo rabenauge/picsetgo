@@ -19,7 +19,7 @@ import (
 type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "gif", CanRead: true, CanRewriteLosslessly: true,
+	return metadata.Capabilities{Format: "gif", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true}}}
 }
 
@@ -195,4 +195,55 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 		}
 	}
 	return nil
+}
+
+// Sanitize handles all comment blocks, including non-text comments. Preserve
+// rendering extensions and animation loop controls when stripping metadata.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	pos := 0
+	d, err := scan(ctx, data, func(start, end int) error {
+		raw := data[start:end]
+		switch raw[1] {
+		case 0xfe:
+			if !p.Removes(metadata.RemoveComments) {
+				return nil
+			}
+		case 0xf9, 1:
+			return nil
+		case 0xff:
+			name := string(raw[3 : 3+int(raw[2])])
+			if name == "NETSCAPE2.0" || name == "ANIMEXTS1.0" || name == "ICCRGBG1012" {
+				return nil
+			}
+			if name == "XMP DataXMP" && (!p.Removes(metadata.StripMetadata) || p&metadata.KeepCopyright != 0) {
+				return fmt.Errorf("%w: selective GIF XMP cleanup", metadata.ErrUnsupported)
+			}
+			if !p.Removes(metadata.StripMetadata) {
+				return nil
+			}
+		default:
+			if !p.Removes(metadata.StripMetadata) {
+				return nil
+			}
+		}
+		out.Write(data[pos:start])
+		pos = end
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if p.Removes(metadata.StripMetadata) {
+		data = data[:d.end]
+	}
+	out.Write(data[pos:])
+	return streamio.Write(ctx, dst, out.Bytes())
 }

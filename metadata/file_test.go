@@ -131,3 +131,43 @@ func TestFileRefusesSymlinkDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSanitizeRefusesUnsafeWrites(t *testing.T) {
+	var r metadata.Registry
+	if err := r.Register(fixture{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Register(pngmeta.Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []metadata.Privacy{0, metadata.KeepCopyright, metadata.RemoveGPS | metadata.KeepCopyright, 1 << 14} {
+		if err := r.Sanitize(t.Context(), "png", bytes.NewReader(nil), io.Discard, p); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := r.Sanitize(ctx, "png", bytes.NewReader(nil), io.Discard, metadata.RemoveGPS); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "input")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"fixture", "png"} {
+		if err := r.SanitizeFile(t.Context(), key, path, path, metadata.RemoveGPS); err == nil {
+			t.Fatal("unsafe input accepted")
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != "original" {
+			t.Fatal("overwritten", err)
+		}
+		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+			t.Fatal("temporary file left", err)
+		}
+		caps, err := r.Capabilities(key)
+		if err != nil || caps.CanSanitize != (key == "png") {
+			t.Fatal(caps, err)
+		}
+	}
+}

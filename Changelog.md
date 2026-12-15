@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove GPS, serial numbers, personal details, previews, history and comments without re-encoding images. Add `-strip-metadata`, `-keep-copyright`, `Registry.Sanitize` and `Registry.SanitizeFile` with staged file replacement.
 - Select metadata during image conversion with `-metadata-policy`, `-metadata-fields` and `-metadata-strict` or the Go APIs `Registry.PlanConversion` and `decoded.EncodeBytes`.
 - Read, edit and convert pixel aspect ratios in IFF and PNG, including absolute pixel density in PNG.
 - Detect metadata formats by content with `metadata/all`, edit files via staged replacement and plan transfers of shared descriptive fields.

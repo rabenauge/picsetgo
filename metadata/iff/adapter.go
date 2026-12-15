@@ -38,7 +38,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 		fields[field] = metadata.FieldCapabilities{Read: true, Set: true, Add: multiple, Multiple: multiple, Remove: true}
 	}
 	fields[metadata.PixelAspectRatio] = metadata.FieldCapabilities{Read: true, Set: true}
-	return metadata.Capabilities{Format: "iff", CanRead: true, CanRewriteLosslessly: true, SupportsFrameMetadata: true, Fields: fields}
+	return metadata.Capabilities{Format: "iff", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, SupportsFrameMetadata: true, Fields: fields}
 }
 
 func validText[T ~string | ~[]byte](text T) bool {
@@ -259,4 +259,37 @@ func textChunk(id, value string, previous chunk) chunk {
 		raw[len(raw)-1] = previous.raw[len(previous.raw)-1]
 	}
 	return chunk{raw: raw}
+}
+
+// Sanitize removes text from the outer FORM and all direct ANIM frames.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	d, err := parse(ctx, src)
+	if err != nil {
+		return err
+	}
+	for _, g := range append([]*group{&d.root}, d.frames...) {
+		g.chunks = slices.DeleteFunc(g.chunks, func(c chunk) bool {
+			switch c.id() {
+			case "AUTH":
+				return p.Removes(metadata.RemovePersonalData)
+			case "(c) ":
+				return p.Removes(metadata.RemovePersonalData) && p&metadata.KeepCopyright == 0
+			case "ANNO", "TEXT":
+				return p.Removes(metadata.RemoveComments)
+			case "NAME":
+				return p.Removes(metadata.StripMetadata)
+			case "HIST":
+				return p.Removes(metadata.RemoveHistory)
+			case "TINY":
+				return p.Removes(metadata.RemoveThumbnails)
+			case "DPI ":
+				return p.Removes(metadata.StripMetadata)
+			}
+			return false
+		})
+	}
+	return d.root.write(ctx, dst)
 }

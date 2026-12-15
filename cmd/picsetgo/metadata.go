@@ -8,6 +8,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/metadata"
@@ -20,11 +21,13 @@ type metadataOptions struct {
 	strict           bool
 	patch            metadata.Patch
 	transfer         metadata.ConversionOptions
+	privacy          metadata.Privacy
 }
 
 func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 	o := new(metadataOptions)
 	o.conversionFlags(fs)
+	o.privacyFlags(fs)
 	fs.BoolVar(&o.text, "metadata", false, "show metadata without decoding pixels")
 	fs.BoolVar(&o.json, "metadata-json", false, "print metadata including native blocks as JSON")
 	fs.BoolVar(&o.strict, "metadata-strict", false, "reject a copy or conversion if a selected field cannot be represented")
@@ -70,18 +73,31 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 }
 
 func (o *metadataOptions) active() bool {
-	return o.text || o.json || len(o.patch) > 0 || o.format != "" || o.copyFrom != "" || o.strict
+	return o.privacy != 0 || o.text || o.json || len(o.patch) > 0 || o.format != "" || o.copyFrom != "" || o.strict
 }
 
 func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Writer) int {
+	if o.privacy != 0 {
+		if err := o.privacy.Validate(); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 2
+		}
+		if len(o.patch) > 0 || o.copyFrom != "" {
+			fmt.Fprintln(stderr, "error: use privacy flags separately from metadata edits")
+			return 2
+		}
+	}
 	reading := o.text || o.json
-	editing := len(o.patch) > 0 || o.copyFrom != ""
+	editing := o.privacy != 0 || len(o.patch) > 0 || o.copyFrom != ""
 	if fs.NArg() != 1 || o.text && o.json || reading == editing || o.strict && o.copyFrom == "" {
 		fmt.Fprintln(stderr, "error: specify one input and choose -metadata, -metadata-json or metadata edits (-metadata-strict requires -copy-metadata)")
 		return 2
 	}
 	conflict := ""
 	fs.Visit(func(f *flag.Flag) {
+		if _, ok := privacyFlags[f.Name]; ok {
+			return
+		}
 		switch f.Name {
 		case "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict":
 		case "o":
@@ -122,6 +138,13 @@ func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout,
 	}
 	if dst == "" {
 		dst = path
+	}
+	if o.privacy != 0 {
+		if err := r.SanitizeFile(ctx, o.format, path, dst, o.privacy); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(stdout, "wrote", dst)
+		return err
 	}
 	patch := o.patch
 	format := o.format
@@ -206,4 +229,36 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+var privacyFlags = map[string]struct {
+	action metadata.Privacy
+	help   string
+}{
+	"remove-gps":           {metadata.RemoveGPS, "remove GPS and location fields"},
+	"remove-camera-serial": {metadata.RemoveCameraSerial, "remove camera serial numbers"},
+	"remove-lens-serial":   {metadata.RemoveLensSerial, "remove lens serial numbers"},
+	"remove-personal-data": {metadata.RemovePersonalData, "remove personal fields, locations, serials, history, thumbnails, comments and copyright"},
+	"remove-thumbnails":    {metadata.RemoveThumbnails, "remove embedded thumbnails"},
+	"remove-history":       {metadata.RemoveHistory, "remove editing history"},
+	"remove-comments":      {metadata.RemoveComments, "remove comments"},
+	"strip-metadata":       {metadata.StripMetadata, "strip optional metadata while retaining rendering data"},
+	"keep-copyright":       {metadata.KeepCopyright, "keep copyright notices with -strip-metadata or -remove-personal-data"},
+}
+
+func (o *metadataOptions) privacyFlags(fs *flag.FlagSet) {
+	for name, item := range privacyFlags {
+		fs.BoolFunc(name, item.help+" (edits input unless -o is given)", func(value string) error {
+			enabled, err := strconv.ParseBool(value)
+			if err != nil {
+				return err
+			}
+			if enabled {
+				o.privacy |= item.action
+			} else {
+				o.privacy &^= item.action
+			}
+			return nil
+		})
+	}
 }

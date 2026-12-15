@@ -35,7 +35,7 @@ func (o *metadataOptions) conversionFlags(fs *flag.FlagSet) {
 }
 
 func (o *metadataOptions) validateConversion(inspect bool) error {
-	if inspect || o.text || o.json || len(o.patch) != 0 || o.copyFrom != "" {
+	if o.privacy != 0 || inspect || o.text || o.json || len(o.patch) != 0 || o.copyFrom != "" {
 		return errors.New("-metadata-policy requires an image conversion, separate from inspection or metadata edits")
 	}
 	o.transfer.Strict = o.strict

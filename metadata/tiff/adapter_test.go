@@ -182,3 +182,43 @@ func FuzzTIFFNoop(f *testing.F) {
 		}
 	})
 }
+
+func TestPrivacyAllPages(t *testing.T) {
+	for _, name := range []string{"classic-le", "big-be"} {
+		orig := file(t, name)
+		var r metadata.Registry
+		if err := r.Register(tiff.Adapter{}); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err := r.Sanitize(t.Context(), "tiff", bytes.NewReader(orig), &out, metadata.RemovePersonalData); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(out.Bytes(), []byte("camera")) || bytes.Contains(out.Bytes(), []byte("editor")) {
+			t.Fatal("author bytes survived")
+		}
+		for page := 0; page < 3; page++ {
+			m, err := (tiff.Adapter{Page: page}).Read(t.Context(), bytes.NewReader(out.Bytes()))
+			if err != nil || m.PageCount != 3 || m.Width != 19+page || len(m.Fields[metadata.Authors]) != 0 {
+				t.Fatal(m, err)
+			}
+		}
+		if name == "classic-le" {
+			before, err := imagetiff.Decode(bytes.NewReader(orig))
+			if err != nil {
+				t.Fatal(err)
+			}
+			after, err := imagetiff.Decode(bytes.NewReader(out.Bytes()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for y := 0; y < 7; y++ {
+				for x := 0; x < 19; x++ {
+					if before.At(x, y) != after.At(x, y) {
+						t.Fatal("changed pixel")
+					}
+				}
+			}
+		}
+	}
+}

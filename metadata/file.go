@@ -76,6 +76,12 @@ func (r *Registry) RemoveFile(ctx context.Context, format, path string, fields .
 // extended attributes do not carry over. New destinations use private permissions.
 // Atomic replacement depends on the platform and filesystem.
 func (r *Registry) RewriteFile(ctx context.Context, format, src, dst string, p Patch) error {
+	return r.rewriteFile(ctx, format, src, dst, func(key string, in io.Reader, out io.Writer) error {
+		return r.Update(ctx, key, in, out, p)
+	})
+}
+
+func (r *Registry) rewriteFile(ctx context.Context, format, src, dst string, write func(string, io.Reader, io.Writer) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -101,7 +107,7 @@ func (r *Registry) RewriteFile(ctx context.Context, format, src, dst string, p P
 	}
 	name := out.Name()
 	defer os.Remove(name)
-	err = r.Update(ctx, format, in, out, p)
+	err = write(format, in, out)
 	if closeErr := in.Close(); err == nil {
 		err = closeErr
 	}

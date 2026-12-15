@@ -210,3 +210,17 @@ func FuzzCommentRewrite(f *testing.F) {
 func commentPatch(s string) metadata.Patch {
 	return metadata.Patch{{Field: metadata.Comments, Op: metadata.Set, Values: []string{s}}}
 }
+
+func TestPrivacyRaster(t *testing.T) {
+	raster := []byte{1, 2, 3, 4}
+	base := file("#?RADIANCE\nEXPOSURE=2\n"+formatRGBE+"\n", "-Y 1 +X 1\n", raster)
+	data := bytes.Replace(base, []byte("EXPOSURE"), []byte("# private\ninput.hdr:\n\trpict private\nEXPOSURE"), 1)
+	var r metadata.Registry
+	if err := r.Register(radiance.Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	var dst bytes.Buffer
+	if err := r.Sanitize(t.Context(), "radiance", bytes.NewReader(data), &dst, metadata.StripMetadata); err != nil || !bytes.Equal(dst.Bytes(), base) {
+		t.Fatal(err, dst.String())
+	}
+}

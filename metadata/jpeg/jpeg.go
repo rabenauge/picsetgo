@@ -31,7 +31,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	c := metadata.Capabilities{Format: "jpeg", CanRead: true, CanRewriteLosslessly: true, Fields: packet.XMPFields()}
+	c := metadata.Capabilities{Format: "jpeg", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
 	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
 	return c
 }

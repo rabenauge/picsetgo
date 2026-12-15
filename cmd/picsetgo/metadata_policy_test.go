@@ -149,3 +149,41 @@ func TestCLIConversionFallbackWithoutAdapter(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, msg)
 	}
 }
+
+func TestCLIPrivacyEditing(t *testing.T) {
+	in, _ := metadataPNG(t)
+	if _, msg, code := runCLI(t, "-set-author", "private", "-set-title", "Island", "-set-copyright", "notice", "-add-metadata", "comments=secret", in); code != 0 {
+		t.Fatal(msg)
+	}
+	original, err := os.ReadFile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "clean.png")
+	for _, args := range [][]string{{"-keep-copyright"}, {"-remove-comments", "-set-title", "bad"}, {"-remove-gps", "-metadata"}, {"-strip-metadata", "-metadata-policy", "none"}, {"-remove-history", "-info"}} {
+		if _, msg, code := runCLI(t, append(args, "-o", dst, in)...); code != 2 {
+			t.Fatalf("%v %d %s", args, code, msg)
+		}
+	}
+	if _, msg, code := runCLI(t, "-strip-metadata", "-keep-copyright", "-o", dst, in); code != 0 {
+		t.Fatal(msg)
+	}
+	if got := cliMetadata(t, dst).Fields; !reflect.DeepEqual(got, metadata.Fields{"copyright": {"notice"}}) {
+		t.Fatal(got)
+	}
+	if b, err := os.ReadFile(in); err != nil || !bytes.Equal(b, original) {
+		t.Fatal("changed source")
+	}
+	if _, msg, code := runCLI(t, "-remove-comments", "-remove-camera-serial", "-remove-lens-serial", "-remove-gps", "-remove-thumbnails", "-remove-history", in); code != 0 {
+		t.Fatal(msg)
+	}
+	if got := cliMetadata(t, in).Fields; len(got["comments"]) != 0 || len(got["authors"]) != 1 {
+		t.Fatal(got)
+	}
+	if _, msg, code := runCLI(t, "-remove-personal-data", in); code != 0 {
+		t.Fatal(msg)
+	}
+	if got := cliMetadata(t, in).Fields; !reflect.DeepEqual(got, metadata.Fields{"title": {"Island"}}) {
+		t.Fatal(got)
+	}
+}

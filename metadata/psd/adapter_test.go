@@ -261,3 +261,22 @@ func FuzzPSDPreservation(f *testing.F) {
 		}
 	})
 }
+
+func TestPrivacyResources(t *testing.T) {
+	for _, ext := range []string{"psd", "psb"} {
+		src := swatch(t, ext)
+		_, end := resourceSpan(src)
+		data := withResources(src, block("8BIM", 1036, []byte("private-thumb")), block("8BIM", 1028, []byte("\x1c\x02\x50\x00\x07private\x1c\x02\x74\x00\x03CC0")))
+		var r metadata.Registry
+		if err := r.Register(psd.Adapter{}); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err := r.Sanitize(t.Context(), "psd", bytes.NewReader(data), &out, metadata.RemovePersonalData|metadata.KeepCopyright); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(out.Bytes(), []byte("private")) || !bytes.Contains(out.Bytes(), []byte("CC0")) || !bytes.HasSuffix(out.Bytes(), src[end:]) {
+			t.Fatal("PSD resources or image")
+		}
+	}
+}

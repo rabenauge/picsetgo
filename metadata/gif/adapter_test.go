@@ -247,3 +247,15 @@ func TestRejectedEditsWriteNothing(t *testing.T) {
 		})
 	}
 }
+
+func TestPrivacyAnimation(t *testing.T) {
+	base, err := os.ReadFile("../../testimgs/gif/disposal-opaque.gif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := bytes.Join([][]byte{base[:25], []byte("!\xfe\x03Ada\x00!\xff\x0bEXAMPLE!1.0\x03Ada\x00"), base[25:], []byte("Ada")}, nil)
+	var dst bytes.Buffer
+	if err := registry(t).Sanitize(t.Context(), "gif", bytes.NewReader(data), &dst, metadata.StripMetadata); err != nil || !bytes.Equal(dst.Bytes(), base) {
+		t.Fatal(err)
+	}
+}

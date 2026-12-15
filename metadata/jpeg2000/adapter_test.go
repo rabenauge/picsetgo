@@ -278,3 +278,16 @@ func TestInvalidImageHeaders(t *testing.T) {
 		t.Fatal("accepted an EOF-sized JP2 header child")
 	}
 }
+
+func TestPrivacyBoxes(t *testing.T) {
+	raw := fixture(t, "rgba.jp2")
+	data := rewrite(t, Adapter{}, raw, metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"private"}}})
+	var out bytes.Buffer
+	if err := (Adapter{}).Sanitize(t.Context(), bytes.NewReader(data), &out, metadata.RemovePersonalData); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out.Bytes(), []byte("private")) || !bytes.Equal(mediaBox(t, raw), mediaBox(t, out.Bytes())) {
+		t.Fatal("JP2 privacy")
+	}
+	read(t, out.Bytes())
+}

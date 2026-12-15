@@ -418,3 +418,17 @@ func FuzzReadAndRewrite(f *testing.F) {
 		t.Fatal("rewritten key is missing or has wrong bytes")
 	})
 }
+
+func TestPrivacyKeys(t *testing.T) {
+	keys := entry(nil, le, "photos.author", []byte("private"))
+	keys = entry(keys, le, "KTXorientation", []byte("S=r,T=d"))
+	raster := []byte{4, 0, 0, 0, 1, 2, 3, 255}
+	src := append(v1Header(le, 1, 1, 0, 0, 1, 1, keys), raster...)
+	var out bytes.Buffer
+	if err := (ktx.Adapter{}).Sanitize(t.Context(), bytes.NewReader(src), &out, metadata.RemovePersonalData); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out.Bytes(), []byte("private")) || !bytes.Contains(out.Bytes(), []byte("S=r,T=d")) || !bytes.HasSuffix(out.Bytes(), raster) {
+		t.Fatal("KTX privacy")
+	}
+}

@@ -87,6 +87,9 @@ func readText(kind string, payload []byte, budget int, readValue bool) (t metada
 			}
 		}
 	}
+	if readValue && bytes.EqualFold(keyword, []byte("XML:com.adobe.xmp")) {
+		t.value = string(data)
+	}
 	if readValue && t.field != "" {
 		if kind == "iTXt" {
 			t.value = string(data)

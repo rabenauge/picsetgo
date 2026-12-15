@@ -216,3 +216,35 @@ func TestPhysicalDimensions(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivacyTextAndXMP(t *testing.T) {
+	pixels := chunk("IDAT", compressed(t, []byte{0, 255, 1, 2}))
+	end := chunk("IEND", nil)
+	title := chunk("tEXt", []byte("Title\x00coast"))
+	note := chunk("iTXt", []byte("Comment\x00\x00\x00de\x00Notiz\x00secret"))
+	xmp := []byte(`<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><r:Description xmlns:q="urn:q" q:GPSLongitude="secret" q:Title="keep"/></r:RDF>`)
+	embedded := chunk("iTXt", append([]byte("XML:com.adobe.xmp\x00\x01\x00\x00\x00"), compressed(t, xmp)...))
+	data := pngFile(header(), title, embedded, pixels, note, end)
+	var r metadata.Registry
+	if err := r.Register(Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []metadata.Privacy{metadata.RemoveGPS | metadata.RemoveComments, metadata.StripMetadata} {
+		var out bytes.Buffer
+		if err := r.Sanitize(t.Context(), "png", bytes.NewReader(data), &out, p); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Read(t.Context(), "png", bytes.NewReader(out.Bytes())); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(out.Bytes(), pixels) || bytes.Contains(out.Bytes(), []byte("secret")) || bytes.Contains(out.Bytes(), embedded) {
+			t.Fatal("PNG privacy")
+		}
+		if p == metadata.StripMetadata && !bytes.Equal(out.Bytes(), pngFile(header(), pixels, end)) {
+			t.Fatal("strip")
+		}
+		if p != metadata.StripMetadata && (!bytes.Contains(out.Bytes(), title) || !bytes.Contains(out.Bytes(), []byte("keep"))) {
+			t.Fatal("lost unrelated text")
+		}
+	}
+}

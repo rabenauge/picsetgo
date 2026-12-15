@@ -12,6 +12,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -73,7 +74,7 @@ func (a Adapter) Capabilities() metadata.Capabilities {
 		return metadata.Capabilities{}
 	}
 	c := metadata.Capabilities{
-		Format: fmt.Sprintf("ktx%d", version), CanRead: true, CanRewriteLosslessly: true,
+		Format: fmt.Sprintf("ktx%d", version), CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: make(map[metadata.Field]metadata.FieldCapabilities),
 	}
 	edit := metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
@@ -244,6 +245,10 @@ func (a Adapter) rewrite(ctx context.Context, src io.Reader, dst io.Writer, edit
 	if keys == nil {
 		return streamio.Write(ctx, dst, data)
 	}
+	return d.writeKeys(ctx, dst, data, keys)
+}
+
+func (d *document) writeKeys(ctx context.Context, dst io.Writer, data []byte, keys []keyValue) error {
 	kvd, err := d.encodeKeys(keys)
 	if err != nil {
 		return err
@@ -303,4 +308,32 @@ func (d *document) rewrite2(data, prefix, kvd []byte) ([][]byte, error) {
 	}
 	parts = append(parts, data[d.levels[0].end():])
 	return parts, nil
+}
+
+// Sanitize filters every matching key, including repeated vendor keys in KTX1.
+func (a Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	data, d, err := validateSource(ctx, src, a.version())
+	if err != nil {
+		return err
+	}
+	keys := slices.DeleteFunc(d.keys, func(k keyValue) bool {
+		name := k.name[strings.LastIndexAny(k.name, ".:/")+1:]
+		switch k.name {
+		case orientationKey, swizzleKey, "KTXcubemapIncomplete", "KTXglFormat", "KTXdxgiFormat__", "KTXmetalPixelFormat", "KTXanimData":
+			return false
+		case writerParams:
+			return p.Removes(metadata.RemoveHistory)
+		}
+		if strings.EqualFold(name, "copyright") && p&metadata.KeepCopyright != 0 {
+			return false
+		}
+		return p.Removes(metadata.StripMetadata) || packet.PrivateName(name, p)
+	})
+	if len(keys) == len(d.keys) {
+		return streamio.Write(ctx, dst, data)
+	}
+	return d.writeKeys(ctx, dst, data, keys)
 }

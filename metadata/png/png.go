@@ -51,7 +51,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	for _, f := range []metadata.Field{metadata.PixelAspectRatio, metadata.PixelsPerMeter} {
 		fields[f] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true}
 	}
-	return metadata.Capabilities{Format: "png", CanRead: true, CanRewriteLosslessly: true, Fields: fields}
+	return metadata.Capabilities{Format: "png", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {

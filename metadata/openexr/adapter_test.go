@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"io"
 	"os"
 	"reflect"
 	"strings"
@@ -354,4 +355,20 @@ func FuzzReadAndRewrite(f *testing.F) {
 			t.Fatalf("rewritten metadata = %+v, %v", m, err)
 		}
 	})
+}
+
+func TestPrivacyHeader(t *testing.T) {
+	h := append(baseHeader(1, 1, 0), attr("owner", "string", []byte("private"))...)
+	h = append(h, attr("longitude", "float", words(123))...)
+	src, _, pixels := exrFile(0, h, [][]byte{append(words(0, 2), 0, 0x3c)}, []int{0})
+	var out bytes.Buffer
+	if err := (openexr.Adapter{}).Sanitize(t.Context(), bytes.NewReader(src), &out, metadata.RemovePersonalData); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out.Bytes(), []byte("private")) || bytes.Contains(out.Bytes(), []byte("longitude")) || !bytes.HasSuffix(out.Bytes(), src[pixels:]) {
+		t.Fatal("EXR privacy")
+	}
+	if err := (openexr.Adapter{}).Rewrite(t.Context(), &out, io.Discard, nil); err != nil {
+		t.Fatal(err)
+	}
 }

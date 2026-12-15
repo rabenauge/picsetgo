@@ -35,7 +35,7 @@ func (a Adapter) Capabilities() metadata.Capabilities {
 	}
 	switch format {
 	case "avif", "heic", "heif":
-		return metadata.Capabilities{Format: format, CanRead: true, CanRewriteLosslessly: true, Fields: packet.XMPFields()}
+		return metadata.Capabilities{Format: format, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
 	default:
 		return metadata.Capabilities{}
 	}

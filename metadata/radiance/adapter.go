@@ -13,6 +13,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/radiancefmt"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -29,7 +30,7 @@ type Adapter struct{}
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	return metadata.Capabilities{
-		Format: "radiance", CanRead: true, CanRewriteLosslessly: true,
+		Format: "radiance", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
 			metadata.Comments: {Read: true, Set: true, Add: true, Remove: true, Multiple: true},
 		},
@@ -277,4 +278,55 @@ func (d document) rewriteHeader(ctx context.Context, next []string) ([]byte, err
 		return nil, fmt.Errorf("%w: rewritten Radiance exceeds header byte limit", metadata.ErrUnsupported)
 	}
 	return header, ctx.Err()
+}
+
+// Sanitize removes comments and command history, keeping all raster data.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	d, err := readDocument(ctx, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	raster := data[d.header.RasterOffset:]
+	if _, _, err := radiancefmt.ReadScanlines(ctx, raster, d.header, nil); err != nil {
+		return err
+	}
+	for i, line := range d.lines {
+		key := line.nativeName()
+		if i > 0 && line.kind == radiancefmt.IdentifierLine && p.Removes(metadata.RemoveHistory) {
+			continue
+		}
+		if line.kind == radiancefmt.RecordLine {
+			if line.comment && p.Removes(metadata.RemoveComments) {
+				continue
+			}
+			if key == "Text" && p.Removes(metadata.RemoveHistory) {
+				continue
+			}
+			if packet.PrivateName(key, p) {
+				continue
+			}
+			if p.Removes(metadata.StripMetadata) {
+				switch key {
+				case "FORMAT", "EXPOSURE", "COLORCORR", "PIXASPECT", "PRIMARIES", "GAMMA":
+				case "COPYRIGHT":
+					if p&metadata.KeepCopyright == 0 {
+						continue
+					}
+				default:
+					continue
+				}
+			}
+		}
+		if err := streamio.Write(ctx, dst, []byte(line.raw)); err != nil {
+			return err
+		}
+	}
+	return streamio.Write(ctx, dst, raster)
 }

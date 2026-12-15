@@ -3,12 +3,14 @@ package jpeg2000
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
+	"github.com/rabenauge/picsetgo/metadata/tiff"
 )
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patch metadata.Patch) error {
@@ -111,4 +113,80 @@ func rewritePacket(p textPacket, changes metadata.Patch, limit int) ([]byte, err
 		return nil, err
 	}
 	return append(bytes.Clone(prefix), data...), nil
+}
+
+// Sanitize preserves the JP2 image header and original codestream boxes.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	d, err := parseDocument(ctx, data)
+	if err != nil {
+		return err
+	}
+	info, err := d.inspect(ctx)
+	if err != nil {
+		return err
+	}
+	edits := map[int][]byte{}
+	for i, b := range d.boxes {
+		if b.kind == "ftyp" || b.kind == "jp2h" || b.kind == "jp2c" {
+			continue
+		}
+		if p.Removes(metadata.StripMetadata) {
+			edits[i] = nil
+		}
+		raw := b.payload
+		var next []byte
+		switch b.kind {
+		case "xml ":
+			next, err = packet.SanitizeXMP(raw, p, maxMetadata)
+			if errors.Is(err, packet.ErrNotXMP) {
+				continue
+			}
+		case "uuid":
+			id := string(raw[:16])
+			raw = raw[16:]
+			switch id {
+			case exifUUID, adobeEXIFUUID:
+				bare := bytes.TrimPrefix(raw, []byte(exifPrefix))
+				next, err = tiff.SanitizeEXIF(ctx, bare, p)
+				if len(next) > 0 && len(bare) != len(raw) {
+					next = append([]byte(exifPrefix), next...)
+				}
+			case xmpUUID:
+				next, err = packet.SanitizeXMP(raw, p, maxMetadata)
+			case iptcUUID, adobeIPTCUUID:
+				next, err = packet.SanitizeIIM(raw, p, maxMetadata)
+			case geoJP2UUID:
+				if p.Removes(metadata.RemoveGPS) {
+					edits[i] = nil
+				}
+				continue
+			default:
+				continue
+			}
+		default:
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		info.size += len(next) - len(raw)
+		if info.size > maxMetadata {
+			return metadataLimit()
+		}
+		if len(next) == 0 {
+			edits[i] = nil
+		} else if b.kind == "uuid" {
+			edits[i] = encodeUUID(string(b.payload[:16]), next)
+		} else {
+			edits[i] = append(append(be.AppendUint32(nil, uint32(len(next)+8)), "xml "...), next...)
+		}
+	}
+	return d.write(ctx, dst, edits, nil)
 }

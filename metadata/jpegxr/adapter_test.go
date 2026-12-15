@@ -304,3 +304,28 @@ func FuzzReadAndRewrite(f *testing.F) {
 		}
 	})
 }
+
+func TestPrivacyClearsOldIFDs(t *testing.T) {
+	for _, name := range []string{"gray-spatial.wdp", "rgba-planar.jxr"} {
+		base := fixture(t, name)
+		data := rewrite(t, Adapter{NewFieldStandard: "JXR"}, base, metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"private-native"}}})
+		data = rewrite(t, Adapter{}, data, title("private-title"))
+		var out bytes.Buffer
+		if err := (Adapter{}).Sanitize(t.Context(), bytes.NewReader(data), &out, metadata.StripMetadata); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(out.Bytes(), []byte("private")) {
+			t.Fatal("unreferenced data survived")
+		}
+		read(t, Adapter{}, out.Bytes())
+		d, err := parseDocument(t.Context(), base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range []span{d.pages[0].image, d.pages[0].alpha} {
+			if !bytes.Equal(base[s.start:s.end], out.Bytes()[s.start:s.end]) {
+				t.Fatal("codestream changed")
+			}
+		}
+	}
+}

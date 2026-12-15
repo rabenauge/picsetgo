@@ -39,7 +39,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	fields := packet.XMPFields()
 	fields[metadata.Copyright] = metadata.FieldCapabilities{Read: true}
 	fields[metadata.Software] = metadata.FieldCapabilities{Read: true}
-	return metadata.Capabilities{Format: "psd", CanRead: true, CanRewriteLosslessly: true, Fields: fields}
+	return metadata.Capabilities{Format: "psd", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}
 }
 
 func (a Adapter) ValidatePatch(p metadata.Patch) error {

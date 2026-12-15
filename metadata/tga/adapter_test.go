@@ -250,3 +250,21 @@ func FuzzRewriteTGA(f *testing.F) {
 		}
 	})
 }
+
+func TestPrivacyExtension(t *testing.T) {
+	data := imageFile(true)
+	var orig, out bytes.Buffer
+	a := tga.Adapter{}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(data), &orig, metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"private"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Sanitize(t.Context(), &orig, &out, metadata.StripMetadata); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out.Bytes(), []byte("private")) || !bytes.Contains(out.Bytes(), data[21:]) {
+		t.Fatal("TGA privacy")
+	}
+	if _, err := a.Read(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+}

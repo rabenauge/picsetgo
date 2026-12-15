@@ -12,6 +12,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
@@ -26,7 +27,7 @@ type Adapter struct {
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	return metadata.Capabilities{
-		Format: "openexr", CanRead: true, CanRewriteLosslessly: true,
+		Format: "openexr", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true,
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
 			metadata.Comments: {Read: true, Set: true, Remove: true},
 			Owner:             {Read: true, Set: true, Remove: true},
@@ -144,9 +145,13 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patc
 		return streamio.Write(ctx, dst, data)
 	}
 
+	return writeHeaderChange(ctx, dst, data, h, tableEnd, p.start, p.end, part)
+}
+
+func writeHeaderChange(ctx context.Context, dst io.Writer, data []byte, h *header, tableEnd, start, end int, part []byte) error {
 	// Header edits shift the starts of all chunks together, including chunks
 	// belonging to untouched parts. Leave the entire chunk region verbatim.
-	delta := len(part) - (p.end - p.start)
+	delta := len(part) - (end - start)
 	if len(data)+delta > imagelimit.MaxBytes {
 		return fmt.Errorf("%w: rewritten OpenEXR exceeds file size limit", metadata.ErrUnsupported)
 	}
@@ -159,7 +164,7 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, patc
 			little.PutUint64(data[pos:], uint64(old+int64(delta)))
 		}
 	}
-	for _, span := range [][]byte{data[:p.start], part, data[p.end:]} {
+	for _, span := range [][]byte{data[:start], part, data[end:]} {
 		if err := streamio.Write(ctx, dst, span); err != nil {
 			return err
 		}
@@ -218,4 +223,49 @@ func rewritePart(data []byte, p partHeader, h *header, changes map[string]metada
 		return nil, false, fmt.Errorf("%w: rewritten OpenEXR exceeds header limits", metadata.ErrUnsupported)
 	}
 	return part, true, nil
+}
+
+// Sanitize filters all part headers and adjusts every chunk offset together.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	data, err := streamio.ReadAll(ctx, src)
+	if err != nil {
+		return err
+	}
+	h, err := readHeader(ctx, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	tableEnd, err := validateChunks(ctx, data, h)
+	if err != nil {
+		return err
+	}
+	var out []byte
+	pos := 0
+	for _, part := range h.parts {
+		for _, a := range part.attrs {
+			switch a.name {
+			case "channels", "compression", "dataWindow", "displayWindow", "lineOrder", "pixelAspectRatio", "screenWindowCenter", "screenWindowWidth", "tiles", "type", "name", "version", "chunkCount", "maxSamplesPerPixel", "chromaticities", "adoptedNeutral", "whiteLuminance", "multiView", "view", "envmap", "deepImageState", "framesPerSecond", "dwaCompressionLevel":
+				continue
+			case "copyright":
+				if p&metadata.KeepCopyright != 0 {
+					continue
+				}
+			case "capDate", "utcOffset":
+				if !p.Removes(metadata.RemovePersonalData) {
+					continue
+				}
+			default:
+				if !p.Removes(metadata.StripMetadata) && !packet.PrivateName(a.name, p) && !(a.kind == "preview" && p.Removes(metadata.RemoveThumbnails)) {
+					continue
+				}
+			}
+			out = append(out, data[pos:a.start]...)
+			pos = a.end
+		}
+	}
+	out = append(out, data[pos:h.end]...)
+	return writeHeaderChange(ctx, dst, data, h, tableEnd, 0, h.end, out)
 }

@@ -50,6 +50,7 @@ type Capabilities struct {
 	Format                string                      `json:"format"`
 	CanRead               bool                        `json:"canRead"`
 	CanRewriteLosslessly  bool                        `json:"canRewriteLosslessly"`
+	CanSanitize           bool                        `json:"canSanitize,omitempty"`
 	Fields                map[Field]FieldCapabilities `json:"fields,omitempty"`
 }
 

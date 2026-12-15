@@ -309,3 +309,35 @@ func FuzzReadAndRewrite(f *testing.F) {
 		}
 	})
 }
+
+func TestPrivacyDiscardsObsoletePackets(t *testing.T) {
+	for _, format := range []string{"avif", "heic"} {
+		a := Adapter{Format: format}
+		base := fixture(t, "rotated."+format)
+		orig := rewrite(t, a, base, metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"private-original"}}})
+		src := rewrite(t, a, orig, metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"private-revision"}}, {Op: metadata.Set, Field: metadata.Title, Values: []string{"Coast"}}})
+		for _, p := range []metadata.Privacy{metadata.StripMetadata, metadata.RemovePersonalData} {
+			var dst bytes.Buffer
+			if err := a.Sanitize(t.Context(), bytes.NewReader(src), &dst, p); err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(dst.Bytes(), []byte("private-")) {
+				t.Fatal("obsolete bytes survived")
+			}
+			got := read(t, a, dst.Bytes())
+			if len(got.Fields[metadata.Authors]) > 0 || (len(got.Fields[metadata.Title]) == 1) != (p == metadata.RemovePersonalData) {
+				t.Fatal(got.Fields)
+			}
+			if format == "avif" {
+				before, err := avifcodec.Decode(bytes.NewReader(base))
+				if err != nil {
+					t.Fatal(err)
+				}
+				after, err := avifcodec.Decode(&dst)
+				if err != nil || !reflect.DeepEqual(before, after) {
+					t.Fatal("AVIF pixel change", err)
+				}
+			}
+		}
+	}
+}

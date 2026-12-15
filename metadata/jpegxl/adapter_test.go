@@ -266,3 +266,16 @@ func FuzzReadAndRewrite(f *testing.F) {
 		}
 	})
 }
+
+func TestPrivacyBoxes(t *testing.T) {
+	raw := rawFixture(t)
+	data := rewrite(t, Adapter{}, raw, metadata.Patch{{Op: metadata.Set, Field: metadata.Authors, Values: []string{"private"}}})
+	var out bytes.Buffer
+	if err := (Adapter{}).Sanitize(t.Context(), bytes.NewReader(data), &out, metadata.StripMetadata); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out.Bytes(), []byte("private")) || !bytes.Contains(out.Bytes(), raw) {
+		t.Fatal("JXL privacy")
+	}
+	read(t, out.Bytes())
+}

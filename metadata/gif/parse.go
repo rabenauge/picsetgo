@@ -20,11 +20,16 @@ type commentBlock struct {
 type document struct {
 	width, height int
 	version       string
+	end           int
 	headerEnd     int // First block after the optional global color table.
 	comments      []commentBlock
 }
 
 func parse(ctx context.Context, data []byte) (*document, error) {
+	return scan(ctx, data, nil)
+}
+
+func scan(ctx context.Context, data []byte, extension func(start, end int) error) (*document, error) {
 	if len(data) < 13 || (string(data[:6]) != "GIF87a" && string(data[:6]) != "GIF89a") {
 		return nil, errors.New("gif: invalid header")
 	}
@@ -46,6 +51,7 @@ func parse(ctx context.Context, data []byte) (*document, error) {
 		pos++
 		switch data[start] {
 		case 0x3b:
+			doc.end = pos
 			return &doc, nil
 		case 0x2c:
 			pos, err = skipImage(ctx, data, pos, doc.width, doc.height)
@@ -93,6 +99,9 @@ func parse(ctx context.Context, data []byte) (*document, error) {
 					pos += 1 + headerSize
 				}
 				pos, _, err = subBlocks(ctx, data, pos, len(data))
+			}
+			if err == nil && extension != nil {
+				err = extension(start, pos)
 			}
 		default:
 			return nil, fmt.Errorf("gif: unknown block %#x at offset %d", data[start], start)

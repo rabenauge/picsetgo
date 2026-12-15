@@ -49,15 +49,16 @@ type Registry struct {
 }
 
 // Register adds a format once. Advertised capabilities must match the
-// adapter's Reader and Writer implementations.
+// adapter's Reader, Writer and Sanitizer implementations.
 func (r *Registry) Register(adapter CapabilityProvider) error {
 	if adapter == nil {
 		return errors.New("metadata: nil adapter")
 	}
 	c := adapter.Capabilities()
+	_, sanitizes := adapter.(Sanitizer)
 	_, reads := adapter.(Reader)
 	_, writes := adapter.(Writer)
-	if c.Format == "" || (!reads && !writes) || reads != c.CanRead || writes != c.CanRewriteLosslessly {
+	if c.Format == "" || (!reads && !writes) || reads != c.CanRead || writes != c.CanRewriteLosslessly || sanitizes != c.CanSanitize {
 		return fmt.Errorf("metadata: inconsistent adapter capabilities for %q", c.Format)
 	}
 	for key, field := range c.Fields {

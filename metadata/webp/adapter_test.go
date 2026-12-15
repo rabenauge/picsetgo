@@ -316,3 +316,27 @@ func TestPreserveWideXMP(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeRepeatedAnimationPackets(t *testing.T) {
+	base := fixture(t, animated)
+	ch := chunksOf(t, bytes.Clone(base))
+	ch[0][8] |= 4
+	x := chunkBytes("XMP ", []byte(`<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><r:Description xmlns:x="urn:x" x:GPSLongitude="secret" x:Title="keep"/></r:RDF>`))
+	input := riff(append(ch, x, x)...)
+	var r metadata.Registry
+	if err := r.Register(webp.Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []metadata.Privacy{metadata.RemoveGPS, metadata.StripMetadata} {
+		var out bytes.Buffer
+		if err := r.Sanitize(t.Context(), "webp", bytes.NewReader(input), &out, p); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(out.Bytes(), []byte("secret")) || p == metadata.RemoveGPS && bytes.Count(out.Bytes(), []byte("keep")) != 2 || p == metadata.StripMetadata && !bytes.Equal(out.Bytes(), base) {
+			t.Fatal("WebP privacy")
+		}
+		if _, err := r.Read(t.Context(), "webp", &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

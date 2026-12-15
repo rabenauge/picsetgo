@@ -120,3 +120,64 @@ func writeParts(ctx context.Context, dst io.Writer, parts ...[]byte) error {
 	}
 	return nil
 }
+
+// Sanitize clears entire fixed-width records including text after NULs.
+// Stripping keeps the palette, raster, color correction and alpha mode.
+func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Privacy) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	d, err := open(ctx, src)
+	if err != nil {
+		return err
+	}
+	ext := d.extension
+	if len(ext) != 0 && len(ext) != standardExtensionSize {
+		return fmt.Errorf("%w: nonstandard TGA extension", metadata.ErrUnsupported)
+	}
+	if p.Removes(metadata.RemovePersonalData) {
+		clear(d.id)
+	}
+	if len(ext) != 0 {
+		if p.Removes(metadata.RemovePersonalData) {
+			clear(ext[2:43])
+		}
+		if p.Removes(metadata.RemoveComments) {
+			clear(ext[43:367])
+		}
+		if p.Removes(metadata.RemoveHistory) {
+			clear(ext[367:426])
+		}
+		if p.Removes(metadata.RemoveThumbnails) {
+			if off := int(binary.LittleEndian.Uint32(ext[486:])); off != 0 {
+				if !p.Removes(metadata.StripMetadata) {
+					size := 2 + int(d.data[off])*int(d.data[off+1])*((int(d.data[16])+7)/8)
+					clear(d.data[off : off+size])
+				}
+				clear(ext[486:490])
+			}
+		}
+	}
+	if !p.Removes(metadata.StripMetadata) {
+		return streamio.Write(ctx, dst, d.data)
+	}
+	header := d.data[:18]
+	header[0] = 0
+	if !d.hasFooter {
+		return writeParts(ctx, dst, header, d.palette, d.raster)
+	}
+	foot := d.data[len(d.data)-26:]
+	clear(foot[:8])
+	var color []byte
+	if len(ext) != 0 {
+		clear(ext[426:470])
+		clear(ext[490:494])
+		pos := len(header) + len(d.palette) + len(d.raster)
+		binary.LittleEndian.PutUint32(foot, uint32(pos))
+		if off := int(binary.LittleEndian.Uint32(ext[482:])); off != 0 {
+			color = d.data[off : off+2048]
+			binary.LittleEndian.PutUint32(ext[482:], uint32(pos+len(ext)))
+		}
+	}
+	return writeParts(ctx, dst, header, d.palette, d.raster, ext, color, foot)
+}

@@ -426,32 +426,33 @@ func attributeSpan(data []byte, n *xmlNode, index int) (int, int, error) {
 	for i < n.openEnd && !xmlSpace(data[i]) {
 		i++
 	}
-	for j := 0; i < n.openEnd; j++ {
-		start := i
-		for i < n.openEnd && xmlSpace(data[i]) {
-			i++
+	for j := 0; j <= index; j++ {
+		end, err := attributeEnd(data, i, n.openEnd)
+		if err != nil {
+			return 0, 0, err
 		}
-		for i < n.openEnd && data[i] != '=' {
-			i++
+		if j == index {
+			return i, end, nil
 		}
-		i++
-		for i < n.openEnd && xmlSpace(data[i]) {
-			i++
-		}
-		if i >= n.openEnd || (data[i] != '"' && data[i] != '\'') {
-			break
-		}
-		q := data[i]
-		i++
-		for i < n.openEnd && data[i] != q {
-			i++
-		}
-		i++
-		if j == index && i <= n.openEnd {
-			return start, i, nil
-		}
+		i = end
 	}
 	return 0, 0, errors.New("XMP: cannot locate RDF attribute")
+}
+
+func attributeEnd(data []byte, i, limit int) (int, error) {
+	for i < limit && data[i] != '=' {
+		i++
+	}
+	i++
+	for i < limit && xmlSpace(data[i]) {
+		i++
+	}
+	if i < limit && (data[i] == '"' || data[i] == 39) {
+		if n := bytes.IndexByte(data[i+1:limit], data[i]); n >= 0 {
+			return i + 2 + n, nil
+		}
+	}
+	return 0, errors.New("XMP: cannot locate RDF attribute")
 }
 
 // RewriteXMP edits selected properties and preserves unrelated XML verbatim.

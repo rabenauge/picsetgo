@@ -281,3 +281,17 @@ func TestANIMAspectRatioIsGlobal(t *testing.T) {
 		t.Fatalf("accepted frame-specific aspect ratio: %v", err)
 	}
 }
+
+func TestPrivacyANIMScopes(t *testing.T) {
+	r := registry(t)
+	author := chunk("AUTH", []byte("private"), 0)
+	note := chunk("ANNO", []byte("private"), 0)
+	rights := chunk("(c) ", []byte("CC0"), 0)
+	body := chunk("BODY", []byte{1, 2, 3}, 0)
+	input := form("ANIM", note, rights, author, form("ILBM", bitmapHeader(), note, rights, body), form("ILBM", author, body))
+	want := form("ANIM", rights, form("ILBM", bitmapHeader(), rights, body), form("ILBM", body))
+	var dst bytes.Buffer
+	if err := r.Sanitize(t.Context(), "iff", bytes.NewReader(input), &dst, metadata.StripMetadata|metadata.KeepCopyright); err != nil || !bytes.Equal(dst.Bytes(), want) {
+		t.Fatal(err)
+	}
+}

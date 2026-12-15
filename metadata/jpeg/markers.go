@@ -30,6 +30,7 @@ type document struct {
 	width, height int
 	insert        int
 	markerCount   int
+	end           int
 	segments      []segment
 	warnings      []string
 	extended, mpf bool
@@ -112,6 +113,7 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 				return nil, errors.New("JPEG: missing frame or scan")
 			}
 			doc.markerCount = count + 1
+			doc.end = next
 			return doc, nil
 		case id == 1:
 			pos = next
