@@ -13,6 +13,7 @@ import (
 	"github.com/rabenauge/picsetgo"
 	planar "github.com/rabenauge/picsetgo/formats/amigaplanar"
 	"github.com/rabenauge/picsetgo/internal/bitplane"
+	"github.com/rabenauge/picsetgo/internal/iffdata"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -107,15 +108,8 @@ type parsed struct {
 }
 
 type colorRange struct {
-	period  cyclePeriod
-	ccrt    *ccrtTiming
-	drng    *discreteRange
-	Rate    uint16
-	Flags   uint16
-	Low     uint8
-	High    uint8
-	Active  bool
-	Reverse bool
+	iffdata.Cycle
+	period cyclePeriod
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
@@ -297,7 +291,7 @@ func renderPlanarRows(p *parsed, format string, rowBytes, planes int, readRow bi
 	}
 	p.addBitmapMetadata(img.Meta)
 	if scanlines != nil {
-		img.Meta["paletteChangeLines"] = len(p.lineColors.lines)
+		img.Meta["paletteChangeLines"] = len(p.lineColors.Lines)
 		img.Hardware = scanlines
 		img.Frames = frames
 		if len(p.colorRanges) > 0 {
@@ -343,20 +337,6 @@ func decodeACBM(p *parsed, format string) (*picsetgo.Image, error) {
 	})
 }
 
-func parseCRNG(chunk []byte) colorRange {
-	rate := binary.BigEndian.Uint16(chunk[2:4])
-	flags := binary.BigEndian.Uint16(chunk[4:6])
-	return colorRange{
-		period:  cyclePeriod{100 * 16384, 60 * int64(rate)},
-		Rate:    rate,
-		Flags:   flags,
-		Low:     chunk[6],
-		High:    chunk[7],
-		Active:  flags&1 != 0 && rate > 36,
-		Reverse: flags&2 != 0,
-	}
-}
-
 func colorCycleMeta(ranges []colorRange) []map[string]any {
 	out := make([]map[string]any, 0, len(ranges))
 	for _, r := range ranges {
@@ -366,18 +346,18 @@ func colorCycleMeta(ranges []colorRange) []map[string]any {
 			"active":  r.Active,
 			"reverse": r.Reverse,
 		}
-		if r.ccrt != nil {
+		if r.CCRT != nil {
 			entry["chunk"] = "CCRT"
-			entry["direction"] = int(r.ccrt.direction)
-			entry["seconds"] = int(r.ccrt.seconds)
-			entry["microseconds"] = int(r.ccrt.microseconds)
+			entry["direction"] = int(r.CCRT.Direction)
+			entry["seconds"] = int(r.CCRT.Seconds)
+			entry["microseconds"] = int(r.CCRT.Microseconds)
 		} else {
 			entry["rate"] = int(r.Rate)
 			entry["flags"] = int(r.Flags)
-			if d := r.drng; d != nil {
+			if d := r.DRNG; d != nil {
 				entry["chunk"] = "DRNG"
-				entry["ntrue"] = len(d.colors)
-				entry["nregs"] = len(d.registers)
+				entry["ntrue"] = len(d.Colors)
+				entry["nregs"] = len(d.Registers)
 			}
 		}
 		out = append(out, entry)
@@ -471,11 +451,11 @@ func activeColorRanges(ranges []colorRange, paletteLen int) []colorRange {
 	}
 	var ccrtRates map[crngKey]bool
 	for _, r := range ranges {
-		if r.Active && r.ccrt != nil {
+		if r.Active && r.CCRT != nil {
 			if ccrtRates == nil {
 				ccrtRates = make(map[crngKey]bool)
 			}
-			micros := r.ccrt.intervalMicros()
+			micros := r.CCRT.IntervalMicros()
 			rate := (16384*1_000_000 + 30*micros) / (60 * micros)
 			ccrtRates[crngKey{r.Low, r.High, r.Reverse, rate}] = true
 		}
@@ -485,11 +465,11 @@ func activeColorRanges(ranges []colorRange, paletteLen int) []colorRange {
 		if !r.Active || r.High <= r.Low {
 			continue
 		}
-		if r.drng != nil {
-			if int(r.drng.maxRegister) >= paletteLen {
+		if r.DRNG != nil {
+			if int(r.DRNG.MaxRegister) >= paletteLen {
 				continue
 			}
-		} else if int(r.High) >= paletteLen || r.ccrt == nil && ccrtRates[crngKey{r.Low, r.High, r.Reverse, int64(r.Rate)}] {
+		} else if int(r.High) >= paletteLen || r.CCRT == nil && ccrtRates[crngKey{r.Low, r.High, r.Reverse, int64(r.Rate)}] {
 			continue
 		}
 		r.period = r.period.reduced()
@@ -524,8 +504,8 @@ func applyColorCycleStep(pal color.Palette, r colorRange, step int64) {
 	if !r.Reverse {
 		offset = n - offset
 	}
-	if r.drng != nil {
-		r.drng.apply(pal, low, n, offset)
+	if r.DRNG != nil {
+		applyDiscreteRange(r.DRNG, pal, low, n, offset)
 		return
 	}
 	base := append(color.Palette(nil), pal[low:high+1]...)
@@ -761,14 +741,10 @@ func parseBitmap(data []byte, allowWrapper, allowInitialDelta bool) (*parsed, er
 		case "CRNG", "CCRT", "DRNG":
 			chunkID := string(id)
 			p.cycleChunks = append(p.cycleChunks, planar.Chunk{ID: chunkID, Data: chunk})
-			if chunkID == "CCRT" && len(chunk) >= 14 {
-				p.colorRanges = append(p.colorRanges, parseCCRT(chunk))
-			} else if chunkID == "CRNG" && len(chunk) >= 8 {
-				p.colorRanges = append(p.colorRanges, parseCRNG(chunk))
-			} else if chunkID == "DRNG" {
-				if r, ok := parseDRNG(chunk); ok {
-					p.colorRanges = append(p.colorRanges, r)
-				}
+			if cycle, ok := iffdata.ParseCycle(chunkID, chunk); ok {
+				ticks, base := cycle.Interval()
+				period := cyclePeriod{100 * int64(ticks), int64(base)}
+				p.colorRanges = append(p.colorRanges, colorRange{cycle, period})
 			}
 		case "FORM":
 			if allowWrapper && formType == "ILBM" && len(chunk) >= 4 && string(chunk[:4]) == "ILBM" {

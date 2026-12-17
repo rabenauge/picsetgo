@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inspect IFF display modes, hotspots, color cycling, scanline palettes, DPAN and native graphics components through `Metadata.Retro` and `-metadata-json`.
 - Inspect color and HDR metadata and edit ICC profiles in the WASM demo.
 - Report HDR sample types, light levels, mastering displays and tone mapping.
 - Inspect color declarations and extract, assign or remove ICC profiles without re-encoding pixels.

@@ -115,16 +115,16 @@ func (s *scanlineBitmap) scanlinePalettes(active []colorRange, t int, visit func
 	// CMAP initializes the display registers at the start of each refresh.
 	// Copper writes then override individual registers from their scanline on.
 	registers := cyclePaletteAt(hamRegisters(p.cmap, s.registers), active, t)
-	lines := p.lineColors.lines
+	lines := p.lineColors.Lines
 	lineStep := 1
-	if p.lineColors.slicedHAM && p.camg&camgInterlace != 0 {
+	if p.lineColors.SlicedHAM && p.camg&camgInterlace != 0 {
 		lineStep = 2
 	}
 	for y := range int(p.head.H) {
-		for len(lines) > 0 && lines[0].line*lineStep <= y {
-			for _, change := range lines[0].changes {
-				if int(change.register) < len(registers) {
-					registers[change.register] = change.color
+		for len(lines) > 0 && lines[0].Line*lineStep <= y {
+			for _, change := range lines[0].Changes {
+				if int(change.Register) < len(registers) {
+					registers[change.Register] = change.Color
 				}
 			}
 			lines = lines[1:]

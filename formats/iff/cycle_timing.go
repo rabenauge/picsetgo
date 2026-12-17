@@ -1,35 +1,6 @@
 package iff
 
-import (
-	"encoding/binary"
-	"math"
-)
-
-type ccrtTiming struct {
-	direction             int16
-	seconds, microseconds int32
-}
-
-func (t *ccrtTiming) intervalMicros() int64 {
-	return int64(t.seconds)*1_000_000 + int64(t.microseconds)
-}
-
-func parseCCRT(chunk []byte) colorRange {
-	timing := &ccrtTiming{
-		direction:    int16(binary.BigEndian.Uint16(chunk[:2])),
-		seconds:      int32(binary.BigEndian.Uint32(chunk[4:8])),
-		microseconds: int32(binary.BigEndian.Uint32(chunk[8:12])),
-	}
-	micros := timing.intervalMicros()
-	return colorRange{
-		Low: chunk[2], High: chunk[3], ccrt: timing,
-		period: cyclePeriod{micros, 10_000},
-		Active: (timing.direction == 1 || timing.direction == -1) && timing.seconds >= 0 && timing.microseconds >= 0 && micros > 0,
-		// Graphicraft forward plays 1, 2, 3 at a fixed pixel, the same
-		// rotation as Deluxe Paint's CRNG reverse flag.
-		Reverse: timing.direction == 1,
-	}
-}
+import "math"
 
 // A rational interval measured in centiseconds. Round absolute change times
 // so that neither CRNG fractions nor CCRT microseconds accumulate drift.

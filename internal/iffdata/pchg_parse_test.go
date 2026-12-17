@@ -1,4 +1,4 @@
-package iff
+package iffdata
 
 import (
 	"encoding/binary"
@@ -14,12 +14,12 @@ func TestParsePCHGSmall(t *testing.T) {
 		1, 1, 0x1a, 0xbc, 0x20, 0x01,
 		1, 0, 0x1f, 0x09,
 	}
-	want := []paletteChangeLine{
-		{-2, []registerChange{{1, color.NRGBA{170, 187, 204, 255}}, {18, color.NRGBA{0, 0, 17, 255}}}},
-		{31, []registerChange{{1, color.NRGBA{255, 0, 153, 255}}}},
+	want := []PaletteChangeLine{
+		{-2, []RegisterChange{{1, color.NRGBA{170, 187, 204, 255}}, {18, color.NRGBA{0, 0, 17, 255}}}},
+		{31, []RegisterChange{{1, color.NRGBA{255, 0, 153, 255}}}},
 	}
-	got, err := parsePCHG(chunk)
-	if err != nil || !reflect.DeepEqual(got.lines, want) {
+	got, err := ParsePCHG(t.Context(), chunk)
+	if err != nil || !reflect.DeepEqual(got.Lines, want) {
 		t.Fatalf("parsePCHG = %+v, %v; want %+v", got, err, want)
 	}
 }
@@ -30,9 +30,9 @@ func TestParsePCHGBig(t *testing.T) {
 			0, 0, 0, tc.flags, 0, 3, 0, 1, 0, 1, 4, 1, 4, 1, 0, 1, 0, 0, 0, 1,
 			0x80, 0, 0, 0, 0, 1, 4, 1, 73, 29, 37, 41,
 		}
-		want := []paletteChangeLine{{3, []registerChange{{1025, color.NRGBA{29, 41, 37, tc.alpha}}}}}
-		got, err := parsePCHG(chunk)
-		if err != nil || !reflect.DeepEqual(got.lines, want) {
+		want := []PaletteChangeLine{{3, []RegisterChange{{1025, color.NRGBA{29, 41, 37, tc.alpha}}}}}
+		got, err := ParsePCHG(t.Context(), chunk)
+		if err != nil || !reflect.DeepEqual(got.Lines, want) {
 			t.Fatalf("flags %d: parsePCHG = %+v, %v; want %+v", tc.flags, got, err, want)
 		}
 	}
@@ -50,9 +50,9 @@ func compressedPCHGSample() []byte {
 }
 
 func TestParsePCHGHuffman(t *testing.T) {
-	got, err := parsePCHG(compressedPCHGSample())
-	want := []paletteChangeLine{{0, []registerChange{{1, color.NRGBA{34, 0, 17, 255}}}}}
-	if err != nil || !reflect.DeepEqual(got.lines, want) {
+	got, err := ParsePCHG(t.Context(), compressedPCHGSample())
+	want := []PaletteChangeLine{{0, []RegisterChange{{1, color.NRGBA{34, 0, 17, 255}}}}}
+	if err != nil || !reflect.DeepEqual(got.Lines, want) {
 		t.Fatalf("parsePCHG = %+v, %v; want %+v", got, err, want)
 	}
 }
@@ -80,7 +80,7 @@ func TestParsePCHGMalformed(t *testing.T) {
 		{"out of range register", func(b []byte) []byte { b[11], b[13] = 2, 3; return b }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := parsePCHG(tc.change(compressedPCHGSample())); err == nil {
+			if _, err := ParsePCHG(t.Context(), tc.change(compressedPCHGSample())); err == nil {
 				t.Fatal("accepted malformed PCHG")
 			}
 		})

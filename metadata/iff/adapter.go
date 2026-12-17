@@ -4,6 +4,14 @@
 // header. Zero-based frame indices count direct ILBM FORM children of an
 // ANIM. Frame timing uses ANHD ticks. Edits also update absolute start times.
 //
+// [metadata.RetroMetadata] describes the initial bitmap. Component offsets
+// point to payloads and exclude headers and padding. Later ANIM frames retain
+// their own native declarations. Unknown display properties remain unset.
+// Hotspots, color cycles, scanline palettes and DPAN are read-only.
+// Malformed optional declarations remain in Native with warnings.
+// The reader limits CMAP expansion to 65536 entries and shares a budget of
+// 1048576 records across scanline rows, register changes and DRNG cells.
+//
 // NAME, AUTH and (c) are single properties. ANNO may repeat. Normalized
 // values use printable ASCII and LF. TEXT has no descriptive-field mapping
 // in these FORM types and is exposed as native data. See the EA IFF 85
@@ -95,6 +103,9 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err := readFields(ctx, m, &d.root, m.Fields, nil); err != nil {
 		return nil, err
 	}
+	if err := readRetro(ctx, m); err != nil {
+		return nil, err
+	}
 	if err := d.playback(m); err != nil {
 		return nil, err
 	}
@@ -103,9 +114,24 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 
 func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields metadata.Fields, frame *int) error {
 	var sources metadata.FieldSources
-	primary := (frame == nil && m.Variant != "ANIM") || (frame != nil && *frame == 0)
-	var mode uint32
-	for _, c := range g.chunks {
+	wrapped := -1
+	if frame != nil && *frame == 0 {
+		if dims, i := g.initialBitmap(); dims != nil && g.chunks[i].bitmap != nil {
+			wrapped = i
+		}
+	}
+	for i, c := range g.chunks {
+		if i == wrapped {
+			// Only the embedded bitmap's graphics declarations belong to
+			// this frame. Its text is outside the editable frame scope.
+			for _, inner := range c.bitmap.chunks {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				recordComponent(m, inner, frame)
+			}
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -129,38 +155,10 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 			field = metadata.Copyright
 		case "ANNO":
 			field = metadata.Comments
-		case "BMHD":
-			if primary {
-				m.Width, m.Height = int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:]))
-				t := m.Technical
-				t.BitsPerPixel = int(data[8])
-				t.Compression = map[byte]string{0: "None", 1: "ByteRun1", 2: "Vertical RLE"}[data[10]]
-				if t.Compression != "" {
-					t.Lossless = new(true)
-				}
-				if data[9] <= 2 {
-					t.HasAlpha = new(data[9] != 0)
-				}
-				if data[8] == 24 {
-					t.SetChannels(3, 8)
-					t.ColorModel = "RGB"
-				}
-				if data[14] != 0 && data[15] != 0 {
-					m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", data[14], data[15])}
-				}
-			}
-		case "CMAP":
-			if (frame == nil || *frame == 0) && len(data)%3 == 0 {
-				m.Technical.PaletteSize = len(data) / 3
-			}
-		case "CAMG":
-			if primary && len(data) == 4 {
-				mode = binary.BigEndian.Uint32(data)
-				m.Technical.Interlaced = new(mode&4 != 0)
-			}
-		case "TEXT", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
-			// Retain the native technical or unmapped text chunk.
+		case "TEXT":
+			// Retain unmapped text in Native.
 		default:
+			recordComponent(m, c, frame)
 			continue
 		}
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: "IFF", Name: id, Data: bytes.Clone(data), Frame: frame})
@@ -187,25 +185,12 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 	}
 	sources.Record("IFF", "ANNO", metadata.Fields{metadata.Comments: fields[metadata.Comments]})
 	if frame == nil {
-		sources.Record("IFF", "BMHD", metadata.Fields{metadata.PixelAspectRatio: m.Fields[metadata.PixelAspectRatio]})
 		m.FieldSources = sources
 	} else if len(sources) > 0 {
 		if m.FrameSources == nil {
 			m.FrameSources = make(map[int]metadata.FieldSources)
 		}
 		m.FrameSources[*frame] = sources
-	}
-	if t := m.Technical; primary && t.BitsPerPixel >= 1 && t.BitsPerPixel <= 8 {
-		t.SetChannels(1, t.BitsPerPixel)
-		t.ColorModel = "Indexed"
-		if m.Variant != "PBM" {
-			switch {
-			case mode&0x800 != 0 && (t.BitDepth == 6 || t.BitDepth == 8):
-				t.ColorModel = fmt.Sprintf("HAM%d", t.BitDepth)
-			case mode&0x80 != 0 && t.BitDepth == 6:
-				t.ColorModel = "EHB"
-			}
-		}
 	}
 	return nil
 }

@@ -88,6 +88,18 @@
 // Inspect the original file for native flags, sampler settings, palettes
 // and key/value records. Texture inspection does not validate image data.
 //
+// # Retro graphics
+//
+// [Metadata.Retro] is an optional, read-only [RetroMetadata] description.
+// The IFF adapter fills it from the image or initial ANIM bitmap without
+// decoding pixels. [Metadata.Hardware] and [Metadata.DecoderFields] continue
+// to carry decoder-specific information.
+// Native register values are independent of the displayed palette.
+// [Metadata.WithDetails] uses its length when no palette size was reported.
+// [ColorCycle] describes palette rotation separately from animation frames.
+// [NativeComponent] can refer to stored bytes by offset or by index into
+// [Metadata.Native]. Retro details stay outside patches and transfers.
+//
 // # Comments and rights statements
 //
 // [Comments] includes EXIF UserComment and the x-default language alternative

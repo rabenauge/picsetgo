@@ -1,6 +1,7 @@
-package iff
+package iffdata
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -9,24 +10,24 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
-type paletteChanges struct {
-	lines     []paletteChangeLine
-	slicedHAM bool // each table covers two raster lines in interlace mode
+type PaletteChanges struct {
+	Lines     []PaletteChangeLine
+	SlicedHAM bool // each table covers two raster lines in interlace mode
 }
 
-type paletteChangeLine struct {
-	line    int
-	changes []registerChange
+type PaletteChangeLine struct {
+	Line    int
+	Changes []RegisterChange
 }
 
-type registerChange struct {
-	register uint16
-	color    color.NRGBA
+type RegisterChange struct {
+	Register uint16
+	Color    color.NRGBA
 }
 
 // PCHG stores a longword-aligned line mask followed by records for its set
 // bits. StartLine is signed because register changes may precede the image.
-func parsePCHG(chunk []byte) (*paletteChanges, error) {
+func ParsePCHG(ctx context.Context, chunk []byte) (*PaletteChanges, error) {
 	if len(chunk) < 20 {
 		return nil, errors.New("truncated PCHG header")
 	}
@@ -52,7 +53,7 @@ func parsePCHG(chunk []byte) (*paletteChanges, error) {
 	if changedLines > lineCount || totalChanges > int64(changedLines)*int64(maxChanges) {
 		return nil, errors.New("inconsistent PCHG change counts")
 	}
-	// Each decoded registerChange takes six bytes, even for packed RGB444.
+	// Each decoded RegisterChange takes six bytes, even for packed RGB444.
 	if dataSize > imagelimit.MaxBytes || totalChanges*6 > imagelimit.MaxBytes {
 		return nil, errors.New("PCHG change data exceeds decoded byte limit")
 	}
@@ -64,7 +65,7 @@ func parsePCHG(chunk []byte) (*paletteChanges, error) {
 		}
 	case 1:
 		var err error
-		data, err = decompressPCHG(data, int(dataSize))
+		data, err = decompressPCHG(ctx, data, int(dataSize))
 		if err != nil {
 			return nil, err
 		}
@@ -73,12 +74,12 @@ func parsePCHG(chunk []byte) (*paletteChanges, error) {
 	}
 
 	mask, data := data[:maskSize], data[maskSize:]
-	result := &paletteChanges{lines: make([]paletteChangeLine, 0, changedLines)}
+	result := &PaletteChanges{Lines: make([]PaletteChangeLine, 0, changedLines)}
 	for i := 0; i < lineCount; i++ {
 		if mask[i/8]&(0x80>>uint(i%8)) == 0 {
 			continue
 		}
-		if len(result.lines) >= changedLines || len(data) < 2 {
+		if len(result.Lines) >= changedLines || len(data) < 2 {
 			return nil, errors.New("PCHG line mask exceeds available records")
 		}
 		firstBank := int(data[0])
@@ -90,40 +91,40 @@ func parsePCHG(chunk []byte) (*paletteChanges, error) {
 		if count > maxChanges || count > len(data)/recordSize || int64(count) > totalChanges {
 			return nil, fmt.Errorf("invalid PCHG change count on line %d", start+i)
 		}
-		changes := make([]registerChange, count)
+		changes := make([]RegisterChange, count)
 		for j := range changes {
 			word := be.Uint16(data)
-			var change registerChange
+			var change RegisterChange
 			if recordSize == 2 {
-				change.register = word >> 12
+				change.Register = word >> 12
 				if j >= firstBank {
-					change.register += 16
+					change.Register += 16
 				}
-				change.color = rgb444(word)
+				change.Color = rgb444(word)
 			} else {
-				change.register = word
+				change.Register = word
 				// The on-disk order is alpha, red, blue, green.
-				change.color = color.NRGBA{R: data[3], G: data[5], B: data[4], A: 255}
+				change.Color = color.NRGBA{R: data[3], G: data[5], B: data[4], A: 255}
 				if flags&4 != 0 {
-					change.color.A = data[2]
+					change.Color.A = data[2]
 				}
 			}
-			if change.register < minReg || change.register > maxReg {
-				return nil, fmt.Errorf("PCHG register %d outside declared range", change.register)
+			if change.Register < minReg || change.Register > maxReg {
+				return nil, fmt.Errorf("PCHG register %d outside declared range", change.Register)
 			}
 			changes[j] = change
 			data = data[recordSize:]
 		}
 		totalChanges -= int64(count)
-		result.lines = append(result.lines, paletteChangeLine{line: start + i, changes: changes})
+		result.Lines = append(result.Lines, PaletteChangeLine{Line: start + i, Changes: changes})
 	}
-	if len(result.lines) != changedLines || totalChanges != 0 {
+	if len(result.Lines) != changedLines || totalChanges != 0 {
 		return nil, errors.New("PCHG records do not match change counts")
 	}
 	return result, nil
 }
 
-func decompressPCHG(data []byte, size int) ([]byte, error) {
+func decompressPCHG(ctx context.Context, data []byte, size int) ([]byte, error) {
 	if len(data) < 8 || binary.BigEndian.Uint32(data[4:]) != uint32(size) {
 		return nil, errors.New("invalid PCHG compression header")
 	}
@@ -140,6 +141,9 @@ func decompressPCHG(data []byte, size int) ([]byte, error) {
 	root := len(tree) - 2
 	node := root
 	for i, packed := range codes {
+		if i%4096 == 0 && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		for bit := byte(0x80); bit != 0; bit >>= 1 {
 			// A zero bit descends to the adjacent word. A one bit
 			// either supplies a literal or follows a backward byte offset.
@@ -178,4 +182,43 @@ func decompressPCHG(data []byte, size int) ([]byte, error) {
 		return nil, errors.New("truncated PCHG Huffman data")
 	}
 	return out, nil
+}
+
+// CTBL stores sixteen RGB444 registers per raster line. SHAM version zero
+// prefixes the table with a version word and reserves register zero for black.
+func ParseScanlineTable(id string, data []byte, height int) (*PaletteChanges, error) {
+	sham := id == "SHAM"
+	if sham {
+		if len(data) < 2 {
+			return nil, errors.New("truncated SHAM version")
+		}
+		if version := binary.BigEndian.Uint16(data); version != 0 {
+			return nil, fmt.Errorf("unsupported SHAM version %d", version)
+		}
+		data = data[2:]
+	}
+	const rowBytes = 16 * 2
+	if len(data) == 0 || len(data)%rowBytes != 0 {
+		return nil, fmt.Errorf("%s requires complete 16-color palette rows", id)
+	}
+	rows := min(height, len(data)/rowBytes)
+	lines := make([]PaletteChangeLine, rows)
+	entries := make([]RegisterChange, 16*rows)
+	for y := range rows {
+		pal := entries[16*y:][:16]
+		for i := range pal {
+			rgb := binary.BigEndian.Uint16(data)
+			data = data[2:]
+			if sham && i == 0 {
+				rgb = 0
+			}
+			pal[i] = RegisterChange{Register: uint16(i), Color: rgb444(rgb)}
+		}
+		lines[y] = PaletteChangeLine{Line: y, Changes: pal}
+	}
+	return &PaletteChanges{Lines: lines, SlicedHAM: sham}, nil
+}
+
+func rgb444(word uint16) color.NRGBA {
+	return color.NRGBA{R: byte(word>>8&15) * 17, G: byte(word>>4&15) * 17, B: byte(word&15) * 17, A: 255}
 }

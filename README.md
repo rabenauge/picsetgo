@@ -472,6 +472,37 @@ For multi-page images these properties refer to the selected page or part.
 These header details are read-only and excluded from metadata transfers.
 Use the adapter capabilities to find editable declarations such as orientation.
 
+#### Retro graphics
+
+For IFF ILBM, ACBM, PBM and ANIM, inspect [`Metadata.Retro`](metadata/retro.go)
+in Go or `retro` in the JSON output.
+
+```sh
+picsetgo -metadata-json testimgs/iff/ilbm_ham8_aga_gradient.iff
+```
+
+- `BMHD` supplies native and page dimensions, masking, the transparent index
+  when applicable, and bitplane count for planar images. `CAMG` provides the
+  mode word and, when identifiable, the video standard and display mode.
+  `Technical` reports the color model, pixel aspect ratio and interlace.
+- `CMAP` supplies the stored RGB values as packed `0xRRGGBB` numbers and
+  `#rrggbbaa` colors. Transparency is recorded separately. `GRAB` supplies
+  a signed hotspot. No missing colors are synthesized.
+- `colorCycling` lists CRNG, CCRT and DRNG declarations in file order.
+  Divide `ticks` by `timeBase` for seconds per step when timing is present.
+  `active` describes the declaration. Playback can additionally filter
+  duplicate or out-of-range cycles.
+- `scanlinePalettes` lists PCHG, SHAM and CTBL changes by raster line.
+  For ANIM, the initial bitmap supplies the display properties. The
+  [DPAN declaration](https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations#DPAN)
+  is separate from the observed frame count and ANHD timing.
+- `nativeComponents` includes frame indices and payload byte ranges.
+  `nativeIndex` links to retained chunks. BODY, ABIT and DLTA use byte
+  ranges alone. Offsets refer to the inspected file and may change on edit.
+
+Retro details are read-only and excluded from metadata transfers.
+Existing decoder information remains in `Hardware` and `DecoderFields`.
+
 #### Color management and ICC profiles
 
 `Metadata.Color` reports the embedded profile, its description, color space and

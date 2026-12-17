@@ -102,6 +102,9 @@ func (m *Metadata) technicalDetails() {
 			t.MIMEType = map[string]string{"dng": "image/x-adobe-dng", "nef": "image/x-nikon-nef", "cr2": "image/x-canon-cr2", "cr3": "image/x-canon-cr3", "arw": "image/x-sony-arw", "raf": "image/x-fuji-raf", "orf": "image/x-olympus-orf", "rw2": "image/x-panasonic-rw2"}[m.Variant]
 		}
 	}
+	if m.Retro != nil && t.PaletteSize == 0 {
+		t.PaletteSize = len(m.Retro.Palette)
+	}
 	if x := m.Texture; x != nil {
 		t.ByteOrder = x.ByteOrder
 		if x.BitsPerPixel != 0 {

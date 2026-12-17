@@ -18,9 +18,10 @@ const maxChunks = 1 << 17
 const maxDepth = 64
 
 type chunk struct {
+	offset int    // Original payload offset relative to the FORM start.
 	raw    []byte // Includes header and original padding.
 	frame  *group // Only direct ILBM children of the top-level ANIM are editable.
-	bitmap *group // Optional nested initial bitmap, retained for geometry only.
+	bitmap *group // Optional nested initial bitmap, retained for inspection only.
 }
 
 func (c chunk) id() string { return string(c.raw[:4]) }
@@ -62,7 +63,7 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 		return nil, errors.New("iff: top-level FORM size does not match input")
 	}
 	d := &document{size: len(data)}
-	if err := d.scan(ctx, data, &d.root, 0); err != nil {
+	if err := d.scan(ctx, data, &d.root, 0, 0); err != nil {
 		return nil, err
 	}
 	if externalPad {
@@ -79,7 +80,7 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 
 // Validate every group boundary. Only retain an index for an editable scope.
 // Unrelated nested objects are copied as single original byte ranges.
-func (d *document) scan(ctx context.Context, raw []byte, target *group, depth int) error {
+func (d *document) scan(ctx context.Context, raw []byte, target *group, depth, start int) error {
 	if depth > maxDepth || len(raw) < 12 {
 		return errors.New("iff: invalid group header or nesting depth")
 	}
@@ -100,7 +101,7 @@ func (d *document) scan(ctx context.Context, raw []byte, target *group, depth in
 		if end > int64(len(remaining)) {
 			return fmt.Errorf("iff: truncated %q chunk or padding", remaining[:4])
 		}
-		c := chunk{raw: remaining[:end:end]}
+		c := chunk{raw: remaining[:end:end], offset: start + len(raw) - len(remaining) + 8}
 		switch c.id() {
 		case "FORM", "LIST", "CAT ", "PROP":
 			if isAnimation && c.id() == "FORM" && n >= 4 && string(remaining[8:12]) == "ILBM" {
@@ -112,7 +113,7 @@ func (d *document) scan(ctx context.Context, raw []byte, target *group, depth in
 				c.bitmap = new(group)
 				child = c.bitmap
 			}
-			if err := d.scan(ctx, remaining[:8+n], child, depth+1); err != nil {
+			if err := d.scan(ctx, remaining[:8+n], child, depth+1, c.offset-8); err != nil {
 				return err
 			}
 		case "BMHD":
