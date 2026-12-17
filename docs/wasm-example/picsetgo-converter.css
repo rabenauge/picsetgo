@@ -153,3 +153,45 @@ dd { margin: 0; white-space: pre-line; font-variant-numeric: tabular-nums; }
     dd + dt { margin-top: .5rem; }
     .profiles button { width: 100%; }
 }
+
+.retro-panel h3 { font-size: .95rem; margin: 0; }
+.palette-heading, .cycles > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+.palette-heading, .cycles { margin-top: 1.1rem; }
+.retro-panel button { min-height: 2rem; padding: .3rem .7rem; font-size: .87rem; }
+.retro-panel button:enabled:is(.reset, .step) {
+    background: white;
+    color: #22543f;
+    border-color: #94a697;
+}
+.retro-panel button:enabled:is(.reset, .step):hover { background: #e6efe7; }
+.palette { container-type: inline-size; }
+.swatches {
+    --columns: 16;
+    display: grid;
+    grid-template-columns: repeat(min(var(--registers), var(--columns)), minmax(0, 1fr));
+    gap: .28rem;
+    margin: .75rem 0;
+}
+.swatches button {
+    border: 1px solid #0002;
+    border-radius: .25rem;
+    padding: 0;
+    font: 600 .77rem/1.2 ui-monospace, monospace;
+}
+.swatches button[aria-pressed=true] { box-shadow: inset 0 0 0 2px white, inset 0 0 0 4px #17261d; }
+.swatches button:hover { outline: 2px solid #456a54; }
+.palette output { font: .9rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.cycles > div { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid #d8dfd5; }
+.cycles span { font-size: .9rem; flex: 1 1 16rem; overflow-wrap: anywhere; }
+@container (max-width: 37rem) {
+    .swatches { --columns: 8; }
+}
+@container (max-width: 18rem) {
+    .swatches { --columns: 4; }
+}

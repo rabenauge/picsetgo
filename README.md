@@ -47,6 +47,14 @@ dimensions, metadata and warnings, and keeps the original available for multiple
 downloads. All files stay in the browser. The source preview remains visible
 while you change the output format.
 
+For IFF images, expand **Retro graphics** to inspect display settings and
+the stored palette. Select a register with the mouse or arrow keys to see
+its RGB value. **Home** and **End** jump to the first and last swatches.
+Use **Play** or **Step** to preview one active CRNG, CCRT or DRNG cycle at
+a time. **Reset palette** restores the stored colors. Only the swatches
+change during playback. The image and downloads stay unchanged. The panel
+shows up to 256 registers and the first 64 cycle declarations.
+
 Expand **Color & HDR** for source color coordinates, transfer function,
 sample type and available HDR light levels. The preview's tone mapping is
 listed separately. Under **ICC profile** you can download an embedded
@@ -474,10 +482,13 @@ Use the adapter capabilities to find editable declarations such as orientation.
 
 #### Retro graphics
 
-For IFF ILBM, ACBM, PBM and ANIM, inspect [`Metadata.Retro`](metadata/retro.go)
-in Go or `retro` in the JSON output.
+For IFF ILBM, ACBM, PBM and ANIM, `-metadata` prints a compact `retro=`
+summary and up to 64 `retro.cycle[n]` lines with the register range,
+direction, state and available timing. Use `-metadata-json` for the full
+`retro` object or inspect [`Metadata.Retro`](metadata/retro.go) in Go.
 
 ```sh
+picsetgo -metadata testimgs/iff/ilbm_ham8_aga_gradient.iff
 picsetgo -metadata-json testimgs/iff/ilbm_ham8_aga_gradient.iff
 ```
 

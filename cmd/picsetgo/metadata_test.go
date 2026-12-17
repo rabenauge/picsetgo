@@ -367,3 +367,45 @@ func TestCLIColorAndHDR(t *testing.T) {
 		t.Fatal(out, msg)
 	}
 }
+
+func TestRetroMetadataCLI(t *testing.T) {
+	path := "../../testimgs/iff/ilbm_ham8_aga_gradient.iff"
+	out, stderr, code := runCLI(t, "-metadata", path)
+	if code != 0 || stderr != "" {
+		t.Fatal(code, stderr)
+	}
+	for _, want := range []string{"retro=", `"platform":"Amiga"`, `"chipset":"AGA"`, `"bitplanes":8`, `"paletteSize":64`, `"BODY":1`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in %s", want, out)
+		}
+	}
+	if strings.Contains(out, "colorRegisters") || strings.Contains(out, "nativeComponents") || strings.Contains(out, `"palette":[`) {
+		t.Fatal("text summary includes full data tables")
+	}
+	m := cliMetadata(t, path)
+	if m.Retro == nil || len(m.Retro.ColorRegisters) != 64 || len(m.Retro.NativeComponents) != 4 {
+		t.Fatal("incomplete JSON output")
+	}
+	png, _ := metadataPNG(t)
+	if out, _, code := runCLI(t, "-metadata", png); code != 0 || strings.Contains(out, "retro=") {
+		t.Fatal(out)
+	}
+}
+
+func TestRetroCycleSummary(t *testing.T) {
+	m := &metadata.Metadata{Format: "iff", Retro: &metadata.RetroMetadata{
+		ColorCycling: []metadata.ColorCycle{
+			{Source: "CRNG", Low: 0, High: 2, Active: true, Ticks: 1, TimeBase: 60},
+			{Source: "CCRT", Low: 1, High: 3, Reverse: true},
+		},
+	}}
+	var out bytes.Buffer
+	if err := printMetadata(&out, m); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"retro.cycle[0]=CRNG 0..2 forward active 1/60 s per step", "retro.cycle[1]=CCRT 1..3 reverse inactive"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("want %q in %s", want, out.String())
+		}
+	}
+}

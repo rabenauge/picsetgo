@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
 )
@@ -247,7 +248,8 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 	}{
 		{"fieldSources", m.FieldSources}, {"conflicts", m.Conflicts},
 		{"frameSources", m.FrameSources}, {"frameConflicts", m.FrameConflicts},
-		{"color", color}, {"hdr", m.HDR}, {"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
+		{"color", color}, {"hdr", m.HDR}, {"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture},
+		{"retro", retroinfo.ForCLI(m)}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
 	} {
 		data, err := json.Marshal(item.value)
 		if err != nil {
@@ -255,6 +257,26 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 		}
 		if string(data) != "null" {
 			fmt.Fprintf(&b, "%s=%s\n", item.name, data)
+		}
+	}
+	if r := m.Retro; r != nil {
+		for i, c := range r.ColorCycling {
+			if i == retroinfo.MaxCycles {
+				fmt.Fprintf(&b, "retro.omittedCycles=%d\n", len(r.ColorCycling)-i)
+				break
+			}
+			direction, state := "forward", "inactive"
+			if c.Reverse {
+				direction = "reverse"
+			}
+			if c.Active {
+				state = "active"
+			}
+			fmt.Fprintf(&b, "retro.cycle[%d]=%s %d..%d %s %s", i, c.Source, c.Low, c.High, direction, state)
+			if c.Ticks > 0 && c.TimeBase > 0 {
+				fmt.Fprintf(&b, " %d/%d s per step", c.Ticks, c.TimeBase)
+			}
+			b.WriteByte('\n')
 		}
 	}
 	for _, warning := range m.Warnings {

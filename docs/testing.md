@@ -7,11 +7,27 @@ The JS/WASM tests run the bridge with Node.js. The Linux browser integration
 test starts headless Chromium on a temporary profile and serves fixtures over
 loopback. It checks both streaming and buffered WASM loading, recovery from a
 bad input, binary downloads, source metadata and automatic animation export.
+An ILBM fixture exercises palette navigation, CRNG, CCRT and DRNG playback,
+reset, narrow layouts and cleanup when switching files.
 
 ```sh
 ./docs/wasm-example/build.sh
 GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/picsetgo-wasm
 go test -tags=browser -count=1 ./cmd/picsetgo-wasm
+```
+
+## IFF retro metadata
+
+The [comparison tests](../formats/iff/metadata_compare_test.go) run the
+decoder and metadata reader on the same IFF files. The reference run covered
+13 files in `testimgs/iff` and 746 in `testimgs/amiga/assets`. Checks include
+geometry, display modes, masking, hotspots, stored palette entries for
+indexed images, cycle declarations and cumulative ANIM frame timing.
+Six generated cases check decoded pixels against CRNG, CCRT and DRNG cycles
+and PCHG, SHAM and CTBL scanline changes.
+
+```sh
+go test -count=1 -run '^TestRetroMetadata' ./formats/iff
 ```
 
 ## Camera RAW Preview Import

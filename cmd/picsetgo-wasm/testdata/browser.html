@@ -54,9 +54,56 @@ try {
     const jp2 = await (await fetch("/sample.jp2")).blob();
     choose(new Blob(["unsupported"]), "bad.bin");
     await until(() => ui.querySelector("[role=status].error"), "No error for invalid input");
+    // Three independent cycle declarations over four stored registers.
+    function chunk(id, bytes) {
+        return [...new TextEncoder().encode(id), 0, 0, 0, bytes.length, ...bytes];
+    }
+    const iff = Uint8Array.from(chunk("FORM", [
+        ...new TextEncoder().encode("ILBM"),
+        ...chunk("BMHD", [0,2,0,1,0,0,0,0,2,0,0,0,0,0,1,1,1,64,0,200]),
+        ...chunk("CAMG", [0,2,16,0]),
+        ...chunk("GRAB", [255,254,0,0]),
+        ...chunk("CMAP", [255,0,0, 0,255,0, 0,0,255, 255,255,255]),
+        ...chunk("CRNG", [0,0,4,0,0,1,0,2]),
+        ...chunk("CCRT", [0,1,0,2,0,0,0,1,0,0,0,0,0,0]),
+        ...chunk("DRNG", [10,13,4,0,0,1,1,1,12,0,0,255,10,0]),
+        ...chunk("BODY", [64,0,0,0])
+    ]));
+    choose(iff, "palette.iff");
+    await until(() => !submit.disabled, "IFF did not open");
+    const retro = ui.querySelector(".retro-panel");
+    assert(retro && !retro.hidden && retro.textContent.includes("PAL") && retro.textContent.includes("-2, 0"), "Missing retro details");
+    retro.open = true;
+    const swatches = retro.querySelectorAll(".swatches button");
+    assert(swatches.length === 4 && swatches[0].title.includes("#ff0000"), "Missing stored palette");
+    swatches[1].click();
+    assert(retro.querySelector("output").textContent.includes("#00ff00"), "Wrong register readout");
+    swatches[1].dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+    assert(ui.activeElement === swatches[2] && swatches[1].tabIndex === -1 &&
+        retro.querySelector("output").textContent.includes("#0000ff"), "Keyboard register selection failed");
+    const steps = retro.querySelectorAll(".step");
+    const play = retro.querySelector(".play");
+    steps[0].click();
+    assert(swatches[0].title.includes("#0000ff"), "Incorrect CRNG direction");
+    steps[1].click();
+    assert(swatches[0].title.includes("#00ff00"), "Incorrect CCRT direction");
+    steps[2].click();
+    assert(swatches[0].title.includes("#7f007f"), "Incorrect interpolated DRNG cell");
+    retro.querySelector(".reset").click();
+    assert(swatches[0].title.includes("#ff0000"), "Reset lost source register");
+    play.click();
+    await until(() => swatches[0].title.includes("#0000ff"), "Palette playback did not advance");
+    retro.open = false;
+    await until(() => play.textContent === "Play", "Palette still playing in collapsed panel");
+    retro.open = true;
+    ui.host.style.width = "300px";
+    assert(ui.host.scrollWidth <= 300, "Retro controls overflow on mobile");
+    ui.host.style.width = "";
+    play.click();
     choose(jp2, "photo.jp2");
     await until(() => !submit.disabled && ui.querySelector("img").naturalWidth === 16, "No automatic preview");
     assert(ui.querySelector(".summary").textContent.includes("JP2 · 16 × 8"), "Missing source format or dimensions");
+    assert(retro.hidden && !retro.querySelector(".swatches button"), "Stale palette after switching files");
     const sourcePreview = ui.querySelector("img").src;
     const png = await save("auto");
     assert(png.filename.endsWith(".png") && png.blob.type === "image/png", "Wrong PNG download");

@@ -12,6 +12,7 @@ import (
 	"syscall/js"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
 )
@@ -36,6 +37,7 @@ type sourceInfo struct {
 	Meta           map[string]any          `json:"meta"`
 	Color          *metadata.ColorMetadata `json:"color,omitempty"`
 	HDR            *metadata.HDRMetadata   `json:"hdr,omitempty"`
+	Retro          *retroinfo.Summary      `json:"retro,omitempty"`
 	ICCProfileSize int                     `json:"iccProfileSize"`
 	CanWriteICC    bool                    `json:"canWriteICC"`
 }
@@ -110,6 +112,7 @@ func (s *source) inspect(data []byte) error {
 	}
 	s.info.Warnings = append(s.info.Warnings, m.Warnings...)
 	s.info.HDR = m.HDR
+	s.info.Retro = retroinfo.ForBrowser(m)
 	if m.Color != nil {
 		color := *m.Color
 		s.profile = color.ICCProfile

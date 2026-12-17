@@ -10,6 +10,19 @@ template.innerHTML = `
         <header><h2></h2><p class="summary"></p></header>
         <img alt="Source image preview">
         <ul aria-label="Image warnings" hidden></ul>
+        <details class="retro-panel" hidden>
+            <summary>Retro graphics <span></span></summary>
+            <dl></dl>
+            <div class="palette">
+                <div class="palette-heading">
+                    <h3 class="palette-count"></h3>
+                    <button class="reset" type="button">Reset palette</button>
+                </div>
+                <div class="swatches" role="group" aria-label="Palette registers"></div>
+                <output aria-live="off"></output>
+            </div>
+            <div class="cycles"></div>
+        </details>
         <details class="color-panel" hidden>
             <summary>Color &amp; HDR <span></span></summary>
             <dl class="color"></dl>
@@ -84,6 +97,259 @@ function downloadName(source, extension, suffix = '') {
     return safeName + suffix + '.' + extension.replace(/[^a-z0-9]/gi, '');
 }
 
+// Preview one declaration at a time against the stored palette. DRNG uses
+// virtual cells, some literal and some mapped back to hardware registers.
+function cycleWheel(cycle, palette) {
+    const { low, high, cells, active, ticks, timeBase } = cycle;
+    if (!active || !ticks || !timeBase || low >= high || high > 255) return null;
+    const size = high - low + 1;
+    if (!cells) {
+        if (high >= palette.length || cycle.source === 'DRNG') return null;
+        return {
+            colors: palette.slice(low, high + 1),
+            targets: Array.from({ length: size }, (_, i) => [low + i, i])
+        };
+    }
+    const colors = new Array(size);
+    const targets = [];
+    for (const { cell, register, color } of cells) {
+        const pos = cell - low;
+        if (pos < 0 || pos >= size || colors[pos]) return null;
+        if (register != null) {
+            if (!palette[register]) return null;
+            targets.push([register, pos]);
+            colors[pos] = palette[register];
+        } else {
+            colors[pos] = color;
+        }
+    }
+    if (!targets.length) return null;
+    // Interpolate across gaps including the wrap from the last cell to the first.
+    const start = targets[0][1];
+    let left = start;
+    for (let right = start + 1; right <= start + size; right++) {
+        const b = colors[right % size];
+        if (!b) continue;
+        const a = colors[left % size];
+        for (let i = left + 1; i < right; i++) {
+            let rgb = '#';
+            for (const channel of [1, 3, 5]) {
+                const x = parseInt(a.slice(channel, channel + 2), 16);
+                const y = parseInt(b.slice(channel, channel + 2), 16);
+                const value = Math.floor((x * (right - i) + y * (i - left)) / (right - left));
+                rgb += value.toString(16).padStart(2, '0');
+            }
+            colors[i % size] = rgb + 'ff';
+        }
+        left = right;
+    }
+    return { colors, targets };
+}
+
+class RetroPanel {
+    constructor(panel) {
+        this.panel = panel;
+        this.grid = panel.querySelector('.swatches');
+        this.grid.addEventListener('keydown', event => {
+            const columns = getComputedStyle(this.grid).gridTemplateColumns.split(' ').length;
+            const i = this.selected;
+            const next = {
+                ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - columns, ArrowDown: i + columns,
+                Home: 0, End: this.buttons.length - 1
+            }[event.key];
+            if (next == null) return;
+            event.preventDefault();
+            const button = this.buttons[next];
+            if (button) {
+                button.click();
+                button.focus();
+            }
+        });
+        this.readout = panel.querySelector('output');
+        this.cycles = panel.querySelector('.cycles');
+        this.reset = panel.querySelector('.reset');
+        this.reset.onclick = () => this.restore();
+        panel.addEventListener('toggle', () => {
+            if (!panel.open) this.pause();
+        });
+    }
+
+    clear() {
+        this.pause();
+        this.panel.hidden = true;
+        this.grid.replaceChildren();
+        this.buttons = [];
+        this.cycles.replaceChildren();
+        this.readout.textContent = '';
+        this.current = this.data = null;
+    }
+
+    show(r) {
+        this.clear();
+        if (!r) return;
+        this.data = r;
+        const palette = r.palette || [];
+        const dims = (w, h) => w && h && `${w} × ${h} px`;
+        const counts = obj => obj && Object.entries(obj).map(([id, n]) => `${id} × ${n}`).join(' · ');
+        const hex = n => n == null ? null : '0x' + n.toString(16).toUpperCase().padStart(8, '0');
+        const mask = ['None', 'Mask plane', 'Transparent index', 'Lasso'];
+        this.panel.querySelector('summary span').textContent =
+            [r.platform, r.chipset, r.colorModel, r.paletteSize && `${r.paletteSize} colors`].filter(Boolean).join(' · ');
+        showFields(this.panel.querySelector('dl'), {
+            'Display': [r.hardware, r.displayMode, r.videoStandard, r.interlaced == null ? '' :
+                r.interlaced ? 'Interlaced' : 'Non-interlaced'].filter(Boolean).join(' · '),
+            'Mode ID': hex(r.modeID),
+            'Native raster': dims(r.nativeWidth, r.nativeHeight),
+            'Page': dims(r.pageWidth, r.pageHeight),
+            'Bitplanes': r.bitplanes,
+            'Pixel aspect ratio': r.pixelAspectRatio?.toLocaleString('en', { maximumFractionDigits: 5 }),
+            'Masking': mask[r.masking] ?? r.masking,
+            'Transparent index': r.transparentIndex,
+            'Hotspot (x, y)': r.hotspot && `${r.hotspot.x}, ${r.hotspot.y}`,
+            'Frames': r.frameCount,
+            'Deluxe Paint': r.dpan && `Version ${r.dpan.version} · ${r.dpan.frameCount} declared frames · flags ${hex(r.dpan.flags)}`,
+            'Palette rows': counts(r.scanlineRows),
+            'Components': counts(r.componentCounts)
+        });
+        this.panel.hidden = false;
+        this.panel.querySelector('.palette').hidden = !palette.length;
+        this.panel.querySelector('.palette-count').textContent =
+            palette.length < r.paletteSize ? `First ${palette.length} of ${r.paletteSize} registers` : `${palette.length} registers`;
+        this.selected = 0;
+        this.grid.style.setProperty('--registers', palette.length);
+        this.buttons = palette.map((_, i) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = i;
+            button.tabIndex = i === 0 ? 0 : -1;
+            button.setAttribute('aria-pressed', i === 0);
+            button.onclick = () => {
+                const previous = this.buttons[this.selected];
+                previous.tabIndex = -1;
+                previous.setAttribute('aria-pressed', false);
+                this.selected = i;
+                button.tabIndex = 0;
+                button.setAttribute('aria-pressed', true);
+                this.paint();
+            };
+            this.grid.append(button);
+            return button;
+        });
+        const cycles = r.colorCycling || [];
+        this.cycles.hidden = !cycles.length;
+        this.reset.hidden = true;
+        if (cycles.length) {
+            const heading = document.createElement('h3');
+            heading.textContent = `Color cycling · ${r.activeCycles || 0} of ${r.cycleCount} active`;
+            this.cycles.append(heading);
+            if (cycles.length < r.cycleCount) {
+                this.cycles.append(`Showing the first ${cycles.length} declarations.`);
+            }
+        }
+        for (const c of cycles) {
+            const row = document.createElement('div');
+            const label = document.createElement('span');
+            const wheel = cycleWheel(c, palette);
+            const name = `${c.source} · ${c.low}–${c.high}`;
+            const direction = c.reverse ? 'Reverse' : 'Forward';
+            const timing = c.timeBase ? ` · ${c.ticks}/${c.timeBase} s per step` : '';
+            label.textContent = name + ' · ' + direction + timing;
+            row.append(label);
+            if (wheel) {
+                this.reset.hidden = false;
+                const play = document.createElement('button');
+                const step = document.createElement('button');
+                play.type = step.type = 'button';
+                play.className = 'play';
+                play.textContent = 'Play';
+                step.className = 'step';
+                step.textContent = 'Step';
+                step.setAttribute('aria-label', 'Step ' + name);
+                row.setAttribute('role', 'group');
+                row.setAttribute('aria-label', name);
+                const preview = { ...wheel, play, reverse: c.reverse, delay: 1000 * c.ticks / c.timeBase };
+                play.onclick = () => this.toggle(preview);
+                step.onclick = () => {
+                    this.pause();
+                    this.position = this.current === preview ? this.position + 1 : 1;
+                    this.current = preview;
+                    this.paint();
+                };
+                row.append(play, step);
+            } else {
+                label.textContent += c.active ? ' · Preview unavailable' : ' · Inactive';
+            }
+            this.cycles.append(row);
+        }
+        this.restore();
+    }
+
+    pause() {
+        if (this.frame != null) cancelAnimationFrame(this.frame);
+        this.frame = null;
+        if (this.current) this.current.play.textContent = 'Play';
+    }
+
+    restore() {
+        this.pause();
+        this.current = null;
+        this.position = 0;
+        this.paint();
+    }
+
+    toggle(preview) {
+        const playing = this.frame != null && this.current === preview;
+        this.pause();
+        if (playing) return;
+        if (this.current !== preview) this.position = 0;
+        this.current = preview;
+        this.paint();
+        preview.play.textContent = 'Pause';
+        const start = performance.now();
+        const initial = this.position;
+        const tick = now => {
+            const position = initial + Math.floor(Math.max(0, now - start) / preview.delay);
+            if (position !== this.position) {
+                this.position = position;
+                this.paint();
+            }
+            this.frame = requestAnimationFrame(tick);
+        };
+        this.frame = requestAnimationFrame(tick);
+    }
+
+    paint() {
+        const colors = this.data.palette?.slice();
+        if (!colors?.length) return;
+        if (this.current) {
+            const { targets, colors: wheel, reverse } = this.current;
+            const size = wheel.length;
+            const offset = size + (reverse ? 1 : -1) * (this.position % size);
+            for (const [reg, cell] of targets) colors[reg] = wheel[(cell + offset) % size];
+        }
+        this.reset.disabled = !this.current;
+        for (const [i, button] of this.buttons.entries()) {
+            const hex = colors[i].slice(0, 7);
+            if (button.dataset.color !== hex) {
+                button.dataset.color = hex;
+                button.style.backgroundColor = hex;
+                const rgb = parseInt(hex.slice(1), 16);
+                const luma = (rgb >> 16) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114;
+                button.style.color = luma > 125000 ? '#000' : '#fff';
+                button.title = `Register ${i} · ${hex}`;
+                button.setAttribute('aria-label', button.title);
+            }
+            if (i === this.selected) {
+                const stored = this.data.palette[i].slice(0, 7);
+                const value = this.data.colorRegisters?.[i]?.value;
+                const rgb = value == null ? '' : ` · RGB ${value >> 16}, ${(value >> 8) & 255}, ${value & 255}`;
+                const text = `Register ${i} · ${stored}` + (this.current ? ` → ${hex}` : rgb);
+                if (this.readout.textContent !== text) this.readout.textContent = text;
+            }
+        }
+    }
+}
+
 export class PicsetgoConverter extends HTMLElement {
     constructor() {
         super();
@@ -92,6 +358,7 @@ export class PicsetgoConverter extends HTMLElement {
         this.file = root.querySelector('input');
         this.format = root.querySelector('select');
         this.submit = root.querySelector('button[type=submit]');
+        this.retro = new RetroPanel(root.querySelector('.retro-panel'));
         this.colors = root.querySelector('.color-panel');
         this.profiles = root.querySelector('.profiles');
         this.profileFile = this.profiles.querySelector('input');
@@ -300,6 +567,7 @@ export class PicsetgoConverter extends HTMLElement {
         this.preview.removeAttribute('src');
         if (this.previewURL) URL.revokeObjectURL(this.previewURL);
         this.previewURL = null;
+        this.retro.clear();
         this.profileFile.value = '';
         this.canWriteICC = false;
         this.profiles.hidden = this.colors.hidden = true;
@@ -315,6 +583,7 @@ export class PicsetgoConverter extends HTMLElement {
             this.preview.src = this.previewURL;
         }
         this.showColor(metadata);
+        this.retro.show(metadata.retro);
         this.result.querySelector('h2').textContent = this.sourceName;
         const { format: sourceFormat, width, height, meta, warnings } = metadata;
         const iffFormats = ['ilbm', 'acbm', 'anim'];
