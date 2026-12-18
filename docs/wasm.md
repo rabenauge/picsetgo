@@ -238,6 +238,8 @@ form.onsubmit = async event => {
 
 ## Export settings
 
+To download a [QOI still image](../README.md#qoi-export), select **QOI** under **Save as**. In JavaScript use `picsetgoExport("qoi")` after opening an image, or `picsetgoConvert(bytes, "qoi")` for a single conversion. The result uses `.qoi` and `image/x-qoi`. Omit the encoder setting. QOI preserves 8-bit RGB and alpha values. The component keeps its PNG or GIF preview.
+
 Use `picsetgoExportFormats()` in the direct API or `ready.formats` in the worker. Each entry has `format`, `extensions`, `mimeTypes`, `supportsAnimation`, `supportsTransparency` and `supportsPartialAlpha`. It may also include `description` and `maxBitDepth` in bits per channel. This list describes output encoders. Input detection and metadata support are separate.
 
 Pass the lowercase `format` key when using an integer setting. Only the following encoders accept a setting through this bridge.

@@ -16,6 +16,8 @@
 // formats available in your build and their capabilities.
 // Import formats/webp to export static WebP images losslessly by default,
 // or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
+// Import [github.com/rabenauge/picsetgo/formats/qoi] for lossless 8-bit
+// RGB and RGBA still image export with the format key "qoi".
 //
 // # Metadata
 //

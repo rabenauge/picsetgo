@@ -36,6 +36,14 @@ func FuzzDecode(f *testing.F) {
 		if decoded == nil || decoded.Image == nil || decoded.Bounds().Empty() {
 			t.Fatal("invalid successful decode")
 		}
+		reencoded, err := picsetgo.EncodeBytes(decoded, "qoi", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roundTrip, err := (Decoder{}).Decode(reencoded)
+		if err != nil || roundTrip.Bounds() != decoded.Bounds() || reencoded[13] != b[13] {
+			t.Fatalf("QOI round trip failed: %v", err)
+		}
 		encoded, err := picsetgo.EncodePNG(decoded)
 		if err != nil {
 			t.Fatal(err)
@@ -49,6 +57,9 @@ func FuzzDecode(f *testing.F) {
 		}
 		for y := 0; y < out.Bounds().Dy(); y++ {
 			for x := 0; x < out.Bounds().Dx(); x++ {
+				if got, want := roundTrip.At(x, y), decoded.At(x, y); got != want {
+					t.Fatalf("QOI changed pixel(%d,%d): %v -> %v", x, y, want, got)
+				}
 				if got, want := color.NRGBAModel.Convert(out.At(x, y)), color.NRGBAModel.Convert(decoded.Image.At(x, y)); got != want {
 					t.Fatalf("PNG changed pixel(%d,%d): %v -> %v", x, y, want, got)
 				}

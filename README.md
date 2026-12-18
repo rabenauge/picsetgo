@@ -140,7 +140,7 @@ to refresh the shipped WebAssembly bundle.
 - [Khronos KTX2](#ktx2-import-and-export) 2D textures with BC1–BC7, PVRTC1/2, ETC2, EAC, ASTC 2D LDR, uncompressed pixels and mipmaps (`.ktx2`)
 - TGA/TARGA decoder for color-mapped, truecolor, and grayscale images
 - NetPBM decoder for PBM, PGM, PPM, PAM and PFM, including binary 16-bit PGM/PPM and grayscale PAM with alpha
-- QOI decoder for Quite OK Image lossless RGB/RGBA images
+- QOI decoder and [encoder](#qoi-export) for Quite OK Image RGB/RGBA images
 - Sixel decoder for DEC terminal sixel graphics
 - TIFF decoder for `.tif`/`.tiff` images, by [`golang.org/x/image/tiff`](https://pkg.go.dev/golang.org/x/image/tiff), preserving 8/16-bit channels and alpha
 - Wireless Bitmap import for uncompressed monochrome Type 0 still images (`.wbmp`)
@@ -163,6 +163,7 @@ The CLI and [shared export API](#shared-export-api) support:
 - [OpenEXR](#openexr-export) (`.exr`) scanline HDR images with 32-bit float samples
 - [Radiance HDR](#radiance-hdr-import-and-export) RGBE (`.hdr`, `.pic`, `.rgbe`) and XYZE (`.xyze`) images
 - [Farbfeld](#farbfeld-export) (`.ff`), with lossless 16-bit RGBA
+- [QOI](#qoi-export) (`.qoi`), with lossless 8-bit RGB or RGBA
 - GIF and animated GIF (`.gif`)
 - [Sixel](#terminal-preview) still images (`.six`, `.sixel`)
 - [AVIF](#avif-export) still images (`.avif`), using [gav1d](https://github.com/gen2brain/gav1d) (pure Go)
@@ -1973,6 +1974,26 @@ In Go, import `github.com/rabenauge/picsetgo/formats/webp` and pass
 `&webp.EncodeOptions{Quality: 85}` as `picsetgo.EncodeOptions.FormatOptions`
 for lossy output. Omit the options for lossless output. The encoder uses
 [go-webp](https://github.com/mayahiro/go-webp) under the [MIT license](docs/licenses/go-webp-LICENSE).
+
+### QOI export
+
+The [QOI encoder](formats/qoi/encoder.go) writes a single image. It preserves
+8-bit straight RGB and alpha samples, including RGB values under zero alpha
+when the source stores them. Higher precision samples are reduced to eight
+bits per channel. QOI uses the sRGB header flag by default and retains the
+linear flag when re-encoding a decoded QOI image.
+
+```sh
+picsetgo -o image.qoi image.png
+picsetgo -format qoi -o converted.qoi image.png
+picsetgo -o restored.png image.qoi
+```
+
+In Go, import `formats/qoi` or `formats/all` to register the `qoi` encoder.
+Use `qoi.Encode(w, img)` for an `image.Image` or
+`picsetgo.Encode(w, src, "qoi", nil)` for a `*picsetgo.Image`.
+In the [browser converter](docs/wasm.md#export-settings), select **QOI**
+under **Save as**. No quality setting is needed.
 
 ### Farbfeld export
 

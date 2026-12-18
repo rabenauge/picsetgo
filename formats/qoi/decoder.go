@@ -1,4 +1,6 @@
-// Package qoi implements a decoder for the quite okay image format (QOI).
+// Package qoi registers a Quite OK Image (QOI) decoder and encoder.
+// Use [Encode] to write a still image with straight 8-bit RGB or RGBA
+// samples. Decoding and re-encoding a QOI preserves its color space flag.
 package qoi
 
 import (
@@ -148,5 +150,7 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, errors.New("invalid QOI end marker")
 	}
 
-	return &picsetgo.Image{Image: img, Format: "qoi", Meta: map[string]any{"width": width, "height": height, "channels": channels}}, nil
+	return &picsetgo.Image{Image: img, Format: "qoi", Meta: map[string]any{
+		"width": width, "height": height, "channels": channels, "colorSpace": data[13],
+	}}, nil
 }

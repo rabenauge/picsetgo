@@ -72,6 +72,24 @@ func TestCLIExportFormatsJSON(t *testing.T) {
 	}
 }
 
+func TestCLIQOIExport(t *testing.T) {
+	input, _ := metadataPNG(t)
+	for _, ext := range []string{".qoi", ".bin"} {
+		out := filepath.Join(t.TempDir(), "output"+ext)
+		args := []string{"-o", out, input}
+		if ext == ".bin" {
+			args = append([]string{"-format", "qoi"}, args...)
+		}
+		if _, stderr, code := runCLI(t, args...); code != 0 {
+			t.Fatalf("exit=%d stderr=%s", code, stderr)
+		}
+		got, err := picsetgo.DecodeFile(out)
+		if err != nil || got.Format != "qoi" {
+			t.Fatalf("QOI export %s: %v, %v", ext, got, err)
+		}
+	}
+}
+
 func TestCLICustomExportDiscovery(t *testing.T) {
 	for _, tc := range []struct {
 		name, format, ext string

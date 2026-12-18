@@ -221,11 +221,12 @@ func TestBrowserBridge(t *testing.T) {
 		}
 	})
 
-	t.Run("JPEG TIFF BMP and OpenEXR exports", func(t *testing.T) {
+	t.Run("JPEG TIFF BMP QOI and OpenEXR exports", func(t *testing.T) {
 		for _, tc := range []struct{ format, extension, signature string }{
 			{"jpeg", ".jpg", "\xff\xd8"},
 			{"tiff", ".tif", "II\x2a\x00"},
 			{"bmp", ".bmp", "BM"},
+			{"qoi", ".qoi", "qoif"},
 			{"openexr", ".exr", "\x76\x2f\x31\x01"},
 		} {
 			t.Run(tc.format, func(t *testing.T) {

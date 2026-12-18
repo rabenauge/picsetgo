@@ -112,6 +112,10 @@ try {
     image.close();
     const rows = [...ui.querySelectorAll("tbody tr")];
     assert(rows.some(row => row.cells[0].textContent === "format" && row.cells[1].textContent === "jp2"), "Wrong source metadata");
+    assert([...select.options].some(o => o.value === "qoi"), "Missing QOI export");
+    const qoi = await save("qoi");
+    assert(qoi.filename === "photo.qoi" && qoi.blob.type === "image/x-qoi", "Wrong QOI download");
+    assert(await qoi.blob.slice(0, 4).text() === "qoif", "Invalid QOI header");
     selectFormat("jpeg");
     const quality = ui.querySelector("[name=quality]");
     assert(!quality.disabled && ui.querySelector("[name=compression]").disabled, "Wrong JPEG controls");
