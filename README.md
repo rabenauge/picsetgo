@@ -1,5 +1,7 @@
 # picsetgo V 0.6.1
 
+**Read the past. Preserve the present. Convert for the future.**
+
 Author: Bodo Hinüber, Thomas Titus Grothaus
 
 [Changelog](Changelog.md)
