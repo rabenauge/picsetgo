@@ -1,10 +1,3 @@
-// Package all builds a metadata registry with content detection. Call
-// [NewRegistry] to get an independent registry. An empty format key on a file
-// operation requests [Detect]. Streams and legacy TGA files without a footer
-// require an explicit key.
-//
-// Selective builds may include fewer adapters. Use the registry's Formats
-// and Capabilities methods to discover available operations.
 package all
 
 import (

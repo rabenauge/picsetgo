@@ -30,6 +30,8 @@ file manager and PixelEdith, a pixel art tool.
 ## Browser converter
 
 [Open the browser converter on GitHub Pages](https://rabenauge.github.io/picsetgo/).
+See the [WebAssembly guide](docs/wasm.md) for complete HTML examples, the
+worker protocol, the JavaScript API and builds with selected formats.
 
 Copy `picsetgo-converter.js`, `picsetgo-converter.css`, `picsetgo-worker.js`,
 `wasm_exec.js` and `picsetgo.wasm` from [the static example](docs/wasm-example/)

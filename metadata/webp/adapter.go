@@ -1,7 +1,3 @@
-// Package webp reads and edits timing, global EXIF and XMP in still and animated
-// WebP containers under the registry key "webp". [Adapter] inspects VP8
-// and VP8L image properties and exposes native ICC profiles. Metadata edits
-// preserve the encoded image, alpha and animation frame payloads.
 package webp
 
 import (

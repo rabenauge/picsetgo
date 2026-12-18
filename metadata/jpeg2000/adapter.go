@@ -1,9 +1,3 @@
-// Package jpeg2000 inspects JPEG 2000 images without decoding samples.
-// [Adapter] uses the key "jp2" for JP2 containers. It edits XMP and EXIF
-// metadata, exposes native ICC and IPTC data and preserves the codestream.
-//
-// [CodestreamAdapter] uses the read-only key "j2k" for raw codestreams.
-// It reads dimensions, tile geometry and component precision from SIZ.
 package jpeg2000
 
 import (

@@ -1,10 +1,3 @@
-// Package heif inspects and edits the primary image of AVIF, HEIC and HEIF
-// still pictures. Register a separate [Adapter] for each key, using the zero
-// value for "avif" and setting Format for "heic" or "heif".
-//
-// The reader reports available sample depths, associated alpha and color
-// profiles. Edits to EXIF and XMP items preserve encoded image data and
-// require no pixel decoder.
 package heif
 
 import (

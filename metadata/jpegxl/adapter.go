@@ -1,7 +1,3 @@
-// Package jpegxl reads and edits JPEG XL metadata under the registry key
-// "jpegxl". [Adapter] handles both bare codestreams and boxed files.
-// Adding EXIF or XMP to a bare codestream wraps it in a JPEG XL container.
-// The codestream bytes remain unchanged.
 package jpegxl
 
 import (

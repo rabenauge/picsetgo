@@ -1,11 +1,3 @@
-// Package jpeg reads and edits JPEG metadata under the registry key "jpeg".
-// [Adapter] reports image properties from the headers and copies compressed
-// scans verbatim, including progressive scans.
-//
-// For descriptive, camera, GPS and rights fields, reads prefer standard XMP,
-// then IPTC/IIM, then EXIF. Edits update recognized copies and must fit each
-// native encoding and segment size. For comments, COM takes precedence over
-// XMP and EXIF UserComment. ICC and extended XMP are available as native blocks.
 package jpeg
 
 import (

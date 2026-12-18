@@ -1,11 +1,3 @@
-// Package tiff inspects and edits TIFF and BigTIFF under the registry key
-// "tiff". [Adapter] reads image properties, descriptive fields, camera and
-// GPS tags and rights information for one page. Page zero is the default.
-//
-// Ordinary edits can append a replacement image directory while preserving
-// strips, tiles, other pages and private data at their original offsets.
-// Old metadata bytes can remain in the file. Use [Adapter.Sanitize] for
-// privacy cleanup across all pages.
 package tiff
 
 import (

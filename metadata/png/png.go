@@ -1,18 +1,3 @@
-// Package png reads and edits PNG metadata under the registry key "png".
-// [Adapter] preserves compressed image data and reads sample depth, color
-// type, transparency and interlacing from the container. APNG edits support
-// frame delays and loop counts without decoding IDAT or fdAT data.
-//
-// Each mapped, unlocalized text chunk supplies one value. New text uses
-// uncompressed UTF-8 iTXt. Localized text and unmapped keywords are available
-// as native blocks. The pHYs chunk stores either a pixel aspect ratio or a
-// pixel density in pixels per meter.
-//
-// Extended fields such as rating, capture settings, GPS and rights come
-// from XMP in iTXt and EXIF in eXIf. For shared fields, unlocalized PNG
-// text takes priority, followed by XMP and EXIF. Edits update recognized
-// copies and store new extended fields in XMP. LicenseURL is a single
-// rights statement mirrored in unlocalized PNG text and XMP.
 package png
 
 import (

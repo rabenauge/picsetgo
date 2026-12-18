@@ -1,8 +1,3 @@
-// Package cameraraw inspects camera RAW files under the read-only registry
-// key "cameraraw". [Adapter] reports available capture settings, sensor
-// information, embedded previews and native metadata without developing
-// sensor data or decoding preview pixels. Set Family on the adapter to
-// supply a family hint when needed.
 package cameraraw
 
 import (

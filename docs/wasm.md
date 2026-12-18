@@ -1,0 +1,329 @@
+# PicSetGo in the browser
+
+[Try the converter](https://rabenauge.github.io/picsetgo/) or embed it in your own site. The supplied converter reads local files and processes them in the browser. The server delivers the application files. Images and profiles stay on the device.
+
+| Goal | Start here |
+| --- | --- |
+| Add file selection, previews and downloads to a page | [Web component](#web-component) |
+| Use your own controls and keep the page responsive | [Web Worker](#web-worker) |
+| Call Go functions directly or build your own worker | [JavaScript API](#javascript-api) |
+| Choose quality, compression or bit depth | [Export settings](#export-settings) |
+| Inspect source properties or edit a profile | [Metadata](#metadata) · [ICC profiles](#icc-profiles) |
+| Reduce the download or run the demo locally | [Build and serve](#build-and-serve) |
+
+## Web component
+
+Copy the following five files from the [static bundle](wasm-example/) into a directory named `picsetgo/` beside your HTML file. Keep the files from the same build together. The checked-in bundle is ready to use without installing Go.
+
+| File | Purpose |
+| --- | --- |
+| `picsetgo-converter.js` | ES module that registers `<picsetgo-converter>` |
+| `picsetgo-converter.css` | Styles loaded inside the component's shadow root |
+| `picsetgo-worker.js` | Classic worker that hosts one converter instance |
+| `wasm_exec.js` | JavaScript runtime matching the Go compiler used for the binary |
+| `picsetgo.wasm` | Compiled codecs and JavaScript bridge |
+
+Save this page as `index.html`. All three HTML examples in this guide use the same directory layout.
+
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert a local image</title>
+<script type="module" src="./picsetgo/picsetgo-converter.js"></script>
+<h1>Convert a local image</h1>
+<picsetgo-converter></picsetgo-converter>
+</html>
+```
+
+Serve the page and assets from the same origin over HTTPS or local HTTP. Opening the page via `file://` can block modules, workers and fetches. Serve JavaScript as `text/javascript`, CSS as `text/css` and WebAssembly as `application/wasm`. The supplied worker uses streaming instantiation when available and falls back to a buffered load for other MIME types such as `application/octet-stream`.
+
+Select an image, choose **Save as** and click **Save image**. Change the output settings to export another copy from the original. For indexed textures, select both files together. Supported pairs include Wii TEX0 with PLT0, Sega GVR with GVP and Dreamcast PVR with PVP.
+
+The component resolves its assets relative to the module URL. Each connected element starts its own worker. Removing it terminates that worker and releases its preview and download URLs. The component owns its controls. For custom controls, use the worker protocol below.
+
+## Web Worker
+
+You only need `picsetgo-worker.js`, `wasm_exec.js` and `picsetgo.wasm` for this approach. Create a classic worker and wait for `ready`. The Go functions live in the worker's global scope. Loading the component does not install them on `window`.
+
+### Example – export a PNG
+
+This page lets the user choose a local image and download a PNG using fast compression. It handles one job at a time. For animated input it exports the primary image. Use `format: "auto"` and omit `setting` to keep multiple frames as a GIF.
+
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNG export</title>
+<label>Source image <input type="file" disabled></label>
+<p role="status">Loading converter…</p>
+<a hidden>Download PNG</a>
+<script type="module">
+const input = document.querySelector("input");
+const status = document.querySelector("p");
+const link = document.querySelector("a");
+const worker = new Worker("./picsetgo/picsetgo-worker.js");
+let limit, url;
+let id = 0;
+
+function finish(message) {
+    worker.postMessage({ type: "close" });
+    status.textContent = message;
+    input.value = "";
+    input.disabled = false;
+}
+
+function stop(message) {
+    worker.terminate();
+    input.disabled = true;
+    status.textContent = message;
+}
+
+worker.onerror = event => stop(event.message || "Worker failed to load.");
+worker.onmessageerror = () => stop("Could not read the worker response.");
+worker.onmessage = ({ data }) => {
+    if (data.type === "fatal") return stop(data.error);
+    if (data.type === "ready") {
+        limit = data.maxInputBytes;
+        input.disabled = false;
+        status.textContent = "Choose an image.";
+        return;
+    }
+    if (data.id !== id) return;
+    if (data.type === "error") return finish(data.error);
+    const result = data.result;
+    if (data.type === "open") {
+        if (result.previewError) return finish(result.previewError);
+        worker.postMessage({ type: "export", id, format: "png", setting: -2 });
+    } else if (data.type === "export") {
+        url = URL.createObjectURL(new Blob([result.bytes], { type: result.mimeType }));
+        link.href = url;
+        link.download = "converted" + result.extension;
+        link.hidden = false;
+        finish("PNG ready.");
+    }
+};
+
+input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.disabled = true;
+    link.hidden = true;
+    if (url) URL.revokeObjectURL(url);
+    if (!file.size || file.size > limit) return finish("Invalid file size.");
+    status.textContent = "Converting…";
+    try {
+        const buffer = await file.arrayBuffer();
+        worker.postMessage({ type: "open", id: ++id, buffer }, [buffer]);
+    } catch (error) {
+        finish(error.message);
+    }
+};
+</script>
+</html>
+```
+
+### Message reference
+
+The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", formats, maxInputBytes, maxICCBytes }` once at startup. Use `formats` to build a menu of the installed encoders. Give each job an `id` so that your page can ignore stale replies.
+
+| Request sent with `worker.postMessage` | Successful response |
+| --- | --- |
+| `{ type: "open", id, buffer }` with optional `palette` | `{ type: "open", id, result }` with source metadata and a preview or `previewError` |
+| `{ type: "export", id, format }` with optional integer `setting` | `{ type: "export", id, result }` with encoded bytes |
+| `{ type: "icc", id, action }` with `buffer` for `"set"` | `{ type: "icc", id, action, result }` with a profile or source-format copy |
+| `{ type: "close" }` | No reply. Releases the current source and keeps the worker running. |
+
+Send `ArrayBuffer` values for `buffer` and `palette`. Include them in the transfer list to avoid a copy. Transferring a buffer detaches it from the sender. The reply contains `result.bytes` as a `Uint8Array` when binary output is available.
+
+A request failure returns `{ type: "error", id, error }`. You can try another operation. A startup or runtime failure sends `{ type: "fatal", error }` and closes the worker. Handle `worker.onerror` as well, since loading the worker script itself can fail. The supplied protocol has no `convert` or `getMeta` message. Use `open` and read `result.metadata`.
+
+## JavaScript API
+
+The [Go bridge](../cmd/picsetgo-wasm/main.go) registers eight synchronous functions in the JavaScript context that starts Go. Direct calls can block the main thread. Use the supplied worker for interactive applications or load the bridge in your own dedicated worker.
+
+Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file bytes. Convert a file with `new Uint8Array(await file.arrayBuffer())`. Optional `palette` arguments take encoded companion files. Omit unused arguments. In particular, omit the second argument to `picsetgoExport` for encoder defaults.
+
+| Call | Return value and effect |
+| --- | --- |
+| `picsetgoOpen(bytes, palette?)` | Replaces the current source, even if opening fails. Returns a binary preview plus `metadata`, or `{ metadata, previewError }` if only inspection succeeds. |
+| `picsetgoExport(format, setting?)` | Returns binary output from the current decoded image. Can be repeated with different options. Requires a successful preview. |
+| `picsetgoClose()` | Drops the current source and returns `null`. Independent results already copied to JavaScript remain usable. |
+| `picsetgoConvert(bytes, format, palette?)` | Converts once with default encoder settings. Returns binary output plus source `metadata`. Leaves the open source unchanged. |
+| `picsetgoExportFormats()` | Returns an array of encoder descriptors for this build. No open source required. |
+| `picsetgoICC(action, profile?)` | Returns binary output from the open source. See [ICC profiles](#icc-profiles). |
+| `picsetgoToImage(bytes)` | Legacy preview helper. Returns a PNG or GIF data URL, or an error string. |
+| `picsetgoGetMeta(bytes)` | Returns the source summary as a JSON string, or a plain error string. It attempts to decode the image and can fall back to container metadata. |
+
+**Binary output** has `bytes` (a `Uint8Array`), `format` (the output key), `extension` (including the leading dot) and `mimeType`. Use the returned MIME type for a `Blob`. A successful export can still be in a format the browser cannot display.
+
+**Error handling** for the object and array APIs starts with checking `result.error`. Check `previewError` separately after opening. Both legacy helpers return strings, so validate the `data:image/` prefix or catch a failed `JSON.parse`. With a companion palette, their legacy signatures are `picsetgoToImage(bytes, undefined, palette)` and `picsetgoGetMeta(bytes, undefined, palette)`. The second slot is ignored. The data URL helper uses GIF whenever decoded frames are present, including a single-frame GIF.
+
+### Example – convert once or extract an ICC profile
+
+This standalone page needs only `wasm_exec.js` and `picsetgo.wasm`. It uses buffered loading so it works with either MIME type. Start the Go runtime without awaiting its completion. The program stays alive to process calls.
+
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image or ICC download</title>
+<script src="./picsetgo/wasm_exec.js"></script>
+<form>
+    <label>Image <input type="file" required></label>
+    <select aria-label="Operation">
+        <option value="convert">Convert to PNG or GIF</option>
+        <option value="extract">Extract ICC profile</option>
+    </select>
+    <button disabled>Prepare</button>
+</form>
+<p role="status">Loading converter…</p>
+<a hidden>Download</a>
+<script type="module">
+const form = document.querySelector("form");
+const button = form.querySelector("button");
+const status = document.querySelector("p");
+const link = document.querySelector("a");
+let url;
+
+try {
+    const go = new Go();
+    const response = await fetch("./picsetgo/picsetgo.wasm");
+    if (!response.ok) throw new Error("WASM HTTP " + response.status);
+    const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
+    go.run(instance).catch(error => {
+        button.disabled = true;
+        status.textContent = error.message;
+    });
+    if (typeof picsetgoOpen !== "function") throw new Error("Missing converter API.");
+    button.disabled = false;
+    status.textContent = "Choose an image.";
+} catch (error) {
+    status.textContent = error.message;
+}
+
+form.onsubmit = async event => {
+    event.preventDefault();
+    const file = form.querySelector("input").files[0];
+    const extract = form.querySelector("select").value === "extract";
+    link.hidden = true;
+    if (url) URL.revokeObjectURL(url);
+    button.disabled = true;
+    try {
+        if (!file.size || file.size > picsetgoMaxInputBytes) throw new Error("Invalid file size.");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const source = extract ? picsetgoOpen(bytes) : picsetgoConvert(bytes, "auto");
+        if (source.error) throw new Error(source.error);
+        const output = extract ? picsetgoICC("extract") : source;
+        if (output.error) throw new Error(output.error);
+        const { format, width, height } = source.metadata;
+        status.textContent = format + " · " + width + " × " + height;
+        url = URL.createObjectURL(new Blob([output.bytes], { type: output.mimeType }));
+        link.href = url;
+        link.download = "result" + output.extension;
+        link.hidden = false;
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        if (extract) picsetgoClose();
+        button.disabled = false;
+    }
+};
+</script>
+</html>
+```
+
+## Export settings
+
+Use `picsetgoExportFormats()` in the direct API or `ready.formats` in the worker. Each entry has `format`, `extensions`, `mimeTypes`, `supportsAnimation`, `supportsTransparency` and `supportsPartialAlpha`. It may also include `description` and `maxBitDepth` in bits per channel. This list describes output encoders. Input detection and metadata support are separate.
+
+Pass the lowercase `format` key when using an integer setting. Only the following encoders accept a setting through this bridge.
+
+| Format | Setting | Effect |
+| --- | --- | --- |
+| `png` | `0`, `-1`, `-2`, `-3` | Default, no compression, fastest compression, strongest compression |
+| `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
+| `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
+| `ktx2` | `0`, `2`, `4` | Uncompressed RGBA8 or lossy PVRTC2 at 2 or 4 bits per pixel |
+| `tim` | `4`, `8`, `16`, `24` | Indexed or direct color depth. The default is 16. Indexed widths must be multiples of 4 or 2 respectively. |
+
+For instance, `picsetgoExport("jpeg", 85)` uses the open source. The third argument to `picsetgoConvert` is reserved for a palette. Use the open/export pair to control quality.
+
+The special value `"auto"` selects PNG for zero or one decoded frame and GIF for multiple frames. An explicit still-image format exports the primary image and drops animation. Some [native encoders](exports.md) impose additional size, palette or transparency constraints. Inspect errors even when the encoder is listed.
+
+## Metadata
+
+The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For example, a PNG export from an ILBM file can have `result.format === "png"` and `result.metadata.format === "ilbm"`. Export and ICC results by themselves carry no `metadata`. Reopen the returned bytes to inspect a saved copy.
+
+| Property | Meaning |
+| --- | --- |
+| `format`, `width`, `height` | Detected source format and dimensions. GIF uses its logical screen size when available. |
+| `warnings` | Array of nonfatal messages or `null`. Iterate over `metadata.warnings ?? []`. |
+| `meta` | Decoder and hardware fields. Names vary by input. A metadata-only result may include just the container variant. |
+| `color` | Optional primaries, white point, transfer function, gamma, CICP and profile details. |
+| `hdr` | Optional sample type, `isHDR`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
+| `retro` | Optional IFF display mode, geometry, hotspot, palette, cycles and component counts. |
+| `iccProfileSize`, `canWriteICC` | Embedded profile size in bytes and whether the adapter supports profile edits. |
+
+**EXIF and privacy.** The bridge exposes selected decoder fields. It has no general EXIF editor, complete normalized EXIF view or privacy cleanup operation. Use the [metadata API or CLI](../README.md#inspect-and-edit-metadata) for field queries, transfer policies and sanitization. Conversion alone gives no guarantee that a field will be preserved or removed. Treat source values as private, untrusted text and render them with `textContent`.
+
+**Color and HDR.** The original container supplies color and HDR declarations when supported. A tone-mapped preview can look different. Read `metadata.color?.transferFunction` and `metadata.hdr?.sampleType` independently.
+
+**IFF graphics.** The `retro` summary includes up to 256 palette entries and 64 cycle declarations. Use `paletteSize` and `cycleCount` for the totals when present. The component previews one active CRNG, CCRT or DRNG cycle at a time in the swatches. **Step**, **Play** and **Reset palette** leave downloads unchanged. Try the [HAM8 sample](../testimgs/iff/ilbm_ham8_aga_gradient.iff) to inspect its 64 stored colors. For full component offsets and scanline tables, use `picsetgo -metadata-json`.
+
+## ICC profiles
+
+Open the original image first. Profile actions can still work when `picsetgoOpen` returns `previewError`. For instance, the browser build can inspect supported HEIC files but lacks the native libheif pixel decoder.
+
+| Direct call | Prerequisite | Output |
+| --- | --- | --- |
+| `picsetgoICC("extract")` | `iccProfileSize > 0` | The embedded profile as an `.icc` file |
+| `picsetgoICC("set", profileBytes)` | `canWriteICC` and a valid compatible profile | An image copy with the new or replacement profile |
+| `picsetgoICC("remove")` | `canWriteICC` and an embedded profile | An image copy without that profile declaration |
+
+The full build supports profile edits for JPEG, PNG, WebP, TIFF, PSD/PSB, JPEG XR and supported AVIF, HEIC and HEIF still images. Individual files can restrict changes. For example, an explicit PNG sRGB or cICP declaration prevents ICC assignment.
+
+Each edit preserves the original image format and pixel values. Assigning a profile changes how viewers interpret those values. Each action starts from the open original. To continue editing a returned copy, open its `bytes` first. Extracted profile bytes are delivered separately from the summary.
+
+## Memory and errors
+
+| Direct global | Worker ready field | Limit |
+| --- | --- | --- |
+| `picsetgoMaxInputBytes` | `maxInputBytes` | 64 MiB total for the source and optional palette |
+| `picsetgoMaxICCBytes` | `maxICCBytes` | 16 MiB for a supplied ICC profile |
+
+Check `File.size` before reading large files. Go copies input bytes into WASM memory. Decoded pixels, frames, previews and exports require additional space. Small compressed files can still exceed codec or memory limits.
+
+Keep one open source per runtime. Reuse it for multiple exports. Call `picsetgoClose()` or post `close` when done, revoke object URLs when replacing links or previews, and terminate custom workers when leaving the tool. A queued `close` waits for the current synchronous call. Terminating a worker abandons its pending jobs.
+
+| Symptom | What to check |
+| --- | --- |
+| Worker cannot start | Check the asset URLs, HTTP status, JavaScript MIME type and origin. Deploy the runtime and binary together. |
+| WASM compilation fails | Verify the response contains the binary. Static hosts sometimes return an HTML fallback page with HTTP 200. |
+| `expected a Uint8Array` | Use an encoded byte view for direct calls. For worker requests pass the underlying file buffer. |
+| `Open an image first.` | Check the last open result for `error` or `previewError` and use the same worker for export. |
+| Unsupported output or setting | Query the active encoder list and use the exact lowercase key and integer range. |
+| Missing EXIF or ICC information | Check source support and warnings. For embedded ICC bytes use `"extract"`. |
+
+## Build and serve
+
+From the repository root, use the Go toolchain specified in [go.mod](../go.mod) and Make. The demo is served at [127.0.0.1:8080](http://127.0.0.1:8080/). Use `make serve PORT=8081` to change the port.
+
+```sh
+make serve
+```
+
+To build static files for your own host, run the following commands. The first build writes `build/wasm/`. The selected build writes `build/formats/iff,jpeg,png,webp/wasm/`.
+
+```sh
+make help
+make wasm
+make wasm FORMATS=iff,jpeg,png,webp
+```
+
+`FORMATS` accepts comma-separated package names from `make help`. Output directories follow the registry's package order. The selected build includes matching metadata adapters. PNG and GIF encoders are built in. The bridge also has a fallback for decoding standard PNG and JPEG files. Include their packages explicitly when you need their metadata adapters.
+
+For repository maintainers, [build.sh](wasm-example/build.sh) with no arguments refreshes the checked-in full bundle and its compatibility copies. The [Pages workflow](../.github/workflows/pages.yml) publishes the checked-in files. See [browser tests](testing.md#browser-converter) for the Node.js and headless Chromium checks.

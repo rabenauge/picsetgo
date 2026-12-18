@@ -1,7 +1,3 @@
-// Package radiance inspects Radiance RGBE and XYZE files under the registry
-// key "radiance". [Adapter] edits ASCII header comments without decoding
-// pixels. Other records, including exposure and color declarations, remain
-// available as native data.
 package radiance
 
 import (

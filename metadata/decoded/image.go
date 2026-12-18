@@ -1,10 +1,3 @@
-// Package decoded connects PicSetGo images to the metadata registry.
-// [FromImage] extracts information retained by a decoder. For a conversion,
-// read the original metadata separately and pass it to [EncodeBytes] with
-// a transfer policy. The destination needs a registered pixel encoder and,
-// for metadata edits, a matching metadata adapter.
-//
-// Importing decoded does not register additional codecs.
 package decoded
 
 import (

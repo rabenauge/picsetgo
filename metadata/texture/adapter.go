@@ -1,5 +1,3 @@
-// Package texture inspects gaming and GPU texture headers without decoding
-// pixels or depending on the pixel decoder registry.
 package texture
 
 import (

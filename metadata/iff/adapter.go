@@ -1,21 +1,3 @@
-// Package iff reads and losslessly rewrites metadata in EA IFF bitmap and
-// ANIM files. Register [Adapter] under "iff". Global fields refer to the
-// outer FORM, except for the global pixel aspect ratio in the first bitmap
-// header. Zero-based frame indices count direct ILBM FORM children of an
-// ANIM. Frame timing uses ANHD ticks. Edits also update absolute start times.
-//
-// [metadata.RetroMetadata] describes the initial bitmap. Component offsets
-// point to payloads and exclude headers and padding. Later ANIM frames retain
-// their own native declarations. Unknown display properties remain unset.
-// Hotspots, color cycles, scanline palettes and DPAN are read-only.
-// Malformed optional declarations remain in Native with warnings.
-// The reader limits CMAP expansion to 65536 entries and shares a budget of
-// 1048576 records across scanline rows, register changes and DRNG cells.
-//
-// NAME, AUTH and (c) are single properties. ANNO may repeat. Normalized
-// values use printable ASCII and LF. TEXT has no descriptive-field mapping
-// in these FORM types and is exposed as native data. See the EA IFF 85
-// specification, “Strings, String Chunks, and String Properties”.
 package iff
 
 import (

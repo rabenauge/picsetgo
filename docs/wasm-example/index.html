@@ -14,15 +14,19 @@
         }
         body { margin: 0; }
         main { max-width: 48rem; margin: 0 auto; padding: clamp(1.2rem, 5vw, 3rem); }
-        header { border-bottom: 2px solid #28583e; padding-bottom: .65rem; }
+        header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; border-bottom: 2px solid #28583e; padding-bottom: .65rem; }
         header strong { font: bold 1.25rem/1.5 "IBM Plex Mono", ui-monospace, monospace; }
+        header a { color: #28583e; text-underline-offset: .2em; }
         h1 { margin: 2rem 0 .45rem; font-size: clamp(2.2rem, 6vw, 3.5rem); line-height: 1.07; letter-spacing: -.045em; }
         p { max-width: 48ch; margin: .75rem 0 1.65rem; color: #415348; }
     </style>
 </head>
 <body>
     <main>
-        <header><strong>picsetgo</strong></header>
+        <header>
+            <strong>picsetgo</strong>
+            <a href="https://github.com/rabenauge/picsetgo/blob/main/docs/wasm.md" target="_blank" rel="noopener noreferrer">WASM guide ↗</a>
+        </header>
         <h1>Online image converter</h1>
         <p>Explore IFF palettes and color cycles, inspect HDR metadata, manage ICC profiles or convert an image. Your files stay in this browser.</p>
         <picsetgo-converter></picsetgo-converter>

@@ -1,7 +1,3 @@
-// Package openexr inspects OpenEXR headers under the registry key "openexr".
-// [Adapter] reads channel and compression information and edits comments
-// and [Owner] on one part. Part indices start at zero. Privacy cleanup
-// covers all parts. Pixel chunks retain their original encoding.
 package openexr
 
 import (

@@ -1,7 +1,3 @@
-// Package gif reads GIF87a and GIF89a metadata under the registry key "gif".
-// [Adapter] reports palette and transparency information and edits textual
-// Comment Extensions, frame delays, loop count and the pixel aspect ratio.
-// All comments belong to the document, including those between frames.
 package gif
 
 import (

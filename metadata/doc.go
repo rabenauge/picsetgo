@@ -23,6 +23,11 @@
 // lets you call registry.Register(png.Adapter{}). Use [NewRegistry] to supply
 // your own file detector. Stream methods always take an explicit format key.
 // [Registry.Formats] lists the keys available in the current registry.
+// A key selects a container reader. For example, "iff" covers ILBM, ACBM,
+// PBM and ANIM. [Metadata.Variant] identifies the specific layout when known.
+// Use [Registry.Capabilities] to check individual field operations, profile
+// writing and privacy cleanup independently. An adapter can support a field
+// on only some variants of a format.
 //
 // # Reading an image
 //
@@ -43,26 +48,41 @@
 //		}
 //	}
 //
-// Descriptive, Camera, GPS, Location, Rights and Technical provide typed views when
-// available. [Custom] stores repeated name=value pairs in PicSetGo XMP.
-// [DescriptiveMetadata] groups their values by name. [TechnicalMetadata]
-// reports DPI in pixels per inch and pixel aspect as width divided by height.
+// The optional groups in [Metadata] provide typed views. [Custom] stores
+// repeated name=value pairs in PicSetGo XMP. [DescriptiveMetadata] groups
+// their values by name.
 // [CameraMetadata] reports EXIF exposure compensation in EV, subject distance
 // in meters and declared RAW sensor dimensions in pixels. [LocationMetadata]
 // groups place names. GPS coordinates use signed decimal degrees.
-// [TechnicalMetadata] describes
-// the stored image, including sample depths, compression and transparency
-// when known. A nil boolean means unknown. A non-nil false is an explicit
-// result. Check the Fields map in [Capabilities] before editing a key.
+//
+// [TechnicalMetadata] describes sample depths, compression and transparency
+// when known. DPI is in pixels per inch. Pixel aspect ratio is the physical
+// pixel width divided by its height. A nil boolean means unknown. A non-nil
+// false is an explicit result. Check [Capabilities.Fields] before editing.
 // An orientation change leaves the stored pixels intact.
+//
+// # Pages and embedded previews
+//
+// TIFF and JPEG XR adapters select a page with Page. OpenEXR uses Part.
+// The default is the first page or part. Register a configured adapter in
+// a separate registry to select another one. [Metadata.PageIndex] is
+// zero-based and [Metadata.PageCount] gives the total when available.
+// Privacy cleanup for these formats covers the entire document.
+//
+// For camera RAW, [Metadata.Previews] lists embedded images. [PreviewInfo]
+// reports dimensions, orientation and a byte range when available. Sensor
+// dimensions can differ from every preview. A recognized file can supply
+// metadata even if there is no usable preview.
 //
 // # Color management
 //
 // [ColorMetadata] reports color declarations and the embedded profile.
 // Check [Capabilities.CanWriteICC] before using [Registry.SetICCProfile]
 // or [Registry.RemoveICCProfile]. These operations leave pixel values intact.
-// The file variants stage edits before replacing a destination. Removing a
-// declaration does not guarantee erasure of old bytes from the container.
+// [ValidateICCProfile] checks the profile structure and, when known, the
+// image color model. [MaxICCSize] bounds the profile size. The file methods
+// stage edits before replacing a destination. Removing a declaration does
+// not guarantee erasure of old bytes from the container.
 //
 // # Dynamic range
 //
@@ -78,7 +98,9 @@
 // all steps or set [Change.Frame] to address a single zero-based step.
 // [LoopCount] counts complete plays, with zero meaning infinite playback.
 // GIF, APNG and animated WebP support both edits. IFF ANIM and Windows ANI
-// support duration edits. Inspect the original file for native timing.
+// support duration edits. [ParseFrameDuration] accepts integer milliseconds
+// or a duration such as "1/60s" and rejects values that require rounding.
+// A missing loop count and an explicit zero have different meanings.
 //
 // # Gaming and GPU textures
 //
@@ -94,9 +116,24 @@
 // The IFF adapter fills it from the image or initial ANIM bitmap without
 // decoding pixels. [Metadata.Hardware] and [Metadata.DecoderFields] continue
 // to carry decoder-specific information.
-// Native register values are independent of the displayed palette.
-// [Metadata.WithDetails] uses its length when no palette size was reported.
-// [ColorCycle] describes palette rotation separately from animation frames.
+// [ColorRegister] preserves a native register number and value. Palette
+// holds colors in index order. [Metadata.WithDetails] uses the palette
+// length when no palette size was reported. [ColorCycle] describes palette
+// rotation separately from animation frames. [ScanlinePalette] describes
+// color changes by raster line. Check Warnings for optional data that
+// could not be interpreted.
+//
+//	picture, err := registry.ReadFile(ctx, "iff", "picture.iff")
+//	if err != nil {
+//		return err
+//	}
+//	if r := picture.Retro; r != nil {
+//		fmt.Println(picture.Variant, r.DisplayMode, len(r.Palette))
+//		for _, cycle := range r.ColorCycling {
+//			fmt.Println(cycle.Source, cycle.Low, cycle.High, cycle.Active)
+//		}
+//	}
+//
 // [NativeComponent] can refer to stored bytes by offset or by index into
 // [Metadata.Native]. Retro details stay outside patches and transfers.
 //
@@ -120,8 +157,8 @@
 //
 // Use [Registry.Capabilities] to build a field selector. [FieldCapabilities]
 // specifies the available operations for each field. [FieldConstraints]
-// describes value syntax, limits and units. [Registry.Validate] checks a
-// [Patch] before opening the file. The writer also checks the actual layout,
+// describes value syntax, limits and units. Use [Registry.Validate] to
+// check a [Patch] without opening the file. The writer also checks the layout,
 // native encodings and available space.
 //
 // A patch applies changes in order. [Set] replaces all values, [Add] appends

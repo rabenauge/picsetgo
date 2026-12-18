@@ -1,14 +1,15 @@
 // Package picsetgo decodes, previews and converts images across modern,
 // professional and historical graphics formats.
 //
-// To register the bundled decoders and encoders, add this import to your program:
+// Import the bundled codecs for their registration side effects.
 //
 //	import _ "github.com/rabenauge/picsetgo/formats/all"
 //
 // You can also import individual format packages to register just the codecs
 // you need. Use [Decode] for a byte slice or [DecodeReader] for a stream.
 // Both return an [Image] with pixel data and, when available, metadata,
-// animation frames and decoding warnings.
+// animation frames and decoding warnings. [RegisteredFormatInfos] lists
+// the decoders linked into your program.
 //
 // Use [Encode] to write an image to an [io.Writer]. The package includes PNG
 // and GIF encoders by default. [RegisteredExportFormatInfos] lists the output
@@ -23,9 +24,10 @@
 // edit its metadata without re-encoding pixels or copy selected fields to
 // another image. The metadata registry is independent of the codec registry.
 //
-// Import [github.com/rabenauge/picsetgo/metadata/all] for a registry with
-// content detection. A full build provides 21 format keys. Call Formats and
-// Capabilities to discover the fields and operations available in your build.
+// Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
+// for file detection. The full registry has 36 format keys. Several variants
+// can share one key, such as PSD and PSB under "psd". Use registry.Formats
+// and registry.Capabilities to check the adapters included in your build.
 //
 //	registry, err := all.NewRegistry()
 //	if err != nil {
@@ -37,23 +39,30 @@
 //	}
 //	fmt.Println(m.Format, m.Width, m.Height, m.Technical)
 //
-// The metadata API exposes descriptive fields, camera settings, GPS coordinates,
-// license terms, technical image properties and native blocks when available.
+// The result groups descriptive text, rights, camera settings, GPS coordinates
+// and technical properties. Optional groups include Color and HDR for color
+// declarations and sample types, Animation for frame timing, Texture for GPU
+// layouts and Retro for IFF display modes, palettes and color cycling. Check
+// these pointers before use. Native blocks can contain personal information.
+//
 // Use RewriteFile for a separate output, UpdateFile for an in-place edit,
-// MapToFormat for a copy plan and SanitizeFile to remove sensitive information.
-// The [github.com/rabenauge/picsetgo/metadata/decoded] package can snapshot a
-// decoded image and apply a metadata policy during conversion.
+// MapToFormat for a copy plan and SanitizeFile for privacy cleanup. Profile
+// assignment with SetICCProfileFile changes the color declaration and leaves
+// pixel values intact. Check CanWriteICC separately from field editing.
+// [github.com/rabenauge/picsetgo/metadata/decoded] can snapshot a decoded
+// image or apply a metadata policy during conversion.
 //
-// # Supported Input Formats
+// In the CLI, -metadata shows a summary and -metadata-json includes the
+// native blocks. Use -metadata-capabilities all to inspect the build.
 //
-// Standard and modern graphics:
+// # Standard and modern graphics
 //
 //   - JPEG, PNG, GIF, BMP, TIFF, WebP
-//   - AVIF, HEIC/HEIF, JPEG 2000, JPEG XL, JPEG XR
+//   - AVIF, HEIC/HEIF (with libheif), JPEG 2000 (JP2 and J2K), JPEG XL, JPEG XR
 //   - TGA, PCX, QOI, Farbfeld
 //   - NetPBM (PBM, PGM, PPM, PAM, PFM)
 //
-// Professional graphics and HDR:
+// # Professional graphics and HDR
 //
 //   - Adobe Photoshop PSD and PSB
 //   - Krita KRA
@@ -64,7 +73,7 @@
 //   - SGI RGB
 //   - Sun Raster
 //
-// Camera RAW embedded previews:
+// # Camera RAW embedded previews
 //
 //   - Adobe DNG
 //   - Canon CR2 and CR3
@@ -79,9 +88,9 @@
 //   - Epson ERF
 //   - Phase One IIQ
 //   - Mamiya MEF
-//   - Hasselblad 3FR
+//   - Hasselblad 3FR with an explicit "3fr" family hint
 //
-// Gaming and console textures:
+// # Gaming and console textures
 //
 //   - DirectDraw Surface (DDS)
 //   - Khronos KTX1 and KTX2
@@ -98,7 +107,7 @@
 //   - Wii TEX0
 //   - Sega GVR and XVR
 //
-// Texture compression:
+// # Texture compression
 //
 //   - DXT1 through DXT5
 //   - BC1 through BC7, including BC6H HDR
@@ -108,7 +117,7 @@
 //   - Nintendo GX texture formats, including CMPR
 //   - LATC and 3Dc
 //
-// Retro computer graphics:
+// # Retro computer graphics
 //
 //   - Amiga IFF ILBM, ACBM, PBM and ANIM
 //   - Amiga HAM6, HAM8 and Extra Half-Brite
@@ -120,9 +129,9 @@
 //   - Commodore 64 Art Studio, Doodle and KoalaPainter
 //   - ZX Spectrum SCR
 //
-// Icons and cursors:
+// # Icons and cursors
 //
-//   - Windows ICO import and multi-size PNG-based export
+//   - Windows ICO
 //   - Windows CUR
 //   - Windows animated cursors (ANI)
 //   - Apple ICNS
@@ -130,7 +139,7 @@
 //   - Amiga NewIcons and GlowIcons
 //   - AmigaOS 4 ARGB and PNG icons
 //
-// Terminal and window system graphics:
+// # Terminal and window system graphics
 //
 //   - DEC Sixel
 //   - X11 XBM and XPM
@@ -150,8 +159,8 @@
 // A *[Image] implements [image.Image], so you can pass a decoded image
 // directly to functions that accept the standard library interface.
 //
-// To register additional decoders for [image.Decode] and [image.DecodeConfig],
-// add this import:
+// Import formats/stdimage to register additional decoders for [image.Decode]
+// and [image.DecodeConfig].
 //
 //	import _ "github.com/rabenauge/picsetgo/formats/stdimage"
 //
@@ -164,7 +173,7 @@
 //   - Content-based image format detection
 //   - Decoder and encoder registries
 //   - Standard Go image.Image compatibility
-//   - Image conversion and export
+//   - Image conversion and export, including multi-size PNG-based ICO
 //   - Embedded thumbnail extraction
 //   - Camera RAW preview extraction
 //   - Metadata inspection, lossless editing, copying and privacy cleanup
@@ -203,7 +212,5 @@
 //
 // # Project
 //
-// Source code, documentation, examples and issue tracking:
-//
-// https://github.com/rabenauge/picsetgo
+// See https://github.com/rabenauge/picsetgo for source code, examples and issues.
 package picsetgo

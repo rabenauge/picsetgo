@@ -1,7 +1,3 @@
-// Package jpegxr reads and edits JPEG XR, Windows Media Photo and HD Photo
-// metadata under the registry key "jpegxr". [Adapter] selects one page,
-// starting at zero. It handles native UTF-8 directory tags, EXIF and XMP
-// while preserving the encoded image and any separate alpha stream.
 package jpegxr
 
 import (

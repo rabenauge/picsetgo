@@ -1,8 +1,3 @@
-// Package psd reads and edits document-level Photoshop image resources
-// under the registry key "psd" for both PSD and PSB files. [Adapter] handles
-// XMP, EXIF and IPTC/IIM and exposes embedded ICC data. Copyright and
-// software are read-only fields. Resource edits preserve layers and the
-// composite image.
 package psd
 
 import (

@@ -1,10 +1,3 @@
-// Package ktx inspects texture layouts and rewrites key/value metadata
-// without decoding mipmap levels. Register the zero-value [Adapter] for
-// "ktx1" and a second adapter with Version set to [Version2] for "ktx2".
-//
-// Both versions support [Orientation]. KTX2 also supports [Swizzle] and
-// the software field. Use [Adapter.WithTextKeys] and [Key] for named vendor
-// text fields or [Adapter.RewriteKeys] for arbitrary vendor bytes.
 package ktx
 
 import (

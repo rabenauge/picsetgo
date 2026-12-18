@@ -1,5 +1,3 @@
-// Package ani reads Windows animated cursor metadata and changes playback
-// step rates without decoding or rewriting the embedded ICO or CUR images.
 package ani
 
 import (
