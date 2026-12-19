@@ -41,6 +41,8 @@ Serve the page and assets from the same origin over HTTPS or local HTTP. Opening
 
 Select an image, choose **Save as** and click **Save image**. Change the output settings to export another copy from the original. For indexed textures, select both files together. Supported pairs include Wii TEX0 with PLT0, Sega GVR with GVP and Dreamcast PVR with PVP.
 
+For [EPS files](../README.md#eps-preview-import), the component displays **TIFF preview** or **EPSI preview** beside the image dimensions. Every download uses the embedded raster at that resolution. The browser never executes PostScript. If the file has no supported preview, save a copy with a TIFF or EPSI preview in your graphics application.
+
 The component resolves its assets relative to the module URL. Each connected element starts its own worker. Removing it terminates that worker and releases its preview and download URLs. The component owns its controls. For custom controls, use the worker protocol below.
 
 ## Web Worker

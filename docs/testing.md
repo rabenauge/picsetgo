@@ -12,7 +12,7 @@ reset, narrow layouts and cleanup when switching files.
 
 ```sh
 ./docs/wasm-example/build.sh
-GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/picsetgo-wasm
+GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./formats/eps ./cmd/picsetgo-wasm
 go test -tags=browser -count=1 ./cmd/picsetgo-wasm
 ```
 
@@ -332,6 +332,7 @@ exit codes and stdout/stderr routing for help, inspection, conversion and errors
 | DDS BC2/BC3 | Every DXT3 alpha nibble, four-color RGB with both endpoint orders, DXT5 interpolation modes/equal endpoints, packed indices across byte boundaries, PNG alpha/RGB preservation, multiple/clipped blocks, truncated prefixes and dimension limits | `formats/dds/dxt_alpha_test.go`, `formats/dds/fuzz_test.go`, `formats/stdimage/variants_test.go` |
 | DDS DX10 | BC1/BC2/BC3 UNORM and sRGB pixels/PNG/metadata, straight/premultiplied/opaque alpha, 148-byte config boundary, header/block truncation, clipped edges, dimension/layout/format validation, base-mipmap warnings and standard-image/CLI integration | `formats/dds/dx10_test.go`, `formats/stdimage/dds_dx10_test.go`, `cmd/picsetgo/dds_dx10_test.go` |
 | DDS BC4–BC7 and mipmaps | Legacy and DX10 BC4/5 channels, signed values, BC6H native half samples, BC7 alpha and sRGB, exact pixel and half-sample references for all BPTC modes, selected compressed and uncompressed levels, row alignment, truncated chains and CLI selection | `formats/dds/bc_test.go`, `formats/dds/bptc_test.go`, `formats/dds/mipmap_test.go`, `cmd/picsetgo/dds_dx10_test.go` |
+| EPS | DOS TIFF section bounds, EPSI bit depths and row padding, malformed and missing previews, WASM conversion to PNG and browser error recovery | `formats/eps/decoder_test.go`, `cmd/picsetgo-wasm/eps_test.go`, `cmd/picsetgo-wasm/testdata/browser.html` |
 | TIFF | Both byte orders, raw/Deflate images, 8/16-bit color and alpha through PNG, first-page behavior, malformed/unsupported data, allocation limits, signature collisions with raw screen lengths, metadata and CLI conversion | `formats/tiff/decoder_test.go`, `formats/all/all_test.go`, `cmd/picsetgo/main_test.go` |
 | PlayStation TIM | All four color modes, CLUT and word/row ordering, RGB555/STP transparency, 24-bit row padding, first-palette selection, reserved flags, VRAM metadata, block alignment, truncation and size limits, eight real samples, signature precedence, CLI/PNG conversion and bounded fuzzing | `formats/tim/decoder_test.go`, `formats/tim/fuzz_test.go`, `formats/all/all_test.go`, `pipeline_test.go`, `cmd/picsetgo/main_test.go` |
 | PlayStation 2 TIM2 | 4/8-bit indexed and 16/24/32-bit direct color, all three palette entry types, sequential/compound CSM1 and CSM2, alpha, both alignments, first-picture/palette/base-mipmap selection, user headers, truncated prefixes, malformed sizes and limits, signature precedence, CLI/PNG conversion and bounded fuzzing | `formats/tim2/decoder_test.go`, `formats/tim2/fuzz_test.go`, `formats/all/all_test.go`, `cmd/picsetgo/main_test.go` |

@@ -67,6 +67,7 @@
 // # Professional graphics and HDR
 //
 //   - Adobe Photoshop PSD and PSB
+//   - Encapsulated PostScript (EPS) with a TIFF or EPSI preview
 //   - Krita KRA
 //   - OpenRaster ORA
 //   - OpenEXR
@@ -200,6 +201,10 @@
 // and edit supported still-image containers in a pure Go build.
 //
 // # Limitations
+//
+// EPS import uses the embedded preview at its stored resolution. The
+// decoder never runs PostScript. Use [github.com/rabenauge/picsetgo/formats/eps.ErrNoPreview]
+// to identify a missing or unsupported preview.
 //
 // Camera RAW pixel decoding uses embedded, camera-rendered previews. The
 // read-only metadata adapter can inspect capture and sensor information

@@ -14,6 +14,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/dds"
 	"github.com/rabenauge/picsetgo/formats/degas"
 	"github.com/rabenauge/picsetgo/formats/doodle"
+	"github.com/rabenauge/picsetgo/formats/eps"
 	"github.com/rabenauge/picsetgo/formats/farbfeld"
 	"github.com/rabenauge/picsetgo/formats/gemimg"
 	"github.com/rabenauge/picsetgo/formats/gif"
@@ -68,6 +69,7 @@ func TestExplicitFormatReaderErrors(t *testing.T) {
 		{"dds", dds.Decode},
 		{"degas", degas.Decode},
 		{"doodle", doodle.Decode},
+		{"eps", eps.Decode},
 		{"farbfeld", farbfeld.Decode},
 		{"gemimg", gemimg.Decode},
 		{"gif", gif.Decode},

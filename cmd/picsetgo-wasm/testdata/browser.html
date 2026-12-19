@@ -177,6 +177,14 @@ try {
         img.close();
         assert(ui.querySelector("tbody").textContent.includes(codec), "Missing " + codec + " metadata");
     }
+    const epsHeader = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 600 400\n%%EndComments\n";
+    choose(epsHeader + "showpage", "vector.eps");
+    await until(() => ui.querySelector("[role=status].error")?.textContent.includes("no embedded TIFF or EPSI preview"), "Missing EPS preview error");
+    const eps = await convert(epsHeader + "%%BeginPreview: 3 2 1 1\n% a040\n%%EndPreview\n", "art.eps", "auto");
+    const epsImage = await createImageBitmap(eps.blob);
+    assert(eps.blob.type === "image/png" && epsImage.width === 3 && epsImage.height === 2, "Wrong EPS preview export");
+    epsImage.close();
+    assert(ui.querySelector(".summary").textContent.includes("EPS · EPSI preview"), "Missing EPS preview label");
     const pkm = new Uint8Array(24);
     pkm.set(new TextEncoder().encode("PKM 20"));
     pkm.set([0,1, 0,4, 0,4, 0,3, 0,2], 6);

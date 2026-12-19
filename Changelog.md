@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import embedded TIFF and grayscale EPSI previews from EPS files in Go, the CLI and WebAssembly without executing PostScript.
 - Export QOI still images with 8-bit RGB or RGBA in Go, the CLI and the WebAssembly converter.
 - View IFF retro metadata with `-metadata` and inspect palette registers and preview color cycles in the WASM demo.
 - Inspect IFF display modes, hotspots, color cycling, scanline palettes, DPAN and native graphics components through `Metadata.Retro` and `-metadata-json`.

@@ -105,6 +105,7 @@ to refresh the shipped WebAssembly bundle.
 - [JPEG XL](#jpeg-xl-import) still image import (`.jxl`), including lossless and lossy coding, alpha and 16-bit output
 - [JPEG XR](#jpeg-xr-import) / HD Photo import (`.jxr`, `.wdp`, `.hdp`) with native integer and HDR samples
 - [Camera RAW Preview Import](#camera-raw-preview-import) for embedded, camera-rendered images and thumbnails
+- [Encapsulated PostScript](#eps-preview-import) embedded TIFF and EPSI previews (`.eps`, `.epsf`, `.epsi`)
 - [Adobe Photoshop](#photoshop-import) saved composite images (`.psd`, `.psb`)
 - [Krita](#krita-import) saved canvas import (`.kra`)
 - [OpenRaster](#openraster-import-and-export) layered image import (`.ora`)
@@ -1510,6 +1511,34 @@ preview, err := cameraraw.DecodeThumbnailSize(ctx, file, 256, 256)
 - `Image.Format` is `cameraraw`. Metadata includes `rawFormat`, `embeddedPreview`, `previewSource` and `previewEncoding`. `sensorWidth/Height` refer to documented sensor values when available. `previewWidth/Height` describe the stored preview. `width/height` and `Bounds()` describe the returned pixels. Available capture fields include camera, lens, ISO, exposure, aperture, focal length and time. Bounded EXIF, ICC, IPTC and XMP blocks use the same keys as PSD.
 - Pixel coordinates retain the stored orientation. A Mamiya ZD portrait preview, for example, can already be portrait-shaped while carrying orientation 6. A camera's orientation and its embedded JPEG's orientation can differ. The API exposes `orientation` and, when available, `previewOrientation`. The importer performs no additional rotation, mirroring or ICC transform.
 - Native seekable inputs skip sensor payloads. Pipes use the existing bounded buffering path. The file limit is 512 MiB natively and 64 MiB in the browser converter. Go callers can use Picsetgo detection or the format package directly. The package does not register a shared TIFF signature as RAW with Go's `image.Decode`.
+
+### EPS preview import
+
+PicSetGo opens the **embedded raster preview** at its stored pixel dimensions.
+The CLI, Go API and WebAssembly converter all use the same pure Go decoder.
+The preview may be small or monochrome even when the artwork is in color.
+PicSetGo never executes PostScript or renders the vector artwork.
+
+- Binary DOS EPS files can contain a TIFF preview. PicSetGo reads its first page.
+- Text EPS files can contain an EPSI preview between `%%BeginPreview:` and
+  `%%EndPreview`. PicSetGo supports 1, 2, 4 and 8 bits per pixel and returns
+  8-bit grayscale. It also checks for EPSI in a DOS EPS without a TIFF section.
+
+```sh
+picsetgo -info-json drawing.eps
+picsetgo -o preview.png drawing.eps
+make wasm FORMATS=eps
+```
+
+In Go, import `formats/eps` or `formats/all` and call `picsetgo.DecodeFile`,
+or use `eps.Decode(r)` directly. `eps.DecodeConfig(r)` reports the preview's
+dimensions and color model. The decoded image has format `eps`, with
+`Meta["embeddedPreview"]` set to `true` and `Meta["previewEncoding"]` set to
+`tiff` or `epsi`. For EPSI, `Meta["bitsPerPixel"]` gives the stored depth.
+
+Use `errors.Is(err, eps.ErrNoPreview)` to detect a missing preview or a file
+with only a WMF or PICT preview. In that case, save the EPS with a TIFF or
+EPSI preview in the source application. Damaged preview data returns a decode error.
 
 ### Photoshop import
 
@@ -3248,6 +3277,7 @@ picsetgo is released under the MIT License. See [LICENSE](LICENSE).
 - JPEG XR conformance test suite used for decoder validation. [ITU-T T.834 (2010)](https://www.itu.int/rec/T-REC-T.834-201001-S/en)
 - JPEG XR independent reference software. [ITU-T T.835 (2016)](https://www.itu.int/rec/T-REC-T.835-201608-I/en)
 - Microsoft JPEG XR reference implementation. [jxrlib](https://github.com/mircomir/jxrlib)
+- DOS EPS headers and EPSI previews. [Adobe Encapsulated PostScript File Format Specification 3.0, sections 5 and 6](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf#page=24)
 - Krita document archive and embedded canvas image. [Krita manual](https://docs.krita.org/en/general_concepts/file_formats/file_kra.html)
 - OpenRaster archive and layer stack. [File layout](https://www.openraster.org/baseline/file-layout-spec.html) and [layer stack specification](https://www.openraster.org/baseline/layer-stack-spec.html)
 - OpenRaster import and export implementation used for interoperability testing. [GIMP OpenRaster plug-in](https://github.com/GNOME/gimp/blob/master/plug-ins/python/file-openraster.py)
