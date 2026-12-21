@@ -132,3 +132,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		Meta:   map[string]any{"width": width, "height": height, "bitsPerPixel": 1},
 	}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -980,3 +980,27 @@ func paletteFromCMAP(chunk []byte) color.Palette {
 	}
 	return pal
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (ACBMDecoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (PBMDecoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (ANIMDecoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }
+
+func (d ACBMDecoder) MatchHeader(data []byte) bool { return d.Match(data) }
+
+func (d PBMDecoder) MatchHeader(data []byte) bool { return d.Match(data) }
+
+func (d ANIMDecoder) MatchHeader(data []byte) bool { return d.Match(data) }

@@ -152,3 +152,7 @@ func decodeLevel(r io.ReaderAt, size int64, data []byte, level int) (*picsetgo.I
 		"version": h.version, "pixelFormat": h.encoding, "width": w, "height": height, "alphaDepth": h.alphaDepth, "mipmapCount": h.mipCount, "mipmapLevel": level,
 	}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

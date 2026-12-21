@@ -220,3 +220,7 @@ func orientation(keys []byte, order binary.ByteOrder) (string, error) {
 	}
 	return orient, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -124,3 +124,11 @@ func scale3Bit(v uint8) uint8 {
 func neochromeFilename(data []byte) string {
 	return strings.TrimRight(string(data), "\x00 ")
 }
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !d.Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	res, err := resolutionFor(int(binary.BigEndian.Uint16(data[2:4])))
+	return image.Config{Width: res.width, Height: res.height}, err
+}

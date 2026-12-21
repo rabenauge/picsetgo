@@ -256,3 +256,7 @@ func expandRow(dst, src []byte, bpc int) error {
 	}
 	return errors.New("missing scanline terminator")
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -295,3 +295,7 @@ func (c *rleCursor) readRow(dst []byte) error {
 	}
 	return nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -250,6 +250,10 @@ func (s *resourceState) readThumbnail(r *cursor, id uint16) error {
 		return nil
 	}
 	if s.wantThumbnail {
+		if err := r.limits.CheckRaster(h.width, h.height, 4); err != nil {
+			s.thumbnailError = err
+			return nil
+		}
 		// Multiple encodings may be present. Bound the total decoder work even
 		// if the file contains many duplicates with progressively larger sizes.
 		if s.attempts >= 64 || s.pixelsTried+h.pixels() > 4*maxThumbnailPixels || s.bytesTried+n > 4*maxThumbnailBytes {

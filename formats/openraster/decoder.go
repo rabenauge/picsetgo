@@ -83,24 +83,9 @@ func Decode(r io.Reader) (image.Image, error) {
 }
 
 func decodeDocument(z *zip.Reader) (*picsetgo.Image, error) {
-	members, err := archiveMembers(z)
+	members, manifest, err := readManifest(z)
 	if err != nil {
 		return nil, err
-	}
-	stack := members[stackName]
-	if stack == nil {
-		return nil, errors.New("OpenRaster archive is missing stack.xml")
-	}
-	raw, err := readMember(stack, maxStackBytes)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", stackName, err)
-	}
-	var manifest documentXML
-	if err := xml.Unmarshal(raw, &manifest); err != nil {
-		return nil, fmt.Errorf("%s: %w", stackName, err)
-	}
-	if len(manifest.Roots) != 1 {
-		return nil, errors.New("OpenRaster image must have one root stack")
 	}
 	canvas := image.Rect(0, 0, manifest.Width, manifest.Height)
 	if err := imagelimit.Dimensions(manifest.Width, manifest.Height); err != nil {
@@ -240,4 +225,47 @@ func (l *layerLoader) decodePNG(file *zip.File, expected image.Point) (image.Ima
 	}
 	l.remaining -= pixels * stride
 	return img, nil
+}
+
+func readManifest(z *zip.Reader) (map[string]*zip.File, documentXML, error) {
+	members, err := archiveMembers(z)
+	if err != nil {
+		return nil, documentXML{}, err
+	}
+	stack := members[stackName]
+	if stack == nil {
+		return nil, documentXML{}, errors.New("OpenRaster archive is missing stack.xml")
+	}
+	raw, err := readMember(stack, maxStackBytes)
+	if err != nil {
+		return nil, documentXML{}, fmt.Errorf("%s: %w", stackName, err)
+	}
+	var manifest documentXML
+	if err := xml.Unmarshal(raw, &manifest); err != nil {
+		return nil, documentXML{}, fmt.Errorf("%s: %w", stackName, err)
+	}
+	if len(manifest.Roots) != 1 {
+		return nil, documentXML{}, errors.New("OpenRaster image must have one root stack")
+	}
+	return members, manifest, nil
+}
+
+func (Decoder) PreviewCanvas(data []byte) (*zip.File, image.Point, error) {
+	z, err := openArchive(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, image.Point{}, err
+	}
+	members, manifest, err := readManifest(z)
+	if err != nil {
+		return nil, image.Point{}, err
+	}
+	if manifest.Width <= 0 || manifest.Height <= 0 {
+		return nil, image.Point{}, errors.New("invalid OpenRaster dimensions")
+	}
+	return members[mergedName], image.Pt(manifest.Width, manifest.Height), nil
+}
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	_, size, err := d.PreviewCanvas(data)
+	return image.Config{Width: size.X, Height: size.Y}, err
 }

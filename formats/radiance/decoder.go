@@ -92,3 +92,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		"primaries": h.primaries, "pixelAspect": h.pixelAspect, "preview": "reinhard-srgb",
 	}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -66,3 +66,17 @@ func (d Decoder) DecodeWithOptions(data []byte, options *DecodeOptions) (*picset
 	}
 	return heif.DecodeWithLimits(data, d.Format(), limits)
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return (Decoder{}).DecodeConfig(data, nil)
+}
+
+func (d Decoder) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	// DecodeLimits budgets the returned raster on all supported versions.
+	// libheif 1.20+ can also enforce this budget on its context.
+	options := DecodeOptions{MaxWidth: l.MaxWidth, MaxHeight: l.MaxHeight, MaxPixels: l.MaxPixels}
+	if heif.NativeMemoryLimit {
+		options.MaxMemoryBytes = l.MaxDecodedBytes
+	}
+	return d.DecodeWithOptions(data, &options)
+}

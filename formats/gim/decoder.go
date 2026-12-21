@@ -74,3 +74,7 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	}
 	return image.Config{Width: p.image.width, Height: p.image.height, ColorModel: color.NRGBAModel}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

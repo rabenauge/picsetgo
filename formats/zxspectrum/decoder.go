@@ -128,3 +128,10 @@ func spectrumPalette() color.Palette {
 		color.RGBA{0xff, 0xff, 0xff, 0xff}, // 15 bright white
 	}
 }
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !d.Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	return image.Config{Width: width, Height: height}, nil
+}

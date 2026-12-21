@@ -7,7 +7,11 @@
 //
 // You can also import individual format packages to register just the codecs
 // you need. Use [Decode] for a byte slice or [DecodeReader] for a stream.
-// Both return an [Image] with pixel data and, when available, metadata,
+// Use [Identify] to inspect a header, [DecodeWithLimits] to constrain a full
+// raster and [DecodePreview] or [DecodePreviewBytes] for a fitted still.
+// Set [PreviewOptions.AutoOrient] to display JPEG previews with EXIF
+// rotation and mirroring. Full decoding keeps the stored pixel order.
+// Both full decoders return an [Image] with pixel data and, when available, metadata,
 // animation frames and decoding warnings. [RegisteredFormatInfos] lists
 // the decoders linked into your program.
 //

@@ -23,6 +23,8 @@ const (
 
 // Options makes container-specific interpretation explicit.
 type Options struct {
+	// PreviewAlpha retains BI_RGB alpha in 32-bit V4/V5 BMP previews.
+	PreviewAlpha bool
 	// PixelOffset is relative to the beginning of the DIB. Zero means pixels
 	// immediately follow the header, masks and palette (packed DIBs in ICO).
 	PixelOffset int
@@ -262,6 +264,9 @@ func parseHeader(data []byte, opts Options, configOnly bool) (*header, error) {
 		}
 	default:
 		return nil, fmt.Errorf("unsupported DIB compression %d", h.compression)
+	}
+	if opts.PreviewAlpha && headerSize >= 108 && h.depth == 32 && h.compression == rgb {
+		h.legacyAlpha = true
 	}
 	if err := h.readMasks(data, headerSize); err != nil {
 		return nil, err

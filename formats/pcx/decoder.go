@@ -235,3 +235,13 @@ func palette16Empty(h header) bool {
 	}
 	return true
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !(Decoder{}).Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	h := parseHeader(data)
+	return image.Config{Width: int(h.XMax) - int(h.XMin) + 1, Height: int(h.YMax) - int(h.YMin) + 1}, nil
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }

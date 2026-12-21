@@ -391,3 +391,34 @@ func (d *documentInfo) checkWorkspace(rowBytes, keep, compression int) error {
 	_, err = imagelimit.Add(planes, output, rowBytes, table, metadata, 128<<10)
 	return err
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+// PreviewSource prefers the composite when it fits. A large canvas
+// may still carry an independently bounded resource thumbnail.
+func (Decoder) PreviewSource(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	r := bytes.NewReader(data)
+	cfg, err := DecodeConfig(r)
+	r.Reset(data)
+	if err == nil {
+		err = o.Limits().CheckRaster(cfg.Width, cfg.Height, 8)
+		if err == nil {
+			return DecodeContext(ctx, r)
+		}
+	}
+	c, openErr := openCursor(ctx, r)
+	if openErr != nil {
+		return nil, openErr
+	}
+	c.limits = o.Limits()
+	doc, thumbErr := readDocument(c, forThumbnail)
+	if thumbErr != nil {
+		return nil, errors.Join(err, thumbErr)
+	}
+	if doc.thumbnail == nil {
+		return nil, errors.Join(err, ErrNoThumbnail)
+	}
+	return &picsetgo.Image{Image: doc.thumbnail, Format: "psd", Warnings: []string{"Showing the embedded Photoshop preview."}}, nil
+}

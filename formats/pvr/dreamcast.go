@@ -201,8 +201,12 @@ func decodeDreamcast(data, palette []byte) (*picsetgo.Image, error) {
 	}
 	var colors []color.NRGBA
 	if h.indexed() {
-		if len(palette) == 0 {
-			return nil, errors.New("Dreamcast PVR requires an external PVP (PVPL) palette")
+		if palette == nil {
+			return nil, &picsetgo.CompanionRequiredError{
+				Extension: Decoder{}.PaletteExtension(),
+				Kind:      "palette",
+				Err:       errors.New("Dreamcast PVR requires an external PVP (PVPL) palette"),
+			}
 		}
 		var format byte
 		colors, format, err = dcPalette(palette, 1<<h.bpp)

@@ -6,6 +6,7 @@ package webp
 import (
 	"bytes"
 	"errors"
+	"image"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -55,3 +56,9 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		},
 	}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return stdwebp.DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }

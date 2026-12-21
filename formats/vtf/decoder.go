@@ -117,3 +117,7 @@ func decodeAt(r io.ReaderAt, size int64) (*picsetgo.Image, error) {
 		"pixelFormat": formats[h.format].Name, "flags": h.flags,
 	}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

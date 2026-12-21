@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
 	"slices"
@@ -251,4 +252,17 @@ func projectionFile(z *zip.Reader) (*zip.File, error) {
 		return nil, fmt.Errorf("%s: %w", projectionName, imagelimit.ErrInputTooLarge)
 	}
 	return file, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (Decoder) PreviewCanvas(data []byte) (*zip.File, image.Point, error) {
+	z, err := openKritaArchive(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, image.Point{}, err
+	}
+	f, err := projectionFile(z)
+	return f, image.Point{}, err
 }

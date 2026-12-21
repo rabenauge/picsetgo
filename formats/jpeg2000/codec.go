@@ -5,11 +5,13 @@ package jpeg2000
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"image"
 
+	codec "github.com/mrjoshuak/go-jpeg2000"
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/jpeg2000"
-	codec "github.com/mrjoshuak/go-jpeg2000"
 )
 
 type format struct {
@@ -33,16 +35,80 @@ func (f format) Format() string                  { return f.name }
 func (f format) Match(data []byte) bool          { return bytes.HasPrefix(data, []byte(f.magic)) }
 func (f format) MatchSignature(data []byte) bool { return f.Match(data) }
 func (f format) FormatInfo() picsetgo.FormatInfo {
-	return picsetgo.FormatInfo{Format: f.name, Description: f.description, Extensions: []string{"." + f.name}, MimeTypes: []string{f.mime}}
+	info := picsetgo.FormatInfo{Format: f.name, Description: f.description, Extensions: []string{"." + f.name}, MimeTypes: []string{f.mime}}
+	if f.name == "j2k" {
+		info.Extensions = append(info.Extensions, ".jpc", ".j2c")
+		info.MimeTypes = append(info.MimeTypes, "image/j2k", "image/x-jp2-codestream")
+	} else {
+		info.MimeTypes = append(info.MimeTypes, "image/jpeg2000")
+	}
+	return info
 }
 
 func (f format) Decode(data []byte) (*picsetgo.Image, error) {
+	return f.decode(data, RGB, picsetgo.DecodeLimits{})
+}
+
+// ColorSpace describes the unlabelled components of a raw J2K codestream.
+type ColorSpace uint8
+
+const (
+	RGB   ColorSpace = iota // Keep the normal grayscale/RGB interpretation.
+	YCbCr                   // Interpret the first three components as full-range sYCC.
+)
+
+// DecodeCodestream selects the interpretation explicitly for raw J2K.
+func DecodeCodestream(data []byte, space ColorSpace) (*picsetgo.Image, error) {
+	return j2k.decode(data, space, picsetgo.DecodeLimits{})
+}
+
+func (f format) ImageConfig(data []byte) (image.Config, error) {
+	// Inspect dimensions independently of the color model so callers
+	// can enforce pixel limits even for a variant that needs a fallback.
+	meta, err := codec.DecodeMetadata(bytes.NewReader(data))
+	if err != nil {
+		return image.Config{}, err
+	}
+	return image.Config{Width: meta.Width, Height: meta.Height}, nil
+}
+
+// Preview uses chroma sampling as a hint only for unlabelled streams.
+func (f format) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	space := RGB
+	// SIZ stores a three-byte precision and spacing record per component.
+	// Require full-resolution luma and matching 4:2:0 or 4:2:2 chroma.
+	if f.name == "j2k" && len(data) >= 51 && data[40] == 0 && data[41] == 3 &&
+		data[43] == 1 && data[44] == 1 && data[46] == 2 && (data[47] == 1 || data[47] == 2) && bytes.Equal(data[46:48], data[49:51]) {
+		space = YCbCr
+	}
+	return f.decode(data, space, o.Limits())
+}
+
+func (f format) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return f.decode(data, RGB, l)
+}
+
+func (f format) decode(data []byte, space ColorSpace, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if !f.Match(data) {
 		return nil, errors.New("invalid JPEG 2000 signature")
 	}
 	h, err := jpeg2000.Inspect(data)
+	if errors.Is(err, jpeg2000.ErrWorkspace) {
+		return nil, errors.Join(picsetgo.ErrDecodeLimit, err)
+	}
 	if err != nil {
 		return nil, err
+	}
+	// The reconstruction pipeline holds integer and floating point
+	// planes in addition to the converted image.
+	if err := limits.CheckRaster(h.Width, h.Height, h.Components*16); err != nil {
+		return nil, err
+	}
+	if space > YCbCr || (space == YCbCr && h.Components < 3) {
+		return nil, errors.New("invalid J2K color space or channel count")
+	}
+	if space == YCbCr {
+		h.YCbCr = true
 	}
 	pixels, err := h.Decode(data)
 	if err != nil {

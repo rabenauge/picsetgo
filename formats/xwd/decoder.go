@@ -81,3 +81,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	return out, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

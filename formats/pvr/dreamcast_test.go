@@ -3,8 +3,11 @@ package pvr
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image/color"
 	"testing"
+
+	"github.com/rabenauge/picsetgo"
 )
 
 func dcFixture(pixel, layout byte, w, h int, body []byte) []byte {
@@ -105,11 +108,17 @@ func TestDreamcastPaletteIndexOrder(t *testing.T) {
 		if got := im.At(1, 0); got != (color.NRGBA{0, 0, 0, 255}) {
 			t.Errorf("layout %x pixel 1,0 = %v", tc.layout, got)
 		}
-		if _, err := decodeDreamcast(b, nil); err == nil {
-			t.Error("accepted index data without PVPL")
+		var missing *picsetgo.CompanionRequiredError
+		if _, err := picsetgo.Decode(b); !errors.As(err, &missing) || missing.Kind != "palette" || missing.Extension != ".pvp" {
+			t.Errorf("layout %x missing palette: %v", tc.layout, err)
 		}
-		if _, err := decodeDreamcast(b, pal[:len(pal)-1]); err == nil {
-			t.Error("accepted truncated PVPL")
+		if _, err := picsetgo.Decode(b[:len(b)-1]); err == nil || errors.As(err, &missing) {
+			t.Errorf("layout %x requested a palette for truncated data: %v", tc.layout, err)
+		}
+		for _, invalid := range [][]byte{{}, pal[:len(pal)-1]} {
+			if _, err := picsetgo.DecodeWithPalette(b, invalid); err == nil || errors.As(err, &missing) {
+				t.Errorf("layout %x invalid PVPL should fail without another request: %v", tc.layout, err)
+			}
 		}
 	}
 	b := dcFixture(6, 5, 2, 2, []byte{0x2, 0})

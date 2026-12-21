@@ -9,6 +9,9 @@ import (
 	"github.com/rabenauge/picsetgo"
 )
 
+// NativeMemoryLimit is unavailable without the native decoder.
+const NativeMemoryLimit = false
+
 // Decode reports how to enable the optional native decoder.
 func Decode(data []byte, format string) (*picsetgo.Image, error) {
 	return nil, errors.New("HEIC decoding requires libheif: install libheif development files and HEVC decoder plugins, then build with CGO_ENABLED=1 and -tags libheif")

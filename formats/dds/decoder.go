@@ -4,6 +4,7 @@
 package dds
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -291,4 +292,8 @@ func decodeRGB(src *surfaceData, mip mipSurface, bytesPerPixel int, masks [4]uin
 		}
 	})
 	return img, err
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

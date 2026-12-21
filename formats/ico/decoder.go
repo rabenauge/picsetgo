@@ -3,6 +3,7 @@ package ico
 
 import (
 	"errors"
+	"image"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/winicon"
@@ -31,3 +32,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	return winicon.Decode(data)
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) { return winicon.DecodeConfig(data) }
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }

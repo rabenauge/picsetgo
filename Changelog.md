@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## picsetgo V 0.6.2
 
+- Identify registered images and request bounded still previews from a reader or byte slice.
+- Display JPEG previews with EXIF rotation and mirroring using `PreviewOptions.AutoOrient`.
+- Reduce large JPEGs, PNGs and saved document canvases with the optional native preview adapter.
+- Decode JP2 sYCC and subsampled J2K previews, select raw color explicitly and serialize HTJ2K reconstruction.
+- Report missing GVP, Dreamcast PVP and PLT0 companions through a typed error.
 - Import embedded TIFF and grayscale EPSI previews from EPS files in Go, the CLI and WebAssembly without executing PostScript.
 - Export QOI still images with 8-bit RGB or RGBA in Go, the CLI and the WebAssembly converter.
 - View IFF retro metadata with `-metadata` and inspect palette registers and preview color cycles in the WASM demo.

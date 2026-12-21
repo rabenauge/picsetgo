@@ -154,3 +154,9 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		"width": width, "height": height, "channels": channels, "colorSpace": data[13],
 	}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }

@@ -2,6 +2,7 @@
 package ani
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
@@ -184,4 +185,8 @@ func transparentModel(model color.Model) color.Model {
 
 func wideColor(model color.Model) bool {
 	return model == color.RGBA64Model || model == color.NRGBA64Model || model == color.Gray16Model
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

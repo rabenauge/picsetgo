@@ -89,3 +89,7 @@ func decodePFM(data []byte) (*picsetgo.Image, error) {
 	}
 	return img, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -11,6 +11,8 @@ package heif
 #error picsetgo requires libheif >= 1.16
 #endif
 
+enum { picsetgo_has_memory_limit = LIBHEIF_HAVE_VERSION(1, 20, 0) };
+
 static int picsetgo_set_limits(struct heif_context* ctx, uint64_t pixels,
                                uint64_t bytes, int maximum_dimension, int require_memory_limit) {
 #if LIBHEIF_HAVE_VERSION(1, 20, 0)
@@ -54,6 +56,9 @@ import (
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
+
+// NativeMemoryLimit reports support for the libheif context allocation limit.
+const NativeMemoryLimit = C.picsetgo_has_memory_limit != 0
 
 // Serialize reference-count changes and plugin loading/unloading. Each active
 // decode holds a libheif reference until all of its native objects are freed.

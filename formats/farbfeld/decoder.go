@@ -77,3 +77,9 @@ func (d Decoder) decode(data []byte, owned bool) (*picsetgo.Image, error) {
 	}
 	return &picsetgo.Image{Image: img, Warnings: warnings, Format: "farbfeld", Meta: map[string]any{"width": width, "height": height}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }

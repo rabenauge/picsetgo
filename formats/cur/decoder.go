@@ -2,6 +2,7 @@
 package cur
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"io"
@@ -51,4 +52,8 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		return image.Config{}, errors.New("not a CUR image")
 	}
 	return winicon.DecodeConfig(data)
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

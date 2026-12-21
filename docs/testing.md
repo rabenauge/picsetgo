@@ -1,5 +1,28 @@
 # Testing picsetgo
 
+## Bounded previews
+
+Run these commands from the module root. The adapter tests use libjpeg and
+libpng 1.6 development headers. The pure Go checks require neither library.
+
+```sh
+go test -vet=off -race . ./adapters/nativepreview/... ./formats/jpeg ./formats/jpeg2000 ./formats/cameraraw ./formats/psd ./formats/openraster ./formats/krita
+CGO_ENABLED=0 go test -vet=off . ./formats/all ./formats/jpeg2000 ./adapters/nativepreview/...
+```
+
+JPEG tests verify all eight EXIF orientations in both byte orders, unchanged
+stored pixels, invalid tags and cancellation during rotation. The native
+adapter test fits a three-scan JPEG into a portrait box with a 48-pixel
+budget and checks that red appears above blue.
+
+The fixtures exercise detection without pixel data, caller limits, cancellation,
+stored PSD and camera previews, EPSI, companion errors, alpha-aware PNG
+reduction, progressive and separate-scan JPEGs and full-range sYCC conversion.
+The concurrency test encodes a patterned HTJ2K image and verifies every sample
+of each parallel decode. Run `go test -vet=off . ./formats/pvr` to check
+Dreamcast PVP discovery, 4-bit and 8-bit indices with and without mipmaps,
+truncation, invalid palette data and preview limits.
+
 ## Browser converter
 
 Rebuild the static bundle after changing a codec or the browser bridge.
@@ -249,8 +272,9 @@ the tests. Keep native libheif and codec plugins updated independently of Go.
 ## JPEG 2000
 
 `TestOpenJPEGFiles` checks every pixel of the Part 1 JP2 and J2K fixtures in
-both serial and parallel decodes. The upstream suite covers parallel HTJ2K
-decoding separately.
+both serial and parallel decodes. `TestParallelHTJ2K` covers the process-wide
+reconstruction lock in PicSetGo. Keep the lock until a verified release of the
+dependency fixes its shared state.
 
 On 2026-11-19 the HTJ2K regression passed five times under `-race` on PR commit
 `5c6329f47cef`. Picsetgo's `jpeg2000`, `openexr` and `stdimage` package tests

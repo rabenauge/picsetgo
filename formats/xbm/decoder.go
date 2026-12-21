@@ -341,3 +341,7 @@ func skipSpaceAndComments(data []byte) []byte {
 		}
 	}
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

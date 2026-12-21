@@ -264,3 +264,5 @@ var classicColors = [...]color.RGBA{
 	{0xaa, 0x33, 0x88, 0xff},
 	{0xff, 0xdd, 0x55, 0xff},
 }
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }

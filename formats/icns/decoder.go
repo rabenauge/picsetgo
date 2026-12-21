@@ -274,3 +274,7 @@ func (e element) decode(masks maskSet) (image.Image, error) {
 		return e.decodeIndexed(masks)
 	}
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

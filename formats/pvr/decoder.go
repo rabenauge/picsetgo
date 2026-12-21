@@ -17,6 +17,10 @@ type Decoder struct{}
 func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "pvr" }
+
+// PaletteExtension names the sibling palette used only by indexed Dreamcast textures.
+func (Decoder) PaletteExtension() string { return ".pvp" }
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: "pvr", Description: "Dreamcast PVR and PowerVR textures", Extensions: []string{".pvr"}, MimeTypes: []string{"image/x-pvr"}}
 }
@@ -73,4 +77,8 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		return image.Config{}, err
 	}
 	return image.Config{Width: h.width, Height: h.height, ColorModel: h.model}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

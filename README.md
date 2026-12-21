@@ -1,4 +1,4 @@
-# picsetgo V 0.6.1
+# picsetgo V 0.6.2
 
 **Read the past. Preserve the present. Convert for the future.**
 
@@ -101,7 +101,7 @@ to refresh the shipped WebAssembly bundle.
 - HEIC/HEIF primary-image decoder (`.heic`, `.heif`), using libheif (optional native build)
 - AVIF primary-image decoder and still-image encoder (`.avif`), using [gav1d](https://github.com/gen2brain/gav1d) (pure Go)
 - JPEG photographs (`.jpg`, `.jpeg`), including baseline and progressive 8-bit images in grayscale or color.
-- [JPEG 2000](#jpeg-2000) still images in JP2 containers (`.jp2`) and raw codestreams (`.j2k`)
+- [JPEG 2000](#jpeg-2000) still images in JP2 containers (`.jp2`) and raw codestreams (`.j2k`, `.j2c`, `.jpc`)
 - [JPEG XL](#jpeg-xl-import) still image import (`.jxl`), including lossless and lossy coding, alpha and 16-bit output
 - [JPEG XR](#jpeg-xr-import) / HD Photo import (`.jxr`, `.wdp`, `.hdp`) with native integer and HDR samples
 - [Camera RAW Preview Import](#camera-raw-preview-import) for embedded, camera-rendered images and thumbnails
@@ -208,7 +208,7 @@ Planned features:
 
 -  more target formats
 -  Metadata Inspection: Unified interface to extract retro hardware attributes (Amiga viewports, Atari registers, etc.).
--  Automatic EXIF orientation: Auto-rotate modern fallback formats (JPEG/TIFF) on import/export.
+-  Extend EXIF orientation beyond JPEG previews to TIFF and import/export workflows.
 -  Retro Aspect Ratio Preservation: Non-square pixel correction (e.g., C64 Multicolor 2:1 or Amiga PAL modes).
 -  Integer Pixel-Art Scaling: Sharp Nearest-Neighbor upscaling (2x, 4x, 8x) without color bleeding.
 -  Selectable Interpolation for Previews: Fast, optimized scaling for sharp previews in CLI or Wails.
@@ -1373,17 +1373,22 @@ go run ./cmd/picsetgo -o converted.j2k input.png
 ```
 
 Import supports unsigned samples with a common precision of 1–16 bits per
-channel. JP2 supports grayscale and sRGB, optionally with alpha. Palette and
-custom channel mappings, ICC profiles and other JP2 color spaces are unsupported.
-Raw J2K carries no color labels. Picsetgo interprets one or two components as
-gray or gray plus alpha, and three or four as RGB or straight RGBA.
+channel. JP2 supports grayscale, sRGB and sYCC with optional alpha. Component
+sampling is reconstructed before full-range sYCC conversion. Palette and custom
+channel mappings and ICC profiles remain unsupported. Raw J2K has no color
+labels. Normal decoding preserves the gray, gray with alpha, RGB or RGBA
+interpretation. Use `jpeg2000.DecodeCodestream(data, jpeg2000.YCbCr)` or
+`jpeg2000.RGB` to choose explicitly. The preview API assumes sYCC only for
+three-component raw streams with full-size luma and matching 4:2:0 or 4:2:2
+chroma. This is a heuristic. Full-resolution unlabelled YCbCr requires an
+explicit choice.
 Export uses reversible compression and writes 8- or 16-bit grayscale or RGBA.
 JP2 output labels its alpha channel for other readers.
 
-In `go-jpeg2000 v1.5.12`, concurrent HTJ2K decoding can produce incorrect
-pixels. Services accepting HTJ2K input should serialize JPEG 2000 decodes
-within each process until they adopt a fixed release. See the
-[upstream fix and release follow-up](docs/testing.md#jpeg-2000).
+PicSetGo serializes plane reconstruction across containers to avoid incorrect
+pixels during concurrent HTJ2K decoding with `go-jpeg2000 v1.5.12`. Direct
+calls into the dependency are outside this lock. See the
+[concurrency tests and release follow-up](docs/testing.md#jpeg-2000).
 
 Picsetgo uses [go-jpeg2000 v1.5.12](https://github.com/mrjoshuak/go-jpeg2000/tree/v1.5.12)
 under the [Apache-2.0 license](docs/licenses/go-jpeg2000-LICENSE).
@@ -1811,13 +1816,13 @@ snapshot are outside that cap. Default Decode retains the >= 1.16 build floor.
 
 ### Basic usage
 
-Once the `v0.6.1` tag is published on GitHub, install it from another Go module with:
+Once the `v0.6.2` tag is published on GitHub, install it from another Go module with:
 
 ```bash
-go get github.com/rabenauge/picsetgo@v0.6.1
+go get github.com/rabenauge/picsetgo@v0.6.2
 ```
 
-Go records `v0.6.1` in the consuming module's `go.mod`. The Git tag `v0.6.1`
+Go records `v0.6.2` in the consuming module's `go.mod`. The Git tag `v0.6.2`
 sets the release version. The `go` directive in this module's `go.mod` specifies
 the minimum Go version.
 
@@ -2461,6 +2466,133 @@ a full ILBM bitmap or an ANIM-7/8 delta against cleared bitplanes. Later frames
 can switch delta methods or supply a new full bitmap. Animation input supports
 up to eight color bitplanes. PNG exports the first frame.
 
+## Identification and bounded previews
+
+Import `github.com/rabenauge/picsetgo/formats/all` for its registration side
+effects, or link just the formats your application accepts.
+
+- `MatchSignature(header)` returns a format name and a boolean from at most
+  128 bytes. It ignores length-only matches and does not validate the file.
+  A negative result leaves room for formats that need a directory or a complete
+  header. A short TIFF prefix can also belong to a RAW container.
+- `Identify(data)` uses the full decoder precedence and returns `ImageInfo`
+  with `Format`, `MimeType`, `Width` and `Height`. It reads headers without
+  reconstructing pixels. A decoder can report zero dimensions when a header
+  cannot establish them, for example on a classic Amiga DiskObject. MIME types
+  come from the registry and can be empty. Check the error even on a match.
+- `DecodeWithLimits(data, DecodeLimits{...})` requests a full image.
+  Width, height and pixel limits apply to its original raster.
+- `DecodePreview` reads a bounded stream. `DecodePreviewBytes` accepts bytes
+  already read from a file, an archive or a network service. Both return
+  one still image and preserve decoder warnings. The caller owns the source.
+
+```go
+options := picsetgo.PreviewOptions{
+    MaxWidth:        1024,
+    MaxHeight:       1024,
+    MaxInputBytes:   64 << 20,
+    MaxPixels:       100_000_000,
+    MaxDecodedBytes: 320 << 20,
+    AutoOrient:      true,
+}
+preview, err := picsetgo.DecodePreview(ctx, reader, options)
+if err != nil {
+    return err
+}
+return picsetgo.Encode(output, preview, "png", nil)
+```
+
+The output fits the requested box without enlargement. The default box is
+1024 × 1024. Set `FullSize` for a viewer that needs the largest stored picture
+for zoom. This disables resampling and the native reducer. GIF previews use
+the first frame on its logical screen. Camera RAW selects a stored preview
+before decoding. PSD and PSB can use a resource thumbnail if the composite
+exceeds the budget. Krita and OpenRaster use a saved PNG projection. A missing
+OpenRaster projection uses the regular layer renderer within its limits.
+EPS imports embedded TIFF or EPSI data without executing PostScript.
+
+A zero input, pixel or byte limit retains the library ceilings of 512 MiB
+encoded, 100 million full-raster pixels and 512 MiB decoded. Negative budgets
+are invalid. `MaxInputBytes` also limits the expanded PNG archive member.
+`MaxDecodedBytes` budgets raster storage conservatively and is passed to
+codecs with additional work-buffer checks. libheif 1.20 and later can enforce
+the budget on the native context as well. Source and result limits apply
+independently. The limit does not cover total process memory, metadata,
+every codec-private allocation or simultaneous requests. Header-aware codecs
+check dimensions before full decoding. All returned rasters are checked.
+Use `errors.Is` with `ErrInputTooLarge` or `ErrDecodeLimit` for caller limits.
+The reader checks cancellation between reads. Native decoding checks it
+between batches. A blocking read or a non-interruptible codec call must return
+before cancellation can take effect.
+
+### JPEG display orientation
+
+Set `PreviewOptions.AutoOrient` to apply all eight EXIF orientations,
+including mirrored images, in `DecodePreview` and `DecodePreviewBytes`.
+The JPEG decoder reads the primary TIFF directory in the first EXIF APP1
+segment before the scans. It accepts both byte orders and ignores thumbnail
+orientation. Missing or unusable orientation data leaves the pixels in
+stored order.
+
+The requested box describes the displayed image. For orientations 5–8
+the decoder exchanges the axes of that box before reduction, then turns
+the fitted pixels. A 120 × 90 JPEG tagged with orientation 6 fits a 6 × 8
+box at 6 × 8. With `FullSize: true` it displays at 90 × 120. Use
+`preview.Bounds()` for the displayed dimensions. Header dimensions and
+source metadata still describe the stored image.
+
+Orientation is off by default. `Identify`, `Decode`, `DecodeWithLimits` and
+the original JPEG bytes are unchanged. This option applies to standalone
+JPEG previews, including native reduction. Embedded RAW images retain the
+[camera preview orientation rules](#camera-raw-preview-import).
+
+### Optional native JPEG and PNG reduction
+
+Import `github.com/rabenauge/picsetgo/adapters/nativepreview` and set
+`options.Reduce = nativepreview.Reduce` when `nativepreview.Available` is true.
+Only this adapter needs CGo, pkg-config, libjpeg and libpng 1.6. The regular
+registry, CLI and browser do not link those libraries. Without the adapter
+a full raster must fit before Go can resize it.
+
+The adapter accepts at most 64 MiB of input and one billion source pixels.
+The longest output edge is at most 1024 pixels. libjpeg uses scaled scanlines.
+Multi-scan sequential and progressive inputs share one coefficient slot per
+process, a 64-scan ceiling and a 320 MiB coefficient ceiling. The caller's
+decoded byte budget also includes the output raster. libpng averages pixels
+with alpha into bounded accumulators and retains one source row, including
+for Adam7. It caps each source edge at one million pixels. The same reducer
+can handle PNG projections from Krita and OpenRaster.
+
+### External palettes
+
+An indexed GVR, Dreamcast PVR or TEX0 may need a second file.
+Discover it using the caller's filesystem and authorization rules.
+Verify the input limits on the first
+attempt before retrying. The decoder validates the companion resource,
+including a palette followed by a string table.
+
+```go
+img, err := picsetgo.DecodePreviewBytes(ctx, data, options)
+var missing *picsetgo.CompanionRequiredError
+if errors.As(err, &missing) && missing.Kind == "palette" {
+    palette, readErr := readCompanion(ctx, missing.Extension)
+    if readErr != nil {
+        return nil, readErr
+    }
+    options.Palette = palette
+    return picsetgo.DecodePreviewBytes(ctx, data, options)
+}
+return img, err
+```
+
+The extensions include the leading dot (`.gvp`, `.pvp` or `.plt0`).
+Only indexed Dreamcast PVR layouts request a PVP file containing a PVPL
+palette. Direct-color Dreamcast and PowerVR textures decode on their own.
+An empty or damaged PVP is invalid and does not trigger a second request.
+`RegisteredPaletteExtensions()` lists possible companion suffixes for cache
+invalidation. For a full texture, use `DecodeWithPalette(data, palette)` directly. The TEX0 error still matches
+`tex0.ErrPaletteRequired` through `errors.Is`.
+
 ## Format registry API
 
 Use `picsetgo.RegisteredFormatInfos()` to get the currently registered decoders
@@ -2913,7 +3045,9 @@ picsetgo -palette colors.pvp -o sprite.png sprite.pvr
 
 Use the `gim`, `pvr`, `sgi` and `sunras` package names for selective
 builds. In Go, `picsetgo.DecodeWithPalette(textureBytes, paletteBytes)`
-reads an indexed Dreamcast PVR and its companion palette.
+reads an indexed Dreamcast PVR and its companion palette. For a preview,
+handle the [external palette request](#external-palettes) and pass the PVP
+bytes in `PreviewOptions.Palette`.
 
 ## TEX0, GVR and XVR import
 

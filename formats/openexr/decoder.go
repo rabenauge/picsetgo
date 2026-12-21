@@ -10,6 +10,7 @@ package openexr
 
 import (
 	"bytes"
+	"image"
 
 	"github.com/rabenauge/picsetgo"
 )
@@ -25,3 +26,7 @@ func (Decoder) Match(data []byte) bool {
 	return len(data) >= 4 && bytes.Equal(data[:4], []byte{0x76, 0x2f, 0x31, 1})
 }
 func (d Decoder) MatchSignature(data []byte) bool { return d.Match(data) }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

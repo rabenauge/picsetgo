@@ -175,3 +175,11 @@ func unpackPackBits(src, dst []byte) error {
 	}
 	return nil
 }
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !d.Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	res, err := resolutionFor(int(binary.BigEndian.Uint16(data[:2]) & 3))
+	return image.Config{Width: res.width, Height: res.height}, err
+}

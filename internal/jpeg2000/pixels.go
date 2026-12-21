@@ -7,7 +7,7 @@ import (
 	codec "github.com/mrjoshuak/go-jpeg2000"
 )
 
-func render(raw *codec.FloatImage, depth int, associated bool) image.Image {
+func render(raw *codec.FloatImage, depth int, associated, ycbcr bool) image.Image {
 	b := raw.Bounds()
 	p := raw.Components
 	maximum := uint32(1)<<depth - 1
@@ -50,6 +50,14 @@ func render(raw *codec.FloatImage, depth int, associated bool) image.Image {
 		g, blue, a := r, r, uint16(65535)
 		if len(p) >= 3 {
 			g, blue = sample(1, i), sample(2, i)
+		}
+		if ycbcr {
+			// sYCC chroma is centred on the exact unsigned midpoint at source precision.
+			midpoint := float64(uint32(1) << (depth - 1))
+			y := float64(p[0][i])
+			cb, cr := float64(p[1][i])-midpoint, float64(p[2][i])-midpoint
+			scale := func(v float64) uint16 { return uint16(max(0., min(65535., v*65535/float64(maximum))) + 0.5) }
+			r, g, blue = scale(y+1.402*cr), scale(y-0.344136*cb-0.714136*cr), scale(y+1.772*cb)
 		}
 		if len(p) == 2 || len(p) == 4 {
 			a = sample(len(p)-1, i)

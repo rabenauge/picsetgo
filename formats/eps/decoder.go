@@ -184,3 +184,7 @@ func readPreview(src *io.SectionReader) (preview, error) {
 	}
 	return preview{config: cfg, tiff: section}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

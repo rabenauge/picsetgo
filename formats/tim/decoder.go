@@ -2,6 +2,7 @@
 package tim
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -235,4 +236,8 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		Warnings: warnings,
 		Hardware: hardwareMeta,
 	}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

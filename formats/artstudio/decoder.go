@@ -110,3 +110,10 @@ func c64Palette() color.Palette {
 		color.RGBA{0xbb, 0xbb, 0xbb, 0xff}, // 15 light gray
 	}
 }
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !d.Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	return image.Config{Width: 320, Height: 200}, nil
+}

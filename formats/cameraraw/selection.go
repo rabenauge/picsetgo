@@ -16,8 +16,9 @@ import (
 )
 
 type request struct {
-	small bool
-	w, h  int
+	limits picsetgo.DecodeLimits
+	small  bool
+	w, h   int
 }
 type choice struct {
 	candidate
@@ -169,6 +170,13 @@ func loadPreview(s *source, d *document, q request) (*picsetgo.Image, error) {
 		if err := s.ctx.Err(); err != nil {
 			return nil, err
 		}
+		if err := q.limits.CheckRaster(c.config.Width, c.config.Height, 4); err != nil {
+			if !q.small {
+				return nil, err
+			}
+			lastErr = err
+			continue
+		}
 		attempted += int64(c.config.Width) * int64(c.config.Height)
 		if attempted > imagelimit.MaxPixels {
 			return nil, ErrLimit
@@ -185,6 +193,13 @@ func loadPreview(s *source, d *document, q request) (*picsetgo.Image, error) {
 				d.warnings = append(d.warnings, fmt.Sprintf("skipped damaged %s JPEG frame: %v", c.origin, err))
 				continue
 			}
+		}
+		if q.limits.MaxDecodedBytes > 0 && cost > int64(q.limits.MaxDecodedBytes) {
+			if !q.small {
+				return nil, picsetgo.ErrDecodeLimit
+			}
+			lastErr = picsetgo.ErrDecodeLimit
+			continue
 		}
 		pixelBytes += cost
 		if pixelBytes > imagelimit.MaxBytes {

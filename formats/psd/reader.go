@@ -10,11 +10,13 @@ import (
 	"image"
 	"io"
 
+	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 // Subsections share a single position, including when reading from a pipe.
 type input struct {
+	limits picsetgo.DecodeLimits
 	io.Reader
 	seeker    io.Seeker
 	ctx       context.Context

@@ -7,9 +7,11 @@ package gif
 import (
 	"bytes"
 	"compress/lzw"
+	"context"
 	"errors"
 	"image"
 	"image/color"
+	"image/draw"
 	stdgif "image/gif"
 	"io"
 	"sync"
@@ -397,4 +399,29 @@ func uninterlace(img *image.Paletted) {
 		}
 	}
 	img.Pix = pixels
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return stdgif.DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }
+
+// Preview decodes only the first frame and keeps the logical screen.
+func (Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	cfg, err := stdgif.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	frame, err := stdgif.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	canvas := image.Rect(0, 0, cfg.Width, cfg.Height)
+	if frame.Bounds() != canvas {
+		dst := image.NewNRGBA(canvas)
+		draw.Draw(dst, frame.Bounds(), frame, frame.Bounds().Min, draw.Src)
+		frame = dst
+	}
+	return &picsetgo.Image{Image: frame, Format: "gif"}, nil
 }

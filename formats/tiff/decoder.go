@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"sort"
 
@@ -227,4 +228,9 @@ func missingRawStripByteCount(fileSize uint64, order binary.ByteOrder, tags map[
 		return 0, false
 	}
 	return uint32(size), true
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	data, _ = repairTIFFDirectory(data)
+	return tiffcodec.Config(bytes.NewReader(data))
 }

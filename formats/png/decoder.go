@@ -7,6 +7,7 @@ package png
 import (
 	"bytes"
 	"image"
+	"image/png"
 	"io"
 
 	"github.com/rabenauge/picsetgo"
@@ -48,3 +49,7 @@ func Decode(r io.Reader) (image.Image, error) { return imagereader.Decode(r, Dec
 
 // DecodeConfig reports the image dimensions and color model.
 func DecodeConfig(r io.Reader) (image.Config, error) { return pngimage.DecodeConfig(r) }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return png.DecodeConfig(bytes.NewReader(data))
+}

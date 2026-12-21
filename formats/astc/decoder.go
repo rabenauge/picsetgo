@@ -4,6 +4,7 @@
 package astc
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -82,4 +83,8 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		return image.Config{}, err
 	}
 	return image.Config{Width: h.w, Height: h.h, ColorModel: color.NRGBAModel}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

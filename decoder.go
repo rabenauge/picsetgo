@@ -189,20 +189,27 @@ func signatureDecoder(data []byte, registered []Decoder) Decoder {
 }
 
 func decodeBytes(data []byte, registered []Decoder) (*Image, error) {
+	if d := selectDecoder(data, registered); d != nil {
+		return decodeWith(d, data)
+	}
+	return nil, errors.New("unknown or unsupported image format")
+}
+
+func selectDecoder(data []byte, registered []Decoder) Decoder {
 	if selected := signatureDecoder(data, registered); selected != nil {
-		return decodeWith(selected, data)
+		return selected
 	}
 	for _, d := range registered {
 		if structural, ok := d.(StructureMatcher); ok && structural.MatchStructure(data) {
-			return decodeWith(d, data)
+			return d
 		}
 	}
 	for _, d := range registered {
 		if d.Match(data) {
-			return decodeWith(d, data)
+			return d
 		}
 	}
-	return nil, errors.New("unknown or unsupported image format")
+	return nil
 }
 
 func decodeWith(selected Decoder, data []byte) (*Image, error) {

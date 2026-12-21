@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"sync"
 
-	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	codec "github.com/mrjoshuak/go-jpeg2000"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 const (
@@ -16,10 +17,14 @@ const (
 	J2KSignature = "\xff\x4f\xff\x51"
 )
 
+// ErrWorkspace indicates that the plane reconstruction exceeds the codec budget.
+var ErrWorkspace = errors.New("JPEG 2000 workspace limit exceeded")
+
 // Header holds dimensions and channel information for supported images.
 type Header struct {
 	Width, Height, Components, BitDepth int
 	associated                          bool
+	YCbCr                               bool
 }
 
 // Inspect validates the image and channel headers before pixel decoding.
@@ -38,7 +43,7 @@ func Inspect(data []byte) (Header, error) {
 		return Header{}, fmt.Errorf("unsupported JPEG 2000 component count %d", m.NumComponents)
 	}
 	if _, err := imagelimit.Bytes(m.Width, m.Height, m.NumComponents, 16); err != nil {
-		return Header{}, err
+		return Header{}, errors.Join(ErrWorkspace, err)
 	}
 	depth := m.BitsPerComponent[0]
 	for i, p := range m.BitsPerComponent {
@@ -53,9 +58,9 @@ func Inspect(data []byte) (Header, error) {
 			if m.NumComponents > 2 {
 				return Header{}, errors.New("unsupported grayscale JP2 channel layout")
 			}
-		case codec.ColorSpaceSRGB:
+		case codec.ColorSpaceSRGB, codec.ColorSpaceSYCC:
 			if m.NumComponents < 3 {
-				return Header{}, errors.New("unsupported RGB JP2 channel layout")
+				return Header{}, errors.New("unsupported color JP2 channel layout")
 			}
 		default:
 			return Header{}, fmt.Errorf("unsupported JP2 color space %d", m.ColorSpace)
@@ -65,16 +70,35 @@ func Inspect(data []byte) (Header, error) {
 			return Header{}, err
 		}
 	}
-	return Header{Width: m.Width, Height: m.Height, Components: m.NumComponents, BitDepth: depth, associated: associated}, nil
+	return Header{Width: m.Width, Height: m.Height, Components: m.NumComponents, BitDepth: depth, associated: associated, YCbCr: m.ColorSpace == codec.ColorSpaceSYCC}, nil
+}
+
+// go-jpeg2000 v1.5.12 shares HT block decoder state. Protect reconstruction
+// across all containers, including embedded codestreams. Rendering is local.
+var reconstruct sync.Mutex
+
+func planes(data []byte) (*codec.FloatImage, error) {
+	reconstruct.Lock()
+	defer reconstruct.Unlock()
+	return codec.DecodeFloat(bytes.NewReader(data))
 }
 
 // Decode reconstructs pixels from the same JPEG 2000 data used by Inspect.
 func (h Header) Decode(data []byte) (image.Image, error) {
 	// The plane API exposes the reconstructed integer samples before the
 	// backend's RGBA conversion, preserving straight alpha and full 16-bit values.
-	raw, err := codec.DecodeFloat(bytes.NewReader(data))
+	raw, err := planes(data)
 	if err != nil {
 		return nil, err
 	}
-	return render(raw, h.BitDepth, h.associated), nil
+	// DecodeFloat expands component grids to reference resolution.
+	if raw == nil || raw.Bounds().Size() != image.Pt(h.Width, h.Height) || len(raw.Components) != h.Components {
+		return nil, errors.New("invalid JPEG 2000 raster")
+	}
+	for _, p := range raw.Components {
+		if len(p) < h.Width*h.Height {
+			return nil, errors.New("short JPEG 2000 component")
+		}
+	}
+	return render(raw, h.BitDepth, h.associated, h.YCbCr), nil
 }

@@ -193,3 +193,7 @@ func (h textureHeader) result(img image.Image, level int, display displayMetadat
 	}
 	return &picsetgo.Image{Image: img, Format: "ktx2", Meta: meta, Warnings: warnings}
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

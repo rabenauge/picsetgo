@@ -2,6 +2,7 @@
 package basis
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -115,4 +116,8 @@ func decodeMip(b []byte, level int) (*picsetgo.Image, error) {
 		"width": d.width, "height": d.height, "pixelFormat": codec, "mipmapLevel": level, "mipmapCount": h.levels,
 		"hasAlpha": h.flags&flagAlpha != 0, "sRGB": h.flags&flagSRGB != 0, "yFlipped": flipped,
 	}}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

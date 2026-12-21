@@ -403,3 +403,11 @@ func truecolorMode(depth uint8) string {
 func grayscaleMode(depth uint8) string {
 	return fmt.Sprintf("grayscale-%d", depth)
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !(Decoder{}).Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	h := parseHeader(data)
+	return image.Config{Width: int(h.Width), Height: int(h.Height)}, nil
+}

@@ -5,6 +5,8 @@ package jpeg
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
 	"image"
 	stdjpeg "image/jpeg"
 	"io"
@@ -13,6 +15,8 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/jpegcodec"
+	"golang.org/x/image/draw"
+	"golang.org/x/image/math/f64"
 )
 
 type Decoder struct{}
@@ -63,4 +67,132 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		return image.Config{}, err
 	}
 	return cfg, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return stdjpeg.DecodeConfig(bytes.NewReader(data))
+}
+
+// PreviewTransform reads the display orientation without decoding pixels or
+// retaining the source. Only orientations 5–8 exchange the display axes.
+func (Decoder) PreviewTransform(data []byte) (swapAxes bool, transform picsetgo.PreviewTransform) {
+	orientation := jpegOrientation(data)
+	if orientation == 1 {
+		return false, nil
+	}
+	return orientation >= 5, func(ctx context.Context, src image.Image) (*image.NRGBA, error) {
+		return orientJPEG(ctx, src, orientation)
+	}
+}
+
+// jpegOrientation reads APP1 segments before the first scan. The pixel decoder
+// validates the JPEG separately. Unusable metadata defaults to upright.
+func jpegOrientation(data []byte) int {
+	if !bytes.HasPrefix(data, []byte{0xff, 0xd8}) {
+		return 1
+	}
+	for data = data[2:]; len(data) >= 2 && data[0] == 0xff; {
+		marker := data[1]
+		if marker == 0xff { // padding between markers
+			data = data[1:]
+			continue
+		}
+		data = data[2:]
+		if marker == 0xda || marker == 0xd9 || len(data) < 2 {
+			break
+		}
+		if marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7) {
+			continue
+		}
+		length := int(binary.BigEndian.Uint16(data))
+		if length < 2 || length > len(data) {
+			break
+		}
+		segment := data[2:length]
+		if marker == 0xe1 && bytes.HasPrefix(segment, []byte("Exif\x00\x00")) {
+			return tiffOrientation(segment[6:])
+		}
+		data = data[length:]
+	}
+	return 1
+}
+
+// Only the first image directory describes the full-size picture. The linked
+// thumbnail directory and private maker notes can carry different orientations.
+func tiffOrientation(data []byte) int {
+	if len(data) < 8 {
+		return 1
+	}
+	var order binary.ByteOrder
+	switch string(data[:2]) {
+	case "II":
+		order = binary.LittleEndian
+	case "MM":
+		order = binary.BigEndian
+	default:
+		return 1
+	}
+	offset := order.Uint32(data[4:8])
+	if order.Uint16(data[2:4]) != 42 || offset < 8 || offset > uint32(len(data)-2) {
+		return 1
+	}
+	directory := data[offset:]
+	count := int(order.Uint16(directory))
+	entries := directory[2:]
+	if count > len(entries)/12 {
+		return 1
+	}
+	for i := 0; i < count; i++ {
+		entry := entries[i*12:][:12]
+		if order.Uint16(entry) == 0x0112 && order.Uint16(entry[2:]) == 3 && order.Uint32(entry[4:]) == 1 {
+			value := int(order.Uint16(entry[8:]))
+			if value >= 1 && value <= 8 {
+				return value
+			}
+		}
+	}
+	return 1
+}
+
+func orientJPEG(ctx context.Context, src image.Image, orientation int) (*image.NRGBA, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	width, height := src.Bounds().Dx(), src.Bounds().Dy()
+	if err := (picsetgo.DecodeLimits{}).CheckRaster(width, height, 4); err != nil {
+		return nil, err
+	}
+	w, h := float64(width), float64(height)
+	// Map source pixel boundaries to display coordinates without interpolation.
+	transforms := [...]f64.Aff3{
+		2: {-1, 0, w, 0, 1, 0},  // mirror horizontally
+		3: {-1, 0, w, 0, -1, h}, // rotate 180°
+		4: {1, 0, 0, 0, -1, h},  // mirror vertically
+		5: {0, 1, 0, 1, 0, 0},   // transpose
+		6: {0, -1, h, 1, 0, 0},  // rotate clockwise
+		7: {0, -1, h, -1, 0, w}, // transverse
+		8: {0, 1, 0, -1, 0, w},  // rotate counterclockwise
+	}
+	transform := transforms[orientation]
+	origin := src.Bounds().Min
+	transform[2] -= transform[0]*float64(origin.X) + transform[1]*float64(origin.Y)
+	transform[5] -= transform[3]*float64(origin.X) + transform[4]*float64(origin.Y)
+	if orientation >= 5 {
+		width, height = height, width
+	}
+	result := image.NewNRGBA(image.Rect(0, 0, width, height))
+	// JPEG is opaque, so the optimized RGBA renderer can write directly into
+	// the NRGBA display buffer. Work in bands so navigation can cancel a turn.
+	dst := &image.RGBA{Pix: result.Pix, Stride: result.Stride, Rect: result.Rect}
+	for y := 0; y < height; y += 32 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		band := dst.SubImage(image.Rect(0, y, width, min(y+32, height))).(*image.RGBA)
+		draw.NearestNeighbor.Transform(band, transform, src, src.Bounds(), draw.Src, nil)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
 }

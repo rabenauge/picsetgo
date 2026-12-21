@@ -251,3 +251,7 @@ func (p packet) writeRun(dst, src []byte, outBPC int, repeat bool) {
 		}
 	}
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

@@ -1,0 +1,169 @@
+package picsetgo_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	p "github.com/rabenauge/picsetgo"
+	_ "github.com/rabenauge/picsetgo/formats/all"
+	"github.com/rabenauge/picsetgo/formats/jpeg2000"
+	"github.com/rabenauge/picsetgo/formats/tex0"
+)
+
+func previewFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/preview/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+func TestPreviewLimits(t *testing.T) {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 20, 10))); err != nil {
+		t.Fatal(err)
+	}
+	data := buf.Bytes()
+	if format, ok := p.MatchSignature(data[:16]); !ok || format != "png" {
+		t.Fatal(format, ok)
+	}
+	for _, bad := range [][]byte{make([]byte, 128), []byte("FORM\x00\x00\x00\x048SVX"), []byte("#1;2;100;0;0")} {
+		if f, ok := p.MatchSignature(bad); ok {
+			t.Fatal(f)
+		}
+	}
+	info, err := p.Identify(data[:33])
+	if err != nil || info.Format != "png" || info.Width != 20 || info.Height != 10 || info.MimeType != "image/png" {
+		t.Fatal(info, err)
+	}
+	for _, limits := range []p.DecodeLimits{{MaxWidth: 19}, {MaxHeight: 9}, {MaxPixels: 199}, {MaxDecodedBytes: 799}} {
+		if _, err := p.DecodeWithLimits(data[:33], limits); !errors.Is(err, p.ErrDecodeLimit) {
+			t.Fatal(limits, err)
+		}
+	}
+	if _, err := p.DecodePreview(t.Context(), bytes.NewReader(data), p.PreviewOptions{MaxInputBytes: int64(len(data) - 1)}); !errors.Is(err, p.ErrInputTooLarge) {
+		t.Fatal(err)
+	}
+	im, err := p.DecodePreview(t.Context(), bytes.NewReader(data), p.PreviewOptions{MaxWidth: 15, MaxHeight: 3, MaxInputBytes: int64(len(data))})
+	if err != nil || im.Bounds().Size() != image.Pt(6, 3) {
+		t.Fatal(im, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := p.DecodePreviewBytes(ctx, data, p.PreviewOptions{}); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}
+func TestPreviewCompanions(t *testing.T) {
+	for _, tc := range []struct{ name, palette, ext string }{{"red.gvr", "red.GVP", ".gvp"}, {"green.tex0", "green.plt0", ".plt0"}, {"blue.pvr", "blue.pvp", ".pvp"}} {
+		b := previewFixture(t, tc.name)
+		_, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{})
+		var missing *p.CompanionRequiredError
+		if !errors.As(err, &missing) || missing.Extension != tc.ext || missing.Kind != "palette" {
+			t.Fatal(err)
+		}
+		if tc.ext == ".plt0" && !errors.Is(err, tex0.ErrPaletteRequired) {
+			t.Fatal(err)
+		}
+		pal := append(previewFixture(t, tc.palette), 1, 2, 3)
+		if p.RegisteredPaletteExtensions()[filepath.Ext(tc.name)] != tc.ext {
+			t.Fatal("missing palette extension", tc.name)
+		}
+		im, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{MaxWidth: 4, MaxHeight: 4, Palette: pal})
+		if err != nil || im.Bounds().Size() != image.Pt(4, 4) {
+			t.Fatal(im, err)
+		}
+		if _, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{MaxPixels: 63, Palette: pal}); !errors.Is(err, p.ErrDecodeLimit) {
+			t.Fatal(err)
+		}
+		if _, err := p.DecodeWithPalette(b, pal); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.DecodeWithPalette(b, pal[:7]); err == nil {
+			t.Fatal("short palette")
+		}
+	}
+}
+func TestPreviewJPEG2000(t *testing.T) {
+	for _, name := range []string{"green.jp2", "green.j2k", "rgb.j2k", "rgb.jp2"} {
+		b := previewFixture(t, name)
+		want := color.NRGBA{32, 192, 128, 255}
+		// The FFmpeg fixtures contain Y=134, Cb=124, Cr=62. Full-range
+		// sYCC conversion differs from FFmpeg's video-range default.
+		if name == "green.jp2" || name == "green.j2k" {
+			want = color.NRGBA{41, 183, 127, 255}
+		}
+		if name == "rgb.j2k" {
+			want = color.NRGBA{128, 32, 192, 255}
+		}
+		var wg sync.WaitGroup
+		for range 4 {
+			wg.Go(func() {
+				im, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{})
+				if err != nil {
+					t.Error(name, err)
+					return
+				}
+				for y := range im.Bounds().Dy() {
+					for x := range im.Bounds().Dx() {
+						c := color.NRGBAModel.Convert(im.At(x, y)).(color.NRGBA)
+						close := func(a, b byte) bool { return int(max(a, b))-int(min(a, b)) <= 3 }
+						if !close(c.R, want.R) || !close(c.G, want.G) || !close(c.B, want.B) || c.A != 255 {
+							t.Errorf("%s at %d,%d = %v", name, x, y, c)
+							return
+						}
+					}
+				}
+			})
+		}
+		wg.Wait()
+	}
+	b := previewFixture(t, "green.j2k")
+	for _, space := range []jpeg2000.ColorSpace{jpeg2000.RGB, jpeg2000.YCbCr} {
+		im, err := jpeg2000.DecodeCodestream(b, space)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := color.NRGBAModel.Convert(im.At(0, 0)).(color.NRGBA)
+		if (c.R > 100) != (space == jpeg2000.RGB) {
+			t.Fatal(space, c)
+		}
+	}
+}
+
+func TestStoredPreviewSelection(t *testing.T) {
+	raw := previewFixture(t, "two-previews.nef")
+	for _, tc := range []struct {
+		edge int
+		want image.Point
+	}{{1, image.Pt(1, 1)}, {3, image.Pt(3, 2)}} {
+		im, err := p.DecodePreviewBytes(t.Context(), raw, p.PreviewOptions{MaxWidth: tc.edge, MaxHeight: tc.edge})
+		if err != nil || im.Bounds().Size() != tc.want {
+			t.Fatal(tc, err)
+		}
+		if tc.edge == 1 && color.NRGBAModel.Convert(im.At(0, 0)).(color.NRGBA).R > 200 {
+			t.Fatal("resized the large red frame instead of using the thumbnail")
+		}
+	}
+	psd := previewFixture(t, "large-canvas.psd")
+	if _, err := p.DecodePreviewBytes(t.Context(), psd, p.PreviewOptions{MaxPixels: 511}); !errors.Is(err, p.ErrDecodeLimit) {
+		t.Fatal(err)
+	}
+	im, err := p.DecodePreviewBytes(t.Context(), psd, p.PreviewOptions{MaxWidth: 8, MaxHeight: 8})
+	if err != nil || im.Bounds().Size() != image.Pt(8, 4) || len(im.Warnings) == 0 {
+		t.Fatal(im, err)
+	}
+	eps := []byte("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 300 400\n%%EndComments\n%%BeginPreview: 1 1 1 1\n% ff\n%%EndPreview\ninvalid PostScript")
+	im, err = p.DecodePreviewBytes(t.Context(), eps, p.PreviewOptions{})
+	if err != nil || im.Format != "eps" || im.Bounds().Size() != image.Pt(1, 1) {
+		t.Fatal(im, err)
+	}
+}

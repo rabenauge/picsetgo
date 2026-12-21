@@ -4,6 +4,8 @@
 package jpegxl
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"io"
@@ -51,6 +53,25 @@ func decoderLimits() jxl.Limits {
 func checkHeader(h *jxl.ImageHeader) error { return decoderLimits().CheckImage(h) }
 
 func (d Decoder) Decode(data []byte) (_ *picsetgo.Image, err error) {
+	return d.decode(data, decoderLimits())
+}
+
+func (d Decoder) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	limits := decoderLimits()
+	if l.MaxPixels > 0 {
+		limits.MaxPixels = min(limits.MaxPixels, uint64(l.MaxPixels))
+	}
+	if l.MaxDecodedBytes > 0 {
+		limits.MaxBytes = min(limits.MaxBytes, uint64(l.MaxDecodedBytes))
+	}
+	img, err := d.decode(data, limits)
+	if errors.Is(err, ErrLimit) {
+		return nil, errors.Join(picsetgo.ErrDecodeLimit, err)
+	}
+	return img, err
+}
+
+func (d Decoder) decode(data []byte, limits jxl.Limits) (_ *picsetgo.Image, err error) {
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
@@ -60,7 +81,7 @@ func (d Decoder) Decode(data []byte) (_ *picsetgo.Image, err error) {
 		}
 	}()
 
-	decoder, err := jxl.NewDecoder(data, decoderLimits())
+	decoder, err := jxl.NewDecoder(data, limits)
 	if err != nil {
 		return nil, err
 	}
@@ -111,4 +132,12 @@ func (d Decoder) Decode(data []byte) (_ *picsetgo.Image, err error) {
 		warnings = append(warnings, "JPEG XL samples are quantized to a 16-bit integer image.")
 	}
 	return &picsetgo.Image{Image: img, Format: d.Format(), Meta: meta, Warnings: warnings}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	cfg, err := DecodeConfig(bytes.NewReader(data))
+	if errors.Is(err, ErrLimit) {
+		err = errors.Join(picsetgo.ErrDecodeLimit, err)
+	}
+	return cfg, err
 }

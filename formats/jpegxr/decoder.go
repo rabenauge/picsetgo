@@ -335,3 +335,7 @@ func reorientPixels[T byte | float32](dst, src []T, dstStride, srcStride, pixelS
 		}
 	}
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}

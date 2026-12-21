@@ -27,6 +27,9 @@ type Decoder struct{}
 
 func init() { picsetgo.Register(Decoder{}) }
 
+// PaletteExtension names the optional same-stem palette file.
+func (Decoder) PaletteExtension() string { return ".plt0" }
+
 func (Decoder) Format() string { return "tex0" }
 
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
@@ -138,7 +141,7 @@ func readPalette(data []byte, limit int) ([]color.NRGBA, gxtexture.PaletteFormat
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) { return d.DecodeWithPalette(data, nil) }
 
 // DecodeWithPalette decodes a TEX0 with a separate PLT0 resource for indexed pixels.
-func (Decoder) DecodeWithPalette(data, paletteData []byte) (*picsetgo.Image, error) {
+func (d Decoder) DecodeWithPalette(data, paletteData []byte) (*picsetgo.Image, error) {
 	if len(data) > imagelimit.MaxBytes || len(paletteData) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
@@ -156,7 +159,7 @@ func (Decoder) DecodeWithPalette(data, paletteData []byte) (*picsetgo.Image, err
 	var palette []color.NRGBA
 	if limit := h.format.PaletteLimit(); limit > 0 {
 		if paletteData == nil {
-			return nil, ErrPaletteRequired
+			return nil, &picsetgo.CompanionRequiredError{Extension: d.PaletteExtension(), Kind: "palette", Err: ErrPaletteRequired}
 		}
 		var format gxtexture.PaletteFormat
 		palette, format, err = readPalette(paletteData, limit)
@@ -205,4 +208,8 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		return image.Config{}, err
 	}
 	return image.Config{Width: h.width, Height: h.height, ColorModel: color.NRGBAModel}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

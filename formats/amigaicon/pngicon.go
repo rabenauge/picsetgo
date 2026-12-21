@@ -116,3 +116,12 @@ func decodePNGIcon(data []byte) (*picsetgo.Image, error) {
 	}
 	return icon, nil
 }
+
+// ImageConfig inspects PNG icons. Classic DiskObject extensions may
+// override the gadget dimensions, so their size is known only at decode.
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !isPNG(data) {
+		return image.Config{}, nil
+	}
+	return png.DecodeConfig(bytes.NewReader(data))
+}

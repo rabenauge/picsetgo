@@ -124,6 +124,18 @@ func parseColorSpec(data []byte, pos int) (color.NRGBA, int, error) {
 }
 
 func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return parsePicture(data, nil)
+}
+
+// ImageConfig counts the painted extent without retaining pixel runs.
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	var cfg image.Config
+	_, err := parsePicture(data, &cfg)
+	return cfg, err
+}
+
+func parsePicture(data []byte, cfg *image.Config) (*picsetgo.Image, error) {
+	painted := 0
 	header := sixelHeaderLength(data)
 	if header == 0 && (len(data) < 3 || data[0] != '#') {
 		return nil, errors.New("not a Sixel image")
@@ -183,7 +195,10 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 					return nil, fmt.Errorf("invalid Sixel pixel code: %d", pixel)
 				}
 				if pixel != '?' {
-					runs = append(runs, pixelRun{start: int32(x), end: int32(nextX), row: row, bits: pixel - 63, col: currentColor})
+					painted = max(painted, row*6+bits.Len8(pixel-63))
+					if cfg == nil {
+						runs = append(runs, pixelRun{start: int32(x), end: int32(nextX), row: row, bits: pixel - 63, col: currentColor})
+					}
 				}
 				columns += count
 				x = nextX
@@ -228,7 +243,10 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 				return nil, fmt.Errorf("Sixel data exceeds pixel limit %d", imagelimit.MaxPixels)
 			}
 			if b != '?' {
-				runs = append(runs, pixelRun{start: int32(x), end: int32(x + 1), row: row, bits: b - 63, col: currentColor})
+				painted = max(painted, row*6+bits.Len8(b-63))
+				if cfg == nil {
+					runs = append(runs, pixelRun{start: int32(x), end: int32(x + 1), row: row, bits: b - 63, col: currentColor})
+				}
 			}
 			columns++
 			x++
@@ -249,15 +267,16 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	if rasterHeight > 0 {
 		// Raster attributes give the logical dimensions. Actual painted
 		// pixels may extend beyond them. Padding in the last band does not.
-		maxHeight = rasterHeight
-		for _, run := range runs {
-			maxHeight = max(maxHeight, run.row*6+bits.Len8(run.bits))
-		}
+		maxHeight = max(rasterHeight, painted)
 	}
 	if err := imagelimit.Dimensions(maxX, maxHeight); err != nil {
 		return nil, err
 	}
 
+	if cfg != nil {
+		*cfg = image.Config{Width: maxX, Height: maxHeight, ColorModel: color.NRGBAModel}
+		return nil, nil
+	}
 	img := image.NewNRGBA(image.Rect(0, 0, maxX, maxHeight))
 	for _, run := range runs {
 		for mask := run.bits; mask != 0; mask &= mask - 1 {

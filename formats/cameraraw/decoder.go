@@ -229,3 +229,12 @@ func DecodeThumbnailFormat(ctx context.Context, r io.Reader, family string, w, h
 	}
 	return decodeRequest(ctx, r, strings.TrimPrefix(strings.ToLower(family), "."), request{small: true, w: w, h: h})
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+// PreviewSource selects a stored preview before allocating pixels.
+func (Decoder) PreviewSource(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	return decodeRequest(ctx, bytes.NewReader(data), "", request{small: !o.FullSize, w: o.MaxWidth, h: o.MaxHeight, limits: o.Limits()})
+}

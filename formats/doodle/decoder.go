@@ -49,3 +49,10 @@ func defaultPalette() []color.NRGBA {
 		{R: 123, G: 123, B: 123, A: 255}, {R: 169, G: 255, B: 159, A: 255}, {R: 112, G: 109, B: 235, A: 255}, {R: 178, G: 178, B: 178, A: 255},
 	}
 }
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !d.Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	return image.Config{Width: 320, Height: 200}, nil
+}

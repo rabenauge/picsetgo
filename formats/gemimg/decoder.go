@@ -84,3 +84,10 @@ func normalizeChannel(v byte) byte {
 	}
 	return v
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !(Decoder{}).Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	return image.Config{Width: int(binary.BigEndian.Uint16(data)), Height: int(binary.BigEndian.Uint16(data[2:]))}, nil
+}

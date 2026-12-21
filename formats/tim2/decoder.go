@@ -2,6 +2,7 @@
 package tim2
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -208,4 +209,8 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		meta["selectedPalette"] = 0
 	}
 	return &picsetgo.Image{Image: img, Format: d.Format(), Meta: meta, Warnings: warnings}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

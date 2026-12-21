@@ -7,10 +7,11 @@ package avif
 import (
 	"bytes"
 	"errors"
+	"image"
 
+	gavif "github.com/gen2brain/gav1d/avif"
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/heif"
-	gavif "github.com/gen2brain/gav1d/avif"
 )
 
 type Decoder struct{}
@@ -78,4 +79,12 @@ func (d Decoder) DecodeWithOptions(data []byte, options *DecodeOptions) (*picset
 		Format: d.Format(),
 		Meta:   map[string]any{"width": img.Bounds().Dx(), "height": img.Bounds().Dy()},
 	}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return (Decoder{}).DecodeConfig(data, nil)
+}
+
+func (d Decoder) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return d.DecodeWithOptions(data, &DecodeOptions{MaxWidth: l.MaxWidth, MaxHeight: l.MaxHeight, MaxPixels: l.MaxPixels, MaxDecodedBytes: l.MaxDecodedBytes})
 }

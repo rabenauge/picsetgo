@@ -115,3 +115,10 @@ var atariCharset = func() []byte {
 	}
 	return font
 }()
+
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if !d.Match(data) {
+		return image.Config{}, image.ErrFormat
+	}
+	return image.Config{Width: width, Height: height}, nil
+}

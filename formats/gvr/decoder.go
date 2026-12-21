@@ -27,6 +27,9 @@ type Decoder struct{}
 
 func init() { picsetgo.Register(Decoder{}) }
 
+// PaletteExtension names the optional same-stem palette file.
+func (Decoder) PaletteExtension() string { return ".gvp" }
+
 func (Decoder) Format() string { return "gvr" }
 
 func (d Decoder) FormatInfo() picsetgo.FormatInfo {
@@ -156,7 +159,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 
 // DecodeWithPalette reads a texture and its external GVPL palette. For a
 // multi-bank palette, the first bank supplies the colors.
-func (Decoder) DecodeWithPalette(data, gvp []byte) (*picsetgo.Image, error) {
+func (d Decoder) DecodeWithPalette(data, gvp []byte) (*picsetgo.Image, error) {
 	if len(data) > imagelimit.MaxBytes || len(gvp) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
@@ -178,7 +181,7 @@ func (Decoder) DecodeWithPalette(data, gvp []byte) (*picsetgo.Image, error) {
 	switch {
 	case h.flags&flagExternal != 0:
 		if len(gvp) == 0 {
-			return nil, errors.New("GVR texture requires an external GVP palette")
+			return nil, &picsetgo.CompanionRequiredError{Extension: d.PaletteExtension(), Kind: "palette", Err: errors.New("GVR texture requires an external GVP palette")}
 		}
 		colors, h.paletteFormat, err = externalPalette(gvp, h.format.PaletteLimit())
 		meta["paletteSource"] = "external"
@@ -248,4 +251,8 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		return image.Config{}, err
 	}
 	return image.Config{Width: h.width, Height: h.height, ColorModel: color.NRGBAModel}, nil
+}
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
 }

@@ -189,3 +189,24 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	return &picsetgo.Image{Image: img, Warnings: warnings, Format: "xpm", Meta: map[string]any{"width": width, "height": height}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	start, end, ok := quotedBounds(string(data))
+	if !ok {
+		return image.Config{}, image.ErrFormat
+	}
+	fields := bytes.Fields(data[start:end])
+	if len(fields) < 4 {
+		return image.Config{}, image.ErrFormat
+	}
+	w, err := strconv.Atoi(string(fields[0]))
+	if err != nil {
+		return image.Config{}, err
+	}
+	h, err := strconv.Atoi(string(fields[1]))
+	return image.Config{Width: w, Height: h}, err
+}
+
+func (Decoder) MatchHeader(data []byte) bool {
+	return bytes.HasPrefix(bytes.TrimSpace(data), []byte("/* XPM */"))
+}

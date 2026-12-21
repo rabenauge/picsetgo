@@ -2,9 +2,12 @@
 package bmp
 
 import (
+	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/dib"
@@ -30,6 +33,16 @@ func (Decoder) Match(data []byte) bool {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.decode(data, false)
+}
+
+// Preview preserves the fourth BI_RGB byte in Windows V4/V5 bitmaps,
+// matching the Go desktop decoder's alpha interpretation.
+func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	return d.decode(data, true)
+}
+
+func (d Decoder) decode(data []byte, preview bool) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not a BMP image")
 	}
@@ -40,7 +53,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	if pixelOffset <= 14 || pixelOffset > uint64(len(data)) {
 		return nil, errors.New("invalid BMP pixel data offset")
 	}
-	decoded, err := dib.Decode(data[14:], dib.Options{PixelOffset: int(pixelOffset) - 14})
+	decoded, err := dib.Decode(data[14:], dib.Options{PreviewAlpha: preview, PixelOffset: int(pixelOffset) - 14})
 	if err != nil {
 		return nil, fmt.Errorf("BMP: %w", err)
 	}
@@ -56,3 +69,9 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		"width": bounds.Dx(), "height": bounds.Dy(), "bitCount": decoded.BitCount,
 	}}, nil
 }
+
+func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }
