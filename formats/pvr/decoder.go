@@ -35,7 +35,15 @@ func powerV3(b []byte) bool {
 func (d Decoder) Decode(b []byte) (*picsetgo.Image, error) { return d.DecodeWithPalette(b, nil) }
 
 // DecodeWithPalette uses a separate PVPL palette for indexed Dreamcast PVR.
-func (Decoder) DecodeWithPalette(b, palette []byte) (*picsetgo.Image, error) {
+func (d Decoder) DecodeWithPalette(b, palette []byte) (*picsetgo.Image, error) {
+	return d.decode(b, palette, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return d.decode(data, nil, limits)
+}
+
+func (Decoder) decode(b, palette []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if len(b) > imagelimit.MaxBytes || len(palette) > imagelimit.MaxBytes-len(b) {
 		return nil, imagelimit.ErrInputTooLarge
 	}
@@ -50,6 +58,9 @@ func (Decoder) DecodeWithPalette(b, palette []byte) (*picsetgo.Image, error) {
 	}
 	h, err := readPower(b)
 	if err != nil {
+		return nil, err
+	}
+	if err := limits.CheckRaster(h.width, h.height, max(4, h.bytesPerPixel)); err != nil {
 		return nil, err
 	}
 	return h.decode(b)

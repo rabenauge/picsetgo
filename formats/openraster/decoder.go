@@ -54,7 +54,7 @@ func (Decoder) DecodeReaderAt(r io.ReaderAt, size int64) (*picsetgo.Image, bool,
 	if err != nil {
 		return nil, hasMIMEPrefix(r), err
 	}
-	img, err := decodeDocument(z)
+	img, err := decodeDocument(z, picsetgo.DecodeLimits{})
 	return img, true, err
 }
 
@@ -82,7 +82,15 @@ func Decode(r io.Reader) (image.Image, error) {
 	return img, nil
 }
 
-func decodeDocument(z *zip.Reader) (*picsetgo.Image, error) {
+func (Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	z, err := openArchive(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, err
+	}
+	return decodeDocument(z, limits)
+}
+
+func decodeDocument(z *zip.Reader, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	members, manifest, err := readManifest(z)
 	if err != nil {
 		return nil, err
@@ -94,12 +102,27 @@ func decodeDocument(z *zip.Reader) (*picsetgo.Image, error) {
 	img := &picsetgo.Image{
 		Format: format, Meta: map[string]any{"width": manifest.Width, "height": manifest.Height},
 	}
-	load := layerLoader{members: members, loaded: make(map[string]image.Image), remaining: imagelimit.MaxBytes}
+	load := layerLoader{members: members, loaded: make(map[string]image.Image), limits: limits, remaining: imagelimit.MaxBytes, workspace: imagelimit.MaxBytes}
+	if limits.MaxDecodedBytes > 0 {
+		load.remaining = min(load.remaining, limits.MaxDecodedBytes)
+	}
 	if merged := members[mergedName]; merged != nil {
 		img.Image, err = load.readPNG(merged, canvas.Size())
 		if err != nil {
+			if errors.Is(err, picsetgo.ErrDecodeLimit) {
+				return nil, err
+			}
 			img.Warnings = append(img.Warnings, fmt.Sprintf("%s ignored: %v", mergedName, err))
 		}
+	}
+	// Reserve the reconstructed canvas before expanding any layer.
+	compositeBytes := 0
+	if img.Image == nil {
+		if err := limits.CheckRaster(canvas.Dx(), canvas.Dy(), 8); err != nil {
+			return nil, err
+		}
+		compositeBytes = canvas.Dx() * canvas.Dy() * 8
+		load.remaining -= compositeBytes
 	}
 	layers, err := load.layers(manifest.Roots[0].Nodes, 0)
 	if err != nil {
@@ -111,7 +134,7 @@ func decodeDocument(z *zip.Reader) (*picsetgo.Image, error) {
 	}
 	img.Hardware = &Document{Name: manifest.Name, XRes: manifest.XRes, YRes: manifest.YRes, Layers: layers}
 	if img.Image == nil {
-		img.Image, err = renderCanvas(canvas, layers, load.remaining)
+		img.Image, err = renderCanvas(canvas, layers, load.remaining+compositeBytes)
 		if err != nil {
 			return nil, err
 		}
@@ -123,7 +146,9 @@ func decodeDocument(z *zip.Reader) (*picsetgo.Image, error) {
 type layerLoader struct {
 	members   map[string]*zip.File
 	loaded    map[string]image.Image
+	limits    picsetgo.DecodeLimits
 	remaining int
+	workspace int // Global PNG ceiling includes transient scanlines.
 }
 
 func (l *layerLoader) layers(nodes []nodeXML, depth int) ([]Layer, error) {
@@ -207,9 +232,12 @@ func (l *layerLoader) decodePNG(file *zip.File, expected image.Point) (image.Ima
 			stride = 1
 		}
 	}
+	if err := l.limits.CheckRaster(cfg.Width, cfg.Height, stride); err != nil {
+		return nil, err
+	}
 	// Reserve decoded pixels and temporary PNG scanlines before allocating.
-	if needed, err := imagelimit.Bytes(pixels+2*cfg.Width, stride); err != nil || needed > l.remaining {
-		return nil, errors.New("OpenRaster decoded images exceed the memory limit")
+	if needed, err := imagelimit.Bytes(pixels+2*cfg.Width, stride); err != nil || needed > l.workspace || pixels*stride > l.remaining {
+		return nil, fmt.Errorf("OpenRaster decoded images exceed the memory limit: %w", picsetgo.ErrDecodeLimit)
 	}
 	r, err = file.Open()
 	if err != nil {
@@ -224,6 +252,7 @@ func (l *layerLoader) decodePNG(file *zip.File, expected image.Point) (image.Ima
 		return nil, err
 	}
 	l.remaining -= pixels * stride
+	l.workspace -= pixels * stride
 	return img, nil
 }
 

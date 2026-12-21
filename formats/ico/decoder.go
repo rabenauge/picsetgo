@@ -27,10 +27,14 @@ func (Decoder) Match(data []byte) bool {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not an ICO image")
 	}
-	return winicon.Decode(data)
+	return winicon.DecodeLimited(data, limits, 0)
 }
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) { return winicon.DecodeConfig(data) }

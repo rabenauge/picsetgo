@@ -112,7 +112,26 @@ type selected[T any] struct {
 // Decode returns the largest readable rendition. CUR hotspots belong to the
 // selected directory entry and are measured from its top left corner.
 func Decode(data []byte) (*picsetgo.Image, error) {
-	s, err := selectEntry(data, decodePixels)
+	return DecodeLimited(data, picsetgo.DecodeLimits{}, 0)
+}
+
+// DecodeLimited checks each fallback rendition against the remaining budget.
+// Used accounts for source images already retained by an animated cursor.
+func DecodeLimited(data []byte, limits picsetgo.DecodeLimits, used int64) (*picsetgo.Image, error) {
+	s, err := selectEntry(data, func(e entry) (image.Image, error) {
+		cfg, err := decodeConfig(e)
+		if err != nil {
+			return nil, err
+		}
+		n, err := limits.RasterBytes(cfg)
+		if err != nil {
+			return nil, err
+		}
+		if err = limits.CheckBytes(used + int64(n)); err != nil {
+			return nil, err
+		}
+		return decodePixels(e)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -189,6 +208,9 @@ func selectEntry[T any](data []byte, read func(entry) (T, error)) (selected[T], 
 			continue
 		}
 		value, err := read(e)
+		if errors.Is(err, picsetgo.ErrDecodeLimit) {
+			return result, err
+		}
 		if err != nil {
 			if firstErr == nil {
 				firstErr = fmt.Errorf("%s image %d (%dx%d): %w", label, e.index, e.width, e.height, err)

@@ -5,6 +5,7 @@ package webp
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 
@@ -33,6 +34,10 @@ func (Decoder) Match(data []byte) bool {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not a WebP image")
 	}
@@ -41,6 +46,12 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, err
 	}
 	if err := imagelimit.Dimensions(config.Width, config.Height); err != nil {
+		return nil, err
+	}
+	if err := limits.CheckRaster(config.Width, config.Height, 4); err != nil {
+		return nil, err
+	}
+	if err := checkBlocks(data[12:], config, limits); err != nil {
 		return nil, err
 	}
 	img, err := stdwebp.Decode(bytes.NewReader(data))
@@ -62,3 +73,29 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 }
 
 func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }
+
+// VP8X describes the canvas, not the pixel codec. Look through optional
+// metadata to distinguish lossless VP8L from padded VP8 with a separate
+// full-resolution alpha plane. The WebP reader validates chunk contents.
+func checkBlocks(chunks []byte, cfg image.Config, limits picsetgo.DecodeLimits) error {
+	var alpha int64
+	for len(chunks) >= 8 {
+		switch string(chunks[:4]) {
+		case "VP8L":
+			return nil
+		case "ALPH":
+			alpha = int64(cfg.Width) * int64(cfg.Height)
+		case "VP8 ":
+			// Each 16x16 macroblock has two 8x8 chroma blocks.
+			blocks := int64((cfg.Width+15)/16) * int64((cfg.Height+15)/16)
+			return limits.CheckBytes(blocks*384 + alpha)
+		}
+		size := int64(binary.LittleEndian.Uint32(chunks[4:]))
+		next := 8 + size + size%2
+		if next > int64(len(chunks)) {
+			break
+		}
+		chunks = chunks[next:]
+	}
+	return nil
+}

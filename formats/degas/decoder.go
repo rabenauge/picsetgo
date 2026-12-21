@@ -35,6 +35,15 @@ func (Decoder) FormatInfo() picsetgo.FormatInfo {
 }
 
 func (Decoder) Match(data []byte) bool {
+	if !matchesHeader(data) {
+		return false
+	}
+	// A raw screen can start with the same two bytes. Count complete
+	// PackBits packets without allocating a destination for identification.
+	return binary.BigEndian.Uint16(data[:2])&compressedFlag == 0 || walkPackBits(data[headerSize:], nil, screenDataSize) == nil
+}
+
+func matchesHeader(data []byte) bool {
 	if len(data) < headerSize {
 		return false
 	}
@@ -57,7 +66,7 @@ type resolution struct {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
-	if !d.Match(data) {
+	if !matchesHeader(data) {
 		return nil, errors.New("not a DEGAS image")
 	}
 
@@ -146,8 +155,12 @@ func scale3Bit(v uint8) uint8 {
 }
 
 func unpackPackBits(src, dst []byte) error {
+	return walkPackBits(src, dst, len(dst))
+}
+
+func walkPackBits(src, dst []byte, size int) error {
 	written := 0
-	for i := 0; i < len(src) && written < len(dst); {
+	for i := 0; i < len(src) && written < size; {
 		n := int(int8(src[i]))
 		i++
 		switch {
@@ -157,21 +170,27 @@ func unpackPackBits(src, dst []byte) error {
 				return errors.New("DEGAS PackBits literal overruns input")
 			}
 			// Legacy DEGAS accepts a final packet extending past the screen.
-			written += copy(dst[written:], src[i:i+count])
+			if dst != nil {
+				copy(dst[written:], src[i:i+count])
+			}
+			written += min(count, size-written)
 			i += count
 		case n != -128:
 			if i >= len(src) {
 				return errors.New("DEGAS PackBits repeat missing byte")
 			}
-			end := written + min(1-n, len(dst)-written)
-			for ; written < end; written++ {
-				dst[written] = src[i]
+			end := written + min(1-n, size-written)
+			if dst != nil {
+				for j := written; j < end; j++ {
+					dst[j] = src[i]
+				}
 			}
+			written = end
 			i++
 		}
 	}
-	if written < len(dst) {
-		return fmt.Errorf("DEGAS PackBits output too short: got %d bytes, need %d", written, len(dst))
+	if written < size {
+		return fmt.Errorf("DEGAS PackBits output too short: got %d bytes, need %d", written, size)
 	}
 	return nil
 }

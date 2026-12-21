@@ -13,6 +13,10 @@ import (
 )
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not an OpenEXR image")
 	}
@@ -34,9 +38,16 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	dw := h.DataWindow()
 	planes := make(map[string][]float32)
 	for _, name := range names {
-		if name != "" && planes[name] == nil {
-			planes[name] = make([]float32, width*height)
+		if name != "" {
+			planes[name] = nil
 		}
+	}
+	// Grayscale may share one plane across all three display channels.
+	if err := limits.CheckRaster(width, height, len(planes)*4); err != nil {
+		return nil, err
+	}
+	for name := range planes {
+		planes[name] = make([]float32, width*height)
 	}
 	nonfinite, err := readPixels(data, len(raw), h, planes)
 	if err != nil {

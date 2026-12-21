@@ -3,6 +3,7 @@ package ani
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -280,5 +281,34 @@ func TestMetadataStepRates(t *testing.T) {
 		if err != nil || m.Width != 2 || m.Animation == nil || m.Animation.FrameCount != 3 || *m.Animation.FrameMetadata[0].SourceIndex != 1 || m.Animation.FrameDurations[2] != 1000.0/60 {
 			t.Fatal(m, err)
 		}
+	}
+}
+
+func TestAnimationStorageLimits(t *testing.T) {
+	a := icon(t, 2, 0, color.NRGBA{A: 255})
+	b := animation(aheader(2, 2, 2, 1), [][]byte{a, a})
+	cfg, err := DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 4 * cfg.Width * cfg.Height
+	if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: n}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatal(err)
+	}
+	if im, err := picsetgo.DecodePreviewBytes(t.Context(), b, picsetgo.PreviewOptions{MaxDecodedBytes: n}); err != nil || len(im.Frames) != 0 {
+		t.Fatal(err)
+	}
+}
+
+func TestRepeatedStepsShareStorage(t *testing.T) {
+	a := icon(t, 2, 0, color.NRGBA{A: 255})
+	b := animation(aheader(1, 3, 2, 3), [][]byte{a}, chunk("seq ", words(0, 0, 0)))
+	cfg, err := DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	im, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: 4 * cfg.Width * cfg.Height})
+	if err != nil || len(im.Frames) != 3 || im.Frames[0].Image != im.Frames[2].Image {
+		t.Fatalf("shared frame: %v", err)
 	}
 }

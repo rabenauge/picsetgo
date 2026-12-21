@@ -1816,7 +1816,7 @@ snapshot are outside that cap. Default Decode retains the >= 1.16 build floor.
 
 ### Basic usage
 
-Once the `v0.6.2` tag is published on GitHub, install it from another Go module with:
+Install the tagged release from another Go module.
 
 ```bash
 go get github.com/rabenauge/picsetgo@v0.6.2
@@ -2510,16 +2510,24 @@ limits still apply.
   requests the largest available preview.
 - PSD and PSB can return an embedded thumbnail if the saved composite exceeds
   the budget, even with `FullSize`. Check `Image.Warnings` for this fallback.
-- GIF previews use the first frame on its logical screen.
+- GIF previews use the first frame on its logical screen. A complete
+  frame followed by excess image data can produce a warning.
+- ANI previews use the first playback step. IFF ANIM previews use the
+  initial bitmap. IFF still previews skip color-cycle snapshots.
 - Krita and OpenRaster use a saved PNG projection. If the projection is
-  missing, OpenRaster renders the layers within its usual limits.
+  missing, OpenRaster budgets the layers and the reconstructed canvas together.
 - EPS imports embedded TIFF or EPSI data without executing PostScript.
 
 A zero input, pixel or byte limit retains the library ceilings of 512 MiB
 encoded, 100 million full-raster pixels and 512 MiB decoded. Negative budgets
 are invalid. `MaxInputBytes` also limits the expanded PNG archive member.
-`MaxDecodedBytes` budgets raster storage conservatively and is passed to
-codecs with additional work-buffer checks. libheif 1.20 and later can enforce
+`MaxDecodedBytes` starts with a conservative four or eight bytes per
+display pixel. Native float channels, padded JPEG and WebP planes, retained
+icon states, document layers and distinct animation buffers may need more.
+Repeated ANI steps and repeated OpenRaster layer sources share storage.
+A still preview can fit even when the complete animation would exceed the
+budget. The decoder also forwards the limit to codecs with their own
+work-buffer checks. libheif 1.20 and later can enforce
 the budget on the native context as well. Source and result limits apply
 independently. The limit does not cover total process memory, metadata,
 every codec-private allocation or simultaneous requests. Header-aware codecs

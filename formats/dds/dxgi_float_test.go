@@ -3,10 +3,13 @@ package dds
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image/color"
 	"math"
 	"testing"
+
+	"github.com/rabenauge/picsetgo"
 )
 
 func floatWords(values ...float32) []byte {
@@ -44,6 +47,14 @@ func TestDXGIFloatNativeChannels(t *testing.T) {
 		t.Run(fmt.Sprint(tc.id), func(t *testing.T) {
 			data := buildDX10DDS(1, 1, tc.id, 1, tc.raw)
 			binary.LittleEndian.PutUint32(data[20:], uint32(len(tc.raw)))
+			if n := len(tc.raw); n > 8 {
+				if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: n - 1}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+					t.Errorf("native float storage %d: %v", n, err)
+				}
+				if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: n}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			cfg, err := DecodeConfig(bytes.NewReader(data[:148]))
 			if err != nil || cfg.ColorModel != color.NRGBA64Model {
 				t.Fatalf("config %v, error %v", cfg, err)

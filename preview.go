@@ -129,6 +129,19 @@ func (l DecodeLimits) normalized() (DecodeLimits, error) {
 	return l, nil
 }
 
+// CheckBytes checks aggregate or padded raster storage before allocation.
+// Call CheckRaster separately for the logical image dimensions.
+func (l DecodeLimits) CheckBytes(n int64) error {
+	limits, err := l.normalized()
+	if err != nil {
+		return err
+	}
+	if n < 0 || n > int64(limits.MaxDecodedBytes) {
+		return ErrDecodeLimit
+	}
+	return nil
+}
+
 // CheckRaster checks a prospective allocation without multiplying dimensions.
 func (l DecodeLimits) CheckRaster(w, h, bpp int) error {
 	l, err := l.normalized()
@@ -142,6 +155,16 @@ func (l DecodeLimits) CheckRaster(w, h, bpp int) error {
 		return ErrDecodeLimit
 	}
 	return nil
+}
+
+// RasterBytes checks the logical dimensions and returns the standard storage
+// allowance for a Go image. Codecs must add any padding or wider native samples.
+func (l DecodeLimits) RasterBytes(cfg image.Config) (int, error) {
+	bpp := rasterBytes(cfg.ColorModel)
+	if err := l.CheckRaster(cfg.Width, cfg.Height, bpp); err != nil {
+		return 0, err
+	}
+	return cfg.Width * cfg.Height * bpp, nil
 }
 
 func rasterBytes(model color.Model) int {
@@ -439,7 +462,7 @@ func prepareRaster(ctx context.Context, format string, data []byte, cfg image.Co
 	if size.X <= 0 || size.Y <= 0 {
 		return nil, image.ErrFormat
 	}
-	err := l.CheckRaster(size.X, size.Y, rasterBytes(cfg.ColorModel))
+	_, err := l.RasterBytes(cfg)
 	if o == nil || o.Reduce == nil || (format != "jpeg" && format != "png") {
 		return nil, err
 	}

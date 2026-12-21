@@ -2,6 +2,7 @@ package iff
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	stdgif "image/gif"
@@ -29,6 +30,15 @@ func TestILBMMultipleColorCyclesThroughGIF(t *testing.T) {
 		{id: "CRNG", payload: []byte{0, 0, 0x40, 0, 0, 1, 6, 7}}, // outside palette
 	}, body)
 	original := bytes.Clone(data)
+	if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: 41}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatalf("six index frames plus source: %v", err)
+	}
+	if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: 42}); err != nil {
+		t.Fatal(err)
+	}
+	if im, err := picsetgo.DecodePreviewBytes(t.Context(), data, picsetgo.PreviewOptions{MaxDecodedBytes: 24}); err != nil || len(im.Frames) != 0 {
+		t.Fatal(err)
+	}
 
 	decoded, err := (Decoder{}).Decode(data)
 	if err != nil {
@@ -203,6 +213,16 @@ func TestMaskedColorCyclesThroughGIF(t *testing.T) {
 			}
 			t.Run(tc.form+"/"+name, func(t *testing.T) {
 				data := makeIFFBitmapForTestWithChunks(t, tc.form, 4, 1, tc.planes, mask, 2, 0, 0, cmap, cycles, body)
+				// Four original indices, one RGBA still and two independent RGBA frames.
+				if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: 51}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+					t.Errorf("masked cycle limit: %v", err)
+				}
+				if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: 52}); err != nil {
+					t.Fatal(err)
+				}
+				if im, err := picsetgo.DecodePreviewBytes(t.Context(), data, picsetgo.PreviewOptions{MaxDecodedBytes: 16}); err != nil || len(im.Frames) != 0 {
+					t.Errorf("masked cycle preview: %v", err)
+				}
 				img, err := picsetgo.Decode(data)
 				if err != nil {
 					t.Fatal(err)

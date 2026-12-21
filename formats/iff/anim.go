@@ -2,6 +2,7 @@ package iff
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -36,6 +37,18 @@ type animFramePlan struct {
 }
 
 func (d ANIMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d ANIMDecoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return d.decode(data, limits, false)
+}
+
+func (d ANIMDecoder) Preview(_ context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	return d.decode(data, o.Limits(), true)
+}
+
+func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, still bool) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not an IFF ANIM FORM")
 	}
@@ -56,6 +69,13 @@ func (d ANIMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
 	}
 	pixels, err := imagelimit.PixelCount(int(base.head.W), int(base.head.H))
 	if err != nil {
+		return nil, err
+	}
+	if still {
+		forms = forms[:1]
+	}
+	base.limits, base.still = limits, still
+	if err := limits.CheckBytes(int64(pixels) * 4 * int64(len(forms))); err != nil {
 		return nil, err
 	}
 	frameBytes, err := imagelimit.Bytes(pixels, len(forms), 4)
@@ -79,11 +99,11 @@ func (d ANIMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
 		for _, chunk := range base.lineChunks {
 			stillBytes += int64(len(chunk.Data))
 		}
-	case isHAM(base.camg) || hasAlpha(base):
+	case !still && (isHAM(base.camg) || hasAlpha(base)):
 		stillBytes = int64(pixels)
 	}
-	if int64(frameBytes)+stillBytes > imagelimit.MaxBytes {
-		return nil, errors.New("ANIM decoded frames and source bitmap exceed byte limit")
+	if err := limits.CheckBytes(int64(frameBytes) + stillBytes); err != nil {
+		return nil, fmt.Errorf("ANIM decoded frames and source bitmap exceed byte limit: %w", err)
 	}
 	// ANHD drives playback. Render the initial ILBM once with its native
 	// still-image data before subsequent deltas can reuse its plane buffer.
@@ -93,6 +113,10 @@ func (d ANIMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
 		return nil, fmt.Errorf("render initial ANIM frame: %w", err)
 	}
 
+	if still {
+		first.Format = d.Format()
+		return first, nil
+	}
 	var clock animDecodeClock
 	delay, err := clock.advance(firstInfo.header)
 	if err != nil {

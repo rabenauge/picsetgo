@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -45,7 +46,7 @@ func checkAnimationLimits(data []byte, maxFrames, maxFramePixels int) error {
 				return fmt.Errorf("gif: frame count exceeds limit %d", maxFrames)
 			}
 			if w*h > maxFramePixels-pixels {
-				return fmt.Errorf("gif: total frame pixels exceed limit %d", maxFramePixels)
+				return fmt.Errorf("gif: total frame pixels exceed limit %d: %w", maxFramePixels, picsetgo.ErrDecodeLimit)
 			}
 			pixels += w * h
 			blocks = skipGIFColorTable(blocks[9:], blocks[8])

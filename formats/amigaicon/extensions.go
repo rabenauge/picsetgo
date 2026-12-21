@@ -123,14 +123,17 @@ func readIconTail(data []byte) (tail iconTail, err error) {
 
 // colorExtensions returns recognized=true even when a color extension failed,
 // so classic fallback can be restricted to the actual image section.
-func colorExtensions(data []byte, tail iconTail) (out *picsetgo.Image, recognized bool, warnings []string) {
+func colorExtensions(data []byte, tail iconTail, limits picsetgo.DecodeLimits) (out *picsetgo.Image, recognized bool, warnings []string, limitErr error) {
 	if len(data)-tail.end >= 4 && string(data[tail.end:tail.end+4]) == "FORM" {
 		recognized = true
-		img, err := decodeGlowIcon(data[tail.end:])
+		img, err := decodeGlowIconLimited(data[tail.end:], limits)
+		if errors.Is(err, picsetgo.ErrDecodeLimit) {
+			return nil, true, nil, err
+		}
 		if err == nil {
 			img.Meta["type"] = data[48]
 			img.Meta["imageOffset"] = tail.end
-			return img, true, nil
+			return img, true, nil, nil
 		}
 		warnings = append(warnings, fmt.Sprintf("GlowIcon ignored: %v", err))
 	}
@@ -150,14 +153,17 @@ func colorExtensions(data []byte, tail iconTail) (out *picsetgo.Image, recognize
 		}
 	}
 	if count == 0 {
-		return nil, recognized, warnings
+		return nil, recognized, warnings, nil
 	}
 	recognized = true
 	for state, payloads := range lines {
 		if len(payloads) == 0 {
 			continue
 		}
-		img, err := decodeNewIcon(payloads)
+		img, err := decodeNewIconLimited(payloads, limits)
+		if errors.Is(err, picsetgo.ErrDecodeLimit) {
+			return nil, true, nil, err
+		}
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("NewIcon image %d ignored: %v", state+1, err))
 			continue
@@ -177,5 +183,5 @@ func colorExtensions(data []byte, tail iconTail) (out *picsetgo.Image, recognize
 	if out != nil {
 		out.Warnings = warnings
 	}
-	return out, recognized, warnings
+	return out, recognized, warnings, nil
 }

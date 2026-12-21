@@ -3,6 +3,7 @@ package ani
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -59,9 +60,7 @@ func parse(data []byte) (*animationFile, error) {
 }
 
 func (a *animationFile) inspect() (image.Config, error) {
-	return a.canvas(func(i int) (image.Config, error) {
-		return winicon.DecodeConfig(a.Icons[i])
-	})
+	return a.canvas(func(i int) (image.Config, error) { return winicon.DecodeConfig(a.Icons[i]) })
 }
 
 // Embedded ICO and CUR headers supply their own geometry. The cx, cy,
@@ -108,12 +107,28 @@ func (a *animationFile) canvas(read func(int) (image.Config, error)) (image.Conf
 	return first, nil
 }
 
-func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	a, err := parse(data)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := a.inspect(); err != nil {
+	var planned int64
+	if _, err := a.canvas(func(i int) (image.Config, error) {
+		cfg, err := winicon.DecodeConfig(a.Icons[i])
+		if err != nil {
+			return cfg, err
+		}
+		n, err := limits.RasterBytes(cfg)
+		if err != nil {
+			return cfg, err
+		}
+		planned += int64(n)
+		return cfg, limits.CheckBytes(planned)
+	}); err != nil {
 		return nil, err
 	}
 
@@ -122,18 +137,25 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	var warnings []string
 	// Recheck actual sizes: a corrupt raster may fall back to a different
 	// directory entry from the one selected by its header.
+	var retained int64
 	canvas, err := a.canvas(func(i int) (image.Config, error) {
-		frame, err := winicon.Decode(a.Icons[i])
+		frame, err := winicon.DecodeLimited(a.Icons[i], limits, retained)
 		if err != nil {
 			return image.Config{}, err
 		}
+		cfg := image.Config{Width: frame.Bounds().Dx(), Height: frame.Bounds().Dy(), ColorModel: frame.ColorModel()}
+		n, err := limits.RasterBytes(cfg)
+		if err != nil {
+			return image.Config{}, err
+		}
+		retained += int64(n)
 		images[i] = frame.Image
 		meta[i] = frame.Meta
 		meta[i]["format"] = frame.Format
 		for _, warning := range frame.Warnings {
 			warnings = append(warnings, fmt.Sprintf("ANI source frame %d: %s", i, warning))
 		}
-		return image.Config{Width: frame.Bounds().Dx(), Height: frame.Bounds().Dy(), ColorModel: frame.ColorModel()}, nil
+		return cfg, nil
 	})
 	if err != nil {
 		return nil, err
@@ -158,6 +180,33 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		out.Meta["hotspotX"], out.Meta["hotspotY"] = x, first["hotspotY"]
 	}
 	return out, nil
+}
+
+// Preview inspects all headers for the canvas but decodes only the
+// first playback step, which can refer to any source icon.
+func (Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	a, err := parse(data)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := a.inspect()
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	first, err := winicon.DecodeLimited(a.Icons[a.Sequence[0]], o.Limits(), 0)
+	if err != nil {
+		return nil, err
+	}
+	bounds := image.Rect(0, 0, cfg.Width, cfg.Height)
+	if first.Bounds() != bounds {
+		first.Image = &paddedFrame{Image: first.Image, bounds: bounds}
+	}
+	first.Format = "ani"
+	first.Meta["width"], first.Meta["height"] = cfg.Width, cfg.Height
+	return first, nil
 }
 
 // Keep each source at its original top-left and expose transparent padding

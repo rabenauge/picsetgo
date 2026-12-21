@@ -96,7 +96,8 @@ func TestPreviewEXIFOrientation(t *testing.T) {
 
 func TestPreviewEXIFFitAndLimits(t *testing.T) {
 	b := taggedJPEG(t, binary.BigEndian, 6)
-	o := picsetgo.PreviewOptions{AutoOrient: true, MaxWidth: 2, MaxHeight: 3, MaxPixels: 6, MaxDecodedBytes: 24}
+	// The six displayed pixels fit in 24 bytes, but image/jpeg retains an 8x8 gray block.
+	o := picsetgo.PreviewOptions{AutoOrient: true, MaxWidth: 2, MaxHeight: 3, MaxPixels: 6, MaxDecodedBytes: 64}
 	got, err := picsetgo.DecodePreviewBytes(t.Context(), b, o)
 	if err != nil || got.Bounds().Size() != image.Pt(2, 3) {
 		t.Fatalf("portrait fit: %v %v", got.Bounds(), err)
@@ -135,5 +136,19 @@ func TestPreviewEXIFCancelledDuringRotation(t *testing.T) {
 	got, err := turn(ctx, src)
 	if got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled rotation: got image=%t, err=%v", got != nil, err)
+	}
+}
+
+func TestColorJPEGBlockBudget(t *testing.T) {
+	var buf bytes.Buffer
+	if err := stdjpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 5, 3)), nil); err != nil {
+		t.Fatal(err)
+	}
+	// One 4:2:0 MCU contains four luma and two chroma blocks.
+	if _, err := picsetgo.DecodeWithLimits(buf.Bytes(), picsetgo.DecodeLimits{MaxDecodedBytes: 383}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatal(err)
+	}
+	if _, err := picsetgo.DecodeWithLimits(buf.Bytes(), picsetgo.DecodeLimits{MaxDecodedBytes: 384}); err != nil {
+		t.Fatal(err)
 	}
 }

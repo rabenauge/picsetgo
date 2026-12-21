@@ -41,10 +41,20 @@ func (Decoder) Match(data []byte) bool {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not a GIF image")
 	}
-	if err := checkAnimationLimits(data, maxGIFFrames, maxGIFFramePixels); err != nil {
+	// Each paletted frame owns one index byte per pixel. The still
+	// shares the first frame and does not add another allocation.
+	budget := maxGIFFramePixels
+	if limits.MaxDecodedBytes > 0 {
+		budget = min(budget, limits.MaxDecodedBytes)
+	}
+	if err := checkAnimationLimits(data, maxGIFFrames, budget); err != nil {
 		return nil, err
 	}
 	g, err := stdgif.DecodeAll(bytes.NewReader(data))
@@ -408,12 +418,20 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }
 
 // Preview decodes only the first frame and keeps the logical screen.
-func (Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
 	cfg, err := stdgif.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
 	frame, err := stdgif.Decode(bytes.NewReader(data))
+	var warnings []string
+	if err != nil && err.Error() == "gif: too much image data" {
+		first, e := d.decodeWithTrailingImageData(data)
+		if e != nil {
+			return nil, e
+		}
+		frame, warnings, err = first.Image, first.Warnings, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -423,5 +441,5 @@ func (Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptio
 		draw.Draw(dst, frame.Bounds(), frame, frame.Bounds().Min, draw.Src)
 		frame = dst
 	}
-	return &picsetgo.Image{Image: frame, Format: "gif"}, nil
+	return &picsetgo.Image{Image: frame, Format: "gif", Warnings: warnings}, nil
 }

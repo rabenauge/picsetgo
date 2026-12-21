@@ -2,9 +2,12 @@ package amigaicon
 
 import (
 	"encoding/binary"
+	"errors"
 	"image/color"
 	"os"
 	"testing"
+
+	"github.com/rabenauge/picsetgo"
 )
 
 func TestDecodeTestIcon(t *testing.T) {
@@ -43,6 +46,13 @@ func TestDecodePlaneMajorImageDataOnGadgetCanvas(t *testing.T) {
 	binary.BigEndian.PutUint16(data[imageOff+8:imageOff+10], 2) // Depth
 	binary.BigEndian.PutUint32(data[imageOff+10:imageOff+14], 98)
 	data[imageOff+14] = 0x03 // PlanePick
+	// The raw 2x2 bitmap fits, but the union with the gadget needs 4x3.
+	if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: 47}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Errorf("gadget canvas: %v", err)
+	}
+	if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxDecodedBytes: 48}); err != nil {
+		t.Fatal(err)
+	}
 
 	copy(data[98:], []byte{
 		0x40, 0x00, // plane 0, row 0: only x=1 set
@@ -115,5 +125,27 @@ func TestDecodeImageCanBeLargerThanGadget(t *testing.T) {
 		if got != wantColor {
 			t.Fatalf("pixel %v=%#v, want %#v", xy, got, wantColor)
 		}
+	}
+}
+
+func TestIconStorageLimits(t *testing.T) {
+	b, err := os.ReadFile("../../testimgs/amigaicon/amigaicon.info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: 1}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatal(err)
+	}
+	normal := makePNGIconTestImage(t, 2, 1, color.NRGBA{A: 110})
+	selected := makePNGIconTestImage(t, 1, 2, color.NRGBA{A: 150})
+	b = append(normal, selected...)
+	if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: 15}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatal(err)
+	}
+	if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: 16}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxHeight: 1}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatal(err)
 	}
 }

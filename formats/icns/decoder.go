@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"io"
 	"slices"
@@ -61,37 +62,17 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
-	if len(data) < headerSize || !d.MatchSignature(data) {
-		return nil, errors.New("invalid ICNS header")
-	}
-	if len(data) > imagelimit.MaxBytes {
-		return nil, picsetgo.ErrInputTooLarge
-	}
-	if length := binary.BigEndian.Uint32(data[4:8]); uint64(length) != uint64(len(data)) {
-		return nil, fmt.Errorf("ICNS header declares %d bytes, got %d", length, len(data))
-	}
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
 
-	candidates, masks, err := readElements(data[headerSize:])
-	if err != nil {
-		return nil, err
-	}
-	var firstErr error
-	for i := range candidates {
-		item := &candidates[i]
-		item.width, item.height, err = item.dimensions()
-		if err != nil && firstErr == nil {
-			firstErr = fmt.Errorf("%s: %w", item.kind, err)
-		}
-	}
-	slices.SortStableFunc(candidates, func(a, b element) int {
-		if delta := b.width*b.height - a.width*a.height; delta != 0 {
-			return delta
-		}
-		return b.quality() - a.quality()
-	})
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	candidates, masks, firstErr := d.inspect(data)
 	for _, item := range candidates {
 		if item.width == 0 || item.height == 0 {
 			break
+		}
+		if _, err := limits.RasterBytes(item.config()); err != nil {
+			return nil, err
 		}
 		pixels, err := item.decode(masks)
 		if err != nil {
@@ -116,6 +97,47 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return nil, errors.New("no supported ICNS rendition")
 }
 
+// inspect ranks headers without invoking a pixel decoder. Keep diagnostics
+// for corrupt entries so a readable fallback can report them.
+func (d Decoder) inspect(data []byte) ([]element, maskSet, error) {
+	if len(data) < headerSize || !d.MatchSignature(data) {
+		return nil, nil, errors.New("invalid ICNS header")
+	}
+	if len(data) > imagelimit.MaxBytes {
+		return nil, nil, picsetgo.ErrInputTooLarge
+	}
+	if length := binary.BigEndian.Uint32(data[4:8]); uint64(length) != uint64(len(data)) {
+		return nil, nil, fmt.Errorf("ICNS header declares %d bytes, got %d", length, len(data))
+	}
+
+	candidates, masks, err := readElements(data[headerSize:])
+	if err != nil {
+		return nil, nil, err
+	}
+	var firstErr error
+	for i := range candidates {
+		item := &candidates[i]
+		item.width, item.height, err = item.dimensions()
+		if err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("%s: %w", item.kind, err)
+		}
+	}
+	slices.SortStableFunc(candidates, func(a, b element) int {
+		if delta := b.width*b.height - a.width*a.height; delta != 0 {
+			return delta
+		}
+		return b.quality() - a.quality()
+	})
+
+	if len(candidates) == 0 || candidates[0].width == 0 {
+		if firstErr == nil {
+			firstErr = errors.New("no supported ICNS rendition")
+		}
+		return nil, nil, firstErr
+	}
+	return candidates, masks, firstErr
+}
+
 type encoding uint8
 
 const (
@@ -129,6 +151,7 @@ const (
 )
 
 type element struct {
+	model         color.Model
 	jp2           jpeg2000.Header
 	kind          string
 	data          []byte
@@ -244,6 +267,7 @@ func (e *element) dimensions() (int, int, error) {
 		if err != nil {
 			return 0, 0, err
 		}
+		e.model = cfg.ColorModel
 		w, h = cfg.Width, cfg.Height
 	case embeddedJP2:
 		header, err := jpeg2000.Inspect(e.data)
@@ -251,6 +275,9 @@ func (e *element) dimensions() (int, int, error) {
 			return 0, 0, err
 		}
 		e.jp2 = header
+		if header.BitDepth > 8 {
+			e.model = color.NRGBA64Model
+		}
 		w, h = header.Width, header.Height
 	}
 	if w <= 0 || h <= 0 || w > maxIconSide || h > maxIconSide {
@@ -275,6 +302,20 @@ func (e element) decode(masks maskSet) (image.Image, error) {
 	}
 }
 
-func (Decoder) ImageConfig(data []byte) (image.Config, error) {
-	return DecodeConfig(bytes.NewReader(data))
+func (e element) config() image.Config {
+	model := e.model
+	if model == nil {
+		model = color.NRGBAModel
+	}
+	return image.Config{Width: e.width, Height: e.height, ColorModel: model}
+}
+
+// ImageConfig reports the preferred header. Decode can fall back if its
+// pixels are damaged. DecodeConfig retains its pixel-validated selection.
+func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
+	candidates, _, err := d.inspect(data)
+	if len(candidates) == 0 {
+		return image.Config{}, err
+	}
+	return candidates[0].config(), nil
 }

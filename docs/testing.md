@@ -2,10 +2,18 @@
 
 ## Bounded previews
 
-Run these commands from the module root. The adapter tests use libjpeg and
+The [decoder memory audit](verification/2026-12-21-decoder-limits.md) compares
+the same input corpus before and after the fixes. Its [updated matrix](verification/2026-12-21-decoder-limits-fixed.tsv)
+covers all 66 registered formats. The regression tests check exact and
+undersized budgets for native samples, padded rows, document layers,
+icon states, distinct frames and still previews.
+
+Run these commands from the module root. The libheif suite needs the native SDK and an HEVC decoder. Use Bash for brace expansion. The adapter tests use libjpeg and
 libpng 1.6 development headers. The pure Go checks require neither library.
 
 ```sh
+go test -vet=off -count=1 -tags libheif ./...
+go test -vet=off -race -count=1 -tags libheif . ./internal/{imagelimit,heif,winicon,previewcodec/jpegcodec} ./formats/{icns,amigaicon,ico,cur,ani,openraster,cameraraw,jpeg,webp,iff,dds,pvr,openexr,jpegxr,gif,degas,avif} ./adapters/nativepreview/...
 go test -vet=off -race . ./adapters/nativepreview/... ./formats/jpeg ./formats/jpeg2000 ./formats/cameraraw ./formats/psd ./formats/openraster ./formats/krita
 CGO_ENABLED=0 go test -vet=off . ./formats/all ./formats/jpeg2000 ./adapters/nativepreview/...
 ```

@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+
+	"github.com/rabenauge/picsetgo/internal/previewcodec/jpegcodec"
 )
 
 // jpegMarkers walks length-delimited metadata and frame headers before SOS.
@@ -66,30 +68,15 @@ func jpegWorkBytes(s *source) (int64, error) {
 		if err != nil {
 			return 0, err
 		}
-		count := int(h[5])
-		if (count != 1 && count != 3 && count != 4) || len(h) != 6+3*count {
-			return 0, fmt.Errorf("invalid JPEG components")
+		cost, err := jpegcodec.PlaneBytes(h)
+		if err != nil {
+			return 0, err
 		}
-		width, height := int64(binary.BigEndian.Uint16(h[3:])), int64(binary.BigEndian.Uint16(h[1:]))
-		var maxH, maxV, blocks int64
-		for i := 0; i < count; i++ {
-			hv := h[7+3*i]
-			hs, vs := int64(hv>>4), int64(hv&15)
-			if count == 1 {
-				hs, vs = 1, 1
-			}
-			if hs < 1 || hs > 4 || vs < 1 || vs > 4 {
-				return 0, fmt.Errorf("invalid JPEG sampling factors")
-			}
-			maxH, maxV = max(maxH, hs), max(maxV, vs)
-			blocks += hs * vs
-		}
-		cols, rows := (width+8*maxH-1)/(8*maxH), (height+8*maxV-1)/(8*maxV)
-		cost := cols * rows * blocks * 64
 		if marker == 0xc2 {
 			cost *= 5
 		}
-		if count > 1 {
+		if h[5] > 1 {
+			width, height := int64(binary.BigEndian.Uint16(h[3:])), int64(binary.BigEndian.Uint16(h[1:]))
 			cost += width * height * 4
 		}
 		return cost, nil

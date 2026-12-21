@@ -47,6 +47,9 @@ func renderScanlineBitmap(p *parsed, inputRowBytes int, readRow bitmapRows) (ima
 	}
 	w, h := int(p.head.W), int(p.head.H)
 	retained := int64(layout.size) + 4*int64(w)*int64(h)*int64(1+len(delays))
+	if err := p.limits.CheckBytes(retained); err != nil {
+		return nil, nil, nil, err
+	}
 	for _, chunk := range p.lineChunks {
 		retained += int64(len(chunk.Data))
 	}

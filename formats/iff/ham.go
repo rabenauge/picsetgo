@@ -36,6 +36,9 @@ func renderHAM(p *parsed, rowBytes, planes int, readRow bitmapRows, retainComman
 		pixels := int64(bounds.Dx()) * int64(bounds.Dy())
 		// Include the retained CMAP, the command map, the still and the editable frames.
 		frameBytes := 4*pixels + 24*int64(count)
+		if err := p.limits.CheckBytes(pixels + 4*pixels*int64(1+len(delays))); err != nil {
+			return nil, nil, nil, err
+		}
 		if 24*int64(len(p.cmap))+pixels+frameBytes*int64(1+len(delays)) > imagelimit.MaxBytes {
 			return nil, nil, nil, errors.New("IFF HAM raster and frames exceed decoded byte limit")
 		}

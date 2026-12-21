@@ -1,11 +1,15 @@
 package picsetgo_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
+	"image/gif"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -165,5 +169,126 @@ func TestStoredPreviewSelection(t *testing.T) {
 	im, err = p.DecodePreviewBytes(t.Context(), eps, p.PreviewOptions{})
 	if err != nil || im.Format != "eps" || im.Bounds().Size() != image.Pt(1, 1) {
 		t.Fatal(im, err)
+	}
+}
+
+func TestDecodedStorageLimits(t *testing.T) {
+	check := func(t *testing.T, b []byte, n int, still bool) {
+		t.Helper()
+		full, err := p.DecodeWithLimits(b, p.DecodeLimits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = p.DecodeWithLimits(b, p.DecodeLimits{MaxDecodedBytes: n}); !errors.Is(err, p.ErrDecodeLimit) {
+			t.Errorf("%s full at %d bytes: %v", full.Format, n, err)
+		}
+		im, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{FullSize: true, MaxDecodedBytes: n})
+		if still {
+			if err != nil || len(im.Frames) != 0 || im.Bounds() != full.Bounds() {
+				t.Errorf("%s first frame: %v", full.Format, err)
+			}
+		} else if !errors.Is(err, p.ErrDecodeLimit) {
+			t.Errorf("%s preview at %d bytes: %v", full.Format, n, err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		budget int
+		still  bool
+	}{
+		{"testimgs/openexr/grad_float_piz.exr", 71*40*16 - 1, false},
+		{"formats/jpegxr/testdata/rgbafloat-interleaved.jxr", 19*13*16 - 1, false},
+		{"testdata/preview/two-previews.nef", 60, false},
+		{"testimgs/iff/Tie.iff", 352 * 290 * 4, true},
+		{"internal/heif/testdata/opaque.avif", 3 * 2 * 4, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := os.ReadFile(tc.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, b, tc.budget, tc.still)
+		})
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 1, 4096)), nil); err != nil {
+		t.Fatal(err)
+	}
+	check(t, buf.Bytes(), 32767, false)
+	if _, err := p.DecodeWithLimits(buf.Bytes(), p.DecodeLimits{MaxDecodedBytes: 32768}); err != nil {
+		t.Fatal(err)
+	}
+	buf.Reset()
+	g := &gif.GIF{}
+	for range 16 {
+		g.Image = append(g.Image, image.NewPaletted(image.Rect(0, 0, 64, 64), color.Palette{color.Black, color.White}))
+		g.Delay = append(g.Delay, 1)
+	}
+	if err := gif.EncodeAll(&buf, g); err != nil {
+		t.Fatal(err)
+	}
+	check(t, buf.Bytes(), 65535, true)
+	if _, err := p.DecodeWithLimits(buf.Bytes(), p.DecodeLimits{MaxDecodedBytes: 65536}); err != nil {
+		t.Fatal(err)
+	}
+	buf.Reset()
+	if err := png.Encode(&buf, image.NewNRGBA(image.Rect(0, 0, 512, 512))); err != nil {
+		t.Fatal(err)
+	}
+	var ora bytes.Buffer
+	z := zip.NewWriter(&ora)
+	for _, file := range []struct{ name, content string }{{"mimetype", "image/openraster"}, {"stack.xml", "<image w=\"1\" h=\"1\"><stack><layer src=\"data/image.png\"/></stack></image>"}, {"data/image.png", buf.String()}} {
+		w, err := z.CreateHeader(&zip.FileHeader{Name: file.name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = w.Write([]byte(file.content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	check(t, ora.Bytes(), 8, false)
+	if _, err := p.DecodeWithLimits(ora.Bytes(), p.DecodeLimits{MaxPixels: 1}); !errors.Is(err, p.ErrDecodeLimit) {
+		t.Errorf("oversized layer: %v", err)
+	}
+	// A valid header with a broken pixel stream still identifies the ICNS candidate.
+	icns := make([]byte, 16)
+	copy(icns, "icns")
+	copy(icns[8:], "ic09")
+	icns = append(icns, buf.Bytes()[:33]...)
+	binary.BigEndian.PutUint32(icns[4:], uint32(len(icns)))
+	binary.BigEndian.PutUint32(icns[12:], uint32(len(icns)-8))
+	if info, err := p.Identify(icns); err != nil || info.Width != 512 {
+		t.Errorf("ICNS header: %v %v", info, err)
+	}
+	if _, err := p.DecodeWithLimits(icns, p.DecodeLimits{MaxDecodedBytes: 1}); !errors.Is(err, p.ErrDecodeLimit) {
+		t.Errorf("ICNS preflight: %v", err)
+	}
+}
+
+func TestTolerantGIFPreview(t *testing.T) {
+	b, err := os.ReadFile("testimgs/gif/BYTELOCK.GIF")
+	if err != nil {
+		t.Fatal(err)
+	}
+	im, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{})
+	if err != nil || len(im.Warnings) == 0 || len(im.Frames) != 0 {
+		t.Fatalf("trailing data preview: %v", err)
+	}
+}
+
+func TestRawScreensWithCompressedDEGASPrefix(t *testing.T) {
+	for size, want := range map[int]string{6912: "zxspectrum-scr", 9000: "artstudio", 9001: "artstudio"} {
+		b := make([]byte, size)
+		b[0] = 0x80
+		info, err := p.Identify(b)
+		if err != nil || info.Format != want {
+			t.Errorf("%d: %v %v", size, info, err)
+		}
+		if im, err := p.DecodePreviewBytes(t.Context(), b, p.PreviewOptions{}); err != nil || im.Format != want {
+			t.Errorf("%d: %v %v", size, im, err)
+		}
 	}
 }

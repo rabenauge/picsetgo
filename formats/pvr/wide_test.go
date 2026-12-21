@@ -3,9 +3,12 @@ package pvr
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image/color"
 	"math"
 	"testing"
+
+	"github.com/rabenauge/picsetgo"
 )
 
 func TestPowerWideUnorm16(t *testing.T) {
@@ -80,6 +83,14 @@ func TestPowerWideFloat(t *testing.T) {
 			}
 			b := pvr3Sample(order, tc.channels, 1, 1, nil, body)
 			order.PutUint32(b[20:], 12)
+			if n := len(body); n > 8 {
+				if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: n - 1}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+					t.Errorf("native float storage %d: %v", n, err)
+				}
+				if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: n}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			cfg, err := DecodeConfig(bytes.NewReader(b[:52]))
 			if err != nil || cfg.ColorModel != color.NRGBA64Model {
 				t.Fatalf("config %v, %v", cfg, err)

@@ -2,13 +2,13 @@ package openraster
 
 import (
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"math"
 
+	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -26,7 +26,7 @@ func renderCanvas(bounds image.Rectangle, layers []Layer, budget int) (image.Ima
 func newRenderSurface(bounds image.Rectangle, budget int) (*image.RGBA64, int, error) {
 	size, err := imagelimit.Bytes(bounds.Dx(), bounds.Dy(), 8)
 	if err != nil || size > budget {
-		return nil, 0, errors.New("OpenRaster composite exceeds the memory limit")
+		return nil, 0, fmt.Errorf("OpenRaster composite exceeds the memory limit: %w", picsetgo.ErrDecodeLimit)
 	}
 	return image.NewRGBA64(bounds), size, nil
 }

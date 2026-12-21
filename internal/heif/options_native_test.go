@@ -5,10 +5,12 @@ package heif_test
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image"
 	"strings"
 	"testing"
 
+	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/formats/heic"
 	"github.com/rabenauge/picsetgo/internal/heif/internal/testversion"
 )
@@ -94,7 +96,7 @@ func TestDecodeRasterBudgetSeparateFromMetadata(t *testing.T) {
 		t.Fatal("metadata required native raster allocation", cfg, err)
 	}
 	img, err := d.DecodeWithOptions(data, opts)
-	if img != nil || err == nil || !strings.Contains(err.Error(), "libheif decode") {
+	if img != nil || !errors.Is(err, picsetgo.ErrDecodeLimit) || !strings.Contains(err.Error(), "libheif decode") {
 		t.Fatal("native codec allocation was not bounded", err)
 	}
 	for _, cap := range []int{2 << 20, 1 << 30} {

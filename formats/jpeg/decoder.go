@@ -10,6 +10,7 @@ import (
 	"image"
 	stdjpeg "image/jpeg"
 	"io"
+	"iter"
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -39,12 +40,35 @@ func (Decoder) MatchSignature(data []byte) bool {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
 	r := bytes.NewReader(data)
 	cfg, err := DecodeConfig(r)
 	if err != nil {
+		return nil, err
+	}
+	if err := limits.CheckRaster(cfg.Width, cfg.Height, 4); err != nil {
+		return nil, err
+	}
+	var planes int64
+	for marker, segment := range jpegSegments(data) {
+		if marker >= 0xc0 && marker <= 0xc2 {
+			planes, err = jpegcodec.PlaneBytes(segment)
+			if err != nil {
+				return nil, err
+			}
+			break
+		}
+	}
+	if planes == 0 {
+		return nil, stdjpeg.FormatError("missing frame header")
+	}
+	if err := limits.CheckBytes(planes); err != nil {
 		return nil, err
 	}
 	r.Reset(data)
@@ -88,33 +112,43 @@ func (Decoder) PreviewTransform(data []byte) (swapAxes bool, transform picsetgo.
 // jpegOrientation reads APP1 segments before the first scan. The pixel decoder
 // validates the JPEG separately. Unusable metadata defaults to upright.
 func jpegOrientation(data []byte) int {
-	if !bytes.HasPrefix(data, []byte{0xff, 0xd8}) {
-		return 1
-	}
-	for data = data[2:]; len(data) >= 2 && data[0] == 0xff; {
-		marker := data[1]
-		if marker == 0xff { // padding between markers
-			data = data[1:]
-			continue
-		}
-		data = data[2:]
-		if marker == 0xda || marker == 0xd9 || len(data) < 2 {
-			break
-		}
-		if marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7) {
-			continue
-		}
-		length := int(binary.BigEndian.Uint16(data))
-		if length < 2 || length > len(data) {
-			break
-		}
-		segment := data[2:length]
+	for marker, segment := range jpegSegments(data) {
 		if marker == 0xe1 && bytes.HasPrefix(segment, []byte("Exif\x00\x00")) {
 			return tiffOrientation(segment[6:])
 		}
-		data = data[length:]
 	}
 	return 1
+}
+
+func jpegSegments(data []byte) iter.Seq2[byte, []byte] {
+	return func(yield func(byte, []byte) bool) {
+		if !bytes.HasPrefix(data, []byte{0xff, 0xd8}) {
+			return
+		}
+		for data = data[2:]; len(data) >= 2 && data[0] == 0xff; {
+			marker := data[1]
+			if marker == 0xff { // padding between markers
+				data = data[1:]
+				continue
+			}
+			data = data[2:]
+			if marker == 0xda || marker == 0xd9 || len(data) < 2 {
+				break
+			}
+			if marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7) {
+				continue
+			}
+			length := int(binary.BigEndian.Uint16(data))
+			if length < 2 || length > len(data) {
+				break
+			}
+			segment := data[2:length]
+			if !yield(marker, segment) {
+				return
+			}
+			data = data[length:]
+		}
+	}
 }
 
 // Only the first image directory describes the full-size picture. The linked

@@ -2,6 +2,10 @@
 
 ## picsetgo V 0.6.2
 
+- Enforce caller limits on padded and floating-point rasters, layered documents, icons and animation frames.
+- Decode still previews of animated cursors and IFF images without building the entire animation.
+- Recognize AVIF and HEIC budget failures with `errors.Is(err, picsetgo.ErrDecodeLimit)`.
+- Preview complete GIF frames with trailing image data and avoid mistaking raw Art Studio and ZX Spectrum screens for incomplete compressed DEGAS images.
 - Identify registered images and request bounded still previews from a reader or byte slice.
 - Display JPEG previews with EXIF rotation and mirroring using `PreviewOptions.AutoOrient`.
 - Reduce large JPEGs, PNGs and saved document canvases with the optional native preview adapter.

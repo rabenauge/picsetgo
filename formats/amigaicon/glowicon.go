@@ -14,6 +14,10 @@ import (
 // decodeGlowIcon reads OS 3.5 IMAG and OS4 ARGB image states from a
 // structurally located FORM ICON.
 func decodeGlowIcon(data []byte) (*picsetgo.Image, error) {
+	return decodeGlowIconLimited(data, picsetgo.DecodeLimits{})
+}
+
+func decodeGlowIconLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if len(data) < 12 || string(data[:4]) != "FORM" || string(data[8:12]) != "ICON" {
 		return nil, errors.New("invalid GlowIcon FORM ICON header")
 	}
@@ -60,6 +64,9 @@ func decodeGlowIcon(data []byte) (*picsetgo.Image, error) {
 			if err := imagelimit.Dimensions(w, h); err != nil {
 				return nil, err
 			}
+			if err := limits.CheckRaster(w, h, 4); err != nil {
+				return nil, err
+			}
 		case "IMAG":
 			if w == 0 {
 				return nil, errors.New("GlowIcon IMAG precedes FACE")
@@ -84,6 +91,11 @@ func decodeGlowIcon(data []byte) (*picsetgo.Image, error) {
 			}
 			if argbCount == len(argb) {
 				return nil, errors.New("unsupported OS4 icon with more than two ARGB image states")
+			}
+			if argb[0] != nil {
+				if err := limits.CheckBytes(8 * int64(w) * int64(h)); err != nil {
+					return nil, err
+				}
 			}
 			img, err := decodeARGBImage(payload, w, h)
 			if err != nil {

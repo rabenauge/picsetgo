@@ -2,6 +2,7 @@ package webp
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -71,5 +72,17 @@ func TestDecodeVP8AndVP8XFixturesThroughPNG(t *testing.T) {
 				t.Fatal("decode or export changed input")
 			}
 		})
+	}
+}
+
+func TestPaddedStorageLimits(t *testing.T) {
+	for encoded, n := range map[string]int{lossyVP8Base64: 384, extendedVP8XBase64: 416} {
+		b := mustDecodeBase64(t, encoded)
+		if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: n - 1}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+			t.Errorf("budget %d: %v", n-1, err)
+		}
+		if _, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{MaxDecodedBytes: n}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

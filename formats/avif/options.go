@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"image"
 
-	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	gavif "github.com/gen2brain/gav1d/avif"
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 // DecodeOptions tightens coded primary geometry and decoded raster allowances.
@@ -46,7 +47,7 @@ func (o DecodeOptions) dimensions(w, h int) error {
 		return err
 	}
 	if w > o.MaxWidth || h > o.MaxHeight || n > o.MaxPixels {
-		return fmt.Errorf("AVIF dimensions %dx%d exceed caller limit", w, h)
+		return fmt.Errorf("AVIF dimensions %dx%d exceed caller limit: %w", w, h, picsetgo.ErrDecodeLimit)
 	}
 	return nil
 }
@@ -60,7 +61,7 @@ func (o DecodeOptions) rasterBytes(w, h int) error {
 		return err
 	}
 	if n > o.MaxDecodedBytes {
-		return errors.New("AVIF raster exceeds caller decoded byte limit")
+		return fmt.Errorf("AVIF raster exceeds caller decoded byte limit: %w", picsetgo.ErrDecodeLimit)
 	}
 	return nil
 }

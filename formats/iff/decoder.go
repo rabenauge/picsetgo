@@ -2,6 +2,7 @@ package iff
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -90,6 +91,8 @@ type bmhd struct {
 }
 
 type parsed struct {
+	limits         picsetgo.DecodeLimits
+	still          bool
 	indexedChunks  indexedChunkInfo
 	lineColors     *paletteChanges
 	lineChunks     scanlineChunks
@@ -113,24 +116,52 @@ type colorRange struct {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
-	return decodeIFFBitmap(data, d.Format(), d.Match)
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return decodeIFFBitmap(data, d.Format(), d.Match, limits, false)
+}
+
+func (d Decoder) Preview(_ context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	return decodeIFFBitmap(data, d.Format(), d.Match, o.Limits(), true)
 }
 
 func (d PBMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
-	return decodeIFFBitmap(data, d.Format(), d.Match)
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d PBMDecoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return decodeIFFBitmap(data, d.Format(), d.Match, limits, false)
+}
+
+func (d PBMDecoder) Preview(_ context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	return decodeIFFBitmap(data, d.Format(), d.Match, o.Limits(), true)
 }
 
 func (d ACBMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
-	return decodeIFFBitmap(data, d.Format(), d.Match)
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
 }
 
-func decodeIFFBitmap(data []byte, format string, match func([]byte) bool) (*picsetgo.Image, error) {
+func (d ACBMDecoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return decodeIFFBitmap(data, d.Format(), d.Match, limits, false)
+}
+
+func (d ACBMDecoder) Preview(_ context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	return decodeIFFBitmap(data, d.Format(), d.Match, o.Limits(), true)
+}
+
+func decodeIFFBitmap(data []byte, format string, match func([]byte) bool, limits picsetgo.DecodeLimits, still bool) (*picsetgo.Image, error) {
 	if !match(data) {
 		return nil, fmt.Errorf("not an IFF %s FORM", format)
 	}
 	p, err := parse(data)
 	if err != nil {
 		return nil, err
+	}
+	p.limits, p.still = limits, still
+	if still {
+		p.colorRanges, p.cycleChunks = nil, nil
 	}
 	if p.formType == "PBM " {
 		return decodePBM(p, format)
@@ -257,18 +288,21 @@ func renderPlanarRows(p *parsed, format string, rowBytes, planes int, readRow bi
 		out, scanlines, frames, err = renderScanlineBitmap(p, rowBytes, readRow)
 	case isHAM(p.camg):
 		mode = "ham"
-		out, ham, frames, err = renderHAM(p, rowBytes, planes, readRow, format != "anim")
+		out, ham, frames, err = renderHAM(p, rowBytes, planes, readRow, format != "anim" && !p.still)
 	default:
 		pal := p.cmap
 		if p.extraHalfBrite() {
 			mode = "ehb"
 			pal = ehbPalette(pal)
 		}
-		retainIndexed = format != "anim"
-		if retainIndexed && mode == "paletted" {
+		retainIndexed = format != "anim" && !p.still
+		if format != "anim" && mode == "paletted" {
 			pal = completeIndexedPalette(pal, planes)
 		}
-		indexed, active = indexedRaster(p, pal, retainIndexed)
+		indexed, active, err = indexedRaster(p, pal, retainIndexed)
+		if err != nil {
+			return nil, err
+		}
 		out, err = renderPaletted(p, pal, indexed, rowBytes, planes, readRow)
 	}
 	if err != nil {
@@ -366,16 +400,30 @@ func colorCycleMeta(ranges []colorRange) []map[string]any {
 }
 
 // Masked images need their original indices for both playback and native export.
-func indexedRaster(p *parsed, pal color.Palette, retainIndexed bool) (*image.Paletted, []colorRange) {
+func indexedRaster(p *parsed, pal color.Palette, retainIndexed bool) (*image.Paletted, []colorRange, error) {
 	registers := len(p.cmap)
 	if p.extraHalfBrite() {
 		registers = 32
 	}
 	active := activeColorRanges(p.colorRanges, registers)
 	if hasAlpha(p) && !retainIndexed && len(p.cycleChunks) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
-	return image.NewPaletted(image.Rect(0, 0, int(p.head.W), int(p.head.H)), pal), active
+	// Check the source and all snapshots before allocating even the index map.
+	// A masked source retains its original indices alongside the RGBA view.
+	count := 1
+	if len(active) > 0 {
+		count += len(cycleFrameDelays(active))
+	}
+	pixels := int64(p.head.W) * int64(p.head.H)
+	required := int64(count) * pixels
+	if hasAlpha(p) {
+		required = 4*required + pixels
+	}
+	if err := p.limits.CheckBytes(required); err != nil {
+		return nil, nil, err
+	}
+	return image.NewPaletted(image.Rect(0, 0, int(p.head.W), int(p.head.H)), pal), active, nil
 }
 
 func colorCycleFrames(indexed *image.Paletted, base image.Image, active []colorRange, ehb bool) ([]picsetgo.AnimationFrame, error) {
@@ -569,7 +617,10 @@ func decodePBM(p *parsed, format string) (*picsetgo.Image, error) {
 	}
 
 	var img image.Image
-	indexed, active := indexedRaster(p, p.cmap, true)
+	indexed, active, err := indexedRaster(p, p.cmap, !p.still)
+	if err != nil {
+		return nil, err
+	}
 	rect := image.Rect(0, 0, width, height)
 	if alpha {
 		rgba := image.NewNRGBA(rect)
@@ -578,7 +629,9 @@ func decodePBM(p *parsed, format string) (*picsetgo.Image, error) {
 			if err != nil {
 				return nil, err
 			}
-			copy(indexed.Pix[y*indexed.Stride:][:width], row)
+			if indexed != nil {
+				copy(indexed.Pix[y*indexed.Stride:][:width], row)
+			}
 			for x := range width {
 				idx := int(row[x])
 				c := nrgbaAt(p.cmap, idx)

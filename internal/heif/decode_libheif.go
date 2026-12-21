@@ -80,7 +80,11 @@ func nativeError(operation string, err C.struct_heif_error) error {
 	if err.code == C.heif_error_Ok {
 		return nil
 	}
-	return fmt.Errorf("libheif %s: %s (code %d/%d)", operation, C.GoString(err.message), int(err.code), int(err.subcode))
+	cause := fmt.Errorf("libheif %s: %s (code %d/%d)", operation, C.GoString(err.message), int(err.code), int(err.subcode))
+	if err.subcode == C.heif_suberror_Security_limit_exceeded {
+		return errors.Join(picsetgo.ErrDecodeLimit, cause)
+	}
+	return cause
 }
 
 // Decode converts the primary image to eight-bit RGB with straight alpha.
@@ -168,7 +172,7 @@ func openInput(data []byte, format string, requested DecodeOptions) (*nativeInpu
 		return nil, err
 	}
 	if codedPixels > limits.MaxPixels {
-		return nil, errors.New("coded image exceeds caller pixel limit")
+		return nil, fmt.Errorf("coded image exceeds caller pixel limit: %w", picsetgo.ErrDecodeLimit)
 	}
 	input.width = int(C.heif_image_handle_get_width(input.handle))
 	input.height = int(C.heif_image_handle_get_height(input.handle))
@@ -225,7 +229,10 @@ func DecodeWithLimits(data []byte, format string, limits DecodeOptions) (*picset
 	if errGo != nil {
 		return nil, errGo
 	}
-	if plane == nil || uint64(stride) > uint64(input.limits.MaxMemoryBytes) || int(stride) < rowBytes || C.heif_image_get_bits_per_pixel_range(decoded, C.heif_channel_interleaved) != 8 {
+	if uint64(stride) > uint64(input.limits.MaxMemoryBytes) {
+		return nil, fmt.Errorf("libheif stride exceeds caller memory limit: %w", picsetgo.ErrDecodeLimit)
+	}
+	if plane == nil || int(stride) < rowBytes || C.heif_image_get_bits_per_pixel_range(decoded, C.heif_channel_interleaved) != 8 {
 		return nil, errors.New("libheif returned an invalid RGBA plane")
 	}
 	// Only the visible part of the last row is accessed, not its padding.
@@ -238,7 +245,7 @@ func DecodeWithLimits(data []byte, format string, limits DecodeOptions) (*picset
 		return nil, errGo
 	}
 	if planeBytes > input.limits.MaxMemoryBytes {
-		return nil, errors.New("libheif plane exceeds caller memory limit")
+		return nil, fmt.Errorf("libheif plane exceeds caller memory limit: %w", picsetgo.ErrDecodeLimit)
 	}
 	pixels := unsafe.Slice((*byte)(unsafe.Pointer(plane)), planeBytes)
 	out := image.NewNRGBA(image.Rect(0, 0, width, height))

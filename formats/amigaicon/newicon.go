@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math/bits"
 
+	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -16,6 +17,10 @@ import (
 // description: palette components are eight bits, raster samples use the
 // minimum positive depth, and each ToolTypes string starts a new bitstream.
 func decodeNewIcon(lines [][]byte) (*image.NRGBA, error) {
+	return decodeNewIconLimited(lines, picsetgo.DecodeLimits{})
+}
+
+func decodeNewIconLimited(lines [][]byte, limits picsetgo.DecodeLimits) (*image.NRGBA, error) {
 	if len(lines) == 0 || len(lines[0]) < 5 {
 		return nil, errors.New("truncated NewIcon header")
 	}
@@ -33,6 +38,9 @@ func decodeNewIcon(lines [][]byte) (*image.NRGBA, error) {
 	w, h := int(header[1])-0x21, int(header[2])-0x21
 	if w < 1 || w > 93 || h < 1 || h > 93 {
 		return nil, fmt.Errorf("invalid NewIcon dimensions %dx%d", w, h)
+	}
+	if err := limits.CheckRaster(w, h, 4); err != nil {
+		return nil, err
 	}
 	count, err := imagelimit.PixelCount(w, h)
 	if err != nil {

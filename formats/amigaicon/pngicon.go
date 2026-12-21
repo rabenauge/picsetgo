@@ -81,9 +81,33 @@ func scanPNGIconStream(data []byte, verifyChecksums bool) (end int, hasMetadata 
 }
 
 func decodePNGIcon(data []byte) (*picsetgo.Image, error) {
+	return decodePNGIconLimited(data, picsetgo.DecodeLimits{})
+}
+
+func decodePNGIconLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	end, _ := scanPNGIconStream(data, false)
 	if end == 0 {
 		return nil, errors.New("missing or truncated normal PNG icon stream")
+	}
+	// Both states can remain live through IconMetadata.Selected. Check
+	// their headers before starting either pixel decoder.
+	var total int64
+	for _, state := range [][]byte{data[:end], data[end:]} {
+		if !isPNG(state) {
+			continue
+		}
+		cfg, err := pngimage.DecodeConfig(bytes.NewReader(state))
+		if err != nil {
+			continue
+		} // Preserve the damaged-state fallback below.
+		n, err := limits.RasterBytes(cfg)
+		if err != nil {
+			return nil, err
+		}
+		total += int64(n)
+	}
+	if err := limits.CheckBytes(total); err != nil {
+		return nil, err
 	}
 	normal, normalErr := pngimage.Decode(data[:end])
 	var selected image.Image

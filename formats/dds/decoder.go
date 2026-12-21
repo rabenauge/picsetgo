@@ -52,9 +52,17 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return d.DecodeMipLevel(data, 0)
 }
 
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return d.decodeMip(data, 0, limits)
+}
+
 // DecodeMipLevel decodes a single mipmap from DDS data. Level zero is the
 // largest image. Additional levels are independent images.
-func (Decoder) DecodeMipLevel(data []byte, level int) (*picsetgo.Image, error) {
+func (d Decoder) DecodeMipLevel(data []byte, level int) (*picsetgo.Image, error) {
+	return d.decodeMip(data, level, picsetgo.DecodeLimits{})
+}
+
+func (Decoder) decodeMip(data []byte, level int, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
@@ -71,6 +79,9 @@ func (Decoder) DecodeMipLevel(data []byte, level int) (*picsetgo.Image, error) {
 	}
 
 	mip := levels[level]
+	if err := limits.CheckRaster(mip.Width, mip.Height, max(4, h.dx10.pixels.bytes)); err != nil {
+		return nil, err
+	}
 	img, err := h.decodeSurface(&surfaceData{data: data[mip.offset : mip.offset+mip.size]}, mip)
 	if err != nil {
 		return nil, err

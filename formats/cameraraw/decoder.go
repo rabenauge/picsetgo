@@ -78,6 +78,11 @@ func Identify(ctx context.Context, r io.ReaderAt, size int64) (string, error) {
 func (d Decoder) Decode(b []byte) (*picsetgo.Image, error) {
 	return DecodeContext(context.Background(), bytes.NewReader(b))
 }
+
+func (Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return decodeRequest(context.Background(), bytes.NewReader(data), "", request{limits: limits})
+}
+
 func (Decoder) DecodeReaderAt(r io.ReaderAt, size int64) (*picsetgo.Image, bool, error) {
 	s, err := newSource(context.Background(), r, size)
 	if err != nil {

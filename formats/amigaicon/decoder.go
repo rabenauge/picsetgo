@@ -59,8 +59,12 @@ func (Decoder) MatchSignature(data []byte) bool {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if isPNG(data) {
-		return decodePNGIcon(data)
+		return decodePNGIconLimited(data, limits)
 	}
 	if !isDiskObject(data) {
 		return nil, errors.New("not an Amiga .info icon")
@@ -72,7 +76,10 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	var warnings []string
 	tail, tailErr := readIconTail(data)
 	if tailErr == nil {
-		colored, recognized, notes := colorExtensions(data, tail)
+		colored, recognized, notes, err := colorExtensions(data, tail, limits)
+		if err != nil {
+			return nil, err
+		}
 		if colored != nil {
 			return colored, nil
 		}
@@ -103,7 +110,10 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		if off < 0 {
 			continue
 		}
-		di, err := decodeImageAt(data, off)
+		di, err := decodeImageAt(data, off, limits)
+		if errors.Is(err, picsetgo.ErrDecodeLimit) {
+			return nil, err
+		}
 		if err == nil {
 			best = di
 			break
@@ -113,7 +123,11 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		// An in-file pointer can still address unrelated serialized data.
 		// Scan the tail whenever neither candidate yields a valid image.
 		if off := findFirstImage(data, 78); off >= 0 {
-			best, _ = decodeImageAt(data, off)
+			var err error
+			best, err = decodeImageAt(data, off, limits)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	if best == nil {
@@ -122,7 +136,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 
 	gadgetW := int(binary.BigEndian.Uint16(data[gadgetWidthOffset : gadgetWidthOffset+2]))
 	gadgetH := int(binary.BigEndian.Uint16(data[gadgetHeightOffset : gadgetHeightOffset+2]))
-	out, err := renderOnGadgetCanvas(best, gadgetW, gadgetH)
+	out, err := renderOnGadgetCanvas(best, gadgetW, gadgetH, limits)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +156,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return &picsetgo.Image{Image: out, Format: d.Format(), Meta: meta, Warnings: warnings}, nil
 }
 
-func renderOnGadgetCanvas(img *decodedIconImage, gadgetW, gadgetH int) (image.Image, error) {
+func renderOnGadgetCanvas(img *decodedIconImage, gadgetW, gadgetH int, limits picsetgo.DecodeLimits) (image.Image, error) {
 	iconRect := image.Rect(img.x, img.y, img.x+img.w, img.y+img.h)
 	canvasRect := iconRect
 	if gadgetW > 0 && gadgetH > 0 {
@@ -152,6 +166,9 @@ func renderOnGadgetCanvas(img *decodedIconImage, gadgetW, gadgetH int) (image.Im
 	// the bounded icon bitmap. Validate the final union before allocating it.
 	if err := imagelimit.Dimensions(canvasRect.Dx(), canvasRect.Dy()); err != nil {
 		return nil, fmt.Errorf("invalid icon canvas: %w", err)
+	}
+	if err := limits.CheckRaster(canvasRect.Dx(), canvasRect.Dy(), 4); err != nil {
+		return nil, err
 	}
 	if canvasRect.Min.X == 0 && canvasRect.Min.Y == 0 &&
 		canvasRect.Dx() == img.w && canvasRect.Dy() == img.h {
@@ -201,7 +218,7 @@ func plausibleImage(data []byte, off int) bool {
 	return off+20 <= len(data)-need
 }
 
-func decodeImageAt(data []byte, off int) (*decodedIconImage, error) {
+func decodeImageAt(data []byte, off int, limits picsetgo.DecodeLimits) (*decodedIconImage, error) {
 	if off < 0 || off > len(data)-20 || !plausibleImage(data, off) {
 		return nil, errors.New("invalid Image structure")
 	}
@@ -226,6 +243,9 @@ func decodeImageAt(data []byte, off int) (*decodedIconImage, error) {
 		return nil, errors.New("truncated icon image data")
 	}
 
+	if err := limits.CheckRaster(w, h, 4); err != nil {
+		return nil, err
+	}
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	src := data[dataOff : dataOff+need]
 

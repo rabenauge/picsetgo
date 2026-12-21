@@ -43,6 +43,10 @@ func Decode(r io.Reader) (image.Image, error) {
 }
 
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	c, err := readContainer(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return nil, err
@@ -82,7 +86,7 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 		}
 	}
 
-	primaryBytes, err := c.checkOutputMemory(len(data), separateAlpha)
+	primaryBytes, err := c.checkOutputMemory(len(data), separateAlpha, limits)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +175,7 @@ func (c container) checkCodestream(h streamHeader, format pixelFormat) error {
 	return nil
 }
 
-func (c container) checkOutputMemory(inputBytes int, separateAlpha bool) (int, error) {
+func (c container) checkOutputMemory(inputBytes int, separateAlpha bool, limits picsetgo.DecodeLimits) (int, error) {
 	sampleBytes := c.format.sampleBytes()
 	primaryBytes, err := imagelimit.Bytes(c.width, c.height, c.format.imageChannels(), sampleBytes)
 	if err != nil {
@@ -182,6 +186,9 @@ func (c container) checkOutputMemory(inputBytes int, separateAlpha bool) (int, e
 		additionalBytes = primaryBytes // Both orientations coexist during the copy.
 	} else if separateAlpha {
 		additionalBytes = c.width * c.height * sampleBytes
+	}
+	if err := limits.CheckBytes(int64(primaryBytes) + int64(additionalBytes)); err != nil {
+		return 0, err
 	}
 	if _, err := imagelimit.Add(inputBytes, primaryBytes, additionalBytes); err != nil {
 		return 0, fmt.Errorf("JPEG XR output memory: %w", err)

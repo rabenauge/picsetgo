@@ -1,8 +1,10 @@
 package heif
 
 import (
-	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"fmt"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 // DecodeOptions optionally tightens the library's default pixel/buffer limits. Zero
@@ -38,7 +40,7 @@ func (l DecodeOptions) dimensions(width, height int) error {
 		return err
 	}
 	if width > l.MaxWidth || height > l.MaxHeight || pixels > l.MaxPixels {
-		return fmt.Errorf("HEIC/AVIF dimensions %dx%d exceed caller limits", width, height)
+		return fmt.Errorf("HEIC/AVIF dimensions %dx%d exceed caller limits: %w", width, height, picsetgo.ErrDecodeLimit)
 	}
 	return nil
 }
@@ -58,7 +60,7 @@ func (l DecodeOptions) rasterBytes(width, height int) error {
 		return err
 	}
 	if count > l.MaxMemoryBytes {
-		return fmt.Errorf("HEIC/AVIF pixels exceed caller memory limit")
+		return fmt.Errorf("HEIC/AVIF pixels exceed caller memory limit: %w", picsetgo.ErrDecodeLimit)
 	}
 	return nil
 }

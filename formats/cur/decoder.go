@@ -28,11 +28,15 @@ func (d Decoder) Match(data []byte) bool { return d.MatchSignature(data) }
 
 func (Decoder) MatchSignature(data []byte) bool { return winicon.MatchCursor(data) }
 
-func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
+	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
+}
+
+func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if winicon.Format(data) != "cur" {
 		return nil, errors.New("not a CUR image")
 	}
-	return winicon.Decode(data)
+	return winicon.DecodeLimited(data, limits, 0)
 }
 
 // Decode reads a Windows cursor and returns a *picsetgo.Image with the
