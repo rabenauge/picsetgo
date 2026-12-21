@@ -1,4 +1,9 @@
-# Camera RAW Preview Import – Implementierungsplan zur Freigabe
+# Camera RAW Preview Import – Historischer Implementierungsplan
+
+Der RAW-Vorschauimport ist seit Version 0.6.0 verfügbar. Dieser Plan beschreibt
+den Stand vor der Umsetzung. Die [README](../README.md#camera-raw-preview-import)
+erklärt die aktuelle API und die unterstützten Kameraformate. Die
+[Testdokumentation](testing.md#camera-raw-preview-import) beschreibt die geprüften Varianten.
 
 Grundlage ist PicSetGo auf Commit `dc240bd`. Ziel ist, das von der Kamera oder dem DNG-Erzeuger eingebettete, bereits entwickelte Bild für Konvertierung, Thumbnails und Mischmasch zugänglich zu machen. P0 umfasst die Architekturanalyse und diesen Plan. Die bestehende native Testsuite bestand vor Beginn der Implementierung mit `go test -count=1 ./...`.
 

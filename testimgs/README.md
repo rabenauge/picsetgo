@@ -10,6 +10,7 @@ no image downloads or external decoders are needed for the normal Go suite.
 | --- | --- |
 | [amigaicon](amigaicon/) | Original standalone Amiga icon sample |
 | [atari8scr](atari8scr/) | Legacy Atari Graphics 0 screen dump (`ATASCII.SCR`) |
+| [cursors](cursors/README.md) | Windows CUR and animated ANI samples with hotspots and frame timing |
 | [degas](degas/) | Original Atari ST PI1 samples |
 | [gif](gif/) | Legacy `BYTELOCK.GIF` plus independent animation/disposal fixtures; see [generation notes](gif/README.md) |
 | [iff](iff/) | ILBM and ANIM samples, including HAM, EHB, masks, compression and [synthetic ANIM-5 fixtures](iff/ANIM-fixtures.md) |
@@ -17,6 +18,7 @@ no image downloads or external decoders are needed for the normal Go suite.
 | [koala](koala/) | Original C64 Koala sample |
 | [neochrome](neochrome/) | Original Atari ST NEOchrome sample |
 | [netpbm](netpbm/) | Legacy PBM/PGM/PPM images, [native sample fixtures and the PPM/TGA regression](netpbm/README.md) |
+| [psd](psd/README.md) | Matching 16-bit RGB swatches in Photoshop PSD and PSB files |
 | [tim](tim/) | Eight original PlayStation TIM samples |
 
 Filenames, case and image bytes are retained when samples are moved. The
@@ -36,6 +38,7 @@ original expectations.
 | [atarist](atarist/README.md) | Atari ST/STE export, decoding, detection and conversion references |
 | [c64bitmap](c64bitmap/README.md) | C64 bitmap conversion and native export references |
 | [c64raw](c64raw/README.md) | C64 bitmap/character memory and companion components |
+| [cameraraw](cameraraw/README.md) | Nikon D2H NEF fixture and reference data for an optional corpus of 20 RAW files |
 | [doodle](doodle/README.md) | Original C64 Doodle fixtures and reference metadata |
 | [openexr](openexr/README.md) | OpenEXR reference files, HDR pixel expectations and source checksums |
 | [regression](regression/README.md) | Third-party Amiga icon and DDS inputs, independent PNG references, source manifest and licenses |

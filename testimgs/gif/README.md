@@ -39,5 +39,5 @@ also tested separately, so truncation of later frames cannot silently succeed.
 `formats/gif/animation_fixtures_test.go` checks literal raw-frame pixels,
 offsets, palettes, delays, displayed/composited pixels before and after export,
 looping, input ownership, byte/reader/file entry points, and compatibility
-handling. `cmd/retgoimg/gif_animation_test.go` checks that playback metadata
+handling. The [CLI test](../../cmd/picsetgo/gif_animation_test.go) checks that playback metadata
 survives JSON inspection as numeric arrays and palette entries.

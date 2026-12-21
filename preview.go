@@ -169,8 +169,10 @@ type PreviewOptions struct {
 	// The input limit applies to each file separately.
 	Palette []byte
 
-	// FullSize keeps the original size and asks camera decoders for the
-	// largest stored preview. Oversized pictures fail instead of shrinking.
+	// FullSize skips resizing and native reduction. Camera decoders request
+	// the largest stored preview. Decode limits still apply. If the saved
+	// composite exceeds the budget, PSD and PSB may return an embedded
+	// thumbnail with a warning in [Image.Warnings].
 	FullSize bool
 
 	// AutoOrient applies JPEG EXIF rotation and mirroring for display.

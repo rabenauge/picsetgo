@@ -207,7 +207,7 @@ Planned input format support:
 Planned features:
 
 -  more target formats
--  Metadata Inspection: Unified interface to extract retro hardware attributes (Amiga viewports, Atari registers, etc.).
+-  Extend [retro metadata inspection](#retro-graphics) beyond Amiga IFF to cover other platforms, including Atari hardware registers.
 -  Extend EXIF orientation beyond JPEG previews to TIFF and import/export workflows.
 -  Retro Aspect Ratio Preservation: Non-square pixel correction (e.g., C64 Multicolor 2:1 or Amiga PAL modes).
 -  Integer Pixel-Art Scaling: Sharp Nearest-Neighbor upscaling (2x, 4x, 8x) without color bleeding.
@@ -2503,13 +2503,17 @@ return picsetgo.Encode(output, preview, "png", nil)
 ```
 
 The output fits the requested box without enlargement. The default box is
-1024 × 1024. Set `FullSize` for a viewer that needs the largest stored picture
-for zoom. This disables resampling and the native reducer. GIF previews use
-the first frame on its logical screen. Camera RAW selects a stored preview
-before decoding. PSD and PSB can use a resource thumbnail if the composite
-exceeds the budget. Krita and OpenRaster use a saved PNG projection. A missing
-OpenRaster projection uses the regular layer renderer within its limits.
-EPS imports embedded TIFF or EPSI data without executing PostScript.
+1024 × 1024. Set `FullSize` to skip resizing and native reduction. Decode
+limits still apply.
+
+- Camera RAW selects a stored preview before decoding. With `FullSize`, it
+  requests the largest available preview.
+- PSD and PSB can return an embedded thumbnail if the saved composite exceeds
+  the budget, even with `FullSize`. Check `Image.Warnings` for this fallback.
+- GIF previews use the first frame on its logical screen.
+- Krita and OpenRaster use a saved PNG projection. If the projection is
+  missing, OpenRaster renders the layers within its usual limits.
+- EPS imports embedded TIFF or EPSI data without executing PostScript.
 
 A zero input, pixel or byte limit retains the library ceilings of 512 MiB
 encoded, 100 million full-raster pixels and 512 MiB decoded. Negative budgets
@@ -2608,12 +2612,19 @@ The CLI exposes the same data as JSON:
 go run ./cmd/picsetgo -formats-json
 ```
 
-Decoders may implement `picsetgo.SignatureMatcher` to identify an unambiguous
-file signature before ordinary `Match` heuristics are tried. TIFF uses this to
-avoid collisions with raw screen formats recognized only by file length.
-NetPBM uses it to prioritize P1–P7 signatures over TGA and other heuristics.
-Within either group, registration order is preserved. A decoding error from a
-recognized format is returned without trying a different decoder.
+`Decode` and `Identify` check registered decoders in three stages.
+
+1. `picsetgo.SignatureMatcher` checks file signatures, such as TIFF and NetPBM.
+2. `picsetgo.StructureMatcher` checks the file layout for formats without
+   a unique signature, such as BTI, WBMP and XWD.
+3. `Decoder.Match` applies the remaining heuristics, including file length.
+
+The first match in registration order wins within each stage. A more specific
+decoder can take precedence over a matching container signature when both
+decoders opt in. For example, TIFF allows the [Camera RAW decoder](#camera-raw-preview-import)
+to recognize a RAW file with a TIFF header even if TIFF registered first.
+If the selected decoder fails, PicSetGo returns its error without trying
+another format.
 
 ## Wails-style usage
 
@@ -3330,11 +3341,15 @@ feature suggestions.
 
 ## Testing
 
-Run `go test ./...` for all tests and `go test -race ./...` for concurrency
-checks. The suite includes pixel-level decoder tests, file-to-export integration,
-CLI behavior, animation export, and malformed inputs. See
-[Testing picsetgo](docs/testing.md) for coverage and fuzzing commands, tested
-behaviors, and remaining test priorities.
+Run `go test ./...` for the host platform or `go test -race ./...` for
+concurrency checks. With cgo enabled, the [native preview tests](docs/testing.md#bounded-previews)
+require a C compiler, `pkg-config` and development files for libjpeg and
+libpng 1.6. Use `CGO_ENABLED=0 go test ./...` for the pure Go suite.
+
+The [WebAssembly and browser tests](docs/testing.md#browser-converter)
+run separately. The bridge tests use Node.js. The browser integration test
+uses headless Chromium on Linux.
+See [Testing picsetgo](docs/testing.md) for coverage and fuzzing commands.
 
 Real NewIcon/GlowIcon and DDS regression files are compared with independent
 image references. Their pinned sources, licenses and reference-generation
