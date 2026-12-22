@@ -1,0 +1,98 @@
+# Format references
+
+[PicSetGo](../README.md) · [Documentation](README.md)
+
+- Atari 8-bit GR0/ASC/SCR (Mad Studio Graphics 0): https://recoil.sourceforge.net/formats.html
+- Atari 8-bit character patterns and internal screen codes: https://www.atariarchives.org/c3ba/appendixa.php
+- Amiga IFF/ILBM, HAM, EHB, masks, ByteRun1: https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap
+- Amiga IFF/ANIM, including the ANIM-7 and ANIM-8 appendices: https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations
+- Atari ST VDAT-compressed ILBM implementation reference: https://codebrowser.dev/kde/kimageformats/src/imageformats/chunks.cpp.html#2474
+- Amiga IFF/ACBM: https://wiki.amigaos.net/wiki/ACBM_IFF_Amiga_Continuous_Bitmap
+- Electronic Arts IFF 85: https://amiga.net.au/files/Tech_Amiga/Commodore_EA_IFF_85_Standard.pdf
+- Atari ST DEGAS, NEOchrome, and GEM IMG overview: https://www.atari-wiki.com/index.php?title=ST_Picture_Formats
+- Amiga Workbench icons / DiskObject: https://wiki.amigaos.net/wiki/Icon_Library
+- Amiga icon serialization and NewIcons: https://github.com/aros-development-team/AROS/tree/master/workbench/libs/icon
+- Amiga GlowIcon reference decoder: https://github.com/jsummers/deark/blob/master/modules/amigaicon.c
+- AmigaOS 4 ARGB icon layout and zlib compression. [Peter Keunecke's IconLib](https://aminet.net/package/util/libs/IconLib_46.4) and [AROS DiskObject reader and writer](https://github.com/aros-development-team/AROS/blob/master/workbench/libs/icon/diskobj35io.c)
+- Amiga PNG icons and selected states. [AROS PNG icon reader and writer](https://github.com/aros-development-team/AROS/blob/master/workbench/libs/icon/diskobjPNGio.c)
+- C64 KoalaPainter: https://www.c64-wiki.com/wiki/Koala_Painter
+- C64 Advanced Art Studio: https://www.c64-wiki.com/wiki/Advanced_Art_Studio
+- BMP / BITMAPINFOHEADER and RGB bitfields: https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapinfoheader
+- BMP / BITMAPCOREHEADER (12-byte header): https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapcoreheader
+- BMP / BITMAPV4HEADER, color masks, and alpha: https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapv4header
+- BMP / BITMAPV5HEADER and color-profile metadata: https://learn.microsoft.com/en-us/windows/win32/api/wingdi/ns-wingdi-bitmapv5header
+- BMP / RLE4 and RLE8 compression: https://learn.microsoft.com/en-us/windows/win32/gdi/bitmap-compression
+- DIB top-down and bottom-up orientation: https://learn.microsoft.com/en-us/windows/win32/directshow/top-down-vs--bottom-up-dibs
+- Softimage PIC channel packets and scanline compression. [OpenImageIO Softimage reader](https://github.com/AcademySoftwareFoundation/OpenImageIO/blob/main/src/softimage.imageio/softimageinput.cpp) and [KDE PIC codec](https://github.com/KDE/kimageformats/blob/master/src/imageformats/pic.cpp)
+- Windows CUR directory and hotspot fields. [Microsoft Windows SDK Programmer’s Reference, Volume 4](https://www.bitsavers.org/pdf/microsoft/windows_3.1/Microsoft_Windows_3.1_SDK_1992/PC30211-0492_Programmers_Reference_Volume_4_199204.pdf#page=24)
+- Windows ANI frame order, tick rates and embedded cursor files. [Microsoft Multimedia Data Standards Update, ACON](https://www.mmsp.ece.mcgill.ca/Documents/AudioFormats/WAVE/Docs/RIFFNEW.pdf#page=9)
+- Windows ICO directory, doubled DIB height, and AND/XOR masks: https://devblogs.microsoft.com/oldnewthing/20101018-00/?p=12513
+- Windows ICO 32-bit alpha and legacy transparency: https://devblogs.microsoft.com/oldnewthing/20101021-00/?p=12483
+- Photoshop container, compression and composite colors. [Adobe file format specification](https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/), [psd-tools reference decoder](https://github.com/psd-tools/psd-tools), and [go-images/psd v0.1.0](https://github.com/go-images/psd/tree/v0.1.0) ([BSD-3-Clause license](licenses/go-images-psd-LICENSE))
+- PNG file format and decoder. [W3C PNG specification](https://www.w3.org/TR/png-3/) and [Go PNG decoder](https://pkg.go.dev/image/png)
+- Windows ICO PNG image entries: https://devblogs.microsoft.com/oldnewthing/20101022-00/?p=12473
+- Apple ICNS standard and Retina sizes and `iconutil`. [Apple's high-resolution icon guidelines](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)
+- Apple ICNS classic icon data and transparency masks. [libicns image reader](https://raw.githubusercontent.com/kornelski/libicns/master/src/icns_image.c) and [macOS compatibility tests](https://relikd.github.io/icns-analysis/results/)
+- Apple ICNS container, embedded PNG and JPEG 2000, and interoperability tests. [Pillow ICNS plugin](https://pillow.readthedocs.io/en/stable/_modules/PIL/IcnsImagePlugin.html)
+- PCX: https://www.fileformat.info/format/pcx/egff.htm
+- TGA/TARGA: http://www.paulbourke.net/dataformats/tga/
+- DDS: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide
+- DDS BC1/BC2/BC3 blocks and alpha: https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression
+- DDS BC4/BC5, BC6H and BC7. [Microsoft BC formats](https://learn.microsoft.com/en-us/windows/win32/direct3d11/texture-block-compression-in-direct3d-11)
+- DDS DX10 header: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10
+- DDS luminance and alpha masks, FourCC values and premultiplied DXT2/DXT4. [DDS_PIXELFORMAT](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-pixelformat) and [DDS texture layout](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-textures)
+- DDS legacy block-compression FourCCs and channel layouts. [Microsoft DirectXTex DDS reader](https://github.com/microsoft/DirectXTex/blob/main/DirectXTex/DirectXTexDDS.cpp) and [AMD Compressonator swizzle aliases](https://github.com/GPUOpen-Tools/compressonator/blob/095a143ad8cfbf9ed5afa4ea63c735bfd0fd04dd/applications/_plugins/common/atiformats.cpp#L720-L761)
+- DXGI formats: https://learn.microsoft.com/en-us/windows/win32/api/dxgiformat/ne-dxgiformat-dxgi_format
+- PKM header and ETC/EAC format identifiers. [Ericsson ETCPACK](https://github.com/Ericsson/ETCPACK/blob/master/source/etcpack.cxx)
+- ASTC block layout and LDR profiles. [Khronos ASTC specification](https://github.com/KhronosGroup/DataFormat/blob/main/astc.txt)
+- KTX1 byte order, pixel layout and orientation. [Khronos KTX 1.0 specification](https://registry.khronos.org/KTX/specs/1.0/ktxspec.v1.html)
+- KTX1 LATC and 3Dc identifiers and channel layouts. [Khronos EXT_texture_compression_latc](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_compression_latc.txt) and [AMD_compressed_3DC_texture](https://registry.khronos.org/OpenGL/extensions/AMD/AMD_compressed_3DC_texture.txt)
+- KTX1 and KTX2 PVRTC format identifiers. [OpenGL ES PVRTC](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc.txt), [OpenGL ES PVRTC2](https://registry.khronos.org/OpenGL/extensions/IMG/IMG_texture_compression_pvrtc2.txt), [OpenGL ES sRGB variants](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_pvrtc_sRGB.txt) and [Vulkan PVRTC formats](https://docs.vulkan.org/refpages/latest/refpages/source/VK_IMG_format_pvrtc.html)
+- ATI 3Dc luminance and alpha layout in KTX1. [Mesa format mapping](https://github.com/notaz/mesa/blob/master/src/mesa/main/texcompress.c#L492-L494)
+- VTF headers and resource dictionary. [Valve Source SDK](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h)
+- VTF ATI1N and ATI2N format identifiers across PC engine branches. [Valve ImageFormat enumeration](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/bitmap/imageformat.h) and [srctools VTF format mapping](https://github.com/TeamSpen210/srctools/blob/2f15a30c9ffeebe75e4887735354d70a97c43e93/src/srctools/vtf.py#L180-L191)
+- Titanfall and Strata Source VTF formats and auxiliary compression. [SourcePP image format IDs](https://github.com/craftablescience/sourcepp/blob/c2384d65e6f03fa013609bd4e9cba0a426be25bd/include/vtfpp/ImageFormats.h#L70-L82), [SourcePP VTF reader](https://github.com/craftablescience/sourcepp/blob/c2384d65e6f03fa013609bd4e9cba0a426be25bd/src/vtfpp/VTF.cpp) and [Strata 7.6 reference textures used for pixel checks](https://gamebanana.com/mods/458075)
+- KTX2 container, mip level index, data format descriptor and supercompression. [Khronos KTX 2.0 specification](https://registry.khronos.org/KTX/specs/2.0/ktxspec.v2.html)
+- KTX2 Vulkan pixel and block formats. [Vulkan `VkFormat` reference](https://registry.khronos.org/VulkanSC/specs/1.0-extensions/man/html/VkFormat.html)
+- KTX2 reference tools and validation. [Khronos KTX-Software](https://github.com/KhronosGroup/KTX-Software)
+- ZX Spectrum screen memory: https://worldofspectrum.org/faq/reference/48kreference.htm
+- GIF89a: https://www.w3.org/Graphics/GIF/spec-gif89a.txt
+- JPEG XL codestream and container standards. [ISO/IEC 18181 series](https://jpeg.org/jpegxl/workplan.html)
+- JPEG XL bitstreams and reference-decoded images. [libjxl conformance corpus](https://github.com/libjxl/conformance)
+- JPEG XL Pure Go decoder source. [gojxl v0.2.0](https://github.com/bdrtr/gojxl/tree/v0.2.0)
+- JPEG XR image coding and Annex A container. [ITU-T T.832 (2019)](https://www.itu.int/rec/T-REC-T.832-201906-I/en)
+- JPEG XR conformance test suite used for decoder validation. [ITU-T T.834 (2010)](https://www.itu.int/rec/T-REC-T.834-201001-S/en)
+- JPEG XR independent reference software. [ITU-T T.835 (2016)](https://www.itu.int/rec/T-REC-T.835-201608-I/en)
+- Microsoft JPEG XR reference implementation. [jxrlib](https://github.com/mircomir/jxrlib)
+- DOS EPS headers and EPSI previews. [Adobe Encapsulated PostScript File Format Specification 3.0, sections 5 and 6](https://printtechnologies.org/standards/files/epsf_spec_v3_0.pdf#page=24)
+- Krita document archive and embedded canvas image. [Krita manual](https://docs.krita.org/en/general_concepts/file_formats/file_kra.html)
+- OpenRaster archive and layer stack. [File layout](https://www.openraster.org/baseline/file-layout-spec.html) and [layer stack specification](https://www.openraster.org/baseline/layer-stack-spec.html)
+- OpenRaster import and export implementation used for interoperability testing. [GIMP OpenRaster plug-in](https://github.com/GNOME/gimp/blob/master/plug-ins/python/file-openraster.py)
+- NetPBM PBM/PGM/PPM/PAM: https://netpbm.sourceforge.net/doc/
+- QOI: https://qoiformat.org/qoi-specification.pdf
+- Farbfeld: https://git.suckless.org/farbfeld/file/FORMAT.html
+- Radiance RGBE and XYZE headers, orientations and scanline encodings. [Radiance File Formats](https://floyd.lbl.gov/radiance/refer/filefmts.pdf) and [Radiance scanline implementation](https://github.com/NatLabRockies/Radiance/blob/master/src/common/color.c)
+- TIFF reader and writer. [Go TIFF package](https://pkg.go.dev/golang.org/x/image/tiff)
+- JPEG decoding and encoding. [Go JPEG package](https://pkg.go.dev/image/jpeg)
+- PlayStation TIM: [Sony File Formats, chapter 3](https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Filefrmt.pdf#page=182)
+- PlayStation 2 TIM2: [Original specification and reference reader](https://github.com/GirianSeed/tim2)
+- Sony GIM 1.00 image and palette blocks, pixel order and DXT variants. [GJConv GIM implementation](https://github.com/pionome/GJConv/tree/4b83b2fc7619ef8004542b4a87ae948bb3fee5f1/GJ.IO/Formats/Gim) and [GimConv sample files and hex dumps used for pixel tests](https://www.psdevwiki.com/ps3/Talk:GimConv)
+- Dreamcast PVR texture layouts and external PVP palettes. [Dreamcast PVRT header](https://wulinshu.com/wiki/PVR/) and [PuyoTools PVR texture and palette readers](https://github.com/nickworonekin/puyotools/tree/62118d22d06ca19c66e8d97cb14358ffd2be1df1/src/PuyoTools.Core/Textures/Pvr)
+- PowerVR v2 and v3 containers. [Imagination legacy PVR specification](https://powervr-graphics.github.io/WebGL_SDK/WebGL_SDK/Documentation/Specifications/PVR%20File%20Format.Specification.Legacy.pdf) and [PVR v3 header specification](https://docs.imgtec.com/specifications/pvr-file-format-specification/html/topics/pvr-header-format.html)
+- PowerVR SDK legacy DXT and DXGI format IDs. [Imagination SDK legacy format definitions](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/textureio/FileDefinesPVR.h)
+- PVRTC1 and PVRTC2 addressing, modulation, interpolation and local palettes. [Khronos Data Format specification](https://github.com/KhronosGroup/DataFormat/blob/main/pvrtc.txt) and [Imagination's SDK decoder used for reference pixel values](https://github.com/powervr-graphics/Native_SDK/blob/master/framework/PVRCore/texture/PVRTDecompress.cpp)
+- PVR files and reference PNGs used for interoperability checks in rom-properties. [Dreamcast](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PVR), [PowerVR v2](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PowerVR2) and [PowerVR v3](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/PowerVR3)
+- SGI RGB channel planes, 16-bit samples and RLE row tables. [Paul Haeberli's SGI Image File Format](https://paulbourke.net/dataformats/sgirgb/sgiversion.html). The [SGI test files](../formats/sgi/testdata) were generated with [Pillow](https://pillow.readthedocs.io/en/stable/_modules/PIL/SgiImagePlugin.html) and [ImageMagick](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sgi.c).
+- Sun Raster row alignment, color maps and byte-encoded RLE. [Sun rasterfile manual](https://www.cs.cmu.edu/~maxwell/misc/vascHelpPages/sunRasterFormat.html). The [Sun Raster test files](../formats/sunras/testdata) were generated with [Netpbm pnmtorast](https://netpbm.sourceforge.net/doc/pnmtorast.html) and [ImageMagick](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sun.c).
+- Blizzard BLP1 and BLP2 headers, mipmap offsets, JPEG, palettes and block compression. [WhiteoutLib BLP format documentation](https://github.com/FernandoS27/WhiteoutLib/blob/master/docs/BLP_FILE_FORMAT_SPECIFICATION.md)
+- GameCube/Wii BTI header, palette and image offsets. [BTI layout](https://mariogalaxy.org/wiki/BTI)
+- Wii TEX0 texture sections. [TEX0 layout](https://mkwiiki.org/wiki/TEX0_%28File_Format%29) and [RiiStudio sample texture](https://github.com/snailspeed3/RiiStudio/blob/c5a7cd8d5e06c39d277d80f8c8514e3c44621836/source/gctex/tests/objects.tex0)
+- Sega GVR textures and companion GVP palettes. [PuyoTools GVR readers](https://github.com/nickworonekin/puyotools/tree/62118d22d06ca19c66e8d97cb14358ffd2be1df1/src/PuyoTools.Core/Textures/Gvr) and [rom-properties GVR reference images](https://github.com/GerbilSoft/rom-properties/tree/75ffdfbfe739f09a43ceb5eae0011bdb73036a50/src/libromdata/tests/img/ImageDecoder_data/GVR)
+- Sega XVR and Xbox PVRT layouts. [SA Tools XVR reader](https://github.com/X-Hax/sa_tools/blob/master/Libraries/TextureLib/XVR/XvrTexture.cs) and [Sonic Riders binary template](https://github.com/Sewer56/SonicRiders.Index/blob/master/docs/files/template/PVRTTexture.bt)
+- GameCube/Wii TPL container and GX texture layout. [libogc loader](https://github.com/devkitPro/libogc/blob/master/libogc/tpl.c), [GX texture constants and limits](https://github.com/devkitPro/libogc/blob/master/gc/ogc/gx.h) and [Dolphin texture decoder](https://github.com/dolphin-emu/dolphin/blob/2509/Source/Core/VideoCommon/TextureDecoder_Generic.cpp)
+- TPL interoperability and external conversion. [BrawlCrate](https://github.com/soopercool101/BrawlCrate) and [Wiimms Image Tool](https://szs.wiimm.de/wimgt/)
+- Sixel: https://vt100.net/docs/vt3xx-gp/chapter14.html
+- Wireless Bitmap Type 0 header, dimensions and raster layout. [WAP-237-WAEMT, §4](https://www.openmobilealliance.org/tech/affiliates/wap/wap-237-waemt-20010515-a.pdf) and [IANA media type registration](https://www.iana.org/assignments/media-types/image/vnd.wap.wbmp)
+- XBM X10 and X11 bitmap layouts and cursor hotspots. [Xlib bitmap documentation](https://xorg.freedesktop.org/archive/X11R7.5/doc/man/man3/XReadBitmapFileData.3.html) and [libX11 bitmap reader](https://github.com/mirror/libX11/blob/master/src/RdBitF.c)
+- [XPM format](https://www.x.org/docs/XPM/xpm.pdf) and [X.Org color database license](licenses/xorg-rgb-COPYING)
+- X11 Window Dump version 7 header and colormap layout, plus packed and planar pixel storage. [XWDFile.h](https://sources.debian.org/src/x11proto-core/7.0.7-2/XWDFile.h/) and [libX11 image code](https://github.com/mirror/libX11/blob/master/src/ImUtil.c)

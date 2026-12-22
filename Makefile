@@ -10,13 +10,15 @@ WASM_EXAMPLE := docs/wasm-example
 WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-worker.js
 
 .DEFAULT_GOAL := build
-.PHONY: help build test clean install wasm serve
+.PHONY: help build test clean install wasm serve docs docs-check
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
 	  '  help     List targets and format packages' \
 	  '  build    Build the CLI (default target)' \
 	  '  test     Run the full Go test suite' \
+	  '  docs     Regenerate the format support table' \
+	  '  docs-check  Verify format support and local documentation links' \
 	  '  install  Install the selected CLI (PREFIX or DESTDIR can change the destination)' \
 	  '  wasm     Build the browser bundle' \
 	  '  serve    Build and serve the browser bundle (PORT=8080 by default)' \
@@ -35,6 +37,12 @@ build:
 
 test:
 	"$(GO)" test ./...
+
+docs:
+	"$(GO)" run ./internal/docgen
+
+docs-check:
+	"$(GO)" run ./internal/docgen -check
 
 # Under sudo, install the binary built by the regular user.
 ifeq ($(strip $(SUDO_USER)),)

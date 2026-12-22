@@ -1,0 +1,103 @@
+# Metadata API
+
+[Documentation](../README.md) · [Metadata](README.md)
+
+The optional `github.com/rabenauge/picsetgo/metadata` core uses only the
+Go standard library. The `metadata/all` package provides a ready-to-use
+registry with file detection. It includes the Camera RAW importer, which
+also registers that decoder with PicSetGo.
+
+```go
+import (
+    "github.com/rabenauge/picsetgo/metadata"
+    "github.com/rabenauge/picsetgo/metadata/all"
+)
+
+registry, err := all.NewRegistry()
+if err != nil {
+    return err
+}
+m, err := registry.ReadFile(ctx, "", "source.jpg")
+if err != nil {
+    return err
+}
+plan, err := registry.MapToFormat(m.Fields, "png", metadata.TransferOptions{Strict: true})
+if err != nil {
+    return err
+}
+err = registry.RewriteFile(ctx, "png", "target.png", "result.png", plan.Patch)
+```
+
+An empty format requests content detection for file operations. For
+random-access input, `all.Detect(ctx, readerAt, size)` returns a registry key
+without moving the stream position. It probes Camera RAW before classic
+TIFF and limits the leading file type box to 1 MiB. The adapter validates
+the actual file. For a smaller dependency set, register individual adapters
+on a zero-value `metadata.Registry` and pass explicit keys, or provide your
+own detector with `metadata.NewRegistry(detect)`. The stream methods
+`Read` and `Update` always take explicit format keys.
+
+Use `registry.UpdateFile(ctx, "", path, patch)` for in-place edits or
+`registry.RemoveFile(ctx, "", path, metadata.Comments)` for field removal.
+File writes stage a temporary file in the destination directory and call
+`os.Rename` after a successful rewrite, sync and close. Atomic replacement
+depends on the platform and filesystem. Existing destinations must be
+regular files. Replacement preserves permission bits but creates a new
+file, so ownership, hard links and extended attributes may change.
+Use a separate destination when these attributes must be retained.
+
+`MapToFormat` returns the proposed patch and a `Skipped` list with reasons.
+Use `metadata.TransferOptions{Fields: []metadata.Field{metadata.CameraModel, metadata.LicenseURL}}`
+for a selection or `metadata.TransferOptions{All: true}` for all portable
+fields including private information. The two options are mutually exclusive.
+The zero value keeps the seven-field default.
+The writer checks additional constraints of the actual target file.
+
+Use `registry.SanitizeFile` for [privacy cleanup](privacy.md).
+Combine actions with bitwise OR. An empty format requests detection, and
+equal source and destination paths request staged in-place replacement.
+
+```go
+actions := metadata.RemovePersonalData | metadata.KeepCopyright
+err = registry.SanitizeFile(ctx, "", "photo.jpg", "public.jpg", actions)
+```
+
+For streams, call `registry.Sanitize(ctx, "jpeg", src, dst, actions)` with
+separate streams and discard any partial output on error. Check
+`Capabilities.CanSanitize` for adapter support. The adapter checks the
+specific file layout during cleanup.
+
+For an image conversion, import `github.com/rabenauge/picsetgo/metadata/decoded`.
+Given the registry and source metadata `m` above and a decoded image `img`
+from the same source, use the following call for a strict PNG export.
+
+```go
+data, plan, err := decoded.EncodeBytes(ctx, registry, img, "png", decoded.EncodeOptions{
+    Source: m,
+    Transfer: metadata.ConversionOptions{
+        Policy: metadata.PolicyPreserve,
+        Strict: true,
+    },
+})
+if err != nil {
+    return err
+}
+```
+
+`data` holds the converted file. Check `plan.Warnings` for preview and
+playback changes. Inspect `plan.Skipped` for reasons even on a strict
+failure, which returns no bytes. Each skipped field has an optional
+`Frame` index and a `Path()` method. For a custom selection use
+`Policy: metadata.PolicyCustom` and `Fields: []metadata.Field{metadata.Title, metadata.Authors}`.
+To plan changes separately, call `registry.PlanConversion(src, dst, options)`
+with the metadata of a freshly encoded destination. Include its animation
+and preview details for comparison. Missing animation metadata describes
+a still image. Its format key and frame fields determine which fields
+can be transferred. If `plan.CopyICC`
+is true, apply `registry.SetICCProfile` with `src.Color.ICCProfile` after
+the field patch, even when the patch is empty. The writer validates the
+profile against the encoded file. `decoded.EncodeBytes` handles both steps.
+
+## More operations
+
+See [adapter behavior](adapters.md), [patch validation](editing.md#validate-a-patch-in-go), [decoded snapshots](reading.md#inspect-an-already-decoded-image) and [field definitions](fields.md).

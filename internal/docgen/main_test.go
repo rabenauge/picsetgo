@@ -1,0 +1,87 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/capabilities"
+	"github.com/rabenauge/picsetgo/metadata"
+)
+
+func TestTableSeparatesCodecsAndAdapters(t *testing.T) {
+	formats := []capabilities.Format{
+		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "icons", CanDecode: true, DecoderCapabilities: &picsetgo.DecoderCapabilities{SupportsCollection: true}}},
+		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "tags"}, Metadata: &metadata.Capabilities{CanRead: true, CanWrite: true}},
+	}
+	routes := map[string]string{"icons": "icons.md", "tags": "metadata.md"}
+	got, err := table(formats, routes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []string{"[icons](icons.md) | Yes | — | Yes | — | —", "[tags](metadata.md) | — | — | — | Yes | Yes"} {
+		if !strings.Contains(got, row) {
+			t.Fatalf("missing %q in %s", row, got)
+		}
+	}
+	delete(routes, "tags")
+	if _, err := table(formats, routes); err == nil {
+		t.Fatal("missing format guide silently omitted")
+	}
+}
+
+func TestLinksCheckRelativePathsAndAnchors(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "docs"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("README.md", "# Hello\n[details](docs/page.md#go-image-api)\n[web](https://example.org/)\n```\n[example](ignore.md)\n```\n")
+	write("docs/page.md", "## Go `image` API\n[home](../README.md#hello)\n")
+	if err := checkLinks(root); err != nil {
+		t.Fatal(err)
+	}
+	write("docs/page.md", "## Renamed\n[lost](missing.md)\n[wrong](../README.md#missing)\n")
+	err := checkLinks(root)
+	for _, detail := range []string{"go-image-api", "missing.md", "#missing"} {
+		if err == nil || !strings.Contains(err.Error(), detail) {
+			t.Fatalf("missing diagnostic %s in %v", detail, err)
+		}
+	}
+}
+
+func TestDocumentation(t *testing.T) {
+	root := filepath.Join("..", "..")
+	if err := generate(root, true); err != nil {
+		t.Error(err)
+	}
+	if err := checkLinks(root); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestGuideMustBeReachableFromProjectHome(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "docs"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"README.md": "[Guides](docs/)", "docs/README.md": "# Guides",
+		"docs/orphan.md": "[Other](other.md)", "docs/other.md": "[Back](orphan.md)",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := checkLinks(root)
+	if err == nil || !strings.Contains(err.Error(), "orphan.md") || strings.Contains(err.Error(), "docs/README.md") {
+		t.Fatalf("expected only the disconnected guides, got %v", err)
+	}
+}

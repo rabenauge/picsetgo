@@ -1,10 +1,12 @@
 # Native export and context APIs
 
+[PicSetGo](../README.md) · [Documentation](README.md)
+
 For AVIF still-image export with quality, speed and alpha settings, see
-[AVIF export](../README.md#avif-export). Import `formats/avif` or `formats/all`
+[AVIF export](formats/avif.md#writing). Import `formats/avif` or `formats/all`
 to enable it in the shared export API and CLI.
 
-Picsetgo can write Doodle, Koala Painter, Art Studio Hires, Amiga IFF/ILBM and IFF ANIM
+PicSetGo can write Doodle, Koala Painter, Art Studio Hires, Amiga IFF/ILBM and IFF ANIM
 through the upstream writer-based export registry. These encoders are strict:
 they report unrepresentable input rather than resizing, quantizing colors,
 thresholding alpha or inventing a hardware mode.
@@ -82,7 +84,7 @@ Format `doodle` writes canonical `.dd` files with load address `$5c00`.
 The exact exporter requires 320×200 opaque pixels and at most two native
 colors per 8×8 cell. It shares `C64EncodeOptions` with Art Studio, including
 custom display palettes and rejection of the shared-background option.
-See the [README](../README.md#c64-doodle-export) for a CLI roundtrip.
+See the [C64 guide](formats/retro/c64.md#c64-doodle-export) for a CLI roundtrip.
 
 ## C64 Koala Painter
 
@@ -113,7 +115,7 @@ See the [README](../README.md#c64-doodle-export) for a CLI roundtrip.
 For all three registered C64 encoders, `C64EncodeOptions.DisplayPalette` optionally supplies exactly sixteen
 distinct opaque 8-bit RGB colors, with positions corresponding to VIC-II codes
 0–15. Other raster inputs must match these colors exactly. Without that option,
-the existing Picsetgo C64 display palette is used. No RGB nearest-match occurs.
+the existing PicSetGo C64 display palette is used. No RGB nearest-match occurs.
 
 A paletted image marked with `Image.Format == "koala"`, `"artstudio"` or `"doodle"` is
 treated as native C64 data: its indices are the hardware codes, independently
@@ -220,7 +222,7 @@ supported hardware. PAL/NTSC and interlace determine CAMG, aspect and nominal
 page size; overscan raster dimensions are independent of that nominal page.
 ECS SuperHires uses four colors on the RGB222 grid. EHB uses 32 base registers
 and their half-bright colors; exact preparation requires an ordered palette.
-For Amiga animation output, use the separate [ANIM encoder](../README.md#amiga-anim-export).
+For Amiga animation output, use the separate [ANIM encoder](formats/retro/amiga.md#amiga-anim-export).
 
 `formats/amigaplanar.PrepareContext` performs exact indexed preparation;
 `AnalyzeContext` reports constraints, and `ConvertContext` explicitly performs
@@ -307,7 +309,7 @@ These are explicit Go APIs, separate from the strict registered image encoders.
 
 `formats/atarist` supports DEGAS, compressed DEGAS, NEOchrome and raw planar
 ST/STE rasters, with inspection, decoding, analysis, conversion and encoding.
-See the [README](../README.md#native-atari-stste-degas-export) for mode IDs,
+See the [Atari guide](formats/retro/atari.md#native-atari-stste-degas-export) for mode IDs,
 PI/PC examples and native profile details.
 
 `formats/atari8` exposes `HeaderContext`, `DecodeContext`, `AnalyzeContext`,
@@ -342,7 +344,7 @@ requires an explicit background. `EncodeSamplesContext` writes native samples;
 `SampleEncodedSizeContext` measures the same encoded output before writing.
 Encoded input/output is bounded to 64 MiB and rasters to 16 Mi pixels;
 native sample arrays and preview/working buffers can together exceed 64 MiB.
-The standard Picsetgo import returns an sRGB preview for PFM using bottom-up
+The standard PicSetGo import returns an sRGB preview for PFM using bottom-up
 rows and Reinhard tone mapping. Use the package APIs for native float samples
 and sample-preserving exports.
 

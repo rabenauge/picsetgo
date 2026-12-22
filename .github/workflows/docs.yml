@@ -1,0 +1,19 @@
+name: Check documentation
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check the format table and internal links
+        run: make docs-check
+      - name: Test the documentation tools
+        run: go test ./internal/docgen

@@ -1,0 +1,53 @@
+# Development
+
+[PicSetGo](../../README.md) · [Documentation](../README.md)
+
+## Contributing
+
+Help is always welcome! Contributions can include new format decoders,
+improvements to existing decoders, tests, documentation, bug reports, test images and
+feature suggestions.
+
+## Testing
+
+Run `go test ./...` for the host platform or `go test -race ./...` for
+concurrency checks. With cgo enabled, the [native preview tests](../testing.md#bounded-previews)
+require a C compiler, `pkg-config` and development files for libjpeg and
+libpng 1.6. Use `CGO_ENABLED=0 go test ./...` for the pure Go suite.
+
+The [WebAssembly and browser tests](../testing.md#browser-converter)
+run separately. The bridge tests use Node.js. The browser integration test
+uses headless Chromium on Linux.
+See [Testing picsetgo](../testing.md) for coverage and fuzzing commands.
+
+Real NewIcon/GlowIcon and DDS regression files are compared with independent
+image references. Their pinned sources, licenses and reference-generation
+instructions are documented in [the regression corpus](../../testimgs/regression/README.md).
+The Go tests use the committed files without network or Python dependencies.
+Sources and license status for the formerly ignored test images are documented in
+[testimgs/SOURCES.md](../../testimgs/SOURCES.md).
+
+## How the packages fit together
+
+The [architecture overview](architecture.md) follows an image from detection to export and explains how metadata adapters, the CLI and the WebAssembly bridge use the registries.
+
+## Codec development
+
+- [Register a decoder](adding-decoders.md)
+- [Register an encoder](adding-encoders.md)
+- [Registry and capabilities](../capabilities.md)
+- [Roadmap](roadmap.md)
+
+## Documentation
+
+Keep user guides in English. Put a format's examples, variants and limitations in its guide under `docs/formats/`. The guide declares the registry keys it covers in a single HTML comment such as `<!-- formats: ico cur ani -->`. Each key belongs to one guide. Related formats can share a page.
+
+Run `make docs` after changing a codec, adapter or guide assignment. It regenerates the [format table](../formats/README.md) from the full registries. Commit the generated file with the change. Use `make docs-check` to check the table, relative links, heading fragments and reachability from the project README without writing files. These checks also run in the default Go test suite. Use inline Markdown links and headings beginning with `#` so they can be checked.
+
+## Project history and verification
+
+- [Original Camera RAW implementation plan](../camera-raw-preview-plan.md) (historical document in German)
+
+- [Decoder limits](../verification/2026-12-21-decoder-limits.md)
+- [Metadata coverage](../verification/2026-12-22-metadata-coverage.md)
+- [Metadata round trips](../verification/2026-12-22-metadata-roundtrip.md)

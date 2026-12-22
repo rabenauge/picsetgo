@@ -7,7 +7,7 @@ to compatible formats retained the profile byte for byte. JP2 reported
 the loss under `preserve` and rejected the conversion under `strict`.
 
 Use a metadata edit when the pixels can stay as encoded. For conversions,
-select an explicit [metadata policy](../../README.md#metadata-policies-during-conversion).
+select an explicit [metadata policy](../metadata/transfer.md).
 Check the transfer plan for skipped fields and playback or preview warnings.
 
 ## What was measured

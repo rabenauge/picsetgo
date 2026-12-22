@@ -1,5 +1,7 @@
 # Testing picsetgo
 
+[PicSetGo](../README.md) · [Documentation](README.md)
+
 ## Metadata field coverage
 
 The [field audit](verification/2026-12-22-metadata-coverage.md) checks
@@ -107,7 +109,7 @@ go test ./formats/cameraraw -run '^$' -fuzz '^FuzzCameraContainers$' -fuzztime=1
 
 **Integration and limits.** The native suite, targeted race tests, fuzz smoke tests, `go vet` and the Node-hosted WASM tests passed. The CLI identified all 17 automatic families. CR2, CR3, NEF, RAF and MEF produced byte-identical PNGs via CLI and the distributed WASM bridge. The Wails service and CLI also produced the same Nikon PNG. RAW-only, TIFF-only and combined builds reported their expected decoders. CGO-disabled amd64 CLI builds were checked for Linux, FreeBSD, Windows and macOS. Execution was checked on Linux and under WebAssembly.
 
-For supported preview layouts and the explicit 3FR API, see the [import documentation](../README.md#camera-raw-preview-import). Additional cameras, undocumented MakerNote variants, BigTIFF DNG, unsupported preview codecs and CR3 HDR/burst tracks remain outside the verified matrix. Historical CRW, MRW, X3F, Kodak RAW and Leaf MOS were deferred. RAW sensor development, camera color transforms and display rotation are outside the importer's scope.
+For supported preview layouts and the explicit 3FR API, see the [import documentation](formats/camera-raw.md#reading-embedded-previews). Additional cameras, undocumented MakerNote variants, BigTIFF DNG, unsupported preview codecs and CR3 HDR/burst tracks remain outside the verified matrix. Historical CRW, MRW, X3F, Kodak RAW and Leaf MOS were deferred. RAW sensor development, camera color transforms and display rotation are outside the importer's scope.
 
 ## Photoshop PSD and PSB
 
@@ -150,12 +152,12 @@ Multichannel mode. The corpus stays upstream. [psd-tools reference files](https:
 - OpenEXR round-trips the tested native float samples exactly. The RGBE/XYZE
   reference test uses absolute tolerance 0.05 for the positive (4, 2, 1)
   swatch, allowing for shared-exponent quantization. SDR previews use the
-  same luminance-based Reinhard and sRGB conversion as other Picsetgo codecs.
+  same luminance-based Reinhard and sRGB conversion as other PicSetGo codecs.
 
 **Upstream comparison.** The original go-images/psd v0.1.0 provided the
 planar layout, PackBits decoding and parts of the color conversion. It skipped
 document resources, treated extra RGB channels as alpha, and did not decode
-ZIP or floating-point composites. Picsetgo adapts the relevant code internally,
+ZIP or floating-point composites. PicSetGo adapts the relevant code internally,
 so its extended decoder owns the single standard-image registration. The
 original [BSD-3-Clause notice](licenses/go-images-psd-LICENSE) accompanies the
 distribution. There is no native image library or external runtime tool.
@@ -163,7 +165,7 @@ distribution. There is no native image library or external runtime tool.
 The following are median results from three 300 ms runs of the public
 seekable-reader decoders with one Go processor on Linux/amd64, Go 1.27.4,
 AMD Ryzen 7 7730U. Input bytes were already in memory. Each pair is
-Picsetgo / go-images v0.1.0. Small files illustrate the cost of collecting
+PicSetGo / go-images v0.1.0. Small files illustrate the cost of collecting
 resource and layer metadata. Allocated bytes are cumulative per operation.
 
 | Document | Time | Allocated bytes | Allocations | Input bytes read |
@@ -175,7 +177,7 @@ resource and layer metadata. Allocated bytes are cumulative per operation.
 | 1024 × 1024 RGB, RLE | 3.80 / 8.78 ms | 7,351,862 / 7,395,976 | 30 / 3,089 | 55,336 / 55,336 |
 
 Peak RSS across the comparison matrix, including the Go runtime and test
-harness, was 35,288 KiB for Picsetgo and 34,636 KiB for upstream. These
+harness, was 35,288 KiB for PicSetGo and 34,636 KiB for upstream. These
 figures describe this run. The Go benchmarks additionally report input bytes
 read, allocations and time for ZIP, ZIP prediction, native float, configuration
 and JPEG/raw thumbnail extraction.
@@ -308,14 +310,14 @@ reconstruction lock in PicSetGo. Keep the lock until a verified release of the
 dependency fixes its shared state.
 
 On 2026-11-19 the HTJ2K regression passed five times under `-race` on PR commit
-`5c6329f47cef`. Picsetgo's `jpeg2000`, `openexr` and `stdimage` package tests
+`5c6329f47cef`. PicSetGo's `jpeg2000`, `openexr` and `stdimage` package tests
 also passed under `-race` with a temporary module replacement for that commit.
 
 - [ ] Adopt a tagged `go-jpeg2000` release containing the fix for concurrent
-  HTJ2K decoding. On 2026-11-19 Picsetgo pins `v1.5.12` and
+  HTJ2K decoding. On 2026-11-19 PicSetGo pins `v1.5.12` and
   [upstream PR #6](https://github.com/mrjoshuak/go-jpeg2000/pull/6) is open.
   Before closing this item, verify the tagged release contains the fix, run
-  its HTJ2K concurrency regression and Picsetgo's JPEG 2000 tests with the
+  its HTJ2K concurrency regression and PicSetGo's JPEG 2000 tests with the
   Go race detector, and rebuild the browser bundle. Update the README's
   concurrency note when the fixed version ships.
 
@@ -620,7 +622,7 @@ for target in FuzzJPEGXRContainer FuzzJPEGXRIFD FuzzCodestream FuzzDecode; do
 done
 ```
 
-The decode benchmark loads input before timing and uses the Picsetgo byte
+The decode benchmark loads input before timing and uses the PicSetGo byte
 entry point. On an AMD Ryzen 7 7730U with Go 1.27.4 and `-cpu=1`, the median
 of three runs was 25.2 ms and 8.65 MB allocated for 640×480 RGB 4:4:4,
 and 147.6 ms and 33.77 MB for 1920×1080 RGB 4:2:0.

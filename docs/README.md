@@ -1,0 +1,52 @@
+# PicSetGo documentation
+
+[Project home](../README.md) · [Format support](formats/README.md) · [Browser converter](https://rabenauge.github.io/picsetgo/)
+
+## Start here
+
+| I want to… | Guide |
+| --- | --- |
+| Install the CLI or build with selected codecs | [Getting started](getting-started.md) |
+| Inspect or convert a file in a terminal | [CLI commands](cli.md) |
+| Read an image and write it from Go | [Go API](go.md) |
+| Convert files locally in a browser | [Browser walkthrough](browser.md) |
+| Embed the converter or call it from JavaScript | [WebAssembly, worker and component](wasm.md) |
+| Connect a Go application to a frontend | [Wails and data URLs](go.md#wails-style-usage) |
+
+## Loading and saving
+
+- [Identification and bounded previews](previews.md) covers detection, memory limits, orientation and external palettes.
+- [Image collections](collections.md) covers individual pages, frames, layers, icons, previews, parts and texture levels.
+- [Choosing an output format](saving.md) explains the shared encoder registry and links to the [Go export API](go.md#shared-export-api).
+- [Native export and context APIs](exports.md) cover hardware layouts, explicit conversion profiles and precision-preserving samples.
+
+## Metadata
+
+Start with the [metadata guide](metadata/README.md) or go directly to a task.
+
+| Inspect | Change | Save or share |
+| --- | --- | --- |
+| [Read source metadata](metadata/reading.md) | [Edit, copy and merge fields](metadata/editing.md) | [Transfer policies](metadata/transfer.md) |
+| [Fields and rights](metadata/fields.md) | [ICC profiles and color](metadata/color-management.md) | [Privacy cleanup](metadata/privacy.md) |
+| [Texture layout](metadata/textures.md) | [Animation timing](metadata/animation.md) | [Adapter restrictions](metadata/adapters.md) |
+
+For Go applications see the [metadata registry](metadata/api.md). The [capabilities API](capabilities.md)
+reports the features and field operations available in your build.
+
+## Format reference
+
+The [complete format index](formats/README.md) links each registry key to its guide.
+Related keys share a guide when they use the same container or hardware layout.
+
+- [Photographs](formats/jpeg.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md)
+- [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)
+- [Animation](formats/gif.md) · [Windows icons and cursors](formats/windows-icons.md) · [Apple icons](formats/apple-icons.md)
+- [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)
+- [DDS](formats/textures/dds.md) · [KTX2](formats/textures/ktx2.md) · [Basis Universal](formats/textures/basis.md) · [TPL](formats/textures/tpl.md)
+- [Specifications, codec sources and license notices](references.md)
+
+## Development
+
+[Contributing](development/README.md) · [Adding a decoder](development/adding-decoders.md) ·
+[Adding an encoder](development/adding-encoders.md) · [Testing](testing.md) ·
+[Roadmap](development/roadmap.md) · [Changelog](../Changelog.md)

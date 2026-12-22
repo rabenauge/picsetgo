@@ -1,7 +1,7 @@
 # Camera RAW Preview Import – Historischer Implementierungsplan
 
 Der RAW-Vorschauimport ist seit Version 0.6.0 verfügbar. Dieser Plan beschreibt
-den Stand vor der Umsetzung. Die [README](../README.md#camera-raw-preview-import)
+den Stand vor der Umsetzung. Die [RAW-Dokumentation](formats/camera-raw.md#reading-embedded-previews)
 erklärt die aktuelle API und die unterstützten Kameraformate. Die
 [Testdokumentation](testing.md#camera-raw-preview-import) beschreibt die geprüften Varianten.
 

@@ -1,5 +1,7 @@
 # PicSetGo in the browser
 
+[PicSetGo](../README.md) · [Documentation](README.md)
+
 [Try the converter](https://rabenauge.github.io/picsetgo/) or embed it in your own site. The supplied converter reads local files and processes them in the browser. The server delivers the application files. Images and profiles stay on the device.
 
 | Goal | Start here |
@@ -41,7 +43,7 @@ Serve the page and assets from the same origin over HTTPS or local HTTP. Opening
 
 Select an image, choose **Save as** and a [metadata policy](#metadata-transfer), then click **Review export**. Check the warnings and comparison before choosing **Download**. Changing a setting discards the prepared download and keeps the open source. For indexed textures, select both files together. Supported pairs include Wii TEX0 with PLT0, Sega GVR with GVP and Dreamcast PVR with PVP.
 
-For [EPS files](../README.md#eps-preview-import), the component displays **TIFF preview** or **EPSI preview** beside the image dimensions. Every download uses the embedded raster at that resolution. The browser never executes PostScript. If the file has no supported preview, save a copy with a TIFF or EPSI preview in your graphics application.
+For [EPS files](formats/eps.md#reading-a-preview), the component displays **TIFF preview** or **EPSI preview** beside the image dimensions. Every download uses the embedded raster at that resolution. The browser never executes PostScript. If the file has no supported preview, save a copy with a TIFF or EPSI preview in your graphics application.
 
 The component resolves its assets relative to the module URL. Each connected element starts its own worker. Removing it terminates that worker and releases its preview and download URLs. The component owns its controls. For custom controls, use the worker protocol below.
 
@@ -305,14 +307,14 @@ In the worker API, send `worker.postMessage({ type: "capabilities", id: 1, forma
 after `ready` and read `data.result` in the matching response. Omit `format`
 to request the full list.
 
-The [decoder flags](../README.md#decoder-capabilities) describe the linked
+The [decoder flags](capabilities.md#decoder-capabilities) describe the linked
 Go packages. For instance, a selectable mip level may require a Go API.
 The browser's PNG and JPEG fallback is independent of decoder registration
 in selective builds. A HEIC entry can provide metadata with `canDecode: false`.
 
 ## Export settings
 
-To download a [QOI still image](../README.md#qoi-export), select **QOI** under **Save as**. In JavaScript use `picsetgoExport("qoi")` after opening an image, or `picsetgoConvert(bytes, "qoi")` for a single conversion. The result uses `.qoi` and `image/x-qoi`. Omit the encoder setting. QOI preserves 8-bit RGB and alpha values. The component keeps its PNG or GIF preview.
+To download a [QOI still image](formats/qoi.md#writing), select **QOI** under **Save as**. In JavaScript use `picsetgoExport("qoi")` after opening an image, or `picsetgoConvert(bytes, "qoi")` for a single conversion. The result uses `.qoi` and `image/x-qoi`. Omit the encoder setting. QOI preserves 8-bit RGB and alpha values. The component keeps its PNG or GIF preview.
 
 Use `picsetgoExportFormats()` in the direct API or `ready.formats` in the worker. Each entry has `format`, `extensions`, `mimeTypes`, `supportsAnimation`, `supportsTransparency` and `supportsPartialAlpha`. It may also include `description` and `maxBitDepth` in bits per channel. This list describes output encoders. Input detection and metadata support are separate.
 
@@ -340,7 +342,7 @@ names present in the input and applies the selection across frames.
 The strict checkbox stops an export if a selected field or profile cannot
 be transferred. Playback and preview warnings remain advisory.
 
-The worker and direct APIs use the same [policies as Go and the CLI](../README.md#metadata-policies-during-conversion).
+The worker and direct APIs use the same [policies as Go and the CLI](metadata/transfer.md).
 Omit `transfer` for the previous encoder defaults. Pass an object with
 `policy` set to `preserve`, `privacy`, `none`, `descriptive`, `technical`,
 `copyright-only`, `custom` or `strict`. The optional `strict` flag is a
@@ -402,7 +404,7 @@ The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For 
 | `retro` | Optional IFF display mode, geometry, hotspot, palette, cycles and component counts. |
 | `iccProfileSize`, `canWriteICC` | Embedded profile size in bytes and whether the adapter supports profile edits. |
 
-**EXIF and privacy.** Source summaries may contain sensitive fields even when a privacy policy excludes them from the export. Treat values as private, untrusted text and render them with `textContent`. Use the [metadata API or CLI](../README.md#inspect-and-edit-metadata) for general edits and sanitization of existing files.
+**EXIF and privacy.** Source summaries may contain sensitive fields even when a privacy policy excludes them from the export. Treat values as private, untrusted text and render them with `textContent`. Use the [metadata API or CLI](metadata/editing.md#inspect-and-edit-metadata) for general edits and sanitization of existing files.
 
 **Color and HDR.** The original container supplies color and HDR declarations when supported. A tone-mapped preview can look different. Read `metadata.color?.transferFunction` and `metadata.hdr?.sampleType` independently.
 

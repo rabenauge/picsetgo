@@ -1,0 +1,111 @@
+# Command-line guide
+
+[PicSetGo](../README.md) · [Documentation](README.md)
+
+Build the [CLI](getting-started.md) and run `picsetgo -help` for the flags included in your build. From the repository root, use `go run ./cmd/picsetgo` in place of `picsetgo`.
+
+## Load and save an image
+
+```sh
+picsetgo -info photo.jpg
+picsetgo -o preview.png photo.jpg
+picsetgo -jpeg-quality 90 -o photo.jpg source.png
+```
+
+PicSetGo detects input by content. The output extension selects an encoder unless you set `-format`. Use a separate output path to keep the original file. See [format support](formats/README.md) for codec options and limitations.
+
+## List and export collection entries
+
+Use zero-based indices from `-collection`. Listing and entry inspection read
+headers without rendering pixels. Use a separate output for entry edits.
+
+```sh
+picsetgo -collection scan.tiff
+picsetgo -entry 1 -info-json scan.tiff
+picsetgo -entry 1 -metadata-json scan.tiff
+picsetgo -entry 1 -metadata-policy preserve -o page.png scan.tiff
+picsetgo -entry 1 -set-title "Second page" -o edited.tiff scan.tiff
+picsetgo -entry 2 -set-metadata frameDuration=120 -o edited.gif clip.gif
+picsetgo -export-all -format png -o icons.zip app.ico
+```
+
+The ZIP contains numbered files starting at `00000`. It uses the chosen
+encoder's options and omits optional source metadata. Use a single entry
+with `-metadata-policy` to transfer metadata during conversion. The existing
+`-texture-index` and `-mip-level` flags remain available separately.
+
+## Terminal preview
+
+Use `-preview` in a Sixel-capable terminal to display the image. The preview
+preserves the aspect ratio, fits within 320 × 240 pixels and leaves smaller
+images at their original size. Animations use their primary image.
+
+```bash
+picsetgo -preview input.kra
+picsetgo -preview -o output.png input.iff
+picsetgo -format sixel -o output.six input.qoi
+```
+
+With `-preview` alone, PicSetGo reads the image and writes the Sixel stream to
+stdout. With `-o` or `-format`, it also saves the requested export and previews
+that result. Status and warnings go to stderr. `-info` still suppresses the
+file export, and the JSON options retain their existing precedence.
+
+Sixel output uses up to 256 palette colors and RGB percentages. Alpha below
+128 leaves the terminal background visible. Import `formats/sixel` or
+`formats/all` to use the encoder through the shared Go export API.
+[DEC Sixel programming reference](https://vt100.net/docs/vt3xx-gp/chapter14.html)
+
+## CLI diagnostics
+
+`-info` prints decoded image information as text. `-info-json` prints one JSON
+object with `format`, `width`, `height`, `frameCount`, `meta` and `warnings`:
+
+```bash
+go run ./cmd/picsetgo -info-json input.dds
+```
+
+For example, a one-frame DXT5 texture might produce:
+
+```json
+{
+  "format": "dds",
+  "width": 256,
+  "height": 256,
+  "frameCount": 1,
+  "meta": {"width": 256, "height": 256, "compression": "DXT5"},
+  "warnings": []
+}
+```
+
+Still images count as one frame; animations report the decoded frame count.
+Empty metadata and warnings are `{}` and `[]`. Without `-entry`, both info modes fully decode
+the input and write no image, even when `-o` is supplied. `-info-json` takes
+precedence over `-info`; `-formats-json` retains precedence over both.
+
+Structured hardware metadata takes precedence over raw decoder fields in CLI
+output. For example, DDS DX10 reports `alphaMode: "Straight"` and
+`dxgiFormat: "Format 78"`; the Go decoder retains numeric codes in `Image.Meta`.
+
+Conversion and both info modes print non-fatal decoder notes as `warning: ...`
+on stderr. Warnings also appear in the JSON object's `warnings` array, while
+stdout remains valid JSON. Warnings alone do not change the successful exit
+status. If decoding fails, the CLI reports an error and exits with a nonzero status.
+
+When a decoder recovers from a recognizable defect, its warning describes
+what it found. For example, a 100-pixel-wide ILBM with unpadded bitplane
+rows reports 13 bytes per row where 14 were expected. Detection uses the
+bitmap data itself. The Go API exposes the same messages in `Image.Warnings`,
+and the browser converter displays them alongside the result.
+
+## Metadata commands
+
+Read [source metadata](metadata/reading.md) without decoding the image. [Edit or copy fields](metadata/editing.md), [remove private information](metadata/privacy.md) or [transfer metadata during conversion](metadata/transfer.md). A conversion and an edit of the original container are separate operations.
+
+```sh
+picsetgo -metadata photo.jpg
+picsetgo -set-title "North Sea" -o titled.jpg photo.jpg
+picsetgo -metadata-policy preserve -o copy.png photo.jpg
+```
+
+See [capabilities](capabilities.md) to query the linked codecs and metadata adapters.

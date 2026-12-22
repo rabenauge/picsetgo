@@ -1,0 +1,240 @@
+# Loading and saving images in Go
+
+[PicSetGo](../README.md) · [Documentation](README.md)
+
+Start with the [installation guide](getting-started.md). Use `formats/all` for the full registry or import the individual format packages your program needs.
+
+## Decode a file
+
+```go
+package main
+
+import (
+    "os"
+
+    "github.com/rabenauge/picsetgo"
+    _ "github.com/rabenauge/picsetgo/formats/all"
+)
+
+func main() {
+    img, err := picsetgo.DecodeFile("input.iff")
+    if err != nil {
+        panic(err)
+    }
+
+    pngBytes, err := picsetgo.EncodePNG(img)
+    if err != nil {
+        panic(err)
+    }
+
+    if err := os.WriteFile("output.png", pngBytes, 0644); err != nil {
+        panic(err)
+    }
+}
+```
+
+For GIF output, including animated GIF when a decoder exposes frames:
+
+```go
+gifBytes, err := picsetgo.EncodeGIF(img)
+```
+
+## Shared export API
+
+Drawing applications can export a newly created canvas without loading a file
+or calling `Decode` first. Wrap any Go `image.Image` as
+`&picsetgo.Image{Image: canvas}` and pass it to the export API; source format
+and metadata can remain unset.
+
+Use the common API when the output format is selected at runtime:
+
+```go
+// writer is an io.Writer owned and closed by the caller.
+err := picsetgo.Encode(writer, img, "png", nil)
+data, err := picsetgo.EncodeBytes(img, "gif", nil)
+url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
+```
+
+PNG and GIF are registered automatically, even without importing any decoder
+packages. All existing export helpers use this API and retain their defaults.
+Format names ignore case and surrounding whitespace. An unknown format returns
+an error matching `picsetgo.ErrUnsupportedExportFormat` with `errors.Is`.
+Export errors are `*picsetgo.EncodeError`, carrying the selected format and an
+underlying cause accessible through `errors.Is`/`errors.As`.
+
+`Encode` writes directly to the supplied writer and does not close it. A failure
+may leave partial output there. `EncodeBytes` returns nil bytes on failure;
+`EncodeDataURLAs` returns an empty string. Data URLs use the encoder's first
+registered MIME type; browser support depends on the chosen format.
+
+Options separate common export behavior from codec-specific settings:
+
+```go
+// Also import "image/png".
+err := picsetgo.Encode(writer, img, "png", &picsetgo.EncodeOptions{
+    Animation: picsetgo.AnimationFirstFrame,
+    FormatOptions: &picsetgo.PNGOptions{
+        CompressionLevel: png.BestCompression,
+    },
+})
+```
+
+| Animation mode | Behavior |
+| --- | --- |
+| `AnimationAuto` (default) | Export frames when the encoder supports animation; otherwise export the primary `img.Image`. |
+| `AnimationFirstFrame` | Export the primary `img.Image` without animation. |
+| `AnimationAllFrames` | Export all frames; fail with `ErrAnimationNotSupported` if frames exist and the encoder cannot animate. Still inputs remain valid. |
+
+Still export keeps the existing raw-frame behavior: partial GIF frames are not
+composited onto their logical screen. The source image, frames and metadata are
+not modified. The API does not automatically flatten alpha, preserve arbitrary
+source metadata or prevent color quantization; these depend on the encoder.
+
+`FormatOptions` is nil for encoder defaults or a typed options value documented
+by that encoder. PNG accepts `*picsetgo.PNGOptions` with
+`png.DefaultCompression`, `png.NoCompression`, `png.BestSpeed` or
+`png.BestCompression`. GIF currently accepts only nil. Unsupported options fail
+with `ErrInvalidEncodeOptions`, rather than silently being ignored.
+
+Discover available exports independently of the input decoder registry:
+
+```go
+names := picsetgo.RegisteredExportFormats()
+infos := picsetgo.RegisteredExportFormatInfos()
+info, err := picsetgo.ExportFormat("gif")
+info, err = picsetgo.ExportFormatByExtension(".GIF") // also accepts "gif"
+```
+
+Each `ExportFormatInfo` includes `FormatInfo` (name, description, extensions,
+MIME types), `SupportsAnimation`, `SupportsTransparency`,
+`SupportsPartialAlpha`, and `MaxBitDepth` (bits per color channel; zero means
+unspecified). These describe encoder limits, not a guarantee of lossless
+conversion. GIF, for example, has 8-bit color channels but at most 256 palette
+entries per frame. Returned metadata and slices are independent snapshots.
+
+The CLI consumes the same registry for selection, help and default extensions:
+
+```sh
+go run ./cmd/picsetgo -export-formats-json
+go run ./cmd/picsetgo -animation first -o still.gif input.anim
+go run ./cmd/picsetgo -animation all -o animation.gif input.anim
+```
+
+`-format` overrides the output extension. Without it, a registered extension
+selects its encoder; missing or unknown extensions retain the PNG fallback.
+`-animation all -o out.png input.anim` fails rather than discarding animation.
+The CLI buffers encoding before writing the target, preserving an existing
+file when encoding fails. If the default output name refers to the input file,
+use `-o` to choose the destination explicitly. `-formats-json` still lists inputs and takes
+precedence over `-export-formats-json`; both listings need no input file and
+take precedence over image inspection and export.
+
+## Go `image` compatibility
+
+`*picsetgo.Image` implements `image.Image` directly. Its `Bounds`, `At` and
+`ColorModel` methods delegate to the contained image without converting pixels,
+palettes, alpha or channel precision. Existing fields and APIs remain available:
+
+```go
+img, err := picsetgo.Decode(data) // existing []byte API
+if err != nil {
+    panic(err)
+}
+err = png.Encode(writer, img) // use the Picsetgo result directly
+```
+
+Use `picsetgo.DecodeReader(reader)` for a file, HTTP body or other `io.Reader`.
+Format signatures take precedence over raw screen heuristics. The returned
+`*picsetgo.Image` includes metadata, animation frames and warnings. DDS uses
+incremental decoding through this API. The caller owns the reader. `Decode`,
+`DecodeReader`, `DecodeFile` and PicSetGo's format-specific `Decode(io.Reader)`
+functions accept up to 512 MiB of encoded input. A forward-only stream may be
+read one byte past the limit to detect overflow and return
+`picsetgo.ErrInputTooLarge`.
+
+To enable the additional formats for Go's `image.Decode` and
+`image.DecodeConfig`, replace the `formats/all` side-effect import with:
+
+```go
+import (
+    "image"
+
+    _ "github.com/rabenauge/picsetgo/formats/stdimage"
+)
+```
+
+Then use the standard entry points:
+
+```go
+img, format, err := image.Decode(reader)
+// Or inspect a separate reader before decoding:
+config, format, err := image.DecodeConfig(headerReader)
+```
+
+`formats/stdimage` also enables all bundled decoders in PicSetGo's own
+registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
+JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PKM, PVR,
+Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
+IFF ILBM/PBM/ACBM/ANIM. The existing
+`formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
+WebP keep their Go decoders and their PicSetGo adapters; the bridge does not
+register competing implementations for them. As with any Go image codec,
+an already registered matching decoder takes precedence.
+
+For the additional PicSetGo codecs, `image.Decode` returns `*picsetgo.Image`
+through the `image.Image` interface. Its image methods expose the same primary
+image as the existing API; callers can type-assert the wrapper to inspect
+`Frames`, `Meta` or `Warnings`. For GIF, TIFF and WebP, use
+`picsetgo.DecodeReader` when those PicSetGo fields or compatibility handling are
+needed. The standard format name for NetPBM is `netpbm`; the wrapper's `Format`
+identifies the decoded variant as `pbm`, `pgm`, `ppm`, `pam` or `pfm`.
+
+Configuration callbacks inspect headers and required palettes without decoding
+or allocating image pixels. IFF may skip raster chunks on a sequential reader
+to discover later metadata. Configuration reads consume input; open a new
+reader or seek back before decoding the same image. Successful header
+inspection does not guarantee that the raster or later animation frames are
+valid.
+
+PAM configuration inspection limits individual header lines to 64 KiB and
+the complete header to 1 MiB. IFF palette storage uses the existing shared
+byte limit, accounting for the in-memory palette representation. The existing
+byte decoders retain their behavior.
+
+Every individual format package also exposes `Decode(io.Reader)
+(image.Image, error)`, so formats without a reliable prefix remain usable
+explicitly:
+
+```go
+import "github.com/rabenauge/picsetgo/formats/tga"
+
+img, err := tga.Decode(reader)
+```
+
+Raw screen formats, TGA, PCX and other heuristic formats are not automatically
+registered with `image`. HEIC container detection, Amiga icon discovery and
+ICO's selection of a usable image also remain available through PicSetGo or
+explicit reader decoders. No catch-all standard decoder is installed.
+
+## Wails-style usage
+
+Bind `adapters/wails3.GfxService` in your Wails3 app. The service method returns
+a Data URL that can be assigned to an image source in the frontend.
+
+```go
+src, err := wails3.GfxService{}.LoadImage("input.iff")
+```
+
+Frontend:
+
+```ts
+img.src = await GfxService.LoadImage(path)
+```
+
+## Related APIs
+
+- [Image collections](collections.md) for pages, frames and other entries
+- [Identification and previews](previews.md) for bounded loading
+- [Metadata API](metadata/api.md) for source inspection and edits
+- [Format registry](capabilities.md) for discovering available codecs
+- [Native export APIs](exports.md) for hardware-specific data and sample formats
