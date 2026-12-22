@@ -2,13 +2,12 @@
 
 ## Unreleased
 
+- Compare exported pixels in Go, the CLI and WebAssembly. Optionally require a verified match before saving.
 - Apply EXIF orientation to JPEG, TIFF, PNG and WebP previews and single exports in Go, the CLI and WebAssembly. TIFF pages use their own orientation.
 - Read Atari, Commodore 64 and ZX Spectrum screen metadata, including ST palette registers and C64 load addresses.
-
 - List, inspect and decode individual collection entries in Go, the CLI and WebAssembly.
 - Select animation frames, pages, icons, layers, previews, OpenEXR parts and texture mipmaps.
 - Edit supported entry metadata without re-encoding pixels and export collections as numbered ZIP archives.
-
 - Exchange IPTC/IIM and XMP creation dates, locations, credits, instructions, subject codes and rights markers.
 - Read and edit EXIF digitization times, offsets, subseconds, camera ownership, lens settings and GPS logs.
 - Write XMP sublocations on the image and retain support for older nested values.

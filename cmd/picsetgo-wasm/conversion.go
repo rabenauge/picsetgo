@@ -93,6 +93,11 @@ func (s *source) export(format string, options *picsetgo.EncodeOptions, transfer
 	if err != nil {
 		return failure(err.Error())
 	}
+	for _, key := range []string{"pixelReport", "strictPixels"} {
+		if v := transfer.Get(key); !v.IsUndefined() && v.Type() != js.TypeBoolean {
+			return failure(key + " must be a boolean")
+		}
+	}
 	info, err := outputFormat(s.img, format)
 	if err != nil {
 		return failure(err.Error())
@@ -121,6 +126,21 @@ func (s *source) export(format string, options *picsetgo.EncodeOptions, transfer
 		return map[string]any{"error": err.Error(), "transfer": jsJSON(plan)}
 	}
 	// Inspect the exact bytes offered for download without changing the open source.
+	var pixels any
+	strictPixels := transfer.Get("strictPixels").Truthy()
+	if strictPixels || transfer.Get("pixelReport").Truthy() {
+		report, err := picsetgo.CompareEncodedPixels(ctx, s.img, info.Format, data, picsetgo.DecodeLimits{MaxInputBytes: maxInputBytes, MaxDecodedBytes: 128 << 20})
+		if err != nil {
+			return failure(err.Error())
+		}
+		pixels = jsJSON(struct {
+			picsetgo.PixelReport
+			Summary string `json:"summary"`
+		}{report, report.String()})
+		if strictPixels && report.Status != picsetgo.PixelsIdentical {
+			return map[string]any{"error": "Export requires a verified pixel match.", "pixelReport": pixels, "transfer": jsJSON(plan)}
+		}
+	}
 	result := binaryOutput(data, info.Format, info.Extensions[0], info.MimeTypes[0])
 	target, _ := capabilities.Lookup(info.Format, r)
 	if target.Metadata == nil || !target.Metadata.CanRead {
@@ -138,6 +158,9 @@ func (s *source) export(format string, options *picsetgo.EncodeOptions, transfer
 				result = failure(message)
 			}
 		}
+	}
+	if pixels != nil {
+		result["pixelReport"] = pixels
 	}
 	result["transfer"] = jsJSON(plan)
 	return result

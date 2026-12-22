@@ -343,3 +343,51 @@ func TestAutoOrientExport(t *testing.T) {
 		t.Fatal(img, err)
 	}
 }
+
+func TestPixelReportCLI(t *testing.T) {
+	dir := t.TempDir()
+	input, jpg, output := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.jpg"), filepath.Join(dir, "out.png")
+	var b bytes.Buffer
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(1, 0, color.NRGBA{R: 255, A: 123})
+	if err := png.Encode(&b, src); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(input, b.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	invoke := func(want int, args ...string) {
+		t.Helper()
+		stdout.Reset()
+		stderr.Reset()
+		if got := run("picsetgo", append(args, input), &stdout, &stderr); got != want {
+			t.Fatalf("%v: got %d: %s %s", args, got, stdout.String(), stderr.String())
+		}
+	}
+	if err := os.WriteFile(jpg, []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	invoke(1, "-pixel-report-json", "-strict-pixels", "-o", jpg)
+	var r picsetgo.PixelReport
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil || r.Status != picsetgo.PixelsChanged || r.LostTransparency != 2 {
+		t.Fatal(stdout.String(), err)
+	}
+	if got, err := os.ReadFile(jpg); err != nil || string(got) != "existing" {
+		t.Fatal("overwrote destination", err)
+	}
+	invoke(0, "-pixel-report", "-metadata-policy", "none", "-o", jpg)
+	if !strings.Contains(stderr.String(), "transparency") {
+		t.Fatal(stderr.String())
+	}
+	invoke(0, "-strict-pixels", "-pixel-report-json", "-metadata-policy", "preserve", "-o", output)
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil || r.Status != picsetgo.PixelsIdentical {
+		t.Fatal(stdout.String(), err)
+	}
+	if _, err := os.Stat(output); err != nil {
+		t.Fatal(err)
+	}
+	invoke(2, "-pixel-report", "-info")
+	invoke(2, "-pixel-report-json", "-preview")
+	invoke(2, "-pixel-report", "-metadata-json")
+}

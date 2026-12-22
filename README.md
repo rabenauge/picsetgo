@@ -34,6 +34,7 @@ and PixelEdith, a pixel art tool.
   content, set memory limits and request a preview before decoding a full image.
 - **Save images** through a shared encoder API. Choose an output format and
   control options such as JPEG quality, bit depth and animation playback.
+  [Check for pixel loss](docs/pixel-reports.md) before saving.
 - **Explore collections** one entry at a time. Select a TIFF page, an icon
   size, an animation frame, an OpenRaster layer or a texture mip level.
 - **Manage metadata** without re-encoding pixels. Inspect, edit and transfer

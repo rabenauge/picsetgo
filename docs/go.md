@@ -55,6 +55,8 @@ data, err := picsetgo.EncodeBytes(img, "gif", nil)
 url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
 ```
 
+Use [`CompareEncodedPixels`](pixel-reports.md#go) to check a buffered export before saving.
+
 PNG and GIF are registered automatically, even without importing any decoder
 packages. All existing export helpers use this API and retain their defaults.
 Format names ignore case and surrounding whitespace. An unknown format returns

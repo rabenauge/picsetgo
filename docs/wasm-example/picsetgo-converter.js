@@ -95,10 +95,19 @@ template.innerHTML = `
                 </fieldset>
                 <label class="strict"><input name="strict" type="checkbox"> Stop if selected metadata cannot be saved</label>
             </div>
+            <label>Pixel comparison
+                <select name="pixelCheck" aria-describedby="pixel-help">
+                    <option value="off">Off</option>
+                    <option value="report">Report changes</option>
+                    <option value="strict">Require identical pixels</option>
+                </select>
+                <small id="pixel-help">Reopens the export to check colors, transparency and frames. Uses extra memory.</small>
+            </label>
             <button type="submit" disabled>Review export</button>
         </form>
         <div class="review" hidden>
             <h3></h3>
+            <p class="pixel-summary" hidden></p>
             <p class="review-summary"></p>
             <ul aria-label="Export warnings" hidden></ul>
             <div class="comparison">
@@ -476,6 +485,7 @@ export class PicsetgoConverter extends HTMLElement {
         this.form = root.querySelector('form');
         this.policy = this.form.elements.policy;
         this.strict = this.form.elements.strict;
+        this.pixelCheck = this.form.elements.pixelCheck;
         this.choices = this.form.querySelector('fieldset');
         this.review = root.querySelector('.review');
         this.requestId = 0;
@@ -500,6 +510,8 @@ export class PicsetgoConverter extends HTMLElement {
             }
             this.clearDownload();
             const transfer = { policy: this.policy.value, strict: this.strict.checked && !this.strict.disabled };
+            if (this.pixelCheck.value !== 'off') transfer.pixelReport = true;
+            if (this.pixelCheck.value === 'strict') transfer.strictPixels = true;
             if (transfer.policy === 'custom') {
                 transfer.fields = [...this.choices.querySelectorAll(':checked')].map(input => input.value);
             }
@@ -535,7 +547,7 @@ export class PicsetgoConverter extends HTMLElement {
                 } else if (data.id === this.requestId) {
                     if (data.type === 'error') {
                         this.entry.value = this.selectedEntry ?? '';
-                        if (data.transfer) this.showReview(data.transfer);
+                        if (data.transfer) this.showReview(data.transfer, null, data.pixelReport);
                         this.setStatus(data.error, true);
                     }
                     if (data.type === 'open' || data.type === 'entry') this.showSource(data.result);
@@ -579,7 +591,7 @@ export class PicsetgoConverter extends HTMLElement {
         const locked = disabled || this.form.hidden;
         const policy = this.policy.value;
         this.autoOrient.disabled = this.entry.disabled = this.archive.disabled = disabled;
-        this.format.disabled = this.policy.disabled = locked;
+        this.format.disabled = this.policy.disabled = this.pixelCheck.disabled = locked;
         this.form.querySelector('#policy-help').textContent = policyHelp[policy];
         this.choices.hidden = policy !== 'custom';
         this.choices.disabled = locked || this.choices.hidden;
@@ -838,12 +850,16 @@ export class PicsetgoConverter extends HTMLElement {
             ? 'Save with replacement' : 'Save copy with profile';
     }
 
-    showReview(transfer, result) {
+    showReview(transfer, result, pixels = result?.pixelReport) {
         const panel = this.review;
         panel.hidden = false;
         panel.querySelector('h3').textContent = result
             ? `${result.format.toUpperCase()} export · ${result.bytes.byteLength.toLocaleString()} bytes`
             : 'Export stopped';
+        const summaryPixels = panel.querySelector('.pixel-summary');
+        summaryPixels.hidden = !pixels;
+        summaryPixels.dataset.status = pixels?.status || '';
+        summaryPixels.textContent = pixels?.summary || '';
         const warnings = panel.querySelector('ul');
         const messages = [...(transfer.warnings || [])];
         for (const { frame, field, reason } of transfer.skipped || []) {
@@ -863,7 +879,7 @@ export class PicsetgoConverter extends HTMLElement {
         summary.textContent = '';
         if (!result) return;
         if (!this.original || !result.outputMetadata) {
-            summary.textContent = 'Comparison unavailable. Both files need a metadata reader.';
+            summary.textContent = 'Metadata comparison unavailable. Both files need a metadata reader.';
             return;
         }
         const before = metadataRows(this.original);

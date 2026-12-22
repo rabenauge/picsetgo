@@ -21,6 +21,8 @@ formats, constraints and usage.
 | Keep animation playback | [GIF](formats/gif.md) or [Amiga ANIM](formats/retro/amiga.md#amiga-anim-export) for compatible indexed frames |
 | Set photographic compression quality | [JPEG](formats/jpeg.md#writing) or [WebP](formats/webp.md#writing) |
 
+Use [pixel loss reports](pixel-reports.md) to compare the actual export with the source or require identical pixels.
+
 Use `-metadata-policy preserve` to transfer compatible fields during conversion.
 Check the warnings for fields, profiles or animation details that the encoder could not retain.
 

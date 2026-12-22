@@ -418,6 +418,28 @@ try {
     const bitmap = await createImageBitmap(upright.blob);
     assert(bitmap.width === 2 && bitmap.height === 3, "Wrong EXIF export dimensions");
     bitmap.close();
+    const pixelMode = ui.querySelector("[name=pixelCheck]");
+    const pixelResult = review.querySelector(".pixel-summary");
+    const transparent = document.createElement("canvas");
+    transparent.width = 3;
+    transparent.height = 2;
+    choose(await new Promise(resolve => transparent.toBlob(resolve)), "transparent.png");
+    await until(() => !submit.disabled, "Transparent image unavailable");
+    pixelMode.value = "report";
+    pixelMode.dispatchEvent(new Event("input", {bubbles: true}));
+    await save("jpeg");
+    assert(pixelResult.textContent.includes("6 pixels lost transparency"), "JPEG transparency loss missing");
+    pixelMode.value = "strict";
+    pixelMode.dispatchEvent(new Event("input", {bubbles: true}));
+    submit.click();
+    await until(() => ui.querySelector("[role=status].error"), "Pixel check did not stop JPEG export");
+    assert(!ui.querySelector("a[download]").hasAttribute("href") && pixelResult.dataset.status === "changed", "Strict pixel report missing");
+    await save("png");
+    assert(pixelResult.dataset.status === "identical", "Expected identical PNG pixels");
+    pixelMode.value = "off";
+    pixelMode.dispatchEvent(new Event("input", {bubbles: true}));
+    await save("png");
+    assert(pixelResult.hidden && !pixelResult.textContent, "Stale pixel report");
     await report("ok");
 } catch (error) {
     await report(String(error.stack || error));

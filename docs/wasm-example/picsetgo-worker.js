@@ -63,7 +63,7 @@ self.onmessage = ({ data: { type, id, buffer, palette, format, setting, transfer
             throw new Error('Unknown converter operation.');
         }
         if (result.error) {
-            self.postMessage({ type: 'error', id, error: result.error, transfer: result.transfer });
+            self.postMessage({ type: 'error', id, error: result.error, transfer: result.transfer, pixelReport: result.pixelReport });
             return;
         }
         self.postMessage({ type, id, result, action }, result.bytes ? [result.bytes.buffer] : []);

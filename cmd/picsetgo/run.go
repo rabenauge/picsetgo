@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -97,6 +98,9 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		textureUsage += " [-texture-index index]"
 	}
 	list := flags.Bool("collection", false, "list collection entries as JSON without decoding pixels")
+	pixelReport := flags.Bool("pixel-report", false, "compare decoded output pixels and print a summary on stderr")
+	pixelJSON := flags.Bool("pixel-report-json", false, "compare decoded output pixels and write a JSON report to stdout")
+	strictPixels := flags.Bool("strict-pixels", false, "require a verified pixel match before writing the output")
 	autoOrient := flags.Bool("auto-orient", false, "apply EXIF orientation to the preview or exported pixels")
 	entry := flags.Int("entry", -1, "zero-based collection entry to inspect or export")
 	exportAll := flags.Bool("export-all", false, "export all entries to a ZIP file with -o")
@@ -118,6 +122,19 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	checkPixels := *pixelReport || *pixelJSON || *strictPixels
+	if checkPixels {
+		inspect := *list || *infoJSON || *infoOnly || *formatsJSON || *exportFormatsJSON || meta.capabilities != ""
+		metadataOnly := meta.profile.active() || meta.bulk.active() || meta.active() && meta.transfer.Policy == ""
+		if inspect || metadataOnly || *exportAll || preview && *outPath == "" && strings.TrimSpace(*outFormat) == "" {
+			fmt.Fprintln(stderr, "error: pixel reporting requires a single image export")
+			return 2
+		}
+		if *pixelJSON && preview {
+			fmt.Fprintln(stderr, "error: -pixel-report-json cannot share stdout with -preview")
+			return 2
+		}
+	}
 	var collection *picsetgo.Collection
 	selected := false
 	conflict := ""
@@ -425,7 +442,9 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	status := stdout
-	if preview {
+	if *pixelJSON {
+		status = io.Discard
+	} else if preview {
 		status = stderr
 	}
 	if meta.transfer.Policy == "" {
@@ -452,6 +471,26 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1
+	}
+	if checkPixels {
+		report, err := picsetgo.CompareEncodedPixels(context.Background(), img, formatInfo.Format, outBytes, picsetgo.DecodeLimits{})
+		if err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		if *pixelJSON {
+			if err := json.NewEncoder(stdout).Encode(report); err != nil {
+				fmt.Fprintln(stderr, "error:", err)
+				return 1
+			}
+		}
+		if *pixelReport || !*pixelJSON {
+			fmt.Fprintln(stderr, report)
+		}
+		if *strictPixels && report.Status != picsetgo.PixelsIdentical {
+			fmt.Fprintln(stderr, "error: output requires a verified pixel match")
+			return 1
+		}
 	}
 	if err := os.WriteFile(out, outBytes, 0644); err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)

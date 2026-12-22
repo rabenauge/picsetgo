@@ -14,6 +14,9 @@ picsetgo -jpeg-quality 90 -o photo.jpg source.png
 
 PicSetGo detects input by content. The output extension selects an encoder unless you set `-format`. Use a separate output path to keep the original file. See [format support](formats/README.md) for codec options and limitations.
 
+Run `picsetgo -pixel-report -o photo.jpg source.png` to check the output.
+See [pixel loss reports](pixel-reports.md) for JSON and strict verification.
+
 ## List and export collection entries
 
 Use zero-based indices from `-collection`. Listing and entry inspection read

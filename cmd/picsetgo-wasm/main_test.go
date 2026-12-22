@@ -419,3 +419,40 @@ func TestOrientationBridge(t *testing.T) {
 		}
 	}
 }
+
+func TestPixelReportBridge(t *testing.T) {
+	registerFunctions()
+	defer closeSource()
+	var buf bytes.Buffer
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(1, 0, color.NRGBA{G: 123, A: 89})
+	if err := png.Encode(&buf, src); err != nil {
+		t.Fatal(err)
+	}
+	b := js.Global().Get("Uint8Array").New(buf.Len())
+	js.CopyBytesToJS(b, buf.Bytes())
+	global := js.Global()
+	global.Call("picsetgoOpen", b)
+	if !global.Call("picsetgoExport", "png").Get("pixelReport").IsUndefined() {
+		t.Fatal("unexpected legacy report")
+	}
+	opts := map[string]any{"policy": "none", "pixelReport": true}
+	result := global.Call("picsetgoConvert", b, "jpeg", opts)
+	r := result.Get("pixelReport")
+	if r.IsUndefined() || r.Get("status").String() != "changed" || r.Get("lostTransparency").Int() != 2 || result.Get("bytes").IsUndefined() {
+		t.Fatal("missing JPEG comparison")
+	}
+	opts["strictPixels"] = true
+	result = global.Call("picsetgoExport", "jpeg", opts)
+	if result.Get("error").IsUndefined() || !result.Get("bytes").IsUndefined() || result.Get("pixelReport").IsUndefined() {
+		t.Fatal("expected blocked export with report")
+	}
+	result = global.Call("picsetgoExport", "png", opts)
+	if result.Get("pixelReport").Get("status").String() != "identical" || result.Get("bytes").IsUndefined() {
+		t.Fatal("failed PNG after strict rejection")
+	}
+	opts["pixelReport"] = "true"
+	if global.Call("picsetgoExport", "png", opts).Get("error").IsUndefined() {
+		t.Fatal("invalid option accepted")
+	}
+}

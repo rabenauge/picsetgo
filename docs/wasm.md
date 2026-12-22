@@ -464,6 +464,10 @@ make wasm FORMATS=iff,jpeg,png,webp
 
 For repository maintainers, [build.sh](wasm-example/build.sh) with no arguments refreshes the checked-in full bundle and its compatibility copies. The [Pages workflow](../.github/workflows/pages.yml) publishes the checked-in files. See [browser tests](testing.md#browser-converter) for the Node.js and headless Chromium checks.
 
+## Pixel comparison
+
+Use [pixel reports](pixel-reports.md#browser-and-webassembly) to compare the final bytes with the decoded source. Pass `pixelReport: true` to request a report or `strictPixels: true` to require identical pixels independently of the metadata policy.
+
 ## EXIF display orientation
 
 Use the converter's **Apply EXIF orientation** checkbox or pass
