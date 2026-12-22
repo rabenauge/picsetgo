@@ -76,6 +76,7 @@ const (
 
 // LocationMetadata groups the named place associated with a photograph.
 type LocationMetadata struct {
+	CountryCode string `json:"countryCode,omitempty"`
 	Country     string `json:"country,omitempty"`
 	Region      string `json:"region,omitempty"`
 	City        string `json:"city,omitempty"`
@@ -340,7 +341,7 @@ func (m *Metadata) WithDetails() *Metadata {
 	if validPhoto(FocalPlaneResolutionUnit, first(FocalPlaneResolutionUnit)) {
 		c.FocalPlaneResolutionUnit = integer(FocalPlaneResolutionUnit)
 	}
-	loc := LocationMetadata{first(Country), first(Region), first(City), first(LocationDescription)}
+	loc := LocationMetadata{Country: first(Country), CountryCode: first(CountryCode), Region: first(Region), City: first(City), Description: first(LocationDescription)}
 	if loc != (LocationMetadata{}) {
 		m.Location = &loc
 	}

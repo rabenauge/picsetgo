@@ -192,3 +192,17 @@ func TestTechnicalFixtureHeaders(t *testing.T) {
 		})
 	}
 }
+
+func TestEditorialConversionSkipsSourceFormat(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &metadata.Metadata{Format: "jpeg", Fields: metadata.Fields{
+		metadata.DCFormat: {"image/jpeg"}, metadata.CountryCode: {"DEU"}, metadata.CaptionWriter: {"Ada"}, metadata.Instructions: {"Credit"},
+	}}
+	plan, err := r.PlanConversion(src, &metadata.Metadata{Format: "png"}, metadata.ConversionOptions{Policy: metadata.PolicyPreserve})
+	if err != nil || len(plan.Patch) != 3 || len(plan.Skipped) != 1 || plan.Skipped[0].Field != metadata.DCFormat {
+		t.Fatal(plan, err)
+	}
+}

@@ -32,6 +32,24 @@ type propertyType struct {
 }
 
 var propertyTypes = []propertyType{
+	{metadata.Urgency, xml.Name{Space: photoshopNS, Local: "Urgency"}, ""},
+	{metadata.SubjectCode, xml.Name{Space: iptcNS, Local: "SubjectCode"}, "Bag"},
+	{metadata.Instructions, xml.Name{Space: photoshopNS, Local: "Instructions"}, ""},
+	{metadata.DateCreated, xml.Name{Space: photoshopNS, Local: "DateCreated"}, ""},
+	{metadata.TimeCreated, xml.Name{Space: picsetgoNS, Local: "TimeCreated"}, ""},
+	{metadata.DigitizationDate, xml.Name{Space: picsetgoNS, Local: "DigitizationDate"}, ""},
+	{metadata.DigitizationTime, xml.Name{Space: picsetgoNS, Local: "DigitizationTime"}, ""},
+	{metadata.BylineTitle, xml.Name{Space: photoshopNS, Local: "AuthorsPosition"}, ""},
+	{metadata.CountryCode, xml.Name{Space: iptcNS, Local: "CountryCode"}, ""},
+	{metadata.TransmissionReference, xml.Name{Space: photoshopNS, Local: "TransmissionReference"}, ""},
+	{metadata.CaptionWriter, xml.Name{Space: photoshopNS, Local: "CaptionWriter"}, ""},
+	{metadata.IntellectualGenre, xml.Name{Space: iptcNS, Local: "IntellectualGenre"}, ""},
+	{metadata.MetadataDate, xml.Name{Space: xmpNS, Local: "MetadataDate"}, ""},
+	{metadata.InstanceID, xml.Name{Space: mediaNS, Local: "InstanceID"}, ""},
+	{metadata.RightsMarked, xml.Name{Space: rightsNS, Local: "Marked"}, ""},
+	{metadata.Identifier, xml.Name{Space: dcNS, Local: "identifier"}, ""},
+	{metadata.DCFormat, xml.Name{Space: dcNS, Local: "format"}, ""},
+
 	{metadata.OffsetTime, xml.Name{Space: exifEXNS, Local: "OffsetTime"}, ""},
 	{metadata.OffsetTimeDigitized, xml.Name{Space: exifEXNS, Local: "OffsetTimeDigitized"}, ""},
 	{metadata.SubSecTime, xml.Name{Space: picsetgoNS, Local: "SubSecTime"}, ""},

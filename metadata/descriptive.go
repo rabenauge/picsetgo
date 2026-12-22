@@ -12,13 +12,31 @@ import (
 // Additional descriptive fields complement the seven shared text fields.
 // Category holds full names. CategoryCode holds a legacy IPTC code of one
 // to three printable ASCII characters. Rating accepts -1 or a value from
-// 0 to 5. CreatedAt and DigitizedAt use RFC 3339. DigitizedAt also accepts local EXIF time. Contact and Website map
-// to the IPTC creator's work email and URL.
+// 0 to 5. CreatedAt and DigitizedAt use RFC 3339. DigitizedAt also accepts
+// local EXIF time. Contact and Website map to the IPTC creator's work
+// email and URL.
 //
 // Creator, Subject, CopyrightYear, SoftwareVersion, Organization,
 // ProjectName and Custom use the PicSetGo XMP namespace. Use Authors and Keywords
 // for the Dublin Core creator and subject properties.
 const (
+	Urgency               Field = "urgency"
+	SubjectCode           Field = "subjectCode"
+	Instructions          Field = "instructions"
+	DateCreated           Field = "dateCreated"
+	TimeCreated           Field = "timeCreated"
+	DigitizationDate      Field = "digitizationDate"
+	DigitizationTime      Field = "digitizationTime"
+	BylineTitle           Field = "bylineTitle"
+	CountryCode           Field = "countryCode"
+	TransmissionReference Field = "transmissionReference"
+	CaptionWriter         Field = "captionWriter"
+	IntellectualGenre     Field = "intellectualGenre"
+	MetadataDate          Field = "metadataDate"
+	InstanceID            Field = "instanceID"
+	RightsMarked          Field = "rightsMarked"
+	Identifier            Field = "identifier"
+	DCFormat              Field = "dcFormat"
 	// Custom contains ordered name=value pairs. Repeated names are allowed.
 	Custom          Field = "custom"
 	Subtitle        Field = "subtitle"
@@ -60,7 +78,21 @@ func validateDescription(f Field, v string) error {
 		ok = len(v) > 0 && len(v) <= 3 && strings.IndexFunc(v, func(r rune) bool { return r < 32 || r > 126 }) < 0
 	case Language:
 		ok = languageTag(v)
-	case CreatedAt, DigitizedAt:
+	case DateCreated, DigitizationDate:
+		t, err := time.Parse("2006-01-02", v)
+		ok = err == nil && t.Format("2006-01-02") == v
+	case TimeCreated, DigitizationTime:
+		t, err := time.Parse("15:04:05-07:00", v)
+		ok = err == nil && len(v) == 14 && t.Format("15:04:05-07:00") == v && validPhoto(OffsetTime, v[8:])
+	case CountryCode:
+		ok = len(v) == 3 && strings.Trim(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
+	case SubjectCode:
+		ok = len(v) == 8 && digits(v)
+	case Urgency:
+		ok = len(v) == 1 && digits(v)
+	case RightsMarked:
+		ok = v == "True" || v == "False"
+	case MetadataDate, CreatedAt, DigitizedAt:
 		if f == DigitizedAt && validPhoto(DateTimeOriginal, v) {
 			return nil
 		}
@@ -97,6 +129,22 @@ func languageTag(s string) bool {
 // source order. Fields remains authoritative for absent versus empty values,
 // original date and rating syntax, and the order across different custom keys.
 type DescriptiveMetadata struct {
+	Urgency               string   `json:"urgency,omitempty"`
+	SubjectCode           []string `json:"subjectCode,omitempty"`
+	Instructions          string   `json:"instructions,omitempty"`
+	DateCreated           string   `json:"dateCreated,omitempty"`
+	TimeCreated           string   `json:"timeCreated,omitempty"`
+	DigitizationDate      string   `json:"digitizationDate,omitempty"`
+	DigitizationTime      string   `json:"digitizationTime,omitempty"`
+	BylineTitle           []string `json:"bylineTitle,omitempty"`
+	TransmissionReference string   `json:"transmissionReference,omitempty"`
+	CaptionWriter         []string `json:"captionWriter,omitempty"`
+	IntellectualGenre     string   `json:"intellectualGenre,omitempty"`
+	MetadataDate          string   `json:"metadataDate,omitempty"`
+	InstanceID            string   `json:"instanceID,omitempty"`
+	RightsMarked          string   `json:"rightsMarked,omitempty"`
+	Identifier            string   `json:"identifier,omitempty"`
+
 	Title            []string            `json:"title,omitempty"`
 	Subtitle         string              `json:"subtitle,omitempty"`
 	Description      []string            `json:"description,omitempty"`
@@ -157,6 +205,22 @@ func describe(f Fields) *DescriptiveMetadata {
 		return f[k][0]
 	}
 	d := &DescriptiveMetadata{
+		Urgency:               first(Urgency),
+		SubjectCode:           slices.Clone(f[SubjectCode]),
+		Instructions:          first(Instructions),
+		DateCreated:           first(DateCreated),
+		TimeCreated:           first(TimeCreated),
+		DigitizationDate:      first(DigitizationDate),
+		DigitizationTime:      first(DigitizationTime),
+		BylineTitle:           slices.Clone(f[BylineTitle]),
+		TransmissionReference: first(TransmissionReference),
+		CaptionWriter:         slices.Clone(f[CaptionWriter]),
+		IntellectualGenre:     first(IntellectualGenre),
+		MetadataDate:          first(MetadataDate),
+		InstanceID:            first(InstanceID),
+		RightsMarked:          first(RightsMarked),
+		Identifier:            first(Identifier),
+
 		Title:            slices.Clone(f[Title]),
 		Subtitle:         first(Subtitle),
 		Description:      slices.Clone(f[Description]),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Exchange IPTC/IIM and XMP creation dates, locations, credits, instructions, subject codes and rights markers.
 - Read and edit EXIF digitization times, offsets, subseconds, camera ownership, lens settings and GPS logs.
 - Write XMP sublocations on the image and retain support for older nested values.
 - Choose metadata policies in the browser and compare fields, ICC profiles and playback before downloading.

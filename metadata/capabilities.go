@@ -178,7 +178,19 @@ func constraint(format string, f Field) FieldConstraints {
 	case Language:
 		v.Syntax = "hyphen-separated language subtags"
 		v.MaxBytes = 255
-	case CreatedAt, DigitizedAt:
+	case DateCreated, DigitizationDate:
+		v.Type, v.Syntax = "date", "YYYY-MM-DD"
+	case TimeCreated, DigitizationTime:
+		v.Type, v.Syntax = "time", "HH:MM:SS±HH:MM"
+	case CountryCode:
+		v.Syntax, v.MaxBytes = "three uppercase ASCII letters", 3
+	case SubjectCode:
+		v.Syntax, v.MaxBytes = "eight digits", 8
+	case RightsMarked:
+		v.Type, v.AllowedValues = "boolean", []string{"True", "False"}
+	case Urgency:
+		v.Type, v.Syntax = "integer", "0..9"
+	case MetadataDate, CreatedAt, DigitizedAt:
 		v.Type = "datetime"
 		v.Syntax = "RFC 3339"
 		if f == DigitizedAt {

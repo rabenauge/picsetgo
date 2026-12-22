@@ -94,9 +94,14 @@ def probe(cli, base, file, tag, value):
         expected = ":".join(f"{int(part.removesuffix('/1')):02d}" for part in value.split())
     if tag in {"Exif.GPSInfo.GPSSpeed", "Exif.Photo.DigitalZoomRatio"}:
         expected = value.removesuffix("/1")
-    for name, values in fields.items():
-        if values != [expected]:
-            raise ValueError((tag, name, values))
+    if tag == "Iptc.Application2.Subject":
+        expected = value.removeprefix("IPTC:")
+    if tag == "Xmp.photoshop.DateCreated":
+        date, clock = value.replace("Z", "+00:00").split("T")
+        if fields != {"dateCreated": [date], "timeCreated": [clock]}:
+            raise ValueError((tag, fields))
+    elif any(values != [expected] for values in fields.values()):
+        raise ValueError((tag, fields))
     subprocess.run([cli, option, "Edited", file], stdout=subprocess.DEVNULL, check=True)
     after = read(file)
     if after[control] != before[control].replace("Control", "Edited"):

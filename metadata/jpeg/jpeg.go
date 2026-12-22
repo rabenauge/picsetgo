@@ -32,7 +32,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPFields()}
+	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPAndIIMFields()}
 	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
 	return c.Describe()
 }
@@ -243,6 +243,12 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 			return nil, fmt.Errorf("%w: cannot synchronize opaque JPEG metadata", metadata.ErrUnsupported)
 		}
 		indices := targets[ch.Field]
+		if len(indices) == 0 && ch.Op == metadata.Set {
+			indices = targets[packet.IPTCCompanion(ch.Field)]
+			if len(indices) > 0 {
+				targets[ch.Field] = indices
+			}
+		}
 		if ch.Field == metadata.Comments {
 			if useCOM && len(indices) == 0 {
 				continue

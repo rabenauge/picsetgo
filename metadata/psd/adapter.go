@@ -43,7 +43,7 @@ var resourceNames = map[uint16]struct{ standard, name string }{
 type Adapter struct{ NewFieldStandard string }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	fields := packet.XMPFields()
+	fields := packet.XMPAndIIMFields()
 	fields[metadata.Copyright] = metadata.FieldCapabilities{Read: true}
 	fields[metadata.Software] = metadata.FieldCapabilities{Read: true}
 	return metadata.Capabilities{Format: "psd", SupportedStandards: []string{"Photoshop", "EXIF", "XMP", "IPTC", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: fields}.Describe()
@@ -240,6 +240,12 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 			change.Op, change.Values = metadata.Set, values
 		}
 		found := false
+		target := f
+		if _, exists := m.fields[f]; !exists && change.Op == metadata.Set {
+			if other := packet.IPTCCompanion(f); other != "" {
+				target = other
+			}
+		}
 		for _, id := range []uint16{xmpID, iptcID, exifID, exif3ID} {
 			s := m.sources[id]
 			if s == nil || ((id == exifID || id == exif3ID) && !packet.PhotoDirectoryField(f)) || (id == iptcID && !packet.SupportsIIMField(f)) {
@@ -248,7 +254,7 @@ func (a Adapter) edits(ctx context.Context, m *resourceMetadata, p metadata.Patc
 			if s.duplicate || s.opaque {
 				return nil, fmt.Errorf("%w: ambiguous or unsupported PSD %s for %s", metadata.ErrUnsupported, resourceNames[id].name, f)
 			}
-			if _, exists := s.fields[f]; exists {
+			if _, exists := s.fields[target]; exists {
 				pending[id] = append(pending[id], change)
 				found = true
 			}

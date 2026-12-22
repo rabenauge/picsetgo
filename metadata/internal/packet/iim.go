@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -31,20 +32,33 @@ type iimField struct {
 
 var iimFields = []iimField{
 	{5, metadata.Title, 64, false},
+	{10, metadata.Urgency, 1, false},
+	{12, metadata.SubjectCode, 236, true},
 	{15, metadata.CategoryCode, 3, false},
 	{20, metadata.Category, 32, true},
 	{25, metadata.Keywords, 64, true},
+	{40, metadata.Instructions, 256, false},
+	{55, metadata.DateCreated, 8, false},
+	{60, metadata.TimeCreated, 11, false},
+	{62, metadata.DigitizationDate, 8, false},
+	{63, metadata.DigitizationTime, 11, false},
+	{65, metadata.Software, 32, false},
+	{70, metadata.SoftwareVersion, 10, false},
 	{80, metadata.Authors, 32, true},
+	{85, metadata.BylineTitle, 32, true},
 	{90, metadata.City, 32, false},
 	{92, metadata.LocationDescription, 32, false},
 	{95, metadata.Region, 32, false},
+	{100, metadata.CountryCode, 3, false},
 	{101, metadata.Country, 64, false},
+	{103, metadata.TransmissionReference, 32, false},
 	{105, metadata.Subtitle, 256, false},
 	{110, metadata.Credit, 32, false},
 	{115, metadata.Source, 32, false},
 	{116, metadata.Copyright, 128, false},
 	{118, metadata.Contact, 128, false},
 	{120, metadata.Description, 2000, false},
+	{122, metadata.CaptionWriter, 32, true},
 	{135, metadata.Language, 3, false},
 }
 
@@ -105,7 +119,7 @@ func iimTextFields(datasets []iimDataset) (metadata.Fields, bool, error) {
 			if !utf8.Valid(d.data) || (!declaredUTF8 && (!IsASCII(d.data) || bytes.IndexAny(d.data, "\x0e\x0f\x1b") >= 0)) {
 				return nil, false, fmt.Errorf("%w: IPTC %s text encoding", metadata.ErrUnsupported, f.field)
 			}
-			fields[f.field] = append(fields[f.field], string(d.data))
+			fields[f.field] = append(fields[f.field], decodeIIMValue(f.field, string(d.data)))
 			break
 		}
 	}
@@ -211,12 +225,15 @@ func RewriteIIM(raw []byte, patch metadata.Patch, limit int) ([]byte, error) {
 		}
 		changed = true
 		size := 0
-		for _, v := range values {
+		wire := make([]string, len(values))
+		for i, value := range values {
+			v := encodeIIMValue(f.field, value)
+			wire[i] = v
 			if len(v) > f.maxBytes {
 				return nil, fmt.Errorf("%w: IPTC %s exceeds %d bytes", metadata.ErrUnsupported, f.field, f.maxBytes)
 			}
 			for _, c := range v {
-				if unicode.IsControl(c) && !(f.field == metadata.Description && (c == '\r' || c == '\n')) {
+				if unicode.IsControl(c) && !((f.field == metadata.Description || f.field == metadata.Instructions) && (c == '\r' || c == '\n')) {
 					return nil, fmt.Errorf("%w: IPTC %s contains control character", metadata.ErrUnsupported, f.field)
 				}
 			}
@@ -226,7 +243,7 @@ func RewriteIIM(raw []byte, patch metadata.Patch, limit int) ([]byte, error) {
 			}
 			needUTF8 = needUTF8 || !IsASCII([]byte(v))
 		}
-		datasets = replaceDatasets(datasets, 2, f.id, values)
+		datasets = replaceDatasets(datasets, 2, f.id, wire)
 	}
 	if !changed {
 		return raw, nil
@@ -259,4 +276,67 @@ func RewriteIIM(raw []byte, patch metadata.Patch, limit int) ([]byte, error) {
 		out = append(out, d.raw...)
 	}
 	return out, nil
+}
+
+// XMPAndIIMFields also allows repeated IIM byline titles and writers.
+// The packet writers still enforce the selected standard's cardinality.
+func XMPAndIIMFields() map[metadata.Field]metadata.FieldCapabilities {
+	fields := XMPFields()
+	for _, f := range iimFields {
+		if f.multiple {
+			fields[f.field] = metadata.FieldCapabilities{Read: true, Set: true, Add: true, Multiple: true, Remove: true}
+		}
+	}
+	return fields
+}
+
+// Keep date and time independent so partial IIM records survive edits.
+func decodeIIMValue(field metadata.Field, value string) string {
+	switch field {
+	case metadata.DateCreated, metadata.DigitizationDate:
+		if len(value) == 8 {
+			return value[:4] + "-" + value[4:6] + "-" + value[6:]
+		}
+	case metadata.TimeCreated, metadata.DigitizationTime:
+		if len(value) == 11 {
+			return value[:2] + ":" + value[2:4] + ":" + value[4:9] + ":" + value[9:]
+		}
+	case metadata.SubjectCode:
+		if len(value) == 13 {
+			return strings.TrimPrefix(value, "IPTC:")
+		}
+	}
+	return value
+}
+
+func encodeIIMValue(field metadata.Field, value string) string {
+	switch field {
+	case metadata.DateCreated, metadata.DigitizationDate:
+		return strings.ReplaceAll(value, "-", "")
+	case metadata.TimeCreated, metadata.DigitizationTime:
+		return strings.ReplaceAll(value, ":", "")
+	case metadata.SubjectCode:
+		// Appending to an existing list can encounter structured references
+		// from another provider. Keep their provider and description intact.
+		if len(value) == 8 {
+			return "IPTC:" + value
+		}
+	}
+	return value
+}
+
+// IPTCCompanion identifies date/time components that should share a packet
+// when a new field completes a partial timestamp.
+func IPTCCompanion(f metadata.Field) metadata.Field {
+	switch f {
+	case metadata.DateCreated:
+		return metadata.TimeCreated
+	case metadata.TimeCreated:
+		return metadata.DateCreated
+	case metadata.DigitizationDate:
+		return metadata.DigitizationTime
+	case metadata.DigitizationTime:
+		return metadata.DigitizationDate
+	}
+	return ""
 }

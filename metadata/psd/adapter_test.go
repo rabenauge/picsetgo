@@ -173,6 +173,20 @@ func TestIPTCDestinationAndUnsafeEdits(t *testing.T) {
 	if slices.ContainsFunc(m.Native, func(n metadata.NativeBlock) bool { return n.Standard == "XMP" }) {
 		t.Fatal("unexpected XMP")
 	}
+	var dated, complete bytes.Buffer
+	if err := a.Rewrite(t.Context(), bytes.NewReader(orig), &dated, metadata.Patch{{Field: metadata.DateCreated, Op: metadata.Set, Values: []string{"2024-02-29"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (psd.Adapter{}).Rewrite(t.Context(), &dated, &complete, metadata.Patch{{Field: metadata.TimeCreated, Op: metadata.Set, Values: []string{"03:04:05+00:00"}}}); err != nil {
+		t.Fatal(err)
+	}
+	withTime, err := a.Read(t.Context(), &complete)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sources := withTime.SourcesFor(metadata.TimeCreated); len(sources) != 1 || sources[0].Standard != "IPTC" {
+		t.Fatal(sources)
+	}
 	iim := []byte{28, 2, 5, 0, 1, 'a'}
 	ib := block("8BIM", 1028, iim)
 	other := block("8BIM", 1028, []byte{28, 2, 5, 0, 1, 'b'})

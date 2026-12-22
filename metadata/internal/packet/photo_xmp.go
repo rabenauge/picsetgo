@@ -134,6 +134,12 @@ func renderFlash(bits string) string {
 }
 
 func normalizeXMP(f metadata.Fields) {
+	if v := f[metadata.DateCreated]; len(v) == 1 {
+		if t, err := time.Parse(time.RFC3339, v[0]); err == nil && t.Nanosecond() == 0 {
+			v[0] = t.Format("2006-01-02")
+			f[metadata.TimeCreated] = []string{t.Format("15:04:05-07:00")}
+		}
+	}
 	for _, key := range []metadata.Field{metadata.GPSLatitude, metadata.GPSLongitude} {
 		if v := f[key]; len(v) == 1 {
 			if x, ok := coordinate(v[0], key == metadata.GPSLatitude); ok {
@@ -206,9 +212,13 @@ func normalizeXMP(f metadata.Fields) {
 func xmpChanges(data []byte, p metadata.Patch, limit int) (metadata.Patch, error) {
 	var result metadata.Patch
 	var touched [len(xmpClocks)]bool
-	var gps bool
+	var gps, created bool
 changes:
 	for _, c := range p {
+		if c.Field == metadata.DateCreated || c.Field == metadata.TimeCreated {
+			created = true
+			continue
+		}
 		if c.Field == metadata.GPSDateStamp || c.Field == metadata.GPSTimeStamp {
 			gps = true
 			continue
@@ -259,7 +269,7 @@ changes:
 		}
 		result = append(result, c)
 	}
-	if gps || touched != [len(xmpClocks)]bool{} {
+	if gps || created || touched != [len(xmpClocks)]bool{} {
 		current, err := ParseXMP(data, limit)
 		if err != nil {
 			return nil, err
@@ -281,6 +291,18 @@ changes:
 				return next[f][0]
 			}
 			return ""
+		}
+		if created {
+			date, clock := first(metadata.DateCreated), first(metadata.TimeCreated)
+			if date != "" && clock != "" {
+				if _, err := time.Parse("2006-01-02", date); err != nil {
+					return nil, fmt.Errorf("%w: partial IPTC creation date", metadata.ErrUnsupported)
+				}
+				date += "T" + clock
+				clock = ""
+			}
+			emit(metadata.DateCreated, date)
+			emit(metadata.TimeCreated, clock)
 		}
 		if gps {
 			date, clock := first(metadata.GPSDateStamp), first(metadata.GPSTimeStamp)

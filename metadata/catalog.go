@@ -72,7 +72,7 @@ var catalog = func() map[Field]fieldSpec {
 			if _, exists := out[f]; exists {
 				panic("duplicate metadata field " + string(f))
 			}
-			canCopy := flags&portable != 0 || flags&(shared|extended) != 0 && f != Orientation && f != ColorSpace
+			canCopy := flags&portable != 0 || flags&(shared|extended) != 0 && f != Orientation && f != ColorSpace && f != DCFormat
 			out[f] = fieldSpec{FieldDefinition: FieldDefinition{
 				Group: group, Type: constraint("", f).Type, Multiple: flags&multi != 0,
 				Protected: group == GroupTechnical || group == GroupTexture || group == GroupAnimation,
@@ -104,6 +104,13 @@ var catalog = func() map[Field]fieldSpec {
 	add(GroupLens, photo, LensSpecification)
 	add(GroupCamera, photo|captureSetting, LightSource, ExposureMode, SceneCaptureType, DigitalZoomRatio, Contrast, Saturation, Sharpness)
 	add(GroupLocation, raw|sensitive, Country, Region, City, LocationDescription)
+	add(GroupLocation, extended|sensitive, CountryCode)
+	add(GroupDescriptive, extended|sensitive, Instructions, DateCreated, TimeCreated, DigitizationDate, DigitizationTime, TransmissionReference, MetadataDate, InstanceID, Identifier)
+	add(GroupDescriptive, extended|multi|sensitive, BylineTitle, CaptionWriter)
+	add(GroupDescriptive, extended|multi, SubjectCode)
+	add(GroupDescriptive, extended, Urgency, IntellectualGenre)
+	add(GroupRights, extended, RightsMarked)
+	add(GroupTechnical, extended, DCFormat)
 	add(GroupTechnical, raw, Orientation, ColorSpace, XResolution, YResolution, ResolutionUnit)
 	add(GroupTechnical, portable, DPI, PixelsPerMeter)
 	add(GroupTechnical, 0, Gamma, PixelAspectRatio)

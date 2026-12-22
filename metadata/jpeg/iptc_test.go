@@ -160,3 +160,22 @@ func TestJPEGSyncsEXIFIPTCAndXMP(t *testing.T) {
 		t.Fatalf("unrepresentable EXIF artist partially changed the JPEG: %v, %d", err, output.Len())
 	}
 }
+
+func TestCompleteIPTCCreationTime(t *testing.T) {
+	var first, next bytes.Buffer
+	date := metadata.Patch{{Field: metadata.DateCreated, Op: metadata.Set, Values: []string{"2026-03-04"}}}
+	clock := metadata.Patch{{Field: metadata.TimeCreated, Op: metadata.Set, Values: []string{"12:00:00+01:00"}}}
+	if err := (Adapter{NewFieldStandard: "IPTC"}).Rewrite(t.Context(), bytes.NewReader(sourceJPEG(t)), &first, date); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Adapter{}).Rewrite(t.Context(), &first, &next, clock); err != nil {
+		t.Fatal(err)
+	}
+	m, err := (Adapter{}).Read(t.Context(), &next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Native) != 1 || m.Native[0].Standard != "IPTC" || !slices.Equal(m.Fields[metadata.TimeCreated], clock[0].Values) {
+		t.Fatalf("expected a single IIM packet, got %v, %v", m.FieldSources, err)
+	}
+}

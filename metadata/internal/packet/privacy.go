@@ -50,7 +50,7 @@ func PrivateName(name string, p metadata.Privacy) bool {
 		"writer", "description", "subject", "keywords", "caption", "instructions", "usageterms", "license", "licenseurl", "offsettimeoriginal", "offsettime", "offsettimedigitized", "subsectime", "subsectimeoriginal", "subsectimedigitized", "webstatement",
 		"marked", "licensor", "copyrightowner", "imagecreator", "about", "serial", "identifier", "nickname",
 		"hostcomputer", "user", "username", "datetimeoriginal", "datetimedigitized", "createdate", "datecreated",
-		"creationtime", "date", "timecreated", "datetime", "datetimecreated", "makernote", "capdate", "utcoffset":
+		"creationtime", "digitizationdate", "digitizationtime", "transmissionreference", "subjectcode", "date", "timecreated", "datetime", "datetimecreated", "makernote", "capdate", "utcoffset":
 		return p.Removes(metadata.RemovePersonalData)
 	case "legacyiptcdigest":
 		return p.Removes(metadata.RemovePersonalData | metadata.RemoveGPS | metadata.RemoveThumbnails)

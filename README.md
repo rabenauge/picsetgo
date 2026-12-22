@@ -452,6 +452,13 @@ or `-add-metadata "category=Travel"` to edit them. A repeated field accepts
 | `modifiedAt` | Modification time in `YYYY:MM:DD HH:MM:SS` form, also included by the descriptive conversion policy. |
 | `subtitle`, `source`, `credit` | Headline, source and credit line. |
 | `contributor`, `publisher` | Repeated names. |
+| `bylineTitle`, `captionWriter` | Author position and caption writer. IIM allows repeated values. Photoshop XMP stores one of each. |
+| `dateCreated`, `timeCreated` | Content creation date (`YYYY-MM-DD`) and time (`HH:MM:SS±HH:MM`). XMP combines the two in `photoshop:DateCreated`. |
+| `digitizationDate`, `digitizationTime` | Separate IIM components in the same syntax. XMP preserves these in the PicSetGo namespace independently of `digitizedAt`. |
+| `countryCode`, `instructions`, `transmissionReference` | Three uppercase country code letters, editorial instructions and job reference. |
+| `intellectualGenre`, `urgency`, `subjectCode` | Genre, a single priority digit and repeatable eight-digit IPTC subject codes. |
+| `metadataDate`, `instanceID`, `identifier`, `rightsMarked` | RFC 3339 metadata timestamp, XMP instance ID, Dublin Core identifier and rights marker (`True` or `False`). |
+| `dcFormat` | Dublin Core format declaration. Conversion to a different format skips the source declaration. |
 | `contact`, `website` | Work email and URL in the IPTC creator contact structure. |
 | `documentID`, `imageID`, `createdAt`, `digitizedAt` | Identifiers and RFC 3339 timestamps such as `2026-06-01T10:00:00+02:00`. |
 | `creator`, `subject`, `copyrightYear`, `softwareVersion`, `organization`, `projectName` | PicSetGo XMP extension fields. The year takes four digits from 0001 to 9999. |
@@ -464,8 +471,10 @@ The extension namespace is `https://github.com/rabenauge/picsetgo/ns/1.0/`.
 Other programs may ignore these extension properties. The existing `authors` and
 `keywords` keys keep their `dc:creator` and `dc:subject` mappings.
 JPEG and Photoshop also update mapped [IPTC/IIM datasets](https://exiv2.org/iptc.html)
-for categories, headline, source, credit, contact and language. Each existing
-copy must fit its native limits.
+for categories, headline, source, credit, contact, language, editorial fields
+and program information. Each existing copy must fit its native limits.
+The [field coverage report](docs/verification/2026-12-22-metadata-coverage.md)
+lists the tested storage paths for each field.
 
 Set the entire custom list with `-set-metadata`, append entries with
 `-add-metadata` and clear the list with `-remove-metadata custom`. Go callers

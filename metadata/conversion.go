@@ -130,6 +130,11 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 			// Pixel encoders produce their own storage layout. Applying a source
 			// swizzle, orientation or alpha declaration could transform pixels twice.
 			switch f {
+			case DCFormat:
+				if src.Format != dst.Format {
+					skip(f, fmt.Errorf("%w: source media type belongs to %s", ErrUnsupported, src.Format))
+					continue
+				}
 			case Gamma, ColorSpace, "orientation", "swizzle", "alphaMode", "sRGB":
 				skip(f, fmt.Errorf("%w: determined by the destination pixel encoder", ErrUnsupported))
 				continue

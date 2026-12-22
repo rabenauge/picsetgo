@@ -42,6 +42,24 @@ var (
 // Two distinct values per normalized field. Use compact ASCII strings so
 // that native character limits do not obscure which mappings exist.
 var values = map[metadata.Field][2]string{
+	"urgency":               {"1", "3"},
+	"subjectCode":           {"01002003", "01003000"},
+	"instructions":          {"Credit", "Review"},
+	"dateCreated":           {"2025-01-02", "2026-03-04"},
+	"timeCreated":           {"03:04:05+00:00", "12:34:56-03:30"},
+	"digitizationDate":      {"2025-01-02", "2026-03-04"},
+	"digitizationTime":      {"03:04:05+00:00", "12:34:56-03:30"},
+	"bylineTitle":           {"Reporter", "Photographer"},
+	"countryCode":           {"DEU", "FRA"},
+	"transmissionReference": {"Job123", "Job456"},
+	"captionWriter":         {"Ada", "Lee"},
+	"intellectualGenre":     {"Interview", "Report"},
+	"metadataDate":          {"2025-01-02T03:04:05Z", "2026-03-04T05:06:07Z"},
+	"instanceID":            {"uuid:12345678-1234-1234-1234-123456789abc", "uuid:12345678-1234-1234-1234-123456789def"},
+	"rightsMarked":          {"True", "False"},
+	"identifier":            {"Photo123", "Photo456"},
+	"dcFormat":              {"image/jpeg", "image/png"},
+
 	"offsetTime":          {"+01:00", "-02:00"},
 	"offsetTimeDigitized": {"+03:00", "-02:00"},
 	"subSecTime":          {"007", "123"},
