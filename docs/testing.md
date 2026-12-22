@@ -51,6 +51,10 @@ The JS/WASM tests run the bridge with Node.js. The Linux browser integration
 test starts headless Chromium on a temporary profile and serves fixtures over
 loopback. It checks both streaming and buffered WASM loading, recovery from a
 bad input, binary downloads, source metadata and automatic animation export.
+The Node tests cover all eight metadata policies, legacy calls, missing
+adapters, precise DPI and frame-local fields. Chromium checks custom and
+privacy selections, strict failures, warnings before download, the comparison
+table and byte-for-byte ICC extraction after reopening an exported PNG.
 An ILBM fixture exercises palette navigation, CRNG, CCRT and DRNG playback,
 reset, narrow layouts and cleanup when switching files.
 

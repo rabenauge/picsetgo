@@ -21,6 +21,7 @@ var registry = sync.OnceValues(all.NewRegistry)
 
 type source struct {
 	img                *picsetgo.Image
+	transferSource     *metadata.Metadata
 	previewError       error
 	info               sourceInfo
 	key, variant, mime string
@@ -30,6 +31,7 @@ type source struct {
 // Keep the decoder's existing JS fields. Binary profiles are transferred
 // separately on demand, never as base64 in the summary.
 type sourceInfo struct {
+	Normalized     *normalizedMetadata     `json:"normalized,omitempty"`
 	Format         string                  `json:"format"`
 	Width          int                     `json:"width"`
 	Height         int                     `json:"height"`
@@ -111,6 +113,14 @@ func (s *source) inspect(data []byte) error {
 		}
 	}
 	s.info.Warnings = append(s.info.Warnings, m.Warnings...)
+	// Retain the data needed by PlanConversion, without keeping native
+	// packets, field provenance or the container's other inspection data.
+	s.transferSource = &metadata.Metadata{
+		Format: m.Format, Fields: m.Fields, FrameFields: m.FrameFields,
+		Technical: m.Technical, Color: m.Color, HDR: m.HDR,
+		Animation: m.Animation, Previews: m.Previews,
+	}
+	s.info.Normalized = normalized(m)
 	s.info.HDR = m.HDR
 	s.info.Retro = retroinfo.ForBrowser(m)
 	if m.Color != nil {

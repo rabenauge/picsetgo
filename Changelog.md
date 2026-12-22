@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Choose metadata policies in the browser and compare fields, ICC profiles and playback before downloading.
 - Warn about lost previews and playback changes. Show frame indices for skipped fields.
 - Keep precise DPI under `privacy` when PNG density tags agree.
 - Preserve compatible ICC profiles. Strict mode fails if a selected profile is lost.

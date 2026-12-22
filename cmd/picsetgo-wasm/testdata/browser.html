@@ -37,6 +37,13 @@ try {
     const ui = document.querySelector("picsetgo-converter").shadowRoot;
     const select = ui.querySelector("select");
     const submit = ui.querySelector("button[type=submit]");
+    const policy = ui.querySelector("[name=policy]");
+    const review = ui.querySelector(".review");
+    let downloadClicks = 0;
+    ui.querySelector("a[download]").addEventListener("click", event => {
+        event.preventDefault();
+        downloadClicks++;
+    });
     const fileInput = ui.querySelector("input[type=file]");
     await until(() => [...select.options].some(o => o.value === "j2k"), "WASM exports did not load");
     const labels = [...select.options].map(option => option.label);
@@ -52,6 +59,11 @@ try {
     function selectFormat(format) {
         select.value = format;
         select.dispatchEvent(new Event("input", {bubbles: true}));
+    }
+    function selectPolicy(value) {
+        policy.value = value;
+        policy.dispatchEvent(new Event("input", {bubbles: true}));
+        assert(review.hidden && !ui.querySelector("a[download]").hasAttribute("href"), "Stale comparison");
     }
     async function save(format) {
         if (format !== "auto") selectFormat(format);
@@ -78,6 +90,8 @@ try {
         ...new TextEncoder().encode("ILBM"),
         ...chunk("BMHD", [0,2,0,1,0,0,0,0,2,0,0,0,0,0,1,1,1,64,0,200]),
         ...chunk("CAMG", [0,2,16,0]),
+        ...chunk("NAME", [...new TextEncoder().encode("Sea!")]),
+        ...chunk("AUTH", [...new TextEncoder().encode("Ada!")]),
         ...chunk("GRAB", [255,254,0,0]),
         ...chunk("CMAP", [255,0,0, 0,255,0, 0,0,255, 255,255,255]),
         ...chunk("CRNG", [0,0,4,0,0,1,0,2]),
@@ -87,6 +101,32 @@ try {
     ]));
     choose(iff, "palette.iff");
     await until(() => !submit.disabled, "IFF did not open");
+    assert(policy?.value === "preserve" && policy.options.length === 8, "Missing transfer policies");
+    selectPolicy("custom");
+    assert(submit.disabled, "Empty field selection allowed");
+    ui.querySelector('[name=fields][value=title]').click();
+    const custom = await save("png");
+    assert(!review.hidden && downloadClicks === 0, "Export downloaded without review");
+    const comparison = () => [...review.querySelectorAll("tbody tr")];
+    assert(comparison().some(row => row.cells[0].textContent === "title" &&
+        row.cells[1].textContent.includes("Sea!") && row.cells[2].textContent.includes("Sea!")), "Missing title comparison");
+    assert(comparison().some(row => row.cells[0].textContent === "authors" &&
+        row.cells[1].textContent.includes("Ada!") && !row.cells[2].textContent.includes("Ada!")), "Missing excluded field");
+    assert(custom.blob.type === "image/png", "Wrong custom output");
+    const strict = ui.querySelector("[name=strict]");
+    strict.click();
+    selectFormat("gif");
+    submit.click();
+    await until(() => ui.querySelector("[role=status].error"), "Custom strict selection did not reject title loss");
+    assert(!ui.querySelector("a[download]").hasAttribute("href") && review.textContent.includes("title"), "Strict failure leaked download");
+    strict.click();
+    selectPolicy("privacy");
+    await save("png");
+    assert(comparison().some(row => row.cells[0].textContent === "authors" && row.cells[2].classList.contains("absent")),
+        "Privacy retained author");
+    assert(comparison().some(row => row.cells[0].textContent === "title" && row.cells[2].textContent === "Sea!"),
+        "Privacy dropped title");
+    selectPolicy("preserve");
     const retro = ui.querySelector(".retro-panel");
     assert(retro && !retro.hidden && retro.textContent.includes("PAL") && retro.textContent.includes("-2, 0"), "Missing retro details");
     retro.open = true;
@@ -130,6 +170,7 @@ try {
     assert(rows.some(row => row.cells[0].textContent === "format" && row.cells[1].textContent === "jp2"), "Wrong source metadata");
     assert([...select.options].some(o => o.value === "qoi"), "Missing QOI export");
     const qoi = await save("qoi");
+    assert(review.textContent.includes("unavailable"), "Missing output metadata warning");
     assert(qoi.filename === "photo.qoi" && qoi.blob.type === "image/x-qoi", "Wrong QOI download");
     assert(await qoi.blob.slice(0, 4).text() === "qoif", "Invalid QOI header");
     selectFormat("jpeg");
@@ -183,6 +224,8 @@ try {
     assert(ui.querySelector("img").src === sourcePreview && ui.querySelector("img").naturalWidth === 16, "Export replaced the source preview");
     const gif = await convert(await (await fetch("/sample.gif")).blob(), "motion.gif", "auto");
     assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
+    await save("png");
+    assert(review.textContent.includes("still image") && downloadClicks === 0, "No playback warning before download");
     for (const [file, codec, width, height] of [
         ["sample.basis", "ETC1S", 13, 9], ["sample.ktx2", "UASTC", 12, 8]
     ]) {
@@ -293,6 +336,25 @@ try {
     await until(() => !submit.disabled && !extract.hidden, "No profile after reopening");
     assert(!picker.files.length && assign.disabled && !remove.hidden, "Stale profile selection");
     assert(ui.querySelector(".color").textContent.includes("Perceptual"), "Missing rendering intent");
+    const preserved = await save("png");
+    assert(review.textContent.includes("ICC profile") && review.textContent.includes("132"), "Missing ICC comparison");
+    selectPolicy("strict");
+    selectFormat("gif");
+    submit.click();
+    await until(() => ui.querySelector("[role=status].error"), "Strict conversion accepted ICC loss");
+    assert(!ui.querySelector("a[download]").hasAttribute("href") && review.textContent.includes("iccProfile"), "Missing strict diagnostics");
+    selectPolicy("preserve");
+    await save("gif");
+    assert(review.textContent.includes("iccProfile") && !review.hidden, "Missing skipped profile warning");
+    ui.host.style.width = "300px";
+    assert(ui.host.scrollWidth <= 300, "Review overflows on mobile");
+    ui.host.style.width = "";
+    choose(preserved.blob, "preserved.png");
+    await until(() => !submit.disabled && !extract.hidden, "Could not reopen converted PNG with ICC");
+    const copied = await profileDownload(extract);
+    assert(new Uint8Array(await copied.blob.arrayBuffer()).join() === icc.join(), "Conversion changed ICC bytes");
+    choose(tagged.blob, "tagged.jpg");
+    await until(() => !submit.disabled && !extract.hidden, "Original JPEG did not reopen");
     const extracted = await profileDownload(extract);
     assert(extracted.name.endsWith(".icc") && new Uint8Array(await extracted.blob.arrayBuffer()).join() === icc.join(), "Wrong ICC bytes");
     icc[67] = 2;

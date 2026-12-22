@@ -51,6 +51,14 @@ dimensions, metadata and warnings, and keeps the original available for multiple
 downloads. All files stay in the browser. The source preview remains visible
 while you change the output format.
 
+Choose a [metadata policy](docs/wasm.md#metadata-transfer) and click
+**Review export**. **Preserve** is the browser component's default. It
+includes compatible ICC profiles and can carry GPS coordinates and camera
+serial numbers. Choose **Privacy** for a smaller selection or **Choose
+fields** to select individual tags. Compare the original with the encoded
+file, check warnings and click **Download**. Changing the settings clears
+the previous download.
+
 For IFF images, expand **Retro graphics** to inspect display settings and
 the stored palette. Select a register with the mouse or arrow keys to see
 its RGB value. **Home** and **End** jump to the first and last swatches.

@@ -33,7 +33,7 @@ function fail(error) {
     self.close();
 }
 
-self.onmessage = ({ data: { type, id, buffer, palette, format, setting, action } }) => {
+self.onmessage = ({ data: { type, id, buffer, palette, format, setting, transfer, action } }) => {
     try {
         if (type === 'close') {
             self.picsetgoClose();
@@ -48,11 +48,14 @@ self.onmessage = ({ data: { type, id, buffer, palette, format, setting, action }
         } else if (type === 'icc') {
             result = action === 'set' ? self.picsetgoICC(action, new Uint8Array(buffer)) : self.picsetgoICC(action);
         } else if (type === 'export') {
-            result = setting === undefined ? self.picsetgoExport(format) : self.picsetgoExport(format, setting);
+            result = self.picsetgoExport(format, setting, transfer);
         } else {
             throw new Error('Unknown converter operation.');
         }
-        if (result.error) throw new Error(result.error);
+        if (result.error) {
+            self.postMessage({ type: 'error', id, error: result.error, transfer: result.transfer });
+            return;
+        }
         self.postMessage({ type, id, result, action }, result.bytes ? [result.bytes.buffer] : []);
     } catch (error) {
         self.postMessage({ type: 'error', id, error: error.message || String(error) });

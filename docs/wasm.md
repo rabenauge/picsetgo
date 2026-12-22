@@ -39,7 +39,7 @@ Save this page as `index.html`. All three HTML examples in this guide use the sa
 
 Serve the page and assets from the same origin over HTTPS or local HTTP. Opening the page via `file://` can block modules, workers and fetches. Serve JavaScript as `text/javascript`, CSS as `text/css` and WebAssembly as `application/wasm`. The supplied worker uses streaming instantiation when available and falls back to a buffered load for other MIME types such as `application/octet-stream`.
 
-Select an image, choose **Save as** and click **Save image**. Change the output settings to export another copy from the original. For indexed textures, select both files together. Supported pairs include Wii TEX0 with PLT0, Sega GVR with GVP and Dreamcast PVR with PVP.
+Select an image, choose **Save as** and a [metadata policy](#metadata-transfer), then click **Review export**. Check the warnings and comparison before choosing **Download**. Changing a setting discards the prepared download and keeps the open source. For indexed textures, select both files together. Supported pairs include Wii TEX0 with PLT0, Sega GVR with GVP and Dreamcast PVR with PVP.
 
 For [EPS files](../README.md#eps-preview-import), the component displays **TIFF preview** or **EPSI preview** beside the image dimensions. Every download uses the embedded raster at that resolution. The browser never executes PostScript. If the file has no supported preview, save a copy with a TIFF or EPSI preview in your graphics application.
 
@@ -135,7 +135,7 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | --- | --- |
 | `{ type: "capabilities", id }` with optional `format` | `{ type: "capabilities", id, result }` with the full list or one format entry |
 | `{ type: "open", id, buffer }` with optional `palette` | `{ type: "open", id, result }` with source metadata and a preview or `previewError` |
-| `{ type: "export", id, format }` with optional integer `setting` | `{ type: "export", id, result }` with encoded bytes |
+| `{ type: "export", id, format }` with optional integer `setting` and `transfer` object | `{ type: "export", id, result }` with encoded bytes and, when requested, the transfer report and output inspection |
 | `{ type: "icc", id, action }` with `buffer` for `"set"` | `{ type: "icc", id, action, result }` with a profile or source-format copy |
 | `{ type: "close" }` | No reply. Releases the current source and keeps the worker running. |
 
@@ -147,14 +147,14 @@ A request failure returns `{ type: "error", id, error }`. You can try another op
 
 The [Go bridge](../cmd/picsetgo-wasm/main.go) registers nine synchronous functions in the JavaScript context that starts Go. Direct calls can block the main thread. Use the supplied worker for interactive applications or load the bridge in your own dedicated worker.
 
-Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file bytes. Convert a file with `new Uint8Array(await file.arrayBuffer())`. Optional `palette` arguments take encoded companion files. Omit unused arguments. In particular, omit the second argument to `picsetgoExport` for encoder defaults.
+Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file bytes. Convert a file with `new Uint8Array(await file.arrayBuffer())`. Optional `palette` arguments take encoded companion files. A [transfer object](#metadata-transfer) can follow the encoder setting or palette, or take its place.
 
 | Call | Return value and effect |
 | --- | --- |
 | `picsetgoOpen(bytes, palette?)` | Replaces the current source, even if opening fails. Returns a binary preview plus `metadata`, or `{ metadata, previewError }` if only inspection succeeds. |
-| `picsetgoExport(format, setting?)` | Returns binary output from the current decoded image. Can be repeated with different options. Requires a successful preview. |
+| `picsetgoExport(format, setting?, transfer?)` | Returns binary output from the current decoded image. Can be repeated with different options. Requires a successful preview. |
 | `picsetgoClose()` | Drops the current source and returns `null`. Independent results already copied to JavaScript remain usable. |
-| `picsetgoConvert(bytes, format, palette?)` | Converts once with default encoder settings. Returns binary output plus source `metadata`. Leaves the open source unchanged. |
+| `picsetgoConvert(bytes, format, palette?, transfer?)` | Converts once with default encoder settings. Returns binary output plus source `metadata`. Leaves the open source unchanged. |
 | `picsetgoExportFormats()` | Returns an array of encoder descriptors for this build. No open source required. |
 | `picsetgoFormatCapabilities(format?)` | Returns [one format or the full list](#format-capabilities) for this build without opening or changing an image. |
 | `picsetgoICC(action, profile?)` | Returns binary output from the open source. See [ICC profiles](#icc-profiles). |
@@ -280,25 +280,83 @@ Pass the lowercase `format` key when using an integer setting. Only the followin
 | `ktx2` | `0`, `2`, `4` | Uncompressed RGBA8 or lossy PVRTC2 at 2 or 4 bits per pixel |
 | `tim` | `4`, `8`, `16`, `24` | Indexed or direct color depth. The default is 16. Indexed widths must be multiples of 4 or 2 respectively. |
 
-For instance, `picsetgoExport("jpeg", 85)` uses the open source. The third argument to `picsetgoConvert` is reserved for a palette. Use the open/export pair to control quality.
+For instance, `picsetgoExport("jpeg", 85)` uses the open source. Use the open/export pair to control quality.
 
 The special value `"auto"` selects PNG for zero or one decoded frame and GIF for multiple frames. An explicit still-image format exports the primary image and drops animation. Some [native encoders](exports.md) impose additional size, palette or transparency constraints. Inspect errors even when the encoder is listed.
 
+## Metadata transfer
+
+The component starts each new image with **Preserve** selected. This can
+copy personal details, including GPS coordinates and serial numbers.
+**Privacy** keeps only title, copyright, pixel aspect ratio and density.
+Review the text before sharing. **Choose fields** lists the normalized
+names present in the input and applies the selection across frames.
+The strict checkbox stops an export if a selected field or profile cannot
+be transferred. Playback and preview warnings remain advisory.
+
+The worker and direct APIs use the same [policies as Go and the CLI](../README.md#metadata-policies-during-conversion).
+Omit `transfer` for the previous encoder defaults. Pass an object with
+`policy` set to `preserve`, `privacy`, `none`, `descriptive`, `technical`,
+`copyright-only`, `custom` or `strict`. The optional `strict` flag is a
+boolean. Only `custom` and `strict` accept a `fields` array. The list is
+required and nonempty for `custom`. Use `preserve`, `technical` or `strict`
+without a field list to include compatible ICC profiles.
+
+```js
+// After opening a file in the worker
+worker.postMessage({
+    type: "export", id: 2, format: "jpeg", setting: 85,
+    transfer: { policy: "custom", fields: ["title", "authors"], strict: true }
+});
+```
+
+```js
+// Inside a runtime with the Go bridge installed
+const opened = picsetgoOpen(bytes);
+if (opened.error || opened.previewError) throw Error(opened.error || opened.previewError);
+const result = picsetgoExport("jpeg", 85, { policy: "preserve" });
+if (result.error) throw Error(result.error);
+const before = opened.metadata.normalized;
+const after = result.outputMetadata;
+const { skipped = [], warnings = [], copyICC = false } = result.transfer;
+
+// A one-shot conversion leaves the open source unchanged.
+const copy = picsetgoConvert(bytes, "png", { policy: "privacy" });
+```
+
+With an explicit policy, `result.transfer.skipped` lists the field, reason
+and optional zero-based frame for each unsupported selection. Check
+`warnings` for playback changes, lost previews and missing metadata readers.
+`copyICC` indicates profile transfer. Strict failures return an error
+without bytes. When available, their diagnostics are in `result.transfer`
+or `data.transfer` on worker error messages.
+
+The bridge reads `result.outputMetadata` from the exact bytes prepared for
+download. It has the same shape as `metadata.normalized` on the source.
+An unavailable inspection is omitted. An empty `fields` object means
+inspection succeeded and returned no global fields. The comparison
+includes intentional omissions and values added by the encoder. It compares
+ordered field values, so equivalent numeric spellings can appear as changes.
+ICC bytes are checked separately when a profile is copied and the output
+is readable. Profile edits in the **ICC profile** panel still download
+separate original-format copies.
+
 ## Metadata
 
-The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For example, a PNG export from an ILBM file can have `result.format === "png"` and `result.metadata.format === "ilbm"`. Export and ICC results by themselves carry no `metadata`. Reopen the returned bytes to inspect a saved copy.
+The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For example, a PNG export from an ILBM file can have `result.format === "png"` and `result.metadata.format === "ilbm"`. Export and ICC results by themselves carry no source `metadata`. Keep the summary from `open` to compare with later exports.
 
 | Property | Meaning |
 | --- | --- |
 | `format`, `width`, `height` | Detected source format and dimensions. GIF uses its logical screen size when available. |
 | `warnings` | Array of nonfatal messages or `null`. Iterate over `metadata.warnings ?? []`. |
 | `meta` | Decoder and hardware fields. Names vary by input. A metadata-only result may include just the container variant. |
+| `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, DPI, embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
 | `color` | Optional primaries, white point, transfer function, gamma, CICP and profile details. |
 | `hdr` | Optional sample type, `isHDR`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
 | `retro` | Optional IFF display mode, geometry, hotspot, palette, cycles and component counts. |
 | `iccProfileSize`, `canWriteICC` | Embedded profile size in bytes and whether the adapter supports profile edits. |
 
-**EXIF and privacy.** The bridge exposes selected decoder fields. It has no general EXIF editor, complete normalized EXIF view or privacy cleanup operation. Use the [metadata API or CLI](../README.md#inspect-and-edit-metadata) for field queries, transfer policies and sanitization. Conversion alone gives no guarantee that a field will be preserved or removed. Treat source values as private, untrusted text and render them with `textContent`.
+**EXIF and privacy.** Source summaries may contain sensitive fields even when a privacy policy excludes them from the export. Treat values as private, untrusted text and render them with `textContent`. Use the [metadata API or CLI](../README.md#inspect-and-edit-metadata) for general edits and sanitization of existing files.
 
 **Color and HDR.** The original container supplies color and HDR declarations when supported. A tone-mapped preview can look different. Read `metadata.color?.transferFunction` and `metadata.hdr?.sampleType` independently.
 

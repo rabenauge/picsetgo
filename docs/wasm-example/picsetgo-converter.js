@@ -41,7 +41,7 @@ template.innerHTML = `
                 <button type="button" data-icc="set" disabled>Save copy with profile</button>
             </div>
             <small class="conflict" hidden></small>
-            <small class="profile-help">Profile changes download a copy in the original format. Pixel values stay unchanged. The open image and Save as exports are unaffected.</small>
+            <small class="profile-help">Profile changes download a copy in the original format. Pixel values stay unchanged. Reopen that copy to convert it with the new profile.</small>
         </details>
         <details class="raw"><summary>Source metadata</summary><table><tbody></tbody></table></details>
         <form>
@@ -69,12 +69,74 @@ template.innerHTML = `
                 <select name="depth"><option value="4">4-bit indexed</option><option value="8">8-bit indexed</option>
                     <option value="16" selected>16-bit RGB555</option><option value="24">24-bit RGB</option></select>
             </label>
-            <button type="submit" disabled>Save image</button>
+            <div class="policy">
+                <label>Metadata policy
+                    <select name="policy" aria-describedby="policy-help">
+                        <option value="preserve">Preserve compatible metadata</option>
+                        <option value="privacy">Privacy</option>
+                        <option value="none">None</option>
+                        <option value="descriptive">Descriptive</option>
+                        <option value="technical">Technical</option>
+                        <option value="copyright-only">Copyright only</option>
+                        <option value="custom">Choose fields</option>
+                        <option value="strict">Strict</option>
+                    </select>
+                </label>
+                <small id="policy-help"></small>
+                <fieldset hidden>
+                    <legend>Fields to keep</legend>
+                    <div class="field-options"></div>
+                </fieldset>
+                <label class="strict"><input name="strict" type="checkbox"> Stop if selected metadata cannot be saved</label>
+            </div>
+            <button type="submit" disabled>Review export</button>
         </form>
+        <div class="review" hidden>
+            <h3></h3>
+            <p class="review-summary"></p>
+            <ul aria-label="Export warnings" hidden></ul>
+            <div class="comparison">
+                <table aria-label="Metadata comparison">
+                    <thead><tr><th scope="col">Metadata</th><th scope="col">Original</th><th scope="col">Output</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <button type="button" class="more" hidden>Show more fields</button>
+        </div>
         <a download hidden></a>
     </section>
 `;
 template.content.querySelector('link').href = new URL('./picsetgo-converter.css', import.meta.url);
+
+const policyHelp = {
+    preserve: 'Includes compatible ICC profiles, GPS coordinates and camera serial numbers. Review before sharing.',
+    privacy: 'Keeps title, copyright, pixel aspect ratio and density. Check retained text for identifying details.',
+    none: 'Omits optional source metadata. The encoder may add required image or playback information.',
+    descriptive: 'Keeps text, credits, contacts and rights. These may identify people.',
+    technical: 'Keeps compatible ICC profiles, resolution, pixel geometry and capture settings.',
+    'copyright-only': 'Keeps the copyright notice only.',
+    custom: 'Choose one or more fields from the original. Selections apply to all frames. ICC profiles are excluded.',
+    strict: 'Preserves all fields, including GPS and serial numbers. Stops if a field or ICC profile cannot be saved. Playback changes are warnings.'
+};
+
+// Keep global and per-frame fields distinct and compare ordered value lists.
+function metadataRows(m) {
+    const rows = new Map();
+    if (!m) return rows;
+    for (const [key, values] of Object.entries(m.fields)) rows.set(key, values);
+    m.frameFields?.forEach((fields, i) => {
+        for (const [key, values] of Object.entries(fields || {})) rows.set(`frame[${i}].${key}`, values);
+    });
+    if (m.dpi) rows.set('Print density', `${m.dpi.x} × ${m.dpi.y} DPI`);
+    if (m.iccProfileSize) rows.set('ICC profile', [m.iccProfileName, m.iccColorSpace, `${m.iccProfileSize} bytes`].filter(Boolean).join(' · '));
+    if (m.colorPrimaries) rows.set('Color primaries', m.colorPrimaries);
+    if (m.transferFunction) rows.set('Transfer function', m.transferFunction);
+    if (m.previewCount) rows.set('Embedded previews', m.previewCount);
+    if (m.frameCount) rows.set('Animation frames', m.frameCount);
+    if (m.frameDurations) rows.set('Frame delays (ms)', m.frameDurations);
+    if (m.loopMode || m.loopCount != null) rows.set('Total plays', m.loopCount === 0 ? 'infinite' : m.loopCount ?? m.loopMode);
+    return rows;
+}
 
 function showFields(list, fields) {
     list.replaceChildren();
@@ -380,6 +442,10 @@ export class PicsetgoConverter extends HTMLElement {
         this.summary = root.querySelector('.summary');
         this.settings = [...root.querySelectorAll('[data-format]')];
         this.form = root.querySelector('form');
+        this.policy = this.form.elements.policy;
+        this.strict = this.form.elements.strict;
+        this.choices = this.form.querySelector('fieldset');
+        this.review = root.querySelector('.review');
         this.requestId = 0;
         this.ready = false;
         this.file.addEventListener('change', () => this.open());
@@ -401,9 +467,13 @@ export class PicsetgoConverter extends HTMLElement {
                 if (control) setting = Number(control.value);
             }
             this.clearDownload();
+            const transfer = { policy: this.policy.value, strict: this.strict.checked && !this.strict.disabled };
+            if (transfer.policy === 'custom') {
+                transfer.fields = [...this.choices.querySelectorAll(':checked')].map(input => input.value);
+            }
             this.setBusy(true);
-            this.setStatus('Saving…');
-            this.worker.postMessage({ type: 'export', id: ++this.requestId, format, setting });
+            this.setStatus('Preparing export…');
+            this.worker.postMessage({ type: 'export', id: ++this.requestId, format, setting, transfer });
         });
     }
 
@@ -431,7 +501,10 @@ export class PicsetgoConverter extends HTMLElement {
                     this.setStatus('');
                     if (this.file.files.length) this.open();
                 } else if (data.id === this.requestId) {
-                    if (data.type === 'error') this.setStatus(data.error, true);
+                    if (data.type === 'error') {
+                        if (data.transfer) this.showReview(data.transfer);
+                        this.setStatus(data.error, true);
+                    }
                     if (data.type === 'open') this.showSource(data.result);
                     if (data.type === 'export' || data.type === 'icc') this.saveResult(data.result, data.action);
                     this.setBusy(false);
@@ -469,7 +542,15 @@ export class PicsetgoConverter extends HTMLElement {
     setBusy(busy) {
         this.file.disabled = !this.ready;
         const disabled = !this.ready || this.result.hidden || busy;
-        this.submit.disabled = this.format.disabled = disabled || this.form.hidden;
+        const locked = disabled || this.form.hidden;
+        const policy = this.policy.value;
+        this.format.disabled = this.policy.disabled = locked;
+        this.form.querySelector('#policy-help').textContent = policyHelp[policy];
+        this.choices.hidden = policy !== 'custom';
+        this.choices.disabled = locked || this.choices.hidden;
+        this.strict.parentElement.hidden = policy === 'strict' || policy === 'none';
+        this.strict.disabled = locked || this.strict.parentElement.hidden;
+        this.submit.disabled = locked || (policy === 'custom' && !this.choices.querySelector(':checked'));
         this.profileFile.disabled = disabled || !this.canWriteICC;
         for (const button of this.profileButtons) {
             button.disabled = disabled || button.hidden ||
@@ -478,13 +559,13 @@ export class PicsetgoConverter extends HTMLElement {
         for (const label of this.settings) {
             label.hidden = label.dataset.format !== this.format.value ||
                 (label.control.name === 'webpQuality' && this.form.elements.webpMode.value !== 'lossy');
-            label.control.disabled = label.hidden || this.submit.disabled;
+            label.control.disabled = label.hidden || locked;
         }
     }
 
     setStatus(message, error = false) {
         // Keep feedback near the active controls, outside collapsible panels.
-        const anchor = this.result.hidden ? this.result : this.profiles;
+        const anchor = this.result.hidden ? this.result : this.form.hidden ? this.profiles : this.review;
         anchor.before(this.status);
         this.status.textContent = message;
         this.status.classList.toggle('error', error);
@@ -556,6 +637,10 @@ export class PicsetgoConverter extends HTMLElement {
     }
 
     clearDownload() {
+        this.review.hidden = true;
+        this.review.querySelector('tbody').replaceChildren();
+        this.review.querySelector('ul').replaceChildren();
+        this.review.querySelector('.more').onclick = null;
         this.download.removeAttribute('href');
         this.download.hidden = true;
         if (this.downloadURL) URL.revokeObjectURL(this.downloadURL);
@@ -564,6 +649,8 @@ export class PicsetgoConverter extends HTMLElement {
 
     clearResult() {
         this.clearDownload();
+        this.original = null;
+        this.choices.querySelector('.field-options').replaceChildren();
         this.preview.removeAttribute('src');
         if (this.previewURL) URL.revokeObjectURL(this.previewURL);
         this.previewURL = null;
@@ -577,6 +664,23 @@ export class PicsetgoConverter extends HTMLElement {
     }
 
     showSource({ bytes, mimeType, format, metadata, previewError }) {
+        this.original = metadata.normalized;
+        this.policy.value = 'preserve';
+        this.strict.checked = false;
+        const choices = this.choices.querySelector('.field-options');
+        const names = new Set(Object.keys(this.original?.fields || {}));
+        this.original?.frameFields?.forEach(fields => Object.keys(fields || {}).forEach(key => names.add(key)));
+        if (this.original?.dpi) names.add('dpi');
+        for (const name of [...names].sort()) {
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.name = 'fields';
+            input.value = name;
+            label.append(input, name);
+            choices.append(label);
+        }
+        if (!names.size) choices.textContent = 'No selectable fields were found in this source.';
         this.form.hidden = this.preview.hidden = !bytes;
         if (bytes) {
             this.previewURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
@@ -593,7 +697,7 @@ export class PicsetgoConverter extends HTMLElement {
         if (meta.planes) info.push(`${meta.planes} ${meta.planes === 1 ? 'bitplane' : 'bitplanes'}`);
         this.summary.textContent = info.join(' · ');
         const rows = document.createDocumentFragment();
-        for (const [key, value] of Object.entries({ ...meta, format: sourceFormat, width, height })) {
+        for (const [key, value] of Object.entries({ ...meta, ...this.original?.fields, format: sourceFormat, width, height })) {
             const row = document.createElement('tr');
             const heading = document.createElement('th');
             heading.scope = 'row';
@@ -678,15 +782,92 @@ export class PicsetgoConverter extends HTMLElement {
             ? 'Save with replacement' : 'Save copy with profile';
     }
 
-    saveResult({ bytes, mimeType, extension }, action) {
+    showReview(transfer, result) {
+        const panel = this.review;
+        panel.hidden = false;
+        panel.querySelector('h3').textContent = result
+            ? `${result.format.toUpperCase()} export · ${result.bytes.byteLength.toLocaleString()} bytes`
+            : 'Export stopped';
+        const warnings = panel.querySelector('ul');
+        const messages = [...(transfer.warnings || [])];
+        for (const { frame, field, reason } of transfer.skipped || []) {
+            const path = frame == null ? field : `frame[${frame}].${field}`;
+            messages.push(`Skipped ${path} — ${reason}`);
+        }
+        for (const message of new Set(messages)) {
+            const li = document.createElement('li');
+            li.textContent = message;
+            warnings.append(li);
+        }
+        warnings.hidden = !warnings.childElementCount;
+        const summary = panel.querySelector('.review-summary');
+        const table = panel.querySelector('.comparison');
+        const more = panel.querySelector('.more');
+        more.hidden = table.hidden = true;
+        summary.textContent = '';
+        if (!result) return;
+        if (!this.original || !result.outputMetadata) {
+            summary.textContent = 'Comparison unavailable. Both files need a metadata reader.';
+            return;
+        }
+        const before = metadataRows(this.original);
+        const after = metadataRows(result.outputMetadata);
+        const keys = new Set([...before.keys(), ...after.keys()]);
+        const omitted = [], changed = [], added = [], unchanged = [];
+        for (const key of keys) {
+            if (!after.has(key)) omitted.push(key);
+            else if (!before.has(key)) added.push(key);
+            else if (JSON.stringify(before.get(key)) !== JSON.stringify(after.get(key))) changed.push(key);
+            else unchanged.push(key);
+        }
+        const counts = [];
+        if (omitted.length) counts.push(`${omitted.length} omitted`);
+        if (changed.length) counts.push(`${changed.length} changed`);
+        if (added.length) counts.push(`${added.length} added`);
+        if (unchanged.length) counts.push(`${unchanged.length} unchanged`);
+        if (transfer.copyICC) counts.push('ICC profile preserved');
+        summary.textContent = counts.join(' · ') || 'No normalized metadata in either file.';
+        table.hidden = !keys.size;
+        const body = table.querySelector('tbody');
+        const ordered = [...omitted, ...changed, ...added, ...unchanged];
+        const showMore = () => {
+            const end = Math.min(body.rows.length + 100, ordered.length);
+            for (let i = body.rows.length; i < end; i++) {
+                const key = ordered[i];
+                const row = body.insertRow();
+                const heading = document.createElement('th');
+                heading.scope = 'row';
+                heading.textContent = key;
+                row.append(heading);
+                if (i < ordered.length - unchanged.length) row.className = 'changed';
+                for (const side of [before, after]) {
+                    const value = side.get(key);
+                    const cell = row.insertCell();
+                    if (value == null) {
+                        cell.textContent = 'Absent';
+                        cell.className = 'absent';
+                    } else {
+                        cell.textContent = Array.isArray(value) ? value.join('\n') : String(value);
+                    }
+                }
+            }
+            more.hidden = end === ordered.length;
+        };
+        more.onclick = showMore;
+        showMore();
+    }
+
+    saveResult(result, action) {
+        const { bytes, mimeType, extension } = result;
+        if (!action) this.showReview(result.transfer, result);
         this.downloadURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
         this.download.href = this.downloadURL;
         const suffix = action === 'set' ? '-profiled' : action === 'remove' ? '-untagged' : '';
         this.download.download = downloadName(this.sourceName, extension, suffix);
         this.download.textContent = `Download ${this.download.download}`;
         this.download.hidden = false;
-        this.download.click();
-        this.setStatus('File ready.');
+        if (action) this.download.click();
+        this.setStatus(action ? 'File ready.' : 'Review the export below, then choose Download.');
     }
 }
 

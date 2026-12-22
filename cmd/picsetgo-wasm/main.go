@@ -92,13 +92,10 @@ func decodeStandardImage(data []byte) (*picsetgo.Image, error) {
 }
 
 func convert(this js.Value, args []js.Value) any {
-	if (len(args) != 2 && len(args) != 3) || args[1].Type() != js.TypeString {
-		return failure("expected image bytes, an output format and optionally palette bytes")
+	if len(args) < 2 || len(args) > 4 || args[1].Type() != js.TypeString {
+		return failure("expected image bytes, an output format, optional palette bytes and transfer options")
 	}
-	palette := js.Undefined()
-	if len(args) == 3 {
-		palette = args[2]
-	}
+	palette, transfer := exportArgs(args[2:])
 	src, err := readSource(args[0], palette)
 	if err != nil {
 		return failure(err.Error())
@@ -106,16 +103,32 @@ func convert(this js.Value, args []js.Value) any {
 	if src.previewError != nil {
 		return failure(src.previewError.Error())
 	}
-	result, err := encodeResult(src.img, args[1].String(), nil)
-	if err != nil {
-		return failure(err.Error())
+	result := src.export(args[1].String(), nil, transfer)
+	if result["error"] != nil {
+		return result
 	}
 	return src.withMetadata(result)
 }
 
+// A transfer object can follow the existing palette or integer setting,
+// or take its place. Typed arrays always remain palette arguments.
+func exportArgs(args []js.Value) (js.Value, js.Value) {
+	switch len(args) {
+	case 0:
+		return js.Undefined(), js.Undefined()
+	case 1:
+		if args[0].Type() == js.TypeObject && !js.Global().Get("ArrayBuffer").Call("isView", args[0]).Bool() {
+			return js.Undefined(), args[0]
+		}
+		return args[0], js.Undefined()
+	default:
+		return args[0], args[1]
+	}
+}
+
 func failure(message string) map[string]any { return map[string]any{"error": message} }
 
-func encodeResult(img *picsetgo.Image, format string, options *picsetgo.EncodeOptions) (map[string]any, error) {
+func outputFormat(img *picsetgo.Image, format string) (picsetgo.ExportFormatInfo, error) {
 	format = strings.ToLower(strings.TrimSpace(format))
 	if format == "auto" {
 		format = "png"
@@ -123,7 +136,11 @@ func encodeResult(img *picsetgo.Image, format string, options *picsetgo.EncodeOp
 			format = "gif"
 		}
 	}
-	info, err := picsetgo.ExportFormat(format)
+	return picsetgo.ExportFormat(format)
+}
+
+func encodeResult(img *picsetgo.Image, format string, options *picsetgo.EncodeOptions) (map[string]any, error) {
+	info, err := outputFormat(img, format)
 	if err != nil {
 		return nil, err
 	}
@@ -178,13 +195,13 @@ func exportOpened(this js.Value, args []js.Value) any {
 	if opened == nil || opened.img == nil {
 		return map[string]any{"error": "Open an image first."}
 	}
-	if len(args) < 1 || len(args) > 2 || args[0].Type() != js.TypeString {
-		return map[string]any{"error": "expected an output format and optionally its encoder setting"}
+	if len(args) < 1 || len(args) > 3 || args[0].Type() != js.TypeString {
+		return failure("expected an output format, optional encoder setting and transfer options")
 	}
-	format := args[0].String()
+	format := strings.ToLower(strings.TrimSpace(args[0].String()))
+	v, transfer := exportArgs(args[1:])
 	var opts *picsetgo.EncodeOptions
-	if len(args) == 2 {
-		v := args[1]
+	if !v.IsUndefined() {
 		if v.Type() != js.TypeNumber || v.Float() != float64(v.Int()) {
 			return map[string]any{"error": "expected an integer encoder setting"}
 		}
@@ -213,11 +230,7 @@ func exportOpened(this js.Value, args []js.Value) any {
 			return map[string]any{"error": "no encoder setting for this format"}
 		}
 	}
-	result, err := encodeResult(opened.img, format, opts)
-	if err != nil {
-		return map[string]any{"error": err.Error()}
-	}
-	return result
+	return opened.export(format, opts, transfer)
 }
 
 func exportFormats(this js.Value, args []js.Value) any {
