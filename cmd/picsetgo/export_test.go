@@ -226,6 +226,9 @@ func TestCLIFormatCapabilities(t *testing.T) {
 	if c := byName["test-export"]; !c.CanEncode || c.CanDecode || c.Metadata != nil {
 		t.Errorf("custom encoder %+v", c)
 	}
+	if c := byName["dcx"]; !c.CanDecode || c.CanEncode || c.Encoder != nil || c.Metadata == nil || !c.Metadata.CanRead || !c.Metadata.CanWrite {
+		t.Errorf("expected DCX import and metadata editing only, got %+v", c)
+	}
 	if c := byName["tex0"]; c.PaletteExtension != ".plt0" {
 		t.Errorf("TEX0 companion %q", c.PaletteExtension)
 	}

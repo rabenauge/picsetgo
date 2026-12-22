@@ -2,6 +2,20 @@
 
 [Documentation](../README.md) · [Metadata](README.md)
 
+## Print resolution
+
+Use `dpi=300` for both axes or `dpi=300:150` for separate horizontal and
+vertical densities. For [DCX documents](../formats/dcx.md), each value must
+be an integer from 1 to 65535. This command edits the second page and
+preserves the encoded image data on every page.
+
+```sh
+picsetgo -entry 1 -set-metadata dpi=300:150 -o edited.dcx scan.dcx
+```
+
+Use `-remove-metadata dpi` to clear both values. DCX supports these edits
+on existing documents. It is unavailable as an image export format.
+
 ## Comments and rights statements
 
 ```sh
