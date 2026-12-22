@@ -23,6 +23,6 @@ JPEG composites transparency over white.
 
 ## Metadata and previews
 
-See [shared XMP, EXIF and IPTC fields](../metadata/adapters.md#shared-xmp-exif-and-iptc-fields) and [EXIF display orientation](../previews.md#jpeg-display-orientation).
+See [shared XMP, EXIF and IPTC fields](../metadata/adapters.md#shared-xmp-exif-and-iptc-fields) and [EXIF display orientation](../previews.md#exif-display-orientation).
 
 See the [metadata adapter reference](../metadata/adapters.md) for field support and editing restrictions.

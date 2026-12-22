@@ -401,6 +401,23 @@ try {
     assert(jxlProfile.blob.size > 128 && await jxlProfile.blob.slice(36, 40).text() === "acsp", "Invalid JPEG XL profile");
     choose(high.blob, "again.jpg");
     await until(() => !submit.disabled && !ui.querySelector("img").hidden, "Preview not restored");
+    const st = new Uint8Array(32034);
+    st.set([7, 0], 2);
+    choose(st, "test.pi1");
+    await until(() => !submit.disabled && ui.querySelector(".retro-panel output").textContent.includes("ST word 0x0700"), "Atari ST register missing");
+    const koala = new Uint8Array(10003);
+    koala[1] = 0x60;
+    choose(koala, "test.koa");
+    await until(() => !submit.disabled && ui.querySelector(".retro-panel dl").textContent.includes("0x00006000"), "Koala load address missing");
+    choose(await (await fetch("/oriented.png")).blob(), "oriented.png");
+    await until(() => !submit.disabled, "Tagged PNG unavailable");
+    ui.querySelector("[name=auto-orient]").click();
+    await until(() => !submit.disabled, "Oriented preview unavailable");
+    selectPolicy("none");
+    const upright = await save("png");
+    const bitmap = await createImageBitmap(upright.blob);
+    assert(bitmap.width === 2 && bitmap.height === 3, "Wrong EXIF export dimensions");
+    bitmap.close();
     await report("ok");
 } catch (error) {
     await report(String(error.stack || error));

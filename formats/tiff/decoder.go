@@ -256,9 +256,14 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 	}
 	entries := make([]picsetgo.CollectionEntry, len(pages))
 	for i, r := range pages {
-		var width, height int
+		var width, height, orientation int
 		for tags := r.Tags; len(tags) > 0; tags = tags[12:] {
 			tag := order.Uint16(tags)
+			if tag == 274 && order.Uint16(tags[2:]) == 3 && order.Uint32(tags[4:]) == 1 {
+				if v := order.Uint16(tags[8:]); v >= 1 && v <= 8 {
+					orientation = int(v)
+				}
+			}
 			if (tag != 256 && tag != 257) || order.Uint32(tags[4:]) != 1 {
 				continue
 			}
@@ -278,7 +283,7 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 		if width <= 0 || height <= 0 {
 			return nil, fmt.Errorf("TIFF page %d: invalid dimensions", i)
 		}
-		entries[i] = picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPage, SourceIndex: i, Width: width, Height: height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+		entries[i] = picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPage, Orientation: orientation, SourceIndex: i, Width: width, Height: height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 			section := func() *io.SectionReader { return io.NewSectionReader(r, 0, int64(len(data))) }
 			cfg, err := tiffcodec.Config(section())
 			if err != nil && hasTIFFDirectoryRepair(section()) {

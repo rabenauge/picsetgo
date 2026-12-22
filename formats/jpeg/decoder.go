@@ -10,9 +10,9 @@ import (
 	"image"
 	stdjpeg "image/jpeg"
 	"io"
-	"iter"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/exiforient"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/jpegcodec"
@@ -65,7 +65,7 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 		return nil, err
 	}
 	var planes int64
-	for marker, segment := range jpegSegments(data) {
+	for marker, segment := range exiforient.JPEGSegments(data) {
 		if marker >= 0xc0 && marker <= 0xc2 {
 			planes, err = jpegcodec.PlaneBytes(segment)
 			if err != nil {
@@ -109,92 +109,13 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 // PreviewTransform reads the display orientation without decoding pixels or
 // retaining the source. Only orientations 5–8 exchange the display axes.
 func (Decoder) PreviewTransform(data []byte) (swapAxes bool, transform picsetgo.PreviewTransform) {
-	orientation := jpegOrientation(data)
+	orientation := exiforient.JPEG(data)
 	if orientation == 1 {
 		return false, nil
 	}
 	return orientation >= 5, func(ctx context.Context, src image.Image) (*image.NRGBA, error) {
 		return orientJPEG(ctx, src, orientation)
 	}
-}
-
-// jpegOrientation reads APP1 segments before the first scan. The pixel decoder
-// validates the JPEG separately. Unusable metadata defaults to upright.
-func jpegOrientation(data []byte) int {
-	for marker, segment := range jpegSegments(data) {
-		if marker == 0xe1 && bytes.HasPrefix(segment, []byte("Exif\x00\x00")) {
-			return tiffOrientation(segment[6:])
-		}
-	}
-	return 1
-}
-
-func jpegSegments(data []byte) iter.Seq2[byte, []byte] {
-	return func(yield func(byte, []byte) bool) {
-		if !bytes.HasPrefix(data, []byte{0xff, 0xd8}) {
-			return
-		}
-		for data = data[2:]; len(data) >= 2 && data[0] == 0xff; {
-			marker := data[1]
-			if marker == 0xff { // padding between markers
-				data = data[1:]
-				continue
-			}
-			data = data[2:]
-			if marker == 0xda || marker == 0xd9 || len(data) < 2 {
-				break
-			}
-			if marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7) {
-				continue
-			}
-			length := int(binary.BigEndian.Uint16(data))
-			if length < 2 || length > len(data) {
-				break
-			}
-			segment := data[2:length]
-			if !yield(marker, segment) {
-				return
-			}
-			data = data[length:]
-		}
-	}
-}
-
-// Only the first image directory describes the full-size picture. The linked
-// thumbnail directory and private maker notes can carry different orientations.
-func tiffOrientation(data []byte) int {
-	if len(data) < 8 {
-		return 1
-	}
-	var order binary.ByteOrder
-	switch string(data[:2]) {
-	case "II":
-		order = binary.LittleEndian
-	case "MM":
-		order = binary.BigEndian
-	default:
-		return 1
-	}
-	offset := order.Uint32(data[4:8])
-	if order.Uint16(data[2:4]) != 42 || offset < 8 || offset > uint32(len(data)-2) {
-		return 1
-	}
-	directory := data[offset:]
-	count := int(order.Uint16(directory))
-	entries := directory[2:]
-	if count > len(entries)/12 {
-		return 1
-	}
-	for i := 0; i < count; i++ {
-		entry := entries[i*12:][:12]
-		if order.Uint16(entry) == 0x0112 && order.Uint16(entry[2:]) == 3 && order.Uint32(entry[4:]) == 1 {
-			value := int(order.Uint16(entry[8:]))
-			if value >= 1 && value <= 8 {
-				return value
-			}
-		}
-	}
-	return 1
 }
 
 func orientJPEG(ctx context.Context, src image.Image, orientation int) (*image.NRGBA, error) {
@@ -247,7 +168,7 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 		return nil, err
 	}
 	out := []picsetgo.CollectionEntry{{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryImage, Width: cfg.Width, Height: cfg.Height}}}
-	for marker, p := range jpegSegments(data) {
+	for marker, p := range exiforient.JPEGSegments(data) {
 		if marker != 0xe1 || !bytes.HasPrefix(p, []byte("Exif\x00\x00")) {
 			continue
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/png"
 	"github.com/rabenauge/picsetgo/metadata/psd"
 	"github.com/rabenauge/picsetgo/metadata/radiance"
+	"github.com/rabenauge/picsetgo/metadata/retro"
 	"github.com/rabenauge/picsetgo/metadata/texture"
 	"github.com/rabenauge/picsetgo/metadata/tga"
 	"github.com/rabenauge/picsetgo/metadata/tiff"
@@ -29,6 +30,13 @@ var adapters = []metadata.CapabilityProvider{
 	cameraraw.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
 	heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
 	jpegxl.Adapter{}, jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}, jpegxr.Adapter{},
+	retro.Adapter{Format: "artstudio"},
+	retro.Adapter{Format: "atari8-scr"},
+	retro.Adapter{Format: "degas"},
+	retro.Adapter{Format: "doodle"},
+	retro.Adapter{Format: "koala"},
+	retro.Adapter{Format: "neochrome"},
+	retro.Adapter{Format: "zxspectrum-scr"},
 	texture.Adapter{Format: "astc"}, texture.Adapter{Format: "basis"},
 	texture.Adapter{Format: "blp"}, texture.Adapter{Format: "bti"},
 	texture.Adapter{Format: "gim"}, texture.Adapter{Format: "gvr"},

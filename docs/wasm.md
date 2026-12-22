@@ -158,7 +158,7 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 
 | Call | Return value and effect |
 | --- | --- |
-| `picsetgoOpen(bytes, palette?)` | Replaces the current source, even if opening fails. Returns a binary preview plus `metadata`, or `{ metadata, previewError }` if only inspection succeeds. |
+| `picsetgoOpen(bytes, palette?, options?)` | Replaces the current source, even if opening fails. Returns a binary preview plus `metadata`, or `{ metadata, previewError }` if only inspection succeeds. |
 | `picsetgoExport(format, setting?, transfer?)` | Returns binary output from the current decoded image. Can be repeated with different options. Requires a successful preview. |
 | `picsetgoClose()` | Drops the current source and returns `null`. Independent results already copied to JavaScript remain usable. |
 | `picsetgoConvert(bytes, format, palette?, transfer?)` | Converts once with default encoder settings. Returns binary output plus source `metadata`. Leaves the open source unchanged. |
@@ -184,7 +184,7 @@ and omits optional source metadata.
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
 | `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. |
-| `picsetgoSelectEntry(i)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
+| `picsetgoSelectEntry(i, options?)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
 | `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
 | `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |
 
@@ -463,3 +463,12 @@ make wasm FORMATS=iff,jpeg,png,webp
 `FORMATS` accepts comma-separated package names from `make help`. Output directories follow the registry's package order. The selected build includes matching metadata adapters. PNG and GIF encoders are built in. The bridge also has a fallback for decoding standard PNG and JPEG files. Include their packages explicitly when you need their metadata adapters.
 
 For repository maintainers, [build.sh](wasm-example/build.sh) with no arguments refreshes the checked-in full bundle and its compatibility copies. The [Pages workflow](../.github/workflows/pages.yml) publishes the checked-in files. See [browser tests](testing.md#browser-converter) for the Node.js and headless Chromium checks.
+
+## EXIF display orientation
+
+Use the converter's **Apply EXIF orientation** checkbox or pass
+`{autoOrient: true}` as the last argument to `picsetgoOpen` or
+`picsetgoSelectEntry`. The worker accepts `autoOrient` on `open` and `entry`.
+For `picsetgoConvert`, include it in the transfer options alongside `policy`.
+It affects the preview and single exports. The default, ZIP export and
+metadata-only operations keep stored pixels. See [display orientation](previews.md#exif-display-orientation).

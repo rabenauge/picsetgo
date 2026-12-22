@@ -5,6 +5,7 @@ template.innerHTML = `
         <input type="file" multiple disabled aria-describedby="palette-help">
         <small id="palette-help">For indexed textures, select the image and its companion palette together.</small>
     </label>
+    <label><input type="checkbox" name="auto-orient"> Apply EXIF orientation to previews and single exports</label>
     <p role="status" aria-live="polite"></p>
     <section hidden aria-label="Source image">
         <header><h2></h2><p class="summary"></p></header>
@@ -268,6 +269,10 @@ class RetroPanel {
             'Mode ID': hex(r.modeID),
             'Native raster': dims(r.nativeWidth, r.nativeHeight),
             'Page': dims(r.pageWidth, r.pageHeight),
+            'Cell size': dims(r.cellWidth, r.cellHeight),
+            'Load address': hex(r.loadAddress),
+            'Border color': r.borderColor,
+            'Background color': r.backgroundColor,
             'Bitplanes': r.bitplanes,
             'Pixel aspect ratio': r.pixelAspectRatio?.toLocaleString('en', { maximumFractionDigits: 5 }),
             'Masking': mask[r.masking] ?? r.masking,
@@ -409,7 +414,8 @@ class RetroPanel {
             if (i === this.selected) {
                 const stored = this.data.palette[i].slice(0, 7);
                 const value = this.data.colorRegisters?.[i]?.value;
-                const rgb = value == null ? '' : ` · RGB ${value >> 16}, ${(value >> 8) & 255}, ${value & 255}`;
+                const rgb = value == null ? '' : this.data.platform === 'Atari ST' ?
+                    ` · ST word 0x${value.toString(16).padStart(4, '0')}` : ` · RGB ${value >> 16}, ${(value >> 8) & 255}, ${value & 255}`;
                 const text = `Register ${i} · ${stored}` + (this.current ? ` → ${hex}` : rgb);
                 if (this.readout.textContent !== text) this.readout.textContent = text;
             }
@@ -423,6 +429,11 @@ export class PicsetgoConverter extends HTMLElement {
         const root = this.attachShadow({ mode: 'open' });
         root.append(template.content.cloneNode(true));
         this.file = root.querySelector('input');
+        this.autoOrient = root.querySelector('[name=auto-orient]');
+        this.autoOrient.addEventListener('change', () => {
+            if (this.entry.value !== '' && !this.collection.hidden) this.entry.dispatchEvent(new Event('change'));
+            else if (this.file.files.length) this.open();
+        });
         this.format = root.querySelector('[name=format]');
         this.collection = root.querySelector('.collection');
         this.entry = root.querySelector('[name=entry]');
@@ -432,7 +443,7 @@ export class PicsetgoConverter extends HTMLElement {
             this.clearDownload();
             this.setBusy(true);
             this.setStatus('Opening entry…');
-            this.worker.postMessage({ type: 'entry', id: ++this.requestId, index: Number(this.entry.value) });
+            this.worker.postMessage({ type: 'entry', autoOrient: this.autoOrient.checked, id: ++this.requestId, index: Number(this.entry.value) });
         });
         this.archive.addEventListener('click', () => {
             this.clearDownload();
@@ -567,7 +578,7 @@ export class PicsetgoConverter extends HTMLElement {
         const disabled = !this.ready || this.result.hidden || busy;
         const locked = disabled || this.form.hidden;
         const policy = this.policy.value;
-        this.entry.disabled = this.archive.disabled = disabled;
+        this.autoOrient.disabled = this.entry.disabled = this.archive.disabled = disabled;
         this.format.disabled = this.policy.disabled = locked;
         this.form.querySelector('#policy-help').textContent = policyHelp[policy];
         this.choices.hidden = policy !== 'custom';
@@ -629,7 +640,7 @@ export class PicsetgoConverter extends HTMLElement {
                 palette = buffers[1 - source];
             }
             this.sourceName = files[source].name;
-            this.worker.postMessage({ type: 'open', id, buffer: buffers[source], palette }, buffers);
+            this.worker.postMessage({ type: 'open', autoOrient: this.autoOrient.checked, id, buffer: buffers[source], palette }, buffers);
         } catch (error) {
             if (this.requestId !== id) return;
             this.setBusy(false);

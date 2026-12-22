@@ -41,6 +41,7 @@ type EntryInfo struct {
 	Format      string    `json:"format"`
 	Width       int       `json:"width"`
 	Height      int       `json:"height"`
+	Orientation int       `json:"orientation,omitempty"` // EXIF orientation of a TIFF page, when present.
 	SourceIndex int       `json:"sourceIndex"`
 	Name        string    `json:"name,omitempty"`
 	Level       int       `json:"level,omitempty"`
@@ -177,6 +178,30 @@ func (c *Collection) Decode(index int) (*Image, error) {
 	return c.DecodeWithLimits(index, DecodeLimits{})
 }
 
+// DecodeOriented decodes a full entry and applies its EXIF display orientation.
+// Unlike Preview this retains animation and does not substitute a thumbnail.
+func (c *Collection) DecodeOriented(index int) (*Image, error) {
+	e, b, err := c.entry(index)
+	if err != nil {
+		return nil, err
+	}
+	img, err := e.decode(b, DecodeLimits{})
+	if err != nil {
+		return nil, err
+	}
+	return e.orient(img, b), nil
+}
+
+func (e CollectionEntry) orient(img *Image, b []byte) *Image {
+	if e.Info.Kind == EntryPage {
+		return img.oriented(e.Info.Orientation)
+	}
+	if e.Decode == nil || e.Info.Kind == EntryFrame {
+		return img.AutoOrient(b)
+	}
+	return img
+}
+
 func (c *Collection) DecodeWithLimits(index int, l DecodeLimits) (*Image, error) {
 	e, b, err := c.entry(index)
 	if err != nil {
@@ -233,6 +258,9 @@ func (c *Collection) Preview(index int, o PreviewOptions) (*Image, error) {
 		return nil, err
 	}
 	img.Frames = nil
+	if o.AutoOrient {
+		img = e.orient(img, b)
+	}
 	if o.FullSize {
 		return img, nil
 	}

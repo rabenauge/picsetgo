@@ -377,3 +377,47 @@ func TestCollectionPages(t *testing.T) {
 		}
 	}
 }
+
+func TestOrientationPerPage(t *testing.T) {
+	for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
+		page := func(value uint16) []byte {
+			data := grayTIFF(order, 2, 1)
+			// Replace the optional SamplesPerPixel entry with Orientation.
+			order.PutUint16(data[82:], 274)
+			order.PutUint16(data[90:], value)
+			return data
+		}
+		a, b := page(6), page(8)
+		order.PutUint32(a[118:], uint32(len(a)+8))
+		order.PutUint32(b[78:], uint32(len(a)+122))
+		data := append(a, b...)
+		orig := bytes.Clone(data)
+		stored, err := picsetgo.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		display := stored.AutoOrient(data)
+		if display.Bounds().Size() != image.Pt(1, 2) || display.At(0, 0) != stored.At(0, 0) || stored.Bounds().Dx() != 2 || display.Meta["width"] != 1 || stored.Meta["width"] != 2 {
+			t.Fatal("wrong full orientation")
+		}
+		opt := picsetgo.PreviewOptions{AutoOrient: true, MaxWidth: 1, MaxHeight: 2}
+		got, err := picsetgo.DecodePreviewBytes(t.Context(), data, opt)
+		if err != nil || got.Bounds() != display.Bounds() {
+			t.Fatal(got, err)
+		}
+		c, err := picsetgo.OpenCollectionBytes(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range 2 {
+			got, err := c.Preview(i, opt)
+			if err != nil || got.Bounds() != display.Bounds() || got.At(0, 0) != stored.At(i, 0) {
+				t.Fatal(i, got, err)
+			}
+		}
+		c.Close()
+		if !bytes.Equal(data, orig) {
+			t.Fatal("mutated TIFF")
+		}
+	}
+}

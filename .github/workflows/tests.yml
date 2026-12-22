@@ -19,3 +19,34 @@ jobs:
           sudo apt-get install -y pkg-config libjpeg-dev libpng-dev
       - name: Run the Go test suite
         run: go test ./...
+
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check field coverage and metadata round trips
+        run: make metadata-check
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Test WebAssembly under Node.js
+        run: |
+          GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" \
+            ./cmd/picsetgo-wasm ./formats/eps ./formats/openexr ./formats/stdimage
+      - name: Build and test the converter in Chrome
+        env:
+          PICSETGO_BROWSER: google-chrome
+        run: |
+          ./docs/wasm-example/build.sh
+          go test -tags=browser -count=1 ./cmd/picsetgo-wasm

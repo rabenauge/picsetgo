@@ -51,6 +51,26 @@ Use the adapter capabilities to find editable declarations such as orientation.
 
 ## Retro graphics
 
+The read-only [screen adapters](../../metadata/retro/adapter.go) also report
+native graphics information without rendering the image.
+
+| Keys | Information |
+| --- | --- |
+| `degas`, `neochrome` | ST resolution, bitplanes, all 16 original palette words and the active display palette. Display colors follow the bundled ST decoder. The raw words retain extra bits. |
+| `atari8-scr` | Graphics 0 screen and character cell dimensions. The file supplies no palette. |
+| `koala`, `artstudio`, `doodle` | C64 load address when present, bitmap and screen offsets, color RAM, background or border color when stored. Koala's 160 logical columns render at 320 pixels. |
+| `zxspectrum-scr` | Screen size, attribute cell dimensions and the bitmap and attribute ranges. |
+
+Some screen layouts have no signature. Automatic detection falls back to
+file length after checking stronger signatures. Treat an unexpected screen
+match as ambiguous. The metadata adapter accepts up to 1 MiB per file,
+including any padding in a compressed DEGAS stream.
+
+```sh
+picsetgo -metadata-json testimgs/degas/TITEL.PI1
+picsetgo -metadata testimgs/koala/rabenauge.koa
+```
+
 For IFF ILBM, ACBM, PBM and ANIM, `-metadata` prints a compact `retro=`
 summary and up to 64 `retro.cycle[n]` lines with the register range,
 direction, state and available timing. Use `-metadata-json` for the full

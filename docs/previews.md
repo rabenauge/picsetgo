@@ -71,10 +71,10 @@ The reader checks cancellation between reads. Native decoding checks it
 between batches. A blocking read or a non-interruptible codec call must return
 before cancellation can take effect.
 
-## JPEG display orientation
+## EXIF display orientation
 
 Set `PreviewOptions.AutoOrient` to apply all eight EXIF orientations,
-including mirrored images, in `DecodePreview` and `DecodePreviewBytes`.
+including mirrored images, for JPEG, TIFF, PNG and WebP in `DecodePreview` and `DecodePreviewBytes`.
 The JPEG decoder reads the primary TIFF directory in the first EXIF APP1
 segment before the scans. It accepts both byte orders and ignores thumbnail
 orientation. Missing or unusable orientation data leaves the pixels in
@@ -88,9 +88,17 @@ box at 6 × 8. With `FullSize: true` it displays at 90 × 120. Use
 source metadata still describe the stored image.
 
 Orientation is off by default. `Identify`, `Decode`, `DecodeWithLimits` and
-the original JPEG bytes are unchanged. This option applies to standalone
-JPEG previews, including native reduction. Embedded RAW images retain the
+the original bytes are unchanged. TIFF uses the first directory, PNG uses
+`eXIf` and WebP uses `EXIF`. Embedded RAW images retain the
 [camera preview orientation rules](formats/camera-raw.md#reading-embedded-previews).
+
+To export displayed pixels, call `img.AutoOrient(data)` on the stored image
+returned by `picsetgo.Decode(data)`, then pass the result to the encoder.
+This view shares the original pixels and preserves sample precision. Do not
+copy the original orientation tag onto the output. For individual TIFF pages,
+`collection.Preview(i, picsetgo.PreviewOptions{FullSize: true, AutoOrient: true})`
+uses each page's own directory. The CLI accepts `-auto-orient` for single
+exports, including `-entry`. ZIP export keeps the stored orientation.
 
 ## Optional native JPEG and PNG reduction
 

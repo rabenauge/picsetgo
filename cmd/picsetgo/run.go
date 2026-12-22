@@ -97,6 +97,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		textureUsage += " [-texture-index index]"
 	}
 	list := flags.Bool("collection", false, "list collection entries as JSON without decoding pixels")
+	autoOrient := flags.Bool("auto-orient", false, "apply EXIF orientation to the preview or exported pixels")
 	entry := flags.Int("entry", -1, "zero-based collection entry to inspect or export")
 	exportAll := flags.Bool("export-all", false, "export all entries to a ZIP file with -o")
 	meta := metadataFlags(flags)
@@ -128,6 +129,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			conflict = f.Name
 		}
 	})
+	if *autoOrient && (*list || *exportAll || meta.active() && meta.transfer.Policy == "" || *formatsJSON || *exportFormatsJSON) {
+		fmt.Fprintln(stderr, "error: -auto-orient requires image decoding or a single export")
+		return 2
+	}
 	if selected || *list || *exportAll {
 		invalidSelection := selected && (*entry < 0 || *list || *exportAll) || *list && flags.NFlag() != 1
 		incompatible := conflict != "" || meta.capabilities != "" || meta.profile.active() || meta.bulk.active() || meta.format != ""
@@ -163,7 +168,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 				}
 				return 0
 			}
-			if (*infoJSON || *infoOnly && !preview) && meta.transfer.Policy == "" {
+			if !*autoOrient && (*infoJSON || *infoOnly && !preview) && meta.transfer.Policy == "" {
 				if *infoJSON {
 					err = json.NewEncoder(stdout).Encode(info)
 				} else {
@@ -328,7 +333,11 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	decodeFile := picsetgo.DecodeFile
-	if selected {
+	if selected && *autoOrient {
+		decodeFile = func(string) (*picsetgo.Image, error) {
+			return collection.DecodeOriented(*entry)
+		}
+	} else if selected {
 		decodeFile = func(string) (*picsetgo.Image, error) { return collection.Decode(*entry) }
 	} else if palettePath != "" {
 		if mipLevel != 0 || textureIndex != 0 {
@@ -336,11 +345,11 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		decodeFile = func(path string) (*picsetgo.Image, error) {
-			texture, err := readTextureFile(path)
+			texture, err := readInputFile(path)
 			if err != nil {
 				return nil, err
 			}
-			palette, err := readTextureFile(palettePath)
+			palette, err := readInputFile(palettePath)
 			if err != nil {
 				return nil, err
 			}
@@ -349,6 +358,18 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	} else if mipLevel > 0 || textureIndex > 0 {
 		decodeFile = func(path string) (*picsetgo.Image, error) {
 			return decodeTextureSelection(path, textureIndex, mipLevel)
+		}
+	} else if *autoOrient {
+		decodeFile = func(path string) (*picsetgo.Image, error) {
+			b, err := readInputFile(path)
+			if err != nil {
+				return nil, err
+			}
+			img, err := decodePreviewImage(b)
+			if err != nil {
+				return nil, err
+			}
+			return img.AutoOrient(b), nil
 		}
 	} else if !*infoJSON && (preview || (!*infoOnly && acceptsPNGInput(format))) {
 		decodeFile = decodeFileWithPNG
@@ -448,7 +469,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func readTextureFile(path string) ([]byte, error) {
+func readInputFile(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err

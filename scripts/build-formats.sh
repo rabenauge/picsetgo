@@ -48,6 +48,13 @@ metadata_adapters() {
         pkg=$name
         entry="$name.Adapter{}"
         case "$name" in
+            artstudio|degas|doodle|koala|neochrome|atari8scr|zxspectrum)
+                case "$name" in
+                    atari8scr) key=atari8-scr ;;
+                    zxspectrum) key=zxspectrum-scr ;;
+                    *) key=$name ;;
+                esac
+                pkg=retro; entry="retro.Adapter{Format:\"$key\"}" ;;
             astc|basis|blp|bti|gim|gvr|pkm|pvr|tex0|tim|tim2|tpl|vtf|xvr)
                 pkg=texture; entry="texture.Adapter{Format:\"$name\"}" ;;
             avif) pkg=heif; entry='heif.Adapter{}' ;;

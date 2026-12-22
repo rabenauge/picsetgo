@@ -19,9 +19,9 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [amigaicon](retro/amiga-icons.md) | Yes | Yes | - | - | - |
 | [ani](windows-icons.md) | Yes | - | Yes | Yes | Yes |
 | [anim](retro/amiga.md) | Yes | Yes | Yes | Yes | Yes |
-| [artstudio](retro/c64.md) | Yes | Yes | - | - | - |
+| [artstudio](retro/c64.md) | Yes | Yes | - | Yes | - |
 | [astc](textures/pkm-astc.md) | Yes | - | - | Yes | - |
-| [atari8-scr](retro/atari.md) | Yes | - | - | - | - |
+| [atari8-scr](retro/atari.md) | Yes | - | - | Yes | - |
 | [avif](avif.md) | Yes | Yes | - | Yes | Yes |
 | [basis](textures/basis.md) | Yes | - | Yes | Yes | - |
 | [blp](textures/blp.md) | Yes | - | Yes | Yes | - |
@@ -30,8 +30,8 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [cameraraw](camera-raw.md) | Yes | - | Yes | Yes | - |
 | [cur](windows-icons.md) | Yes | - | Yes | - | - |
 | [dds](textures/dds.md) | Yes | - | Yes | Yes | Yes |
-| [degas](retro/atari.md) | Yes | - | - | - | - |
-| [doodle](retro/c64.md) | Yes | Yes | - | - | - |
+| [degas](retro/atari.md) | Yes | - | - | Yes | - |
+| [doodle](retro/c64.md) | Yes | Yes | - | Yes | - |
 | [eps](eps.md) | Yes | - | - | - | - |
 | [farbfeld](farbfeld.md) | Yes | Yes | - | - | - |
 | [gemimg](retro/atari.md) | Yes | - | - | - | - |
@@ -49,11 +49,11 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [jpeg](jpeg.md) | Yes | Yes | Yes | Yes | Yes |
 | [jpegxl](jpegxl.md) | Yes | - | - | Yes | Yes |
 | [jpegxr](jpegxr.md) | Yes | - | Yes | Yes | Yes |
-| [koala](retro/c64.md) | Yes | Yes | - | - | - |
+| [koala](retro/c64.md) | Yes | Yes | - | Yes | - |
 | [krita](krita.md) | Yes | - | - | - | - |
 | [ktx1](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | Yes |
 | [ktx2](textures/ktx2.md) | Yes | Yes | Yes | Yes | Yes |
-| [neochrome](retro/atari.md) | Yes | - | - | - | - |
+| [neochrome](retro/atari.md) | Yes | - | - | Yes | - |
 | [netpbm](netpbm.md) | Yes | - | - | - | - |
 | [openexr](openexr.md) | Yes | Yes | Yes | Yes | Yes |
 | [openraster](openraster.md) | Yes | Yes | Yes | - | - |
@@ -83,6 +83,6 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [xvr](textures/tex0-gvr-xvr.md) | Yes | - | - | Yes | - |
 | [xwd](x11.md) | Yes | - | - | - | - |
 | [xyze](radiance.md) | Yes (via radiance) | Yes | - | Yes | Yes |
-| [zxspectrum-scr](retro/zx-spectrum.md) | Yes | - | - | - | - |
+| [zxspectrum-scr](retro/zx-spectrum.md) | Yes | - | - | Yes | - |
 
 [Format specifications and credits](../references.md) · [Updating this table](../development/README.md#documentation)

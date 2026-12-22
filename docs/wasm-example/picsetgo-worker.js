@@ -33,7 +33,7 @@ function fail(error) {
     self.close();
 }
 
-self.onmessage = ({ data: { type, id, buffer, palette, format, setting, transfer, action, index, patch } }) => {
+self.onmessage = ({ data: { type, id, buffer, palette, format, setting, transfer, action, index, patch, autoOrient = false } }) => {
     try {
         if (type === 'close') {
             self.picsetgoClose();
@@ -42,11 +42,11 @@ self.onmessage = ({ data: { type, id, buffer, palette, format, setting, transfer
         let result;
         if (type === 'open') {
             const source = new Uint8Array(buffer);
-            result = palette ? self.picsetgoOpen(source, new Uint8Array(palette)) : self.picsetgoOpen(source);
+            result = palette ? self.picsetgoOpen(source, new Uint8Array(palette)) : self.picsetgoOpen(source, { autoOrient });
         } else if (type === 'collection') {
             result = buffer ? self.picsetgoCollection(new Uint8Array(buffer)) : self.picsetgoCollection();
         } else if (type === 'entry') {
-            result = self.picsetgoSelectEntry(index);
+            result = self.picsetgoSelectEntry(index, { autoOrient });
         } else if (type === 'entryMetadata') {
             result = self.picsetgoEntryMetadata(index);
         } else if (type === 'updateEntryMetadata') {

@@ -14,8 +14,8 @@ Check the transfer plan for skipped fields and playback or preview warnings.
 
 The [matrix](2026-12-22-metadata-roundtrip.tsv) records 178 forward
 conversions after the ICC, playback and DPI changes with Go 1.27.4 on Linux/amd64, using the
-default build. Of these, 149 yielded outputs with readable metadata,
-17 were rejected by strict validation with no output bytes, and 12 wrote
+default build. Of these, 152 yielded outputs with readable metadata,
+17 were rejected by strict validation with no output bytes, and nine wrote
 formats without a registered metadata reader. Another 72 conversions
 returned photo outputs to their source format.
 
@@ -89,7 +89,8 @@ The `exports` sample used seven ASCII text keys and a density of
 | GIF, OpenEXR, Radiance, XYZE | Comment only |
 | KTX2 | Software only, plus an encoder orientation declaration |
 | J2K, TIM, TPL | None of the eight source keys |
-| AmigaIcon, Art Studio, BMP, Doodle, Farbfeld, ICNS, ICO, Koala, OpenRaster, QOI, Sixel, XBM | No metadata reader. All eight keys were skipped with an empty patch. The output bytes were not independently inspected for tags. |
+| Art Studio, Doodle, Koala | Read-only screen metadata. All eight source keys were skipped. |
+| AmigaIcon, BMP, Farbfeld, ICNS, ICO, OpenRaster, QOI, Sixel, XBM | No metadata reader. All eight keys were skipped with an empty patch. The output bytes were not independently inspected for tags. |
 
 ## Conversion warnings
 

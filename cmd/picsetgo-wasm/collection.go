@@ -72,11 +72,24 @@ func inspectEntry(_ js.Value, args []js.Value) any {
 }
 
 func selectEntry(_ js.Value, args []js.Value) any {
+	var oriented bool
+	if len(args) == 2 {
+		if args[1].Type() != js.TypeObject || args[1].Get("autoOrient").Type() != js.TypeBoolean {
+			return failure("expected a boolean autoOrient option")
+		}
+		oriented = wantsOrientation(args[1])
+		args = args[:1]
+	}
 	i, err := entryIndex(args)
 	if err != nil {
 		return failure(err.Error())
 	}
-	img, err := collection.Decode(i)
+	var img *picsetgo.Image
+	if oriented {
+		img, err = collection.DecodeOriented(i)
+	} else {
+		img, err = collection.Decode(i)
+	}
 	if err != nil {
 		return failure(err.Error())
 	}

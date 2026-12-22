@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/rabenauge/picsetgo/internal/testfixture"
 )
 
 // Load the same static bundle a site would deploy, including the checked-in bytecode.
@@ -44,6 +46,8 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 		}
 		http.ServeFile(w, r, filepath.Join("../../docs/wasm-example", file))
 	})
+	oriented := testfixture.OrientedPNG(t, 6)
+	mux.HandleFunc("GET /oriented.png", func(w http.ResponseWriter, r *http.Request) { w.Write(oriented) })
 	hdr := hdrPNG(t)
 	mux.HandleFunc("GET /sample-hdr.png", func(w http.ResponseWriter, r *http.Request) { w.Write(hdr) })
 	mux.HandleFunc("GET /sample.jxl", func(w http.ResponseWriter, r *http.Request) {
@@ -80,7 +84,11 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	chrome := exec.CommandContext(ctx, "chromium", "--headless", "--disable-gpu", "--remote-debugging-pipe",
+	browser := os.Getenv("PICSETGO_BROWSER")
+	if browser == "" {
+		browser = "chromium"
+	}
+	chrome := exec.CommandContext(ctx, browser, "--headless", "--disable-gpu", "--remote-debugging-pipe",
 		"--disable-background-networking", "--no-first-run", "--user-data-dir="+t.TempDir(), server.URL+"/test")
 	// Ask the browser to close its profile and worker processes via its local
 	// control pipe. Killing the parent can leave children writing into TempDir.

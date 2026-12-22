@@ -138,3 +138,26 @@ python3 scripts/metadata-exiv2.py "$work/picsetgo" "$work/jpeg" < "$ref-probes.t
 diff -u "$ref-tags.tsv" "$work/jpeg/tags.tsv"
 diff -u "$ref-probes.tsv" "$work/jpeg/probes.tsv"
 ```
+
+## Transfers between photo adapters
+
+The [transfer matrix](2026-12-22-metadata-transfer.tsv) checks 107 global
+fields on 11 source formats with the default writer. PSD cannot set
+`copyright` or `software`, leaving 1,175 readable source cases. Each row
+tests that field against all 11 destinations, including the source format.
+
+Of 12,925 transfers, 12,553 retained the exact normalized value. All 372
+skips were explicit and also failed strict planning with an empty patch.
+
+| Reason | Cases |
+| --- | ---: |
+| The pixel encoder controls orientation and color space | 242 |
+| The source media type belongs to a different format | 110 |
+| PSD exposes copyright and software as read-only | 20 |
+
+Run `go run ./scripts/metadata-coverage.go -transfer` to reproduce the table.
+Each test reads a tagged source, plans a single-field custom transfer, applies
+the patch to a separate destination fixture and reopens it. This measures
+metadata adapters independently of pixel encoding. It does not cover batches,
+all native tags or arbitrary input values. The [conversion audit](2026-12-22-metadata-roundtrip.md)
+covers the pixel encoder path, including ICC profiles and playback.

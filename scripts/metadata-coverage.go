@@ -36,6 +36,7 @@ import (
 var (
 	ctx      = context.Background()
 	registry = must(all.NewRegistry())
+	transfer = flag.Bool("transfer", false, "audit field transfers between default adapters")
 	samples  = flag.String("samples", "", "new directory for optional single-field JPEGs")
 )
 
@@ -250,6 +251,12 @@ func main() {
 	ts := targets()
 	report := csv.NewWriter(os.Stdout)
 	report.Comma = '\t'
+	if *transfer {
+		auditTransfers(report, ts)
+		report.Flush()
+		check(report.Error())
+		return
+	}
 	header := []string{"field", "group"}
 	for _, t := range ts {
 		header = append(header, t.name())
@@ -265,4 +272,55 @@ func main() {
 	}
 	report.Flush()
 	check(report.Error())
+}
+
+// Exercise real source and destination packets separately from the pixel encoder.
+// A successful plan alone cannot prove that the destination retained the value.
+func auditTransfers(report *csv.Writer, targets []target) {
+	adapters := slices.DeleteFunc(targets, func(t target) bool { return t.preference != "default" })
+	header := []string{"source", "field"}
+	for _, dst := range adapters {
+		header = append(header, dst.format)
+	}
+	check(report.Write(header))
+	for _, src := range adapters {
+		for _, f := range slices.Sorted(maps.Keys(values)) {
+			value := []string{values[f][0]}
+			var buf bytes.Buffer
+			err := registry.Update(ctx, src.format, bytes.NewReader(src.input), &buf, metadata.Patch{{Field: f, Op: metadata.Set, Values: value}})
+			if errors.Is(err, metadata.ErrUnsupported) {
+				continue
+			} // Recorded by the single-field audit.
+			check(err)
+			m := must(registry.Read(ctx, src.format, bytes.NewReader(buf.Bytes())))
+			if !slices.Equal(m.Fields[f], value) {
+				panic(fmt.Sprintf("source %s/%s mismatch", src.format, f))
+			}
+			row := []string{src.format, string(f)}
+			for _, dst := range adapters {
+				opts := metadata.ConversionOptions{Policy: metadata.PolicyCustom, Fields: []metadata.Field{f}}
+				plan := must(registry.PlanConversion(m, &metadata.Metadata{Format: dst.format}, opts))
+				if len(plan.Skipped) > 0 {
+					opts.Strict = true
+					strict, err := registry.PlanConversion(m, &metadata.Metadata{Format: dst.format}, opts)
+					if err == nil || len(strict.Patch) != 0 || strict.CopyICC {
+						panic("strict mode accepted a skipped field")
+					}
+					row = append(row, "skipped")
+					continue
+				}
+				if len(plan.Patch) == 0 {
+					panic(fmt.Sprintf("empty plan %s/%s to %s", src.format, f, dst.format))
+				}
+				var out bytes.Buffer
+				check(registry.Update(ctx, dst.format, bytes.NewReader(dst.input), &out, plan.Patch))
+				got := must(registry.Read(ctx, dst.format, bytes.NewReader(out.Bytes())))
+				if !slices.Equal(got.Fields[f], value) {
+					panic(fmt.Sprintf("transfer %s/%s to %s mismatch", src.format, f, dst.format))
+				}
+				row = append(row, "ok")
+			}
+			check(report.Write(row))
+		}
+	}
 }

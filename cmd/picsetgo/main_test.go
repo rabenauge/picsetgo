@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/testfixture"
 	stdtiff "golang.org/x/image/tiff"
 )
 
@@ -324,5 +325,21 @@ func TestCLITIM2ToPNG(t *testing.T) {
 		if got := color.NRGBAModel.Convert(img.At(x, 0)); got != want {
 			t.Fatalf("pixel%d=%v, want %v", x, got, want)
 		}
+	}
+}
+
+func TestAutoOrientExport(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	if err := os.WriteFile(in, testfixture.OrientedPNG(t, 6), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	if run("picsetgo", []string{"-auto-orient", "-o", out, in}, &log, &log) != 0 {
+		t.Fatal(log.String())
+	}
+	img, err := picsetgo.DecodeFile(out)
+	if err != nil || img.Bounds().Size() != image.Pt(2, 3) {
+		t.Fatal(img, err)
 	}
 }

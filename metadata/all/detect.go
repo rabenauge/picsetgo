@@ -11,6 +11,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/heif"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/retro"
 )
 
 // Selected builds only need the RAW probe for camera RAW and TIFF.
@@ -143,6 +144,10 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 		if gxtexture.MatchBTI(header[:], size) {
 			return "bti", nil
 		}
+	}
+	// Check size-based screen layouts only after stronger signatures.
+	if format, err := retro.Detect(src, size, b); format != "" || err != nil {
+		return format, err
 	}
 	return "", fmt.Errorf("%w: unrecognized metadata format", metadata.ErrUnsupported)
 }

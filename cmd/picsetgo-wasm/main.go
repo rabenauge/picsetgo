@@ -96,7 +96,12 @@ func convert(this js.Value, args []js.Value) any {
 		return failure("expected image bytes, an output format, optional palette bytes and transfer options")
 	}
 	palette, transfer := exportArgs(args[2:])
-	src, err := readSource(args[0], palette)
+	if transfer.Type() == js.TypeObject {
+		if v := transfer.Get("autoOrient"); !v.IsUndefined() && v.Type() != js.TypeBoolean {
+			return failure("expected a boolean autoOrient option")
+		}
+	}
+	src, err := readSource(args[0], palette, wantsOrientation(transfer))
 	if err != nil {
 		return failure(err.Error())
 	}
@@ -160,14 +165,18 @@ func binaryOutput(data []byte, format, extension, mime string) map[string]any {
 // Each worker owns a single immutable source for all downloads.
 var opened *source
 
+func wantsOrientation(opts js.Value) bool {
+	return opts.Type() == js.TypeObject && opts.Get("autoOrient").Equal(js.ValueOf(true))
+}
+
 func openImage(this js.Value, args []js.Value) any {
 	closeSource()
-	if len(args) < 1 || len(args) > 2 {
-		return failure("expected source bytes and optionally a palette")
+	if len(args) < 1 || len(args) > 3 {
+		return failure("expected source bytes, optional palette bytes and display options")
 	}
-	palette := js.Undefined()
-	if len(args) == 2 {
-		palette = args[1]
+	palette, opts := exportArgs(args[1:])
+	if !opts.IsUndefined() && (opts.Type() != js.TypeObject || opts.Get("autoOrient").Type() != js.TypeBoolean) {
+		return failure("expected a boolean autoOrient option")
 	}
 	data, err := inputBytes(args[0], maxInputBytes)
 	if err != nil {
@@ -176,7 +185,7 @@ func openImage(this js.Value, args []js.Value) any {
 	if palette.IsUndefined() {
 		collection, _ = picsetgo.OpenCollectionBytes(data)
 	}
-	src, err := sourceFromBytes(data, palette)
+	src, err := sourceFromBytes(data, palette, wantsOrientation(opts))
 	if err != nil {
 		if collection != nil && collection.Len() > 1 {
 			info, _ := collection.Info(0)
@@ -317,7 +326,7 @@ func extractMetadata(this js.Value, args []js.Value) any {
 	if len(args) == 3 {
 		palette = args[2]
 	}
-	src, err := readSource(args[0], palette)
+	src, err := readSource(args[0], palette, false)
 	if err != nil {
 		return err.Error()
 	}

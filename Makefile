@@ -10,13 +10,14 @@ WASM_EXAMPLE := docs/wasm-example
 WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-worker.js
 
 .DEFAULT_GOAL := build
-.PHONY: help build test clean install wasm serve docs docs-check
+.PHONY: metadata-check help build test clean install wasm serve docs docs-check
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
 	  '  help     List targets and format packages' \
 	  '  build    Build the CLI (default target)' \
 	  '  test     Run the full Go test suite' \
+	  '  metadata-check  Compare metadata audits with their reference tables' \
 	  '  docs     Regenerate README counts and the format support table' \
 	  '  docs-check  Verify format counts, the table and local links' \
 	  '  install  Install the selected CLI (PREFIX or DESTDIR can change the destination)' \
@@ -37,6 +38,9 @@ build:
 
 test:
 	"$(GO)" test ./...
+
+metadata-check:
+	GO="$(GO)" sh scripts/check-metadata.sh
 
 docs:
 	"$(GO)" run ./internal/docgen

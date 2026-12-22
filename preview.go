@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"io"
 
+	"github.com/rabenauge/picsetgo/internal/exiforient"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"golang.org/x/image/draw"
 )
@@ -198,7 +199,7 @@ type PreviewOptions struct {
 	// thumbnail with a warning in [Image.Warnings].
 	FullSize bool
 
-	// AutoOrient applies JPEG EXIF rotation and mirroring for display.
+	// AutoOrient applies JPEG, TIFF, PNG and WebP EXIF rotation and mirroring for display.
 	// MaxWidth and MaxHeight describe the displayed image.
 	AutoOrient bool
 
@@ -293,18 +294,22 @@ func decodeLimited(ctx context.Context, data []byte, l DecodeLimits, o *PreviewO
 	}
 	var transform PreviewTransform
 	var swapAxes bool
+	var orientation int
 	if o != nil && o.AutoOrient {
 		if decoder, ok := d.(interface {
 			PreviewTransform([]byte) (bool, PreviewTransform)
 		}); ok {
 			swapAxes, transform = decoder.PreviewTransform(data)
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			if swapAxes {
-				// Fit and reduce in stored coordinates before rotating the smaller raster.
-				o.MaxWidth, o.MaxHeight = o.MaxHeight, o.MaxWidth
-			}
+		} else {
+			orientation = exiforient.Read(d.Format(), data)
+			swapAxes = orientation >= 5
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if swapAxes {
+			// Fit and reduce in stored coordinates before rotating the smaller raster.
+			o.MaxWidth, o.MaxHeight = o.MaxHeight, o.MaxWidth
 		}
 	}
 	img, err := decodeSelected(ctx, d, data, limits, o)
@@ -341,6 +346,8 @@ func decodeLimited(ctx context.Context, data []byte, l DecodeLimits, o *PreviewO
 				return nil, errors.New("invalid display transform dimensions")
 			}
 			img.Image = pixels
+		} else if orientation > 1 {
+			img = img.oriented(orientation)
 		}
 	}
 	if err := ctx.Err(); err != nil {

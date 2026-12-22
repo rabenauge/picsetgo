@@ -44,18 +44,21 @@ type sourceInfo struct {
 	CanWriteICC    bool                    `json:"canWriteICC"`
 }
 
-func readSource(input, palette js.Value) (*source, error) {
+func readSource(input, palette js.Value, autoOrient bool) (*source, error) {
 	data, err := inputBytes(input, maxInputBytes)
 	if err != nil {
 		return nil, err
 	}
-	return sourceFromBytes(data, palette)
+	return sourceFromBytes(data, palette, autoOrient)
 }
 
-func sourceFromBytes(data []byte, palette js.Value) (*source, error) {
+func sourceFromBytes(data []byte, palette js.Value, autoOrient bool) (*source, error) {
 	img, decodeErr := decodeSource(data, palette)
 	if decodeErr != nil && !palette.IsUndefined() {
 		return nil, decodeErr
+	}
+	if autoOrient && decodeErr == nil {
+		img = img.AutoOrient(data)
 	}
 	s := newSource(img, decodeErr)
 	// Read the original container so that conversion and SDR previews cannot

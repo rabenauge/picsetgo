@@ -17,7 +17,9 @@
 // The ani and dds adapters support field edits without privacy cleanup.
 // Camera RAW (cameraraw), raw JPEG 2000 codestreams (j2k) and the texture
 // keys astc, basis, blp, bti, gim, gvr, pkm, pvr, tex0, tim, tim2, tpl,
-// vtf and xvr are read-only.
+// vtf and xvr are read-only. The screen adapters artstudio, atari8-scr,
+// degas, doodle, koala, neochrome and zxspectrum-scr also read only.
+// Some raw screen layouts are recognizable by length alone.
 //
 // Selective builds may include fewer adapters. Call the registry's Formats
 // and Capabilities methods to check your build. CanWrite means at least one
@@ -36,6 +38,8 @@
 //     for jp2 and CodestreamAdapter for j2k.
 //   - [github.com/rabenauge/picsetgo/metadata/ktx] defaults to ktx1.
 //     Set Version to Version2 for ktx2.
+//   - [github.com/rabenauge/picsetgo/metadata/retro] requires Format
+//     for each of the read-only screen keys.
 //   - [github.com/rabenauge/picsetgo/metadata/texture] requires Format
 //     for each of the read-only texture keys.
 package all

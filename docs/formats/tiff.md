@@ -30,7 +30,7 @@ the decoder derives the exact raster length only when the required layout fields
 are present and the bytes fit in the file. `picsetgo.Decode` returns the first page.
 Use [the collection API](../collections.md) to select other pages.
 BigTIFF supports [metadata operations](#metadata) only. The pixel decoder
-leaves orientation unchanged. PNG export preserves decoded 16-bit channels and alpha.
+leaves orientation unchanged by default. See [EXIF display orientation](../previews.md#exif-display-orientation) for previews and exports. PNG export preserves decoded 16-bit channels and alpha.
 
 For seekable TIFF files, the standard decoder uses random access to read the directories
 and raster data needed for the first page. Forward-only inputs and files

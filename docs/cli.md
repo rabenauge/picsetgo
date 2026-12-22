@@ -109,3 +109,14 @@ picsetgo -metadata-policy preserve -o copy.png photo.jpg
 ```
 
 See [capabilities](capabilities.md) to query the linked codecs and metadata adapters.
+
+## EXIF display orientation
+
+Use `-auto-orient` for a JPEG, TIFF, PNG or WebP preview or single export.
+The default keeps stored pixels. Metadata-only edits leave pixels untouched.
+See [display orientation](previews.md#exif-display-orientation).
+
+```sh
+picsetgo -auto-orient -o upright.png photo.jpg
+picsetgo -entry 1 -auto-orient -o page.png scan.tiff
+```

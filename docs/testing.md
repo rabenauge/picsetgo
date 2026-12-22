@@ -4,6 +4,11 @@
 
 ## Metadata field coverage
 
+The [CI workflow](../.github/workflows/tests.yml) runs `make metadata-check`
+on pushes and pull requests. It compares field coverage, transfers and
+round trips with the checked-in TSV reports. Investigate differences before
+updating the references.
+
 The [field audit](verification/2026-12-22-metadata-coverage.md) checks
 where each normalized photo field is stored, edited and removed. It includes
 an optional Exiv2 comparison for JPEG tag paths and independent inputs.
@@ -20,6 +25,12 @@ compare the output with the recorded results.
 go run ./scripts/metadata-roundtrip.go > /tmp/metadata-roundtrip.tsv
 diff -u docs/verification/2026-12-22-metadata-roundtrip.tsv /tmp/metadata-roundtrip.tsv
 ```
+
+## Decoder performance
+
+The [performance audit](verification/2026-12-22-decoder-performance.md) compares
+full and preview decode times, allocated Go bytes and allocation counts for
+all 66 registered decoders, including optional HEIC.
 
 ## Bounded previews
 
@@ -57,7 +68,7 @@ truncation, invalid palette data and preview limits.
 Rebuild the static bundle after changing a codec or the browser bridge.
 The JS/WASM tests run the bridge with Node.js. The Linux browser integration
 test starts headless Chromium on a temporary profile and serves fixtures over
-loopback. It checks both streaming and buffered WASM loading, recovery from a
+loopback. Set `PICSETGO_BROWSER` to select another Chrome executable. It checks both streaming and buffered WASM loading, recovery from a
 bad input, binary downloads, source metadata and automatic animation export.
 The Node tests cover all eight metadata policies, legacy calls, missing
 adapters, precise DPI and frame-local fields. Chromium checks custom and
@@ -71,6 +82,12 @@ reset, narrow layouts and cleanup when switching files.
 GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./formats/eps ./cmd/picsetgo-wasm
 go test -tags=browser -count=1 ./cmd/picsetgo-wasm
 ```
+
+## Retro screen metadata
+
+Run `go test -count=1 ./metadata/retro` to check seven screen formats.
+The Atari reference test compares the active palette and dimensions
+against the pixel decoder for 56 DEGAS and NEOchrome files.
 
 ## IFF retro metadata
 

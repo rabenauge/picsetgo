@@ -396,3 +396,26 @@ func TestCollectionBridge(t *testing.T) {
 		t.Fatal("closed")
 	}
 }
+
+func TestOrientationBridge(t *testing.T) {
+	registerFunctions()
+	defer closeSource()
+	b := testfixture.OrientedPNG(t, 6)
+	input := js.Global().Get("Uint8Array").New(len(b))
+	js.CopyBytesToJS(input, b)
+	for _, auto := range []bool{false, true} {
+		opts := map[string]any{"autoOrient": auto}
+		result := js.Global().Call("picsetgoOpen", input, opts)
+		want := image.Pt(3, 2)
+		if auto {
+			want = image.Pt(2, 3)
+		}
+		converted := js.Global().Call("picsetgoConvert", input, "png", map[string]any{"autoOrient": auto, "policy": "none"})
+		for _, r := range []js.Value{result, converted, js.Global().Call("picsetgoSelectEntry", 0, opts), js.Global().Call("picsetgoExport", "png")} {
+			got, err := png.Decode(bytes.NewReader(binaryResult(t, r)))
+			if err != nil || got.Bounds().Size() != want {
+				t.Fatal(auto, err)
+			}
+		}
+	}
+}

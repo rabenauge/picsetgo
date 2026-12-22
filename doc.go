@@ -9,8 +9,8 @@
 // you need. Use [Decode] for a byte slice or [DecodeReader] for a stream.
 // Use [Identify] to inspect a header, [DecodeWithLimits] to constrain a full
 // raster and [DecodePreview] or [DecodePreviewBytes] for a fitted still.
-// Set [PreviewOptions.AutoOrient] to display JPEG previews with EXIF
-// rotation and mirroring. Full decoding keeps the stored pixel order.
+// Set [PreviewOptions.AutoOrient] to display JPEG, TIFF, PNG and WebP previews with EXIF
+// rotation and mirroring. Use [Image.AutoOrient] after decoding for exports.
 // Both full decoders return an [Image] with pixel data and, when available, metadata,
 // animation frames and decoding warnings. [RegisteredFormatInfos] lists
 // the decoders linked into your program.
@@ -35,7 +35,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 36 format keys. Several variants
+// for file detection. The full registry has 43 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //

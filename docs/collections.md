@@ -48,6 +48,10 @@ func exportPage(path string, index int, dst io.Writer) error {
   on one entry. Animation decoding can replay earlier frame data. A preview
   may require the selected raster to fit the decode budget before scaling.
   Invalid indices wrap `ErrEntryIndex`. Closing releases the input and index.
+- `DecodeOriented(i)` applies [EXIF display orientation](previews.md#exif-display-orientation)
+  to the full entry. For a fitted preview set `PreviewOptions.AutoOrient`.
+  Each TIFF page uses its own orientation. Dimensions in `Info(i)` stay in
+  stored order.
 - `GlobalMetadata()` reads the default native metadata, including the first
   directory for paged formats. `Metadata(i)` includes the descriptor,
   selected page or part fields and the individual playback step when present.
