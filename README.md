@@ -808,22 +808,37 @@ picsetgo -metadata-policy custom -metadata-fields title,authors -metadata-strict
 
 | Policy | Source metadata selected |
 |---|---|
-| `preserve` | All compatible normalized fields, including GPS coordinates, serial numbers and matching animation frames. |
+| `preserve` | The embedded ICC profile and all compatible normalized fields, including GPS coordinates, serial numbers and matching animation frames. |
 | `none` | No optional source metadata. The encoder still writes required image and playback data. |
 | `descriptive` | The seven shared text fields, additional descriptive fields including contacts, rights and license fields, and OpenEXR `owner`. |
-| `technical` | Compatible pixel geometry, density, resolution, ISO, f-number, exposure time, focal length and flash. The destination encoder determines color space, orientation, swizzle, alpha mode and sRGB declarations. |
+| `technical` | The embedded ICC profile, compatible pixel geometry, density, resolution, ISO, f-number, exposure time, focal length and flash. The destination encoder determines orientation, swizzle, alpha mode and other color declarations. |
 | `copyright-only` | Only `copyright`. |
 | `privacy` | Only `title`, `copyright`, `pixelAspectRatio` and pixel density (`pixelsPerMeter` or its DPI equivalent). Retained text can identify people. This policy cannot guarantee anonymity. |
 | `custom` | The comma-separated field names in `-metadata-fields`. |
-| `strict` | All normalized fields or the supplied `-metadata-fields`. Fail if any selected source field cannot be represented. |
+| `strict` | The embedded ICC profile and all normalized fields. With `-metadata-fields`, only the named normalized fields are selected. Fail on any selected loss. |
 
 The CLI warns about skipped fields. Add `-metadata-strict` to any policy
-to fail before writing the destination on such a loss. Both selection and
-strict checking cover normalized global and frame fields. Raw packets,
-embedded previews and camera records outside those fields are excluded.
+to fail before writing the destination on such a loss. Selection and strict
+checking cover normalized global and frame fields and the selected ICC
+profile. Other raw packets, embedded previews and camera records outside
+those fields are excluded.
 An unavailable source adapter produces a warning in ordinary mode and an
 error in strict mode. OpenRaster re-exports with retained layer names
 support only `preserve` among the explicit policies.
+
+ICC transfer copies the profile byte for byte without converting colors.
+AVIF, JPEG, PNG, TIFF and WebP support compatible profiles on export.
+If the output cannot carry the profile, for example when converting a
+grayscale PNG to WebP, the CLI reports `skipped iccProfile`. The same
+applies to JPEG XL, Camera RAW and tone-mapped or floating-point previews
+where the source profile may no longer describe the decoded pixels.
+Policies that exclude profiles omit them silently.
+
+Check animation separately. Even a successful `strict` export can turn
+an animated GIF into a still PNG. When only the tags need changing,
+edit the metadata directly.
+The [round-trip audit](docs/verification/2026-12-22-metadata-roundtrip.md)
+shows which fields survived each tested conversion.
 
 `pixelAspectRatio` is physical pixel width to height, such as `10:11`.
 [IFF BMHD](https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap)
@@ -923,7 +938,10 @@ strict failure, which returns no bytes. For a custom selection use
 `Policy: metadata.PolicyCustom` and `Fields: []metadata.Field{metadata.Title, metadata.Authors}`.
 To plan changes separately, call `registry.PlanConversion(src, dst, options)`
 with the metadata of a freshly encoded destination. Its format key and
-frame count determine which fields can be transferred.
+frame count determine which fields can be transferred. If `plan.CopyICC`
+is true, apply `registry.SetICCProfile` with `src.Color.ICCProfile` after
+the field patch, even when the patch is empty. The writer validates the
+profile against the encoded file. `decoded.EncodeBytes` handles both steps.
 
 | Registry key | Available metadata | Editing behavior |
 |---|---|---|

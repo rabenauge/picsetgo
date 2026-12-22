@@ -8,7 +8,10 @@
 // [EncodeBytes] encodes pixels once, then applies the selected fields to the
 // encoded output. Set [EncodeOptions.Source] to the original metadata and
 // choose an explicit transfer policy. Only [metadata.PolicyNone] allows a
-// nil source. Inspect the returned transfer plan for skipped fields.
+// nil source. Preserve, technical and unrestricted strict conversions
+// also copy compatible ICC profiles without transforming colors. Supply
+// pixels in the source color space. Inspect the returned transfer plan
+// for skipped fields, including [metadata.ICCProfile].
 //
 // The destination needs a registered pixel encoder and, for metadata edits,
 // a matching metadata adapter. Importing decoded registers no extra codecs.

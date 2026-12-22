@@ -1,5 +1,18 @@
 # Testing picsetgo
 
+## Metadata round trips
+
+The [round-trip audit](verification/2026-12-22-metadata-roundtrip.md)
+checks metadata transfer across all 28 export keys and converts six photo
+formats back to their original formats. Run the
+[audit script](../scripts/metadata-roundtrip.go) from the module root and
+compare the output with the recorded results.
+
+```sh
+go run ./scripts/metadata-roundtrip.go > /tmp/metadata-roundtrip.tsv
+diff -u docs/verification/2026-12-22-metadata-roundtrip.tsv /tmp/metadata-roundtrip.tsv
+```
+
 ## Bounded previews
 
 The [decoder memory audit](verification/2026-12-21-decoder-limits.md) compares

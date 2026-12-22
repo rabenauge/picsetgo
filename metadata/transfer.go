@@ -28,7 +28,14 @@ type SkippedField struct {
 type TransferPlan struct {
 	Patch   Patch          `json:"patch,omitempty"`
 	Skipped []SkippedField `json:"skipped,omitempty"`
+	// CopyICC requests a separate SetICCProfile with the source profile.
+	// Binary profiles are never part of Patch or the serialized plan.
+	CopyICC bool `json:"copyICC,omitempty"`
 }
+
+// ICCProfile identifies a skipped binary profile in a conversion plan.
+// It is not a normalized field for patches or custom selections.
+const ICCProfile Field = "iccProfile"
 
 // MapToFormat plans a copy of global text and capture fields. Set replaces all
 // existing values for a copied field. Absent and unselected fields remain

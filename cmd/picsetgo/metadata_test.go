@@ -316,11 +316,9 @@ func TestMetadataCLIMergeClear(t *testing.T) {
 	}
 }
 
-func TestCLIBinaryProfile(t *testing.T) {
-	src, original := metadataPNG(t)
-	dir := t.TempDir()
-	profile := filepath.Join(dir, "gray.icc")
-	extracted := filepath.Join(dir, "out.icc")
+func grayICCFile(t *testing.T) (string, []byte) {
+	t.Helper()
+	profile := filepath.Join(t.TempDir(), "gray.icc")
 	b := make([]byte, 132)
 	binary.BigEndian.PutUint32(b, 132)
 	b[8] = 4
@@ -329,6 +327,13 @@ func TestCLIBinaryProfile(t *testing.T) {
 	if err := os.WriteFile(profile, b, 0600); err != nil {
 		t.Fatal(err)
 	}
+	return profile, b
+}
+
+func TestCLIBinaryProfile(t *testing.T) {
+	src, original := metadataPNG(t)
+	profile, b := grayICCFile(t)
+	extracted := filepath.Join(t.TempDir(), "out.icc")
 	for _, args := range [][]string{{"-set-icc-profile", profile, src}, {"-extract-icc-profile", "-o", extracted, src}} {
 		if _, msg, code := runCLI(t, args...); code != 0 {
 			t.Fatal(msg)

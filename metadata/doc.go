@@ -196,8 +196,10 @@
 // package connects these policies to pixel encoding. [PolicyPreserve] can
 // transfer personal data. [PolicyPrivacy] selects only title, copyright,
 // pixel aspect ratio and pixel density.
-// Both copying and conversion work with normalized values. Raw packets stay
-// with their original containers.
+// [PolicyPreserve], [PolicyTechnical] and [PolicyStrict] without an explicit
+// field list also select the embedded ICC profile. [TransferPlan.CopyICC]
+// requests a separate [Registry.SetICCProfile] after applying the patch.
+// Other raw packets stay with their original containers.
 //
 // # Removing sensitive information
 //

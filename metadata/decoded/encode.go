@@ -3,6 +3,7 @@ package decoded
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/rabenauge/picsetgo"
@@ -18,8 +19,8 @@ type EncodeOptions struct {
 }
 
 // EncodeBytes encodes the pixels once, then applies the selected normalized
-// fields with the destination's metadata adapter. The returned plan records
-// the changes and skipped fields. On any failure the output bytes are nil.
+// fields and ICC profile with the destination's metadata adapter. The plan
+// records the changes and skipped fields. On failure the output bytes are nil.
 func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image, format string, opts EncodeOptions) ([]byte, metadata.TransferPlan, error) {
 	var plan metadata.TransferPlan
 	if err := ctx.Err(); err != nil {
@@ -101,12 +102,30 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 	if err := ctx.Err(); err != nil {
 		return nil, plan, err
 	}
-	if len(plan.Patch) == 0 {
-		return data, plan, nil
+	if len(plan.Patch) != 0 {
+		var out bytes.Buffer
+		if err := r.Update(ctx, dest.Format, bytes.NewReader(data), &out, plan.Patch); err != nil {
+			return nil, plan, err
+		}
+		data = out.Bytes()
 	}
-	var out bytes.Buffer
-	if err := r.Update(ctx, dest.Format, bytes.NewReader(data), &out, plan.Patch); err != nil {
-		return nil, plan, err
+	if plan.CopyICC {
+		// The output can have a different color model (e.g. gray to WebP).
+		// Keep the patched image intact if the writer rejects the profile.
+		var out bytes.Buffer
+		err := r.SetICCProfile(ctx, dest.Format, bytes.NewReader(data), &out, opts.Source.Color.ICCProfile)
+		if err == nil {
+			return out.Bytes(), plan, nil
+		}
+		plan.CopyICC = false
+		if !errors.Is(err, metadata.ErrUnsupported) && !errors.Is(err, metadata.ErrInvalidPatch) {
+			return nil, plan, err
+		}
+		plan.Skipped = append(plan.Skipped, metadata.SkippedField{Field: metadata.ICCProfile, Reason: err.Error()})
+		if opts.Transfer.Strict || policy == metadata.PolicyStrict {
+			plan.Patch = nil
+			return nil, plan, fmt.Errorf("%s: %w", metadata.ICCProfile, err)
+		}
 	}
-	return out.Bytes(), plan, nil
+	return data, plan, nil
 }

@@ -211,3 +211,35 @@ func TestCLICapabilitiesAndPhoto(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIConversionICC(t *testing.T) {
+	input, _ := metadataPNG(t)
+	dir := t.TempDir()
+	profile, b := grayICCFile(t)
+	if _, msg, code := runCLI(t, "-set-icc-profile", profile, input); code != 0 {
+		t.Fatal(msg)
+	}
+	dst := filepath.Join(dir, "result.png")
+	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-o", dst, input); code != 0 || msg != "" {
+		t.Fatalf("PNG exit=%d: %s", code, msg)
+	}
+	if got := cliMetadata(t, dst); got.Color == nil || !bytes.Equal(got.Color.ICCProfile, b) {
+		t.Error("missing Gray profile")
+	}
+	dst = filepath.Join(dir, "result.webp")
+	if err := os.WriteFile(dst, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-o", dst, input); code != 1 || !strings.Contains(msg, "iccProfile") {
+		t.Errorf("strict exit=%d: %s", code, msg)
+	}
+	if got, err := os.ReadFile(dst); err != nil || string(got) != "original" {
+		t.Error("strict replaced target")
+	}
+	if _, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", dst, input); code != 0 || !strings.Contains(msg, "warning: skipped iccProfile") {
+		t.Errorf("preserve exit=%d: %s", code, msg)
+	}
+	if got := cliMetadata(t, dst); got.Color != nil && len(got.Color.ICCProfile) > 0 {
+		t.Error("assigned Gray profile to WebP")
+	}
+}

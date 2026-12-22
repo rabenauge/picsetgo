@@ -9,17 +9,17 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/dimensions"
 )
 
-// Policy selects normalized source fields for a newly encoded image.
+// Policy selects source metadata for a newly encoded image.
 type Policy string
 
 const (
-	// PolicyPreserve attempts to transfer all normalized fields, including personal data.
+	// PolicyPreserve selects the ICC profile and all normalized fields, including personal data.
 	PolicyPreserve Policy = "preserve"
 	// PolicyNone omits source metadata and requires no source fields.
 	PolicyNone Policy = "none"
 	// PolicyDescriptive includes text, contact details, rights and the OpenEXR owner.
 	PolicyDescriptive Policy = "descriptive"
-	// PolicyTechnical selects capture settings and image declarations.
+	// PolicyTechnical selects the ICC profile, capture settings and image declarations.
 	// The destination encoder controls gamma, orientation, color space and texture layout.
 	PolicyTechnical Policy = "technical"
 	// PolicyCopyrightOnly selects the copyright notice alone.
@@ -28,7 +28,8 @@ const (
 	PolicyPrivacy Policy = "privacy"
 	// PolicyCustom requires a nonempty selection of fields.
 	PolicyCustom Policy = "custom"
-	// PolicyStrict selects all fields or an explicit subset and rejects any loss.
+	// PolicyStrict selects all fields and the ICC profile or an explicit
+	// subset of normalized fields alone. It rejects any selected loss.
 	PolicyStrict Policy = "strict"
 )
 
@@ -73,7 +74,7 @@ func (o ConversionOptions) selects(f Field) bool {
 	case PolicyDescriptive:
 		return descriptive(f) || f == "owner"
 	case PolicyTechnical:
-		return technical(f)
+		return f == ICCProfile || technical(f)
 	case PolicyPrivacy:
 		return f == Title || f == Copyright || f == PixelAspectRatio || f == PixelsPerMeter || f == DPI
 	case PolicyCustom, PolicyStrict:
@@ -83,9 +84,10 @@ func (o ConversionOptions) selects(f Field) bool {
 	}
 }
 
-// PlanConversion maps normalized fields to a freshly encoded target. Its
-// Format is the registry key and its FrameFields determine which source
-// frames can be addressed. Native packets are never injected into the target.
+// PlanConversion maps normalized fields and the ICC profile to a freshly
+// encoded target. Format is the registry key and FrameFields determine which source
+// frames can be addressed. CopyICC requires separate validation by the
+// destination ICC writer against the actual encoded samples.
 // Skipped records selected fields that could not be represented. Deliberate
 // exclusions by policy are not losses for strict validation.
 func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (TransferPlan, error) {
@@ -177,17 +179,63 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 	for i, fields := range src.FrameFields {
 		scope(fields, &i)
 	}
+	if src.Color != nil && len(src.Color.ICCProfile) > 0 && o.selects(ICCProfile) {
+		if !e.caps.CanWriteICC {
+			skip(ICCProfile, fmt.Errorf("%w: %s has no ICC writer", ErrUnsupported, dst.Format))
+		} else if err := checkConversionICC(src, dst); err != nil {
+			skip(ICCProfile, err)
+		} else {
+			plan.CopyICC = true
+		}
+	}
 	if (o.Strict || o.Policy == PolicyStrict) && len(failures) > 0 {
 		plan.Patch = nil
+		plan.CopyICC = false
 		return plan, errors.Join(failures...)
 	}
 	if len(plan.Patch) > 0 {
 		if err := e.validate(plan.Patch); err != nil {
 			plan.Patch = nil
+			plan.CopyICC = false
 			return plan, err
 		}
 	}
 	return plan, nil
+}
+
+func checkConversionICC(src, dst *Metadata) error {
+	// A rendered preview can have the same number of channels as the
+	// original while using different primaries or a different transfer curve.
+	if src.Format == "jpegxl" || src.Format == "cameraraw" ||
+		src.HDR != nil && (src.HDR.ToneMapping != "" || src.HDR.SampleType == SampleFloat || src.HDR.SampleType == SampleHalfFloat) {
+		return fmt.Errorf("%w: decoded %s pixels may use a different color space", ErrUnsupported, src.Format)
+	}
+	profile := src.Color.ICCProfile
+	if err := ValidateICCProfile(profile, iccModel(src)); err != nil {
+		return err
+	}
+	if model := iccModel(dst); model != "" {
+		return ValidateICCProfile(profile, model)
+	}
+	return nil
+}
+
+func iccModel(m *Metadata) string {
+	t := m.Technical
+	if t == nil {
+		return ""
+	}
+	// HEIF stores alpha in a separate item. The primary item's channel
+	// count distinguishes grayscale from color when no model is named.
+	if t.ColorModel == "" && (m.Format == "avif" || m.Format == "heic" || m.Format == "heif") {
+		switch t.ChannelCount {
+		case 1:
+			return "Gray"
+		case 3:
+			return "RGB"
+		}
+	}
+	return t.ColorModel
 }
 
 func reducedRatio(x, y uint32) string {

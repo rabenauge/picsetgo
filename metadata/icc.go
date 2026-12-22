@@ -46,7 +46,7 @@ func ValidateICCProfile(b []byte, model string) error {
 	}
 	space := string(b[16:20])
 	switch model {
-	case "RGB", "RGBA", "YCbCr", "Indexed", "Palette":
+	case "RGB", "RGBA", "YCbCr", "YCbCrA", "Indexed", "Palette":
 		model = "RGB "
 	case "Gray", "GrayAlpha", "Bitmap":
 		model = "GRAY"
