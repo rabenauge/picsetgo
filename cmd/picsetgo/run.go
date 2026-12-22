@@ -96,6 +96,9 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		flags.IntVar(&tplMipmaps, "tpl-mipmaps", 0, "number of additional mip levels to generate on TPL export")
 		textureUsage += " [-texture-index index]"
 	}
+	list := flags.Bool("collection", false, "list collection entries as JSON without decoding pixels")
+	entry := flags.Int("entry", -1, "zero-based collection entry to inspect or export")
+	exportAll := flags.Bool("export-all", false, "export all entries to a ZIP file with -o")
 	meta := metadataFlags(flags)
 	infoOnly := flags.Bool("info", false, "print image information only")
 	infoJSON := flags.Bool("info-json", false, "print image information as JSON without exporting an image")
@@ -114,6 +117,74 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	var collection *picsetgo.Collection
+	selected := false
+	conflict := ""
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "entry":
+			selected = true
+		case "texture-index", "mip-level", "palette", "formats-json", "export-formats-json", "animation":
+			conflict = f.Name
+		}
+	})
+	if selected || *list || *exportAll {
+		invalidSelection := selected && (*entry < 0 || *list || *exportAll) || *list && flags.NFlag() != 1
+		incompatible := conflict != "" || meta.capabilities != "" || meta.profile.active() || meta.bulk.active() || meta.format != ""
+		invalidArchive := *exportAll && (*infoJSON || *infoOnly || preview || *outPath == "" || meta.active() || meta.transfer.Policy != "" || len(meta.transfer.Fields) > 0)
+		if flags.NArg() != 1 || invalidSelection || incompatible || invalidArchive {
+			fmt.Fprintln(stderr, "error: choose -collection, -entry N or -export-all -o archive.zip with one input and no other selectors")
+			return 2
+		}
+		var err error
+		collection, err = picsetgo.OpenCollection(flags.Arg(0))
+		if err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		defer collection.Close()
+		if *list {
+			if err := json.NewEncoder(stdout).Encode(collection.Entries()); err != nil {
+				fmt.Fprintln(stderr, "error:", err)
+				return 1
+			}
+			return 0
+		}
+		if selected {
+			info, err := collection.Info(*entry)
+			if err != nil {
+				fmt.Fprintln(stderr, "error:", err)
+				return 1
+			}
+			if meta.active() && meta.transfer.Policy == "" {
+				if err := entryMetadata(collection, *entry, meta, flags, *outPath, stdout); err != nil {
+					fmt.Fprintln(stderr, "error:", err)
+					return 1
+				}
+				return 0
+			}
+			if (*infoJSON || *infoOnly && !preview) && meta.transfer.Policy == "" {
+				if *infoJSON {
+					err = json.NewEncoder(stdout).Encode(info)
+				} else {
+					_, err = fmt.Fprintf(stdout, "format=%s entry=%d kind=%s width=%d height=%d\n", info.Format, info.Index, info.Kind, info.Width, info.Height)
+				}
+				if err != nil {
+					fmt.Fprintln(stderr, "error:", err)
+					return 1
+				}
+				return 0
+			}
+			if meta.transfer.Policy != "" && meta.transfer.Policy != "none" {
+				m, err := collection.Metadata(*entry)
+				if err != nil {
+					fmt.Fprintln(stderr, "error:", err)
+					return 1
+				}
+				meta.entrySource = m.Metadata
+			}
+		}
+	}
 	if meta.capabilities != "" {
 		return meta.describe(flags, stdout, stderr)
 	}
@@ -149,7 +220,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	if flags.NArg() != 1 {
-		fmt.Fprintf(stderr, "usage: picsetgo [-formats-json|-export-formats-json] [-info|-info-json]%s [-format name] [-animation auto|first|all]%s [-o out.png] input.iff\noutput formats: %s\n", previewUsage, textureUsage, exportFormats)
+		fmt.Fprintf(stderr, "usage: picsetgo [-collection|-entry index|-export-all -o archive.zip] [-formats-json|-export-formats-json] [-info|-info-json]%s [-format name] [-animation auto|first|all]%s [-o out.png] input.iff\noutput formats: %s\n", previewUsage, textureUsage, exportFormats)
 		return 2
 	}
 	if mipLevel < 0 {
@@ -189,8 +260,77 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	inPath := flags.Arg(0)
+	var options picsetgo.EncodeOptions
+	var formatInfo picsetgo.ExportFormatInfo
+	previewOnly := preview && out == "" && strings.TrimSpace(*outFormat) == ""
+	if !*infoJSON && !*infoOnly && !previewOnly {
+		var err error
+		formatInfo, err = picsetgo.ExportFormat(format)
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 2
+		}
+
+		switch formatInfo.Format {
+		case "webp":
+			if webpOptions != nil {
+				options.FormatOptions = webpOptions(webpQuality)
+			}
+		case "ilbm":
+			if ilbm24Bit {
+				options.FormatOptions = &picsetgo.ILBMEncodeOptions{Planes: 24}
+			}
+		case "jpeg":
+			if jpegQuality < 1 || jpegQuality > 100 {
+				fmt.Fprintln(stderr, "error: -jpeg-quality must be between 1 and 100")
+				return 2
+			}
+			options.FormatOptions = &jpeg.Options{Quality: jpegQuality}
+		case "ktx2":
+			if ktx2EncodeOptions != nil {
+				options.FormatOptions = ktx2EncodeOptions(ktx2Mipmaps, pvrtc2BPP)
+			}
+		case "tim":
+			options.FormatOptions = timOptions
+		case "tpl":
+			if tplEncodeOptions == nil {
+				break
+			}
+			options.FormatOptions, err = tplEncodeOptions(tplPixel, tplPalette, tplMipmaps)
+			if err != nil {
+				fmt.Fprintf(stderr, "error: %v\n", err)
+				return 2
+			}
+		}
+		switch strings.ToLower(strings.TrimSpace(*animation)) {
+		case "auto":
+			options.Animation = picsetgo.AnimationAuto
+		case "first":
+			options.Animation = picsetgo.AnimationFirstFrame
+		case "all":
+			options.Animation = picsetgo.AnimationAllFrames
+		default:
+			fmt.Fprintf(stderr, "error: unsupported animation mode %q\n", *animation)
+			return 2
+		}
+
+	}
+	if *exportAll {
+		if err := writeCollection(inPath, out, func(w io.Writer) error { return collection.ExportAll(w, format, &options) }); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, "wrote", out)
+		return 0
+	}
+	if selected && out != "" && sameFile(out, inPath) {
+		fmt.Fprintln(stderr, "error: specify a separate output for the entry")
+		return 2
+	}
 	decodeFile := picsetgo.DecodeFile
-	if palettePath != "" {
+	if selected {
+		decodeFile = func(string) (*picsetgo.Image, error) { return collection.Decode(*entry) }
+	} else if palettePath != "" {
 		if mipLevel != 0 || textureIndex != 0 {
 			fmt.Fprintln(stderr, "error: external palettes apply to the base texture")
 			return 2
@@ -272,60 +412,11 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	} else {
 		fmt.Fprintf(status, "format=%s width=%d height=%d\n", img.Format, b.Dx(), b.Dy())
 	}
-	if *infoOnly || (preview && *outPath == "" && strings.TrimSpace(*outFormat) == "") {
+	if *infoOnly || previewOnly {
 		if preview {
 			return showPreview(stdout, stderr, img.Image)
 		}
 		return 0
-	}
-
-	formatInfo, err := picsetgo.ExportFormat(format)
-	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
-		return 2
-	}
-	var options picsetgo.EncodeOptions
-	switch formatInfo.Format {
-	case "webp":
-		if webpOptions != nil {
-			options.FormatOptions = webpOptions(webpQuality)
-		}
-	case "ilbm":
-		if ilbm24Bit {
-			options.FormatOptions = &picsetgo.ILBMEncodeOptions{Planes: 24}
-		}
-	case "jpeg":
-		if jpegQuality < 1 || jpegQuality > 100 {
-			fmt.Fprintln(stderr, "error: -jpeg-quality must be between 1 and 100")
-			return 2
-		}
-		options.FormatOptions = &jpeg.Options{Quality: jpegQuality}
-	case "ktx2":
-		if ktx2EncodeOptions != nil {
-			options.FormatOptions = ktx2EncodeOptions(ktx2Mipmaps, pvrtc2BPP)
-		}
-	case "tim":
-		options.FormatOptions = timOptions
-	case "tpl":
-		if tplEncodeOptions == nil {
-			break
-		}
-		options.FormatOptions, err = tplEncodeOptions(tplPixel, tplPalette, tplMipmaps)
-		if err != nil {
-			fmt.Fprintf(stderr, "error: %v\n", err)
-			return 2
-		}
-	}
-	switch strings.ToLower(strings.TrimSpace(*animation)) {
-	case "auto":
-		options.Animation = picsetgo.AnimationAuto
-	case "first":
-		options.Animation = picsetgo.AnimationFirstFrame
-	case "all":
-		options.Animation = picsetgo.AnimationAllFrames
-	default:
-		fmt.Fprintf(stderr, "error: unsupported animation mode %q\n", *animation)
-		return 2
 	}
 
 	if out == "" {

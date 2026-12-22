@@ -304,3 +304,35 @@ func TestRejectOversizedPreviewAttribute(t *testing.T) {
 		t.Fatal("accepted overflowing preview")
 	}
 }
+
+func TestCollectionParts(t *testing.T) {
+	src, n := rawEXR([]rawChannel{{"Y", 2, []uint32{0x3f800000, 0}}}, 0, 0)
+	b := bytes.Clone(src[:8])
+	b[5] = 0x10
+	for _, name := range []string{"left", "right"} {
+		b = append(b, src[8:n-1]...)
+		for _, a := range []struct{ name, kind, value string }{{"name", "string", name}, {"type", "string", "scanlineimage"}, {"chunkCount", "int", "\x01\x00\x00\x00"}} {
+			b = append(b, a.name+"\x00"+a.kind+"\x00"...)
+			b = binary.LittleEndian.AppendUint32(b, uint32(len(a.value)))
+			b = append(b, a.value...)
+		}
+		b = append(b, 0)
+	}
+	b = append(b, 0)
+	table := len(b)
+	b = append(b, make([]byte, 16)...)
+	for i := range 2 {
+		binary.LittleEndian.PutUint64(b[table+8*i:], uint64(len(b)))
+		b = binary.LittleEndian.AppendUint32(b, uint32(i))
+		b = append(b, src[n+8:]...)
+	}
+	c, err := picsetgo.OpenCollectionBytes(b)
+	if err != nil || c.Len() != 2 {
+		t.Fatalf("parts: %v", err)
+	}
+	info, _ := c.Info(1)
+	img, err := c.Decode(1)
+	if err != nil || info.Name != "right" || img.Bounds().Dx() != 2 {
+		t.Fatal(info, err)
+	}
+}

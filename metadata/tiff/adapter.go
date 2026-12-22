@@ -177,3 +177,9 @@ func (a Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, p
 	}
 	return d.rewrite(ctx, dst, a.Page, map[uint16]*replacement{34675: value})
 }
+
+// ForEntry selects a directory in a copy of the adapter.
+func (a Adapter) ForEntry(index int) metadata.CapabilityProvider {
+	a.Page = index
+	return a
+}

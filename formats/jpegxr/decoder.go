@@ -12,6 +12,7 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 )
@@ -27,7 +28,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 32, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(true),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(false),
 	}
 }
@@ -60,6 +61,27 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	if err != nil {
 		return nil, err
 	}
+	return d.decodePage(data, c, limits)
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	pages, err := collectionindex.Pages(data, binary.LittleEndian)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]picsetgo.CollectionEntry, len(pages))
+	for i, r := range pages {
+		c, err := readContainer(r, int64(len(data)))
+		if err != nil {
+			return nil, err
+		}
+		cfg := c.config()
+		out[i] = picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPage, SourceIndex: i, Width: cfg.Width, Height: cfg.Height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) { return d.decodePage(data, c, l) }}
+	}
+	return out, nil
+}
+
+func (d Decoder) decodePage(data []byte, c container, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	primary := data[c.primary.start:c.primary.end]
 	header, err := readCodestream(bytes.NewReader(primary))
 	if err != nil {

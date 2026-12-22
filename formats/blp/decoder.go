@@ -11,6 +11,7 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
@@ -165,4 +166,21 @@ func decodeLevel(r io.ReaderAt, size int64, data []byte, level int) (*picsetgo.I
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	h, err := readHeader(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	var out []picsetgo.CollectionEntry
+	for i, m := range h.mips {
+		if m.size == 0 {
+			continue
+		}
+		out = append(out, collectionindex.Level(i, max(1, h.width>>i), max(1, h.height>>i), func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			return decodeBytes(data, i)
+		}))
+	}
+	return out, nil
 }

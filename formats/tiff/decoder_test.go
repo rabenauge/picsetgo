@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/metadata"
+	native "github.com/rabenauge/picsetgo/metadata/tiff"
 	stdtiff "golang.org/x/image/tiff"
 )
 
@@ -305,5 +307,73 @@ func TestTIFFPropagatesUnsupportedCompression(t *testing.T) {
 	img, err := (Decoder{}).Decode(data)
 	if err == nil || img != nil {
 		t.Fatalf("Decode=(%v,%v), want nil image and error", img, err)
+	}
+}
+
+func TestCollectionPages(t *testing.T) {
+	for _, o := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
+		a, b := grayTIFF(o, 2, 1), grayTIFF(o, 1, 2)
+		o.PutUint32(a[118:], uint32(len(a)+8))
+		o.PutUint32(b[78:], uint32(len(a)+122))
+		b[122] = 0x87
+		data := append(a, b...)
+		orig := bytes.Clone(data)
+		c, err := picsetgo.OpenCollectionBytes(data)
+		if err != nil || c.Len() != 2 {
+			t.Fatalf("expected two pages: %v", err)
+		}
+		r := new(metadata.Registry)
+		if err := r.Register(native.Adapter{}); err != nil {
+			t.Fatal(err)
+		}
+		view := c.WithMetadataRegistry(r)
+
+		m, err := view.Metadata(1)
+		if err != nil || m.PageIndex == nil || *m.PageIndex != 1 || m.Height != 2 {
+			t.Fatal(m, err)
+		}
+		img, err := c.Decode(1)
+		if err != nil || img.Bounds().Dy() != 2 || img.At(0, 0) != (color.Gray{Y: 0x87}) || !bytes.Equal(data, orig) {
+			t.Fatal(img, err)
+		}
+		var updated bytes.Buffer
+		patch := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"Second page"}}}
+		if err := view.UpdateMetadata(1, &updated, patch); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(data, orig) {
+			t.Fatal("edit changed the original bytes")
+		}
+		edited, err := picsetgo.OpenCollectionBytes(updated.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		selected := edited.WithMetadataRegistry(r)
+		first, err := selected.GlobalMetadata()
+		if err != nil || len(first.Fields[metadata.Title]) != 0 {
+			t.Fatal("first page changed", err)
+		}
+		second, err := selected.Metadata(1)
+		if err != nil || !reflect.DeepEqual(second.Fields[metadata.Title], patch[0].Values) {
+			t.Fatal("missing second-page title", err)
+		}
+		for i := range 2 {
+			before, err := c.Decode(i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			after, err := selected.Decode(i)
+			if err != nil || !reflect.DeepEqual(before.Image, after.Image) {
+				t.Fatal("changed TIFF pixels", i, err)
+			}
+		}
+		selected.Close()
+		edited.Close()
+		view.Close()
+		c.Close()
+		o.PutUint32(data[118:], 8)
+		if _, err := picsetgo.OpenCollectionBytes(data); err == nil {
+			t.Fatal("cycle")
+		}
 	}
 }

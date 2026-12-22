@@ -350,3 +350,34 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return DecodeConfig(bytes.NewReader(data))
 }
+
+func (Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	a, err := openBytes(data)
+	if err != nil {
+		return nil, err
+	}
+	var entries []picsetgo.CollectionEntry
+	for i := range a.TextureCount() {
+		t, err := a.TextureInfo(i)
+		if err != nil {
+			return nil, err
+		}
+		if t.MipmapCount > picsetgo.MaxCollectionEntries-len(entries) {
+			return nil, picsetgo.ErrDecodeLimit
+		}
+		for level := range t.MipmapCount {
+			w, h := mipSize(t.Width, t.Height, level)
+			info := picsetgo.EntryInfo{Kind: picsetgo.EntryTexture, Width: w, Height: h, SourceIndex: i, Level: level, Name: t.Format.String()}
+			if level > 0 {
+				info.Kind = picsetgo.EntryMipLevel
+			}
+			entries = append(entries, picsetgo.CollectionEntry{Info: info, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+				if err := l.CheckRaster(w, h, 4); err != nil {
+					return nil, err
+				}
+				return a.Decode(i, level)
+			}})
+		}
+	}
+	return entries, nil
+}

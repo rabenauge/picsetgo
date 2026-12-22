@@ -190,16 +190,7 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 		}
 		seen[b.Name] = true
 	}
-	if b := d.animation; b != nil {
-		a := &metadata.AnimationMetadata{LoopCount: new(uint32(binary.LittleEndian.Uint16(b[4:]))), BackgroundColor: fmt.Sprintf("#%02x%02x%02x%02x", b[2], b[1], b[0], b[3])}
-		for _, h := range d.frames {
-			a.FrameMetadata = append(a.FrameMetadata, metadata.AnimationFrameMetadata{Width: 1 + little24(h[6:]), Height: 1 + little24(h[9:]), Ticks: uint32(little24(h[12:])), TimeBase: 1000})
-			a.FrameOffsets = append(a.FrameOffsets, metadata.FrameOffset{X: 2 * little24(h), Y: 2 * little24(h[3:])})
-			a.DisposalMethods = append(a.DisposalMethods, []string{"none", "background"}[h[15]&1])
-			a.BlendModes = append(a.BlendModes, []string{"over", "source"}[h[15]>>1&1])
-		}
-		animation.Finish(m, a)
-	}
+	d.playback(m)
 	return m.WithDetails(), nil
 }
 
@@ -440,4 +431,17 @@ func (Adapter) RewriteICC(ctx context.Context, src io.Reader, dst io.Writer, pro
 		return fmt.Errorf("%w: WebP metadata exceeds 16 MiB", metadata.ErrUnsupported)
 	}
 	return d.write(ctx, dst, map[string][]byte{"ICCP": profile})
+}
+
+func (d *container) playback(m *metadata.Metadata) {
+	if b := d.animation; b != nil {
+		a := &metadata.AnimationMetadata{LoopCount: new(uint32(binary.LittleEndian.Uint16(b[4:]))), BackgroundColor: fmt.Sprintf("#%02x%02x%02x%02x", b[2], b[1], b[0], b[3])}
+		for _, h := range d.frames {
+			a.FrameMetadata = append(a.FrameMetadata, metadata.AnimationFrameMetadata{Width: 1 + little24(h[6:]), Height: 1 + little24(h[9:]), Ticks: uint32(little24(h[12:])), TimeBase: 1000})
+			a.FrameOffsets = append(a.FrameOffsets, metadata.FrameOffset{X: 2 * little24(h), Y: 2 * little24(h[3:])})
+			a.DisposalMethods = append(a.DisposalMethods, []string{"none", "background"}[h[15]&1])
+			a.BlendModes = append(a.BlendModes, []string{"over", "source"}[h[15]>>1&1])
+		}
+		animation.Finish(m, a)
+	}
 }

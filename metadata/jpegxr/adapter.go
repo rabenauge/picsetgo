@@ -313,3 +313,9 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	}
 	return m.WithDetails(), nil
 }
+
+// ForEntry selects a directory in a copy of the adapter.
+func (a Adapter) ForEntry(index int) metadata.CapabilityProvider {
+	a.Page = index
+	return a
+}

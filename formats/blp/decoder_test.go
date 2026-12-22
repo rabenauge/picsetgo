@@ -108,3 +108,20 @@ func TestConfigRejectsMipmapInPalette(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionMip(t *testing.T) {
+	data, _ := indexedBLP("BLP2")
+	c, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	info, err := c.Info(1)
+	if err != nil || info.Kind != picsetgo.EntryMipLevel || info.Level != 1 {
+		t.Fatal(info, err)
+	}
+	img, err := c.Decode(1)
+	if err != nil || img.Bounds().Size() != image.Pt(info.Width, info.Height) {
+		t.Fatal(img, err)
+	}
+}

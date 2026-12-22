@@ -11,6 +11,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/basiscodec"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
@@ -130,4 +131,26 @@ func decodeMip(b []byte, level int) (*picsetgo.Image, error) {
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	h, err := parseHeader(data)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) != int(h.size) {
+		return nil, errors.New("invalid Basis file length")
+	}
+	descs, err := h.readSlices(data)
+	if err != nil {
+		return nil, err
+	}
+	var out []picsetgo.CollectionEntry
+	for i := range h.levels {
+		m := descs[i*h.planes]
+		out = append(out, collectionindex.Level(i, m.width, m.height, func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			return decodeMip(data, i)
+		}))
+	}
+	return out, nil
 }

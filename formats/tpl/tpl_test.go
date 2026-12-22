@@ -125,3 +125,15 @@ func TestRejectsInvalidExportDimensionsAndMips(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionTextures(t *testing.T) {
+	c, err := picsetgo.OpenCollectionBytes(twoTextureFixture())
+	if err != nil || c.Len() != 3 {
+		t.Fatal(c, err)
+	}
+	info, _ := c.Info(2)
+	img, err := c.Decode(2)
+	if err != nil || info.SourceIndex != 1 || info.Level != 1 || img.Meta["mipLevel"] != 1 {
+		t.Fatal(info, err)
+	}
+}

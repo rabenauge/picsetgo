@@ -152,3 +152,35 @@ func TestColorJPEGBlockBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCollectionEXIFThumbnail(t *testing.T) {
+	var buf bytes.Buffer
+	if err := stdjpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 2, 1)), nil); err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 44)
+	copy(b, "II\x2a\x00")
+	le := binary.LittleEndian
+	le.PutUint32(b[4:], 8)
+	le.PutUint32(b[10:], 14)
+	le.PutUint16(b[14:], 2)
+	for i, v := range []int{44, buf.Len()} {
+		row := b[16+i*12:]
+		le.PutUint16(row, uint16(513+i))
+		le.PutUint16(row[2:], 4)
+		le.PutUint32(row[4:], 1)
+		le.PutUint32(row[8:], uint32(v))
+	}
+	b = append(b, buf.Bytes()...)
+	data := binary.BigEndian.AppendUint16([]byte{255, 216, 255, 225}, uint16(len(b)+8))
+	data = append(data, "Exif\x00\x00"...)
+	data = append(data, b...)
+	data = append(data, buf.Bytes()[2:]...)
+	c, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil || c.Len() != 2 {
+		t.Fatalf("thumbnail: %v", err)
+	}
+	if _, err = c.Decode(1); err != nil {
+		t.Fatal(err)
+	}
+}

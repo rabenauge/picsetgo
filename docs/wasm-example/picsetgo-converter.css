@@ -258,3 +258,14 @@ input[type=checkbox] {
     .comparison td, .comparison th { padding: .35rem .2rem; font-size: .8rem; }
     form button, a { width: 100%; }
 }
+
+.collection {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.collection select { width: 100%; }
+.collection small { flex: 1 0 100%; }

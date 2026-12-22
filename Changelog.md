@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- List, inspect and decode individual collection entries in Go, the CLI and WebAssembly.
+- Select animation frames, pages, icons, layers, previews, OpenEXR parts and texture mipmaps.
+- Edit supported entry metadata without re-encoding pixels and export collections as numbered ZIP archives.
+
 - Exchange IPTC/IIM and XMP creation dates, locations, credits, instructions, subject codes and rights markers.
 - Read and edit EXIF digitization times, offsets, subseconds, camera ownership, lens settings and GPS logs.
 - Write XMP sublocations on the image and retain support for older nested values.

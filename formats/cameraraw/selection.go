@@ -1,11 +1,15 @@
 package cameraraw
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
 	"io"
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/rabenauge/picsetgo"
@@ -164,6 +168,33 @@ func loadPreview(s *source, d *document, q request) (*picsetgo.Image, error) {
 		return nil, err
 	}
 	sortChoices(choices, q)
+	return decodeChoices(s, d, q, choices)
+}
+
+func (Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	s, d, err := openDocument(context.Background(), bytes.NewReader(data), "")
+	if err != nil {
+		return nil, err
+	}
+	choices, err := inspect(s, d)
+	if err != nil {
+		return nil, err
+	}
+	sortChoices(choices, request{})
+	entries := make([]picsetgo.CollectionEntry, len(choices))
+	for i, c := range choices {
+		entries[i] = picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPreview, SourceIndex: i, Name: c.origin, Width: c.config.Width, Height: c.config.Height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			doc := *d
+			doc.meta = maps.Clone(d.meta)
+			doc.warnings = slices.Clone(d.warnings)
+			return decodeChoices(s, &doc, request{limits: l}, []choice{c})
+		}}
+	}
+	return entries, nil
+}
+
+func decodeChoices(s *source, d *document, q request, choices []choice) (*picsetgo.Image, error) {
+	var err error
 	var lastErr error
 	var attempted, pixelBytes int64
 	for _, c := range choices {

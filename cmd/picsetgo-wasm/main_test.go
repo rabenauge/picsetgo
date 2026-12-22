@@ -338,3 +338,61 @@ func TestFormatCapabilitiesBridge(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectionBridge(t *testing.T) {
+	registerFunctions()
+	g := js.Global()
+	var data bytes.Buffer
+	p := color.Palette{color.Black, color.White}
+	a, b := image.NewPaletted(image.Rect(0, 0, 1, 1), p), image.NewPaletted(image.Rect(0, 0, 1, 1), p)
+	b.Pix[0] = 1
+	if err := gif.EncodeAll(&data, &gif.GIF{Image: []*image.Paletted{a, b}, Delay: []int{1, 2}}); err != nil {
+		t.Fatal(err)
+	}
+	input := g.Get("Uint8Array").New(data.Len())
+	js.CopyBytesToJS(input, data.Bytes())
+	list := g.Get("picsetgoCollection")
+	if list.Type() != js.TypeFunction {
+		t.Fatal("missing collection")
+	}
+	if entries := list.Invoke(input).Get("entries"); entries.Length() != 2 || entries.Index(1).Get("delay").Int() != 2 {
+		t.Fatal(entries)
+	}
+	details := g.Get("picsetgoEntryMetadata").Invoke(1)
+	if details.Get("frame").Get("ticks").Int() != 2 {
+		t.Fatal(details)
+	}
+	update := g.Get("picsetgoUpdateEntryMetadata")
+	if update.Type() != js.TypeFunction {
+		t.Fatal("missing entry metadata edits")
+	}
+	copy := update.Invoke(1, `[{"op":"set","field":"frameDuration","values":["60"]}]`)
+	edited, err := gif.DecodeAll(bytes.NewReader(binaryResult(t, copy)))
+	if err != nil || edited.Delay[0] != 1 || edited.Delay[1] != 6 {
+		t.Fatal(edited, err)
+	}
+	if g.Get("picsetgoEntryMetadata").Invoke(1).Get("frame").Get("ticks").Int() != 2 {
+		t.Fatal("mutated source")
+	}
+	selectEntry := g.Get("picsetgoSelectEntry")
+	for _, i := range []any{-1, 2, 1.2, "1", float64(1 << 32)} {
+		if selectEntry.Invoke(i).Get("error").IsUndefined() {
+			t.Fatal(i)
+		}
+	}
+	result := selectEntry.Invoke(1)
+	if result.Get("entry").Get("index").Int() != 1 {
+		t.Fatal(result)
+	}
+	out, err := png.Decode(bytes.NewReader(binaryResult(t, g.Get("picsetgoExport").Invoke("png"))))
+	if err != nil || color.GrayModel.Convert(out.At(0, 0)) != (color.Gray{Y: 255}) {
+		t.Fatal(out, err)
+	}
+	if got := g.Get("picsetgoExportAll").Invoke("png"); got.Get("mimeType").String() != "application/zip" {
+		t.Fatal(got)
+	}
+	g.Get("picsetgoClose").Invoke()
+	if selectEntry.Invoke(0).Get("error").IsUndefined() {
+		t.Fatal("closed")
+	}
+}

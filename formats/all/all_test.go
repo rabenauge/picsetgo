@@ -319,7 +319,7 @@ func TestDecoderOperations(t *testing.T) {
 	if !features("tex0").SupportsExternalPalette || features("jpeg").SupportsExternalPalette {
 		t.Error("unexpected companion palette support")
 	}
-	if *features("tiff").SupportsMultipleImages || *features("tim2").SupportsMipmaps {
-		t.Error("first-page and base-level imports must not advertise selection")
+	if !*features("tiff").SupportsMultipleImages || *features("tim2").SupportsMipmaps {
+		t.Error("TIFF pages should be selectable while TIM2 mipmaps are unavailable")
 	}
 }

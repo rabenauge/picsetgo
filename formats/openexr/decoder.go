@@ -24,7 +24,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 32, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(true),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(false),
 	}
 }

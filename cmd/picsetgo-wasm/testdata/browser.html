@@ -35,7 +35,7 @@ try {
     }
     await import("/assets/picsetgo-converter.js");
     const ui = document.querySelector("picsetgo-converter").shadowRoot;
-    const select = ui.querySelector("select");
+    const select = ui.querySelector("[name=format]");
     const submit = ui.querySelector("button[type=submit]");
     const policy = ui.querySelector("[name=policy]");
     const review = ui.querySelector(".review");
@@ -235,6 +235,17 @@ try {
         assert(img.width === width && img.height === height, "Wrong " + codec + " dimensions");
         img.close();
         assert(ui.querySelector("tbody").textContent.includes(codec), "Missing " + codec + " metadata");
+        if (file === "sample.basis") {
+            const entries = ui.querySelector("[name=entry]");
+            assert(entries.options.length === 5 && !entries.disabled, "Basis levels missing");
+            entries.value = "1";
+            entries.dispatchEvent(new Event("change"));
+            await until(() => !entries.disabled && ui.querySelector("img").naturalWidth === 6, "Wrong mip preview");
+            const mip = await save("png");
+            const level = await createImageBitmap(mip.blob);
+            assert(level.width === 6 && level.height === 4, "Wrong selected mip export");
+            level.close();
+        }
     }
     const epsHeader = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 600 400\n%%EndComments\n";
     choose(epsHeader + "showpage", "vector.eps");

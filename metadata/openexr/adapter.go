@@ -289,3 +289,9 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 	out = append(out, data[pos:h.end]...)
 	return writeHeaderChange(ctx, dst, data, h, tableEnd, 0, h.end, out)
 }
+
+// ForEntry selects a directory in a copy of the adapter.
+func (a Adapter) ForEntry(index int) metadata.CapabilityProvider {
+	a.Part = index
+	return a
+}

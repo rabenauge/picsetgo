@@ -5,9 +5,11 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"github.com/rabenauge/picsetgo"
 	"image"
 	"image/color"
 	"io"
+	"os"
 	"testing"
 	"testing/iotest"
 )
@@ -207,4 +209,26 @@ func FuzzJPEGXRIFD(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte, offset uint16) {
 		_, _, _ = readIFD(bytes.NewReader(data), int64(offset), int64(len(data)))
 	})
+}
+
+func TestCollectionPages(t *testing.T) {
+	b, err := os.ReadFile("testdata/gray-spatial.wdp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := int(binary.LittleEndian.Uint32(b[4:]))
+	end := start + 2 + int(binary.LittleEndian.Uint16(b[start:]))*12
+	if len(b)%2 != 0 {
+		b = append(b, 0)
+	}
+	next := len(b)
+	b = append(b, b[start:end+4]...)
+	binary.LittleEndian.PutUint32(b[end:], uint32(next))
+	c, err := picsetgo.OpenCollectionBytes(b)
+	if err != nil || c.Len() != 2 {
+		t.Fatalf("pages: %v", err)
+	}
+	if _, err = c.Decode(1); err != nil {
+		t.Fatal(err)
+	}
 }

@@ -161,7 +161,7 @@ func binaryOutput(data []byte, format, extension, mime string) map[string]any {
 var opened *source
 
 func openImage(this js.Value, args []js.Value) any {
-	opened = nil
+	closeSource()
 	if len(args) < 1 || len(args) > 2 {
 		return failure("expected source bytes and optionally a palette")
 	}
@@ -169,9 +169,22 @@ func openImage(this js.Value, args []js.Value) any {
 	if len(args) == 2 {
 		palette = args[1]
 	}
-	src, err := readSource(args[0], palette)
+	data, err := inputBytes(args[0], maxInputBytes)
 	if err != nil {
 		return failure(err.Error())
+	}
+	if palette.IsUndefined() {
+		collection, _ = picsetgo.OpenCollectionBytes(data)
+	}
+	src, err := sourceFromBytes(data, palette)
+	if err != nil {
+		if collection != nil && collection.Len() > 1 {
+			info, _ := collection.Info(0)
+			src = newSource(nil, err)
+			src.info.Format = info.Format
+		} else {
+			return failure(err.Error())
+		}
 	}
 	var result map[string]any
 	if src.previewError == nil {
@@ -180,6 +193,9 @@ func openImage(this js.Value, args []js.Value) any {
 	if src.previewError != nil {
 		result = map[string]any{"previewError": src.previewError.Error()}
 		src.img = nil
+	}
+	if collection != nil {
+		result["entries"] = jsJSON(collection.Entries())
 	}
 	result = src.withMetadata(result)
 	if result["error"] == nil {
@@ -320,8 +336,13 @@ func registerFunctions() {
 	global.Set("picsetgoICC", js.FuncOf(profileAction))
 	global.Set("picsetgoMaxICCBytes", metadata.MaxICCSize)
 	global.Set("picsetgoOpen", js.FuncOf(openImage))
+	global.Set("picsetgoCollection", js.FuncOf(listCollection))
+	global.Set("picsetgoSelectEntry", js.FuncOf(selectEntry))
+	global.Set("picsetgoEntryMetadata", js.FuncOf(inspectEntry))
+	global.Set("picsetgoUpdateEntryMetadata", js.FuncOf(updateEntry))
+	global.Set("picsetgoExportAll", js.FuncOf(exportCollection))
 	global.Set("picsetgoExport", js.FuncOf(exportOpened))
-	global.Set("picsetgoClose", js.FuncOf(func(js.Value, []js.Value) any { opened = nil; return nil }))
+	global.Set("picsetgoClose", js.FuncOf(func(js.Value, []js.Value) any { closeSource(); return nil }))
 	global.Set("picsetgoConvert", js.FuncOf(convert))
 	global.Set("picsetgoToImage", js.FuncOf(convertToImage))
 	global.Set("picsetgoGetMeta", js.FuncOf(extractMetadata))

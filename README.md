@@ -20,6 +20,7 @@ file manager and PixelEdith, a pixel art tool.
 ## Features
 
 - Generic decoder registry
+- [Image collections](#image-collections) with lazy entry selection, metadata and ZIP export
 - Usable from normal Go programs
 - Wails
 - [Embeddable browser converter](#browser-converter) powered by WebAssembly
@@ -273,6 +274,26 @@ go run ./cmd/picsetgo -formats-json
 go run ./cmd/picsetgo -o icon.png testimgs/amigaicon/amigaicon.info
 ```
 
+### List and export collection entries
+
+Use zero-based indices from `-collection`. Listing and entry inspection read
+headers without rendering pixels. Use a separate output for entry edits.
+
+```sh
+picsetgo -collection scan.tiff
+picsetgo -entry 1 -info-json scan.tiff
+picsetgo -entry 1 -metadata-json scan.tiff
+picsetgo -entry 1 -metadata-policy preserve -o page.png scan.tiff
+picsetgo -entry 1 -set-title "Second page" -o edited.tiff scan.tiff
+picsetgo -entry 2 -set-metadata frameDuration=120 -o edited.gif clip.gif
+picsetgo -export-all -format png -o icons.zip app.ico
+```
+
+The ZIP contains numbered files starting at `00000`. It uses the chosen
+encoder's options and omits optional source metadata. Use a single entry
+with `-metadata-policy` to transfer metadata during conversion. The existing
+`-texture-index` and `-mip-level` flags remain available separately.
+
 ### Terminal preview
 
 Use `-preview` in a Sixel-capable terminal to display the image. The preview
@@ -318,7 +339,7 @@ For example, a one-frame DXT5 texture might produce:
 ```
 
 Still images count as one frame; animations report the decoded frame count.
-Empty metadata and warnings are `{}` and `[]`. Both info modes fully decode
+Empty metadata and warnings are `{}` and `[]`. Without `-entry`, both info modes fully decode
 the input and write no image, even when `-o` is supplied. `-info-json` takes
 precedence over `-info`; `-formats-json` retains precedence over both.
 
@@ -879,6 +900,71 @@ For PNG `pixelsPerMeter` values such as `6000:3000`, export to IFF retains
 the reduced pixel ratio `1:2` and reports the loss of absolute density.
 
 ## Library usage
+
+### Image collections
+
+Open one file, inspect its directory and decode only the entries you need.
+The standard `Decode` and `DecodeFile` calls keep their existing selection rules.
+
+```go
+import (
+    "io"
+
+    "github.com/rabenauge/picsetgo"
+    _ "github.com/rabenauge/picsetgo/formats/all"
+)
+
+func exportPage(path string, index int, dst io.Writer) error {
+    c, err := picsetgo.OpenCollection(path)
+    if err != nil {
+        return err
+    }
+    defer c.Close()
+    return c.Export(index, dst, "png", nil)
+}
+```
+
+| Input | Entries in the collection |
+| --- | --- |
+| Ordinary stills | One `image` |
+| Classic TIFF and JPEG XR | One `page` per main directory |
+| ICO, CUR and ICNS | Individual `icon` renditions, with CUR hotspots |
+| GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |
+| TPL, DDS, KTX2, Basis and BLP | Base `texture` and available `mipLevel` entries per supported texture |
+| OpenRaster | Composite `image` followed by PNG-backed `layer` entries |
+| JPEG and PSD/PSB | Primary `image` and supported embedded `preview` entries |
+| Camera RAW | Embedded `preview` images in decoder preference order |
+| Multipart OpenEXR | Named `part` entries. The pixel decoder supports flat parts |
+
+- `OpenCollectionReader` buffers a bounded stream and leaves it open.
+  `OpenCollectionBytes` borrows the bytes. Keep them unchanged until all
+  views are closed and reads have finished. `OpenCollection` closes the
+  file after buffering. The index holds up to 65,535 entries.
+- `Len()`, `Entries()` and `Info(i)` expose descriptors without pixel decoding.
+  Zero dimensions mean unknown. Select by `Index`. `SourceIndex` identifies
+  the native page, texture or playback step. `Level` counts from zero.
+  `Delay` is in centiseconds. `Ticks / TimeBase` gives the original duration
+  in seconds when available.
+- `Decode(i)`, `DecodeWithLimits(i, limits)` and `Preview(i, opts)` work
+  on one entry. Animation decoding can replay earlier frame data. A preview
+  may require the selected raster to fit the decode budget before scaling.
+  Invalid indices wrap `ErrEntryIndex`. Closing releases the input and index.
+- `GlobalMetadata()` reads the default native metadata, including the first
+  directory for paged formats. `Metadata(i)` includes the descriptor,
+  selected page or part fields and the individual playback step when present.
+  `UpdateMetadata(i, dst, patch)` writes a complete edited copy for supported
+  entries. Use `UpdateGlobalMetadata(dst, patch)` for container fields.
+  Unsupported edits return an error. The source remains unchanged.
+- `formats/all` installs the default metadata registry. For individual
+  codec imports, use `view := c.WithMetadataRegistry(r)` with your own
+  registry. Without a suitable adapter, inspection returns basic geometry
+  and entry information.
+- `Export(i, dst, format, options)` encodes one raster. `ExportAll(dst,
+  format, options)` streams a ZIP in index order. Discard partial output
+  after an error. Both use the normal encoders without implicit metadata transfer.
+- `DecoderCapabilities.SupportsCollection` indicates a native
+  `CollectionDecoder` implementation. Other decoders use the single-image
+  fallback. See the [browser API](docs/wasm.md#image-collections) for JavaScript.
 
 ### Metadata API
 

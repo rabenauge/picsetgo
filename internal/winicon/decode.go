@@ -316,3 +316,40 @@ func decodeDIB(e entry) (image.Image, error) {
 	}
 	return img, nil
 }
+
+// CollectionEntries keeps the directory order. A broken rendition cannot
+// silently select a different size or hotspot.
+func CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	format, count := Format(data), directoryCount(data)
+	if count == 0 || format == "" {
+		return nil, errors.New("invalid icon directory")
+	}
+	entries := make([]picsetgo.CollectionEntry, count)
+	for i := range entries {
+		e, err := readEntry(data, count, i, format)
+		info := picsetgo.EntryInfo{Kind: picsetgo.EntryIcon, SourceIndex: i, Width: e.width, Height: e.height, HotspotX: e.hotspot.X, HotspotY: e.hotspot.Y}
+		entries[i] = picsetgo.CollectionEntry{Info: info, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			if err != nil {
+				return nil, err
+			}
+			cfg, decodeErr := decodeConfig(e)
+			if decodeErr != nil {
+				return nil, decodeErr
+			}
+			if _, decodeErr = l.RasterBytes(cfg); decodeErr != nil {
+				return nil, decodeErr
+			}
+			pixels, decodeErr := decodePixels(e)
+			if decodeErr != nil {
+				return nil, decodeErr
+			}
+			meta := map[string]any{"width": e.width, "height": e.height, "imageCount": count, "imageIndex": i}
+			if format == "cur" {
+				meta["hotspotX"] = e.hotspot.X
+				meta["hotspotY"] = e.hotspot.Y
+			}
+			return &picsetgo.Image{Image: pixels, Format: format, Meta: meta}, nil
+		}}
+	}
+	return entries, nil
+}

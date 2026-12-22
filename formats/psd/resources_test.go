@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"github.com/rabenauge/picsetgo"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -216,6 +217,14 @@ func jpegThumbnailFixture(t testing.TB) []byte {
 
 func TestJPEGThumbnail(t *testing.T) {
 	payload := jpegThumbnailFixture(t)
+	collection, err := picsetgo.OpenCollectionBytes(resourceDocument(testImageResource(1036, "", testThumbnailData(1, 2, 1, payload)), false))
+	if err != nil || collection.Len() < 2 {
+		t.Fatalf("collection: %v", err)
+	}
+	selected, err := collection.Decode(1)
+	if err != nil || selected.Bounds().Dx() != 2 {
+		t.Fatal(selected, err)
+	}
 	for _, id := range []uint16{1033, 1036} {
 		img, err := DecodeThumbnail(bytes.NewReader(resourceDocument(testImageResource(id, "", testThumbnailData(1, 2, 1, payload)), false)))
 		if err != nil {

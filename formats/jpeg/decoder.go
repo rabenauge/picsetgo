@@ -31,7 +31,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 		MaxBitDepth: 8, SupportsTransparency: new(false),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
 		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
-		SupportsEmbeddedPreview: new(false),
+		SupportsEmbeddedPreview: new(true),
 	}
 }
 
@@ -238,4 +238,78 @@ func orientJPEG(ctx context.Context, src image.Image, orientation int) (*image.N
 		return nil, err
 	}
 	return result, nil
+}
+
+// CollectionEntries exposes JPEG-compressed EXIF IFD1 thumbnails.
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	cfg, err := d.ImageConfig(data)
+	if err != nil {
+		return nil, err
+	}
+	out := []picsetgo.CollectionEntry{{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryImage, Width: cfg.Width, Height: cfg.Height}}}
+	for marker, p := range jpegSegments(data) {
+		if marker != 0xe1 || !bytes.HasPrefix(p, []byte("Exif\x00\x00")) {
+			continue
+		}
+		b := thumbnailJPEG(p[6:])
+		if b == nil {
+			continue
+		}
+		small, err := d.ImageConfig(b)
+		if err != nil {
+			continue
+		}
+		if len(out) == picsetgo.MaxCollectionEntries {
+			return nil, picsetgo.ErrDecodeLimit
+		}
+		out = append(out, picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPreview, SourceIndex: len(out) - 1, Name: "EXIF thumbnail", Width: small.Width, Height: small.Height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) { return d.DecodeLimited(b, l) }})
+	}
+	return out, nil
+}
+
+func thumbnailJPEG(b []byte) []byte {
+	if len(b) < 8 {
+		return nil
+	}
+	var order binary.ByteOrder
+	switch string(b[:4]) {
+	case "II\x2a\x00":
+		order = binary.LittleEndian
+	case "MM\x00\x2a":
+		order = binary.BigEndian
+	default:
+		return nil
+	}
+	off := order.Uint32(b[4:])
+	for i := range 2 {
+		if off < 8 || off > uint32(len(b)-6) {
+			return nil
+		}
+		count := uint32(order.Uint16(b[off:]))
+		end := off + 2 + count*12
+		if end > uint32(len(b)-4) {
+			return nil
+		}
+		if i == 0 {
+			off = order.Uint32(b[end:])
+			continue
+		}
+		var start, size uint32
+		for j := off + 2; j < end; j += 12 {
+			row := b[j:]
+			if order.Uint16(row[2:]) != 4 || order.Uint32(row[4:]) != 1 {
+				continue
+			}
+			switch order.Uint16(row) {
+			case 513:
+				start = order.Uint32(row[8:])
+			case 514:
+				size = order.Uint32(row[8:])
+			}
+		}
+		if start >= 8 && uint64(start)+uint64(size) <= uint64(len(b)) {
+			return b[start : start+size]
+		}
+	}
+	return nil
 }

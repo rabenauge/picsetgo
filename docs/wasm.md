@@ -135,6 +135,11 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | --- | --- |
 | `{ type: "capabilities", id }` with optional `format` | `{ type: "capabilities", id, result }` with the full list or one format entry |
 | `{ type: "open", id, buffer }` with optional `palette` | `{ type: "open", id, result }` with source metadata and a preview or `previewError` |
+| `{ type: "collection", id, buffer }` | Opens and lists entries without rendering. Omit `buffer` to list the current collection. |
+| `{ type: "entry", id, index }` | Selects the entry and returns a PNG preview and source details. |
+| `{ type: "entryMetadata", id, index }` | Returns the descriptor and normalized metadata without changing the selection. |
+| `{ type: "updateEntryMetadata", id, index, patch }` | Takes an array of metadata changes and returns an edited copy in the source format. |
+| `{ type: "exportAll", id, format }` | Returns one ZIP containing the entries in the requested format. |
 | `{ type: "export", id, format }` with optional integer `setting` and `transfer` object | `{ type: "export", id, result }` with encoded bytes and, when requested, the transfer report and output inspection |
 | `{ type: "icc", id, action }` with `buffer` for `"set"` | `{ type: "icc", id, action, result }` with a profile or source-format copy |
 | `{ type: "close" }` | No reply. Releases the current source and keeps the worker running. |
@@ -145,7 +150,7 @@ A request failure returns `{ type: "error", id, error }`. You can try another op
 
 ## JavaScript API
 
-The [Go bridge](../cmd/picsetgo-wasm/main.go) registers nine synchronous functions in the JavaScript context that starts Go. Direct calls can block the main thread. Use the supplied worker for interactive applications or load the bridge in your own dedicated worker.
+The [Go bridge](../cmd/picsetgo-wasm/main.go) registers synchronous functions in the JavaScript context that starts Go. Direct calls can block the main thread. Use the supplied worker for interactive applications or load the bridge in your own dedicated worker.
 
 Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file bytes. Convert a file with `new Uint8Array(await file.arrayBuffer())`. Optional `palette` arguments take encoded companion files. A [transfer object](#metadata-transfer) can follow the encoder setting or palette, or take its place.
 
@@ -164,6 +169,47 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 **Binary output** has `bytes` (a `Uint8Array`), `format` (the output key), `extension` (including the leading dot) and `mimeType`. Use the returned MIME type for a `Blob`. A successful export can still be in a format the browser cannot display.
 
 **Error handling** for the object and array APIs starts with checking `result.error`. Check `previewError` separately after opening. Both legacy helpers return strings, so validate the `data:image/` prefix or catch a failed `JSON.parse`. With a companion palette, their legacy signatures are `picsetgoToImage(bytes, undefined, palette)` and `picsetgoGetMeta(bytes, undefined, palette)`. The second slot is ignored. The data URL helper uses GIF whenever decoded frames are present, including a single-frame GIF.
+
+### Image collections
+
+The converter shows **Image entry** for multi-entry files. Choose a page,
+frame, icon, layer, preview, texture or mip level to preview it and export it
+with **Save as**. **Default view** reopens the original, including animation
+playback where supported. **Save all as PNGs in ZIP** uses default PNG settings
+and omits optional source metadata.
+
+| Direct call | Effect |
+| --- | --- |
+| `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
+| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. |
+| `picsetgoSelectEntry(i)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
+| `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
+| `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |
+
+```js
+const result = picsetgoCollection(bytes);
+if (result.error) throw new Error(result.error);
+try {
+    const page = result.entries.find(item => item.kind === "page");
+    if (page) {
+        const preview = picsetgoSelectEntry(page.index);
+        if (preview.error) throw new Error(preview.error);
+        const output = picsetgoExport("png");
+        if (output.error) throw new Error(output.error);
+        console.log(output.bytes.length);
+    }
+} finally {
+    picsetgoClose();
+}
+```
+
+Indices start at zero. `picsetgoOpen` also returns `entries` when indexing
+succeeds. The original source stays available after an edit or a failed
+selection. Entry selection disables container-wide ICC edits. ZIP archives
+and edited collection copies have a 64 MiB browser output limit.
+For GIF timing, a patch such as
+`[{"op":"set","field":"frameDuration","values":["120"]}]` sets the selected
+step to 120 milliseconds. Unsupported edits fail without changing other entries.
 
 ### Example – convert once or extract an ICC profile
 

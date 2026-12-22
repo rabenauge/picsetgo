@@ -244,3 +244,40 @@ func assertGIFGrid(t *testing.T, img image.Image, bounds image.Rectangle, rows [
 		}
 	}
 }
+
+func TestCollectionDisplayedFrames(t *testing.T) {
+	for _, fixture := range animationFixtures {
+		t.Run(fixture.name, func(t *testing.T) {
+			c, err := picsetgo.OpenCollection(filepath.Join("..", "..", "testimgs", "gif", fixture.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			if c.Len() != len(fixture.shown) {
+				t.Fatal(c.Entries())
+			}
+			// Nonsequential reads must start from the correct playback state.
+			for _, i := range []int{3, 0, 2, 1, 3} {
+				frame, err := c.Decode(i)
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertGIFGrid(t, frame.Image, image.Rect(0, 0, 4, 3), fixture.shown[i])
+			}
+		})
+	}
+}
+
+func TestCollectionBrokenSecondFrame(t *testing.T) {
+	c, err := picsetgo.OpenCollection("../../testimgs/gif/trailing-second-frame.gif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.Decode(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Decode(1); err == nil {
+		t.Fatal("invalid second frame silently replaced")
+	}
+}

@@ -251,3 +251,15 @@ func TestDecodeUncompressedIt32WithoutPrefix(t *testing.T) {
 		t.Fatalf("last pixel = %v, want %v", got, want)
 	}
 }
+
+func TestCollectionRenditions(t *testing.T) {
+	data := iconFile(testElement{"icp5", pngRendition(t, 32, color.NRGBA{A: 255})}, testElement{"icp4", pngRendition(t, 16, color.NRGBA{A: 255})})
+	c, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil || c.Len() != 2 {
+		t.Fatal(c, err)
+	}
+	p, err := c.Decode(1)
+	if err != nil || p.Bounds().Dx() != 16 {
+		t.Fatal(p, err)
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"sort"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/tiffcodec"
 	stdtiff "golang.org/x/image/tiff"
 )
@@ -33,7 +34,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 16, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(false),
 	}
 }
@@ -242,4 +243,68 @@ func missingRawStripByteCount(fileSize uint64, order binary.ByteOrder, tags map[
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	data, _ = repairTIFFDirectory(data)
 	return tiffcodec.Config(bytes.NewReader(data))
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	if len(data) < 8 {
+		return nil, io.ErrUnexpectedEOF
+	}
+	order, _ := firstTIFFDirectory(data)
+	pages, err := collectionindex.Pages(data, order)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]picsetgo.CollectionEntry, len(pages))
+	for i, r := range pages {
+		var width, height int
+		for tags := r.Tags; len(tags) > 0; tags = tags[12:] {
+			tag := order.Uint16(tags)
+			if (tag != 256 && tag != 257) || order.Uint32(tags[4:]) != 1 {
+				continue
+			}
+			var n int
+			switch order.Uint16(tags[2:]) {
+			case 3:
+				n = int(order.Uint16(tags[8:]))
+			case 4:
+				n = int(order.Uint32(tags[8:]))
+			}
+			if tag == 256 {
+				width = n
+			} else {
+				height = n
+			}
+		}
+		if width <= 0 || height <= 0 {
+			return nil, fmt.Errorf("TIFF page %d: invalid dimensions", i)
+		}
+		entries[i] = picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPage, SourceIndex: i, Width: width, Height: height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			section := func() *io.SectionReader { return io.NewSectionReader(r, 0, int64(len(data))) }
+			cfg, err := tiffcodec.Config(section())
+			if err != nil && hasTIFFDirectoryRepair(section()) {
+				// A legacy TIFF repair may need a contiguous input.
+				b, readErr := io.ReadAll(section())
+				if readErr != nil {
+					return nil, readErr
+				}
+				cfg, err = d.ImageConfig(b)
+				if err != nil {
+					return nil, err
+				}
+				if _, err := l.RasterBytes(cfg); err != nil {
+					return nil, err
+				}
+				return d.Decode(b)
+			}
+			if err != nil {
+				return nil, fmt.Errorf("TIFF page %d: %w", i, err)
+			}
+			if _, err := l.RasterBytes(cfg); err != nil {
+				return nil, err
+			}
+			img, _, err := d.DecodeReaderAt(r, int64(len(data)))
+			return img, err
+		}}
+	}
+	return entries, nil
 }

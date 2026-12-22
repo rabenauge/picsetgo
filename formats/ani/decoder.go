@@ -248,3 +248,37 @@ func wideColor(model color.Model) bool {
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return DecodeConfig(bytes.NewReader(data))
 }
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	a, err := parse(data)
+	if err != nil {
+		return nil, err
+	}
+	hotspots := make([]image.Point, len(a.Icons))
+	cfg, err := a.canvas(func(i int) (image.Config, error) {
+		config, hot, err := winicon.Inspect(a.Icons[i])
+		if hot != nil {
+			hotspots[i] = *hot
+		}
+		return config, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	bounds := image.Rect(0, 0, cfg.Width, cfg.Height)
+	out := make([]picsetgo.CollectionEntry, len(a.Sequence))
+	for i, index := range a.Sequence {
+		out[i] = picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryFrame, Width: cfg.Width, Height: cfg.Height, Delay: a.Delays[i], Ticks: a.Rates[i], TimeBase: 60, SourceIndex: i, HotspotX: hotspots[index].X, HotspotY: hotspots[index].Y}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			frame, err := winicon.DecodeLimited(a.Icons[index], l, 0)
+			if err != nil {
+				return nil, err
+			}
+			if frame.Bounds() != bounds {
+				frame.Image = &paddedFrame{Image: frame.Image, bounds: bounds}
+			}
+			frame.Format = d.Format()
+			return frame, nil
+		}}
+	}
+	return out, nil
+}

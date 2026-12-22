@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"github.com/rabenauge/picsetgo"
 	"image"
 	"image/jpeg"
 	"testing"
@@ -47,6 +48,14 @@ func TestCR3PreviewBoxes(t *testing.T) {
 	thmb := rawBox("THMB", rawWords(0, 8<<16|6, uint32(len(thumb)), 1<<16), thumb, []byte{0, 0})
 	prvw := rawBox("PRVW", rawWords(0, 1<<16|16, 12<<16|1, uint32(len(preview))), preview)
 	b := bytes.Join([][]byte{cr3Brand("crx ", "isom"), rawBox("moov", rawBox("uuid", []byte(testCanonUUID), thmb)), rawBox("uuid", []byte(testPreviewUUID), rawWords(0, 1), prvw)}, nil)
+	collection, err := picsetgo.OpenCollectionBytes(b)
+	if err != nil || collection.Len() < 2 {
+		t.Fatalf("collection: %v", err)
+	}
+	selected, err := collection.Decode(1)
+	if err != nil || selected.Bounds().Dx() != 8 {
+		t.Fatal(selected, err)
+	}
 	s := containerSource(b)
 	format, err := identifyOther(s)
 	if format != "cr3" || err != nil {

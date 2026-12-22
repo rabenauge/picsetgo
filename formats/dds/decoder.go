@@ -13,6 +13,7 @@ import (
 	"math/bits"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/ddsfile"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
@@ -316,4 +317,18 @@ func decodeRGB(src *surfaceData, mip mipSurface, bytesPerPixel int, masks [4]uin
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	h, err := parseHeader(data)
+	if err != nil {
+		return nil, err
+	}
+	var out []picsetgo.CollectionEntry
+	for i, m := range h.mipLevels(len(data)) {
+		out = append(out, collectionindex.Level(i, m.Width, m.Height, func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			return d.decodeMip(data, i, l)
+		}))
+	}
+	return out, nil
 }

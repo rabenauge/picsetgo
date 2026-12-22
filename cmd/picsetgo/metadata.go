@@ -18,6 +18,7 @@ import (
 )
 
 type metadataOptions struct {
+	entrySource      *metadata.Metadata
 	profile          profileOptions
 	bulk             bulkEdit
 	capabilityFlag   string

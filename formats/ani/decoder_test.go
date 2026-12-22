@@ -312,3 +312,20 @@ func TestRepeatedStepsShareStorage(t *testing.T) {
 		t.Fatalf("shared frame: %v", err)
 	}
 }
+
+func TestCollectionPlayback(t *testing.T) {
+	data := animation(aheader(2, 3, 6, 3), [][]byte{icon(t, 2, 0, color.NRGBA{G: 255, A: 255}), icon(t, 3, 1, color.NRGBA{R: 255, A: 255})}, chunk("seq ", words(1, 0, 1)))
+	c, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	info, err := c.Info(2)
+	if err != nil || info.Delay != 10 || c.Len() != 3 {
+		t.Fatal(info, err)
+	}
+	img, err := c.Decode(1)
+	if err != nil || img.Bounds().Dx() != 3 || len(img.Frames) != 0 {
+		t.Fatal(img, err)
+	}
+}

@@ -247,6 +247,7 @@ const (
 	forConfig
 	forMetadata
 	forThumbnail
+	forCollection
 )
 
 func readDocument(c *cursor, purpose readPurpose) (documentInfo, error) {
@@ -294,8 +295,8 @@ func readDocument(c *cursor, purpose readPurpose) (documentInfo, error) {
 	if err != nil {
 		return d, err
 	}
-	d.thumbnail, err = readResources(block, n, purpose == forThumbnail, d.meta, purpose == forConfig)
-	if err != nil || purpose == forThumbnail {
+	d.thumbnail, err = readResources(block, n, purpose == forThumbnail, d.meta, purpose == forConfig || purpose == forCollection)
+	if err != nil || purpose == forThumbnail || purpose == forCollection {
 		return d, err
 	}
 	if err = block.skip(block.remaining()); err != nil {
@@ -430,4 +431,34 @@ func (Decoder) PreviewSource(ctx context.Context, data []byte, o picsetgo.Previe
 		return nil, errors.Join(err, ErrNoThumbnail)
 	}
 	return &picsetgo.Image{Image: doc.thumbnail, Format: "psd", Warnings: []string{"Showing the embedded Photoshop preview."}}, nil
+}
+
+func (Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	c, err := openCursor(context.Background(), bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	d, err := readDocument(c, forCollection)
+	if err != nil {
+		return nil, err
+	}
+	entries := []picsetgo.CollectionEntry{{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryImage, Width: d.h.width, Height: d.h.height, Name: "Composite"}}}
+	if w, ok := d.meta["thumbnailWidth"].(int); ok {
+		entries = append(entries, picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPreview, Width: w, Height: d.meta["thumbnailHeight"].(int)}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			r, err := openCursor(context.Background(), bytes.NewReader(data))
+			if err != nil {
+				return nil, err
+			}
+			r.limits = l
+			doc, err := readDocument(r, forThumbnail)
+			if err != nil {
+				return nil, err
+			}
+			if doc.thumbnail == nil {
+				return nil, ErrNoThumbnail
+			}
+			return &picsetgo.Image{Format: "psd", Image: doc.thumbnail}, nil
+		}})
+	}
+	return entries, nil
 }

@@ -10,7 +10,9 @@ import (
 	"image"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	playback "github.com/rabenauge/picsetgo/metadata/webp"
 	stdwebp "golang.org/x/image/webp"
 )
 
@@ -107,4 +109,18 @@ func checkBlocks(chunks []byte, cfg image.Config, limits picsetgo.DecodeLimits) 
 		chunks = chunks[next:]
 	}
 	return nil
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	a, frame, err := playback.FrameIndex(data)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	return collectionindex.Frames(d.Format(), a, false, false, func(i int, l picsetgo.DecodeLimits) (image.Image, error) {
+		img, err := d.DecodeLimited(frame(i), l)
+		if err != nil {
+			return nil, err
+		}
+		return img.Image, nil
+	}), nil
 }

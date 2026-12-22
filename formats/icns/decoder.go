@@ -36,7 +36,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 16, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(false),
 	}
 }
@@ -327,4 +327,29 @@ func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
 		return image.Config{}, err
 	}
 	return candidates[0].config(), nil
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	candidates, masks, err := d.inspect(data)
+	if len(candidates) == 0 {
+		return nil, err
+	}
+	var entries []picsetgo.CollectionEntry
+	for i, item := range candidates {
+		if item.width == 0 || item.height == 0 {
+			continue
+		}
+		info := picsetgo.EntryInfo{Kind: picsetgo.EntryIcon, SourceIndex: i, Width: item.width, Height: item.height, Name: item.kind}
+		entries = append(entries, picsetgo.CollectionEntry{Info: info, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			if _, err := l.RasterBytes(item.config()); err != nil {
+				return nil, err
+			}
+			pixels, err := item.decode(masks)
+			if err != nil {
+				return nil, err
+			}
+			return &picsetgo.Image{Image: pixels, Format: magic, Meta: map[string]any{"width": item.width, "height": item.height, "element": item.kind}}, nil
+		}})
+	}
+	return entries, nil
 }

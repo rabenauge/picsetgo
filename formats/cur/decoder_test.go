@@ -148,3 +148,20 @@ func TestDecodeConfigRequiresImageHeaderOnly(t *testing.T) {
 		t.Fatalf("fallback bounds %v, warnings %v, metadata %v", out.Bounds(), out.Warnings, out.Meta)
 	}
 }
+
+func TestCollectionRenditions(t *testing.T) {
+	b := cursorFile(pngCursor(t, 2, 2, 1, 0), pngCursor(t, 3, 3, 2, 1))
+	for _, format := range []string{"cur", "ico"} {
+		c, err := picsetgo.OpenCollectionBytes(b)
+		if err != nil || c.Len() != 2 {
+			t.Fatal(c, err)
+		}
+		i, _ := c.Info(1)
+		img, err := c.Decode(0)
+		if err != nil || img.Bounds().Dx() != 2 || i.Format != format || format == "cur" && i.HotspotX != 2 {
+			t.Fatal(i, err)
+		}
+		c.Close()
+		b[2] = 1
+	}
+}

@@ -49,7 +49,29 @@ func readSource(input, palette js.Value) (*source, error) {
 	if err != nil {
 		return nil, err
 	}
+	return sourceFromBytes(data, palette)
+}
+
+func sourceFromBytes(data []byte, palette js.Value) (*source, error) {
 	img, decodeErr := decodeSource(data, palette)
+	if decodeErr != nil && !palette.IsUndefined() {
+		return nil, decodeErr
+	}
+	s := newSource(img, decodeErr)
+	// Read the original container so that conversion and SDR previews cannot
+	// change the reported transfer function, sample type or embedded profile.
+	if err := s.inspect(data); err != nil {
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+		if !errors.Is(err, metadata.ErrUnsupported) {
+			s.info.Warnings = append(s.info.Warnings, "Metadata: "+err.Error())
+		}
+	}
+	return s, nil
+}
+
+func newSource(img *picsetgo.Image, decodeErr error) *source {
 	s := &source{img: img, previewError: decodeErr}
 	s.info.Meta = make(map[string]any)
 	if decodeErr == nil {
@@ -70,21 +92,8 @@ func readSource(input, palette js.Value) (*source, error) {
 				s.info.Height = h
 			}
 		}
-	} else if !palette.IsUndefined() {
-		return nil, decodeErr
 	}
-
-	// Read the original container so that conversion and SDR previews cannot
-	// change the reported transfer function, sample type or embedded profile.
-	if err := s.inspect(data); err != nil {
-		if decodeErr != nil {
-			return nil, decodeErr
-		}
-		if !errors.Is(err, metadata.ErrUnsupported) {
-			s.info.Warnings = append(s.info.Warnings, "Metadata: "+err.Error())
-		}
-	}
-	return s, nil
+	return s
 }
 
 func (s *source) inspect(data []byte) error {
@@ -106,30 +115,7 @@ func (s *source) inspect(data []byte) error {
 	if err != nil {
 		return err
 	}
-	if s.previewError != nil {
-		s.info.Format, s.info.Width, s.info.Height = m.Format, m.Width, m.Height
-		if m.Variant != "" {
-			s.info.Meta["variant"] = m.Variant
-		}
-	}
-	s.info.Warnings = append(s.info.Warnings, m.Warnings...)
-	// Retain the data needed by PlanConversion, without keeping native
-	// packets, field provenance or the container's other inspection data.
-	s.transferSource = &metadata.Metadata{
-		Format: m.Format, Fields: m.Fields, FrameFields: m.FrameFields,
-		Technical: m.Technical, Color: m.Color, HDR: m.HDR,
-		Animation: m.Animation, Previews: m.Previews,
-	}
-	s.info.Normalized = normalized(m)
-	s.info.HDR = m.HDR
-	s.info.Retro = retroinfo.ForBrowser(m)
-	if m.Color != nil {
-		color := *m.Color
-		s.profile = color.ICCProfile
-		s.info.ICCProfileSize = len(s.profile)
-		color.ICCProfile = nil
-		s.info.Color = &color
-	}
+	s.applyMetadata(m)
 	s.info.CanWriteICC = caps.CanWriteICC
 	if caps.CanWriteICC {
 		s.key, s.variant, s.mime = key, m.Variant, m.Technical.MIMEType
@@ -202,4 +188,32 @@ func profileAction(_ js.Value, args []js.Value) any {
 		}
 	}
 	return binaryOutput(dst.Bytes(), opened.key, ext, opened.mime)
+}
+
+func (s *source) applyMetadata(m *metadata.Metadata) {
+	if s.previewError != nil {
+		s.info.Format, s.info.Width, s.info.Height = m.Format, m.Width, m.Height
+		if m.Variant != "" {
+			s.info.Meta["variant"] = m.Variant
+		}
+	}
+	s.info.Warnings = append(s.info.Warnings, m.Warnings...)
+	// Retain the data needed by PlanConversion, without keeping native
+	// packets, field provenance or the container's other inspection data.
+	s.transferSource = &metadata.Metadata{
+		Format: m.Format, Fields: m.Fields, FrameFields: m.FrameFields,
+		Technical: m.Technical, Color: m.Color, HDR: m.HDR,
+		Animation: m.Animation, Previews: m.Previews,
+	}
+	s.info.Normalized = normalized(m)
+	s.info.HDR = m.HDR
+	s.info.Retro = retroinfo.ForBrowser(m)
+	if m.Color != nil {
+		color := *m.Color
+		s.profile = color.ICCProfile
+		s.info.ICCProfileSize = len(s.profile)
+		color.ICCProfile = nil
+		s.info.Color = &color
+	}
+
 }

@@ -17,6 +17,8 @@ import (
 	"sync"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
+	playback "github.com/rabenauge/picsetgo/metadata/gif"
 )
 
 const trailingImageDataWarning = "gif: ignored trailing image data after complete frame"
@@ -451,4 +453,14 @@ func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOpt
 		frame = dst
 	}
 	return &picsetgo.Image{Image: frame, Format: "gif", Warnings: warnings}, nil
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	a, frame, err := playback.FrameIndex(data)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	return collectionindex.Frames(d.Format(), a, false, false, func(i int, l picsetgo.DecodeLimits) (image.Image, error) {
+		return stdgif.Decode(bytes.NewReader(frame(i)))
+	}), nil
 }

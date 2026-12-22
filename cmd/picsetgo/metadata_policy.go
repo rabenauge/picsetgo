@@ -53,7 +53,10 @@ func (o *metadataOptions) encode(path string, img *picsetgo.Image, format string
 	}
 	opts := decoded.EncodeOptions{Transfer: o.transfer, Encode: options}
 	if o.transfer.Policy != metadata.PolicyNone {
-		opts.Source, err = r.ReadFile(ctx, o.format, path)
+		opts.Source = o.entrySource
+		if opts.Source == nil {
+			opts.Source, err = r.ReadFile(ctx, o.format, path)
+		}
 		if err != nil {
 			if !errors.Is(err, metadata.ErrUnsupported) || o.format != "" || o.strict || o.transfer.Policy == metadata.PolicyStrict {
 				return nil, err

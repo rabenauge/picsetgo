@@ -19,7 +19,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 16, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(false),
 	}
 }
@@ -49,3 +49,7 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 func (Decoder) ImageConfig(data []byte) (image.Config, error) { return winicon.DecodeConfig(data) }
 
 func (d Decoder) MatchHeader(data []byte) bool { return d.Match(data) }
+
+func (Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	return winicon.CollectionEntries(data)
+}

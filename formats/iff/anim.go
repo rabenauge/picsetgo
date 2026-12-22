@@ -41,14 +41,15 @@ func (d ANIMDecoder) Decode(data []byte) (*picsetgo.Image, error) {
 }
 
 func (d ANIMDecoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
-	return d.decode(data, limits, false)
+	return d.decode(data, limits, -1)
 }
 
 func (d ANIMDecoder) Preview(_ context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
-	return d.decode(data, o.Limits(), true)
+	return d.decode(data, o.Limits(), 0)
 }
 
-func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, still bool) (*picsetgo.Image, error) {
+func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, target int) (*picsetgo.Image, error) {
+	still := target == 0
 	if !d.Match(data) {
 		return nil, errors.New("not an IFF ANIM FORM")
 	}
@@ -71,8 +72,8 @@ func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, still boo
 	if err != nil {
 		return nil, err
 	}
-	if still {
-		forms = forms[:1]
+	if target >= 0 {
+		forms = forms[:target+1]
 	}
 	base.limits, base.still = limits, still
 	if err := limits.CheckBytes(int64(pixels) * 4 * int64(len(forms))); err != nil {
@@ -108,25 +109,31 @@ func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, still boo
 	// ANHD drives playback. Render the initial ILBM once with its native
 	// still-image data before subsequent deltas can reuse its plane buffer.
 	base.colorRanges, base.cycleChunks = nil, nil
-	first, err := renderPlanar(base, "ilbm", body, rowBytes, rowStride, planes)
-	if err != nil {
-		return nil, fmt.Errorf("render initial ANIM frame: %w", err)
-	}
+	var first *picsetgo.Image
+	if target <= 0 {
+		first, err = renderPlanar(base, "ilbm", body, rowBytes, rowStride, planes)
+		if err != nil {
+			return nil, fmt.Errorf("render initial ANIM frame: %w", err)
+		}
 
-	if still {
-		first.Format = d.Format()
-		return first, nil
+		if still {
+			first.Format = d.Format()
+			return first, nil
+		}
 	}
 	var clock animDecodeClock
-	delay, err := clock.advance(firstInfo.header)
-	if err != nil {
-		return nil, fmt.Errorf("initial ANIM frame: %w", err)
+	var frames []picsetgo.AnimationFrame
+	if target < 0 {
+		delay, err := clock.advance(firstInfo.header)
+		if err != nil {
+			return nil, fmt.Errorf("initial ANIM frame: %w", err)
+		}
+		frames = make([]picsetgo.AnimationFrame, 0, len(forms))
+		frames = append(frames, picsetgo.AnimationFrame{
+			Image: first.Image,
+			Delay: delay,
+		})
 	}
-	frames := make([]picsetgo.AnimationFrame, 0, len(forms))
-	frames = append(frames, picsetgo.AnimationFrame{
-		Image: first.Image,
-		Delay: delay,
-	})
 	plans, remainingUses, planErr := planANIMFrames(forms[1:])
 	bodies := make([][]byte, len(plans)+1)
 	bodies[0] = body[:rowStride*int(base.head.H)]
@@ -178,18 +185,23 @@ func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, still boo
 		if plan.camg != nil {
 			display.camg = binary.BigEndian.Uint32(plan.camg)
 		}
-		frame, err := renderANIMFrame(&display, frameBody, rowBytes, rowStride, planes, masterPalette)
-		if err != nil {
-			return nil, fmt.Errorf("render ANIM frame %d: %w", frameNumber, err)
+		if target < 0 || frameNumber == target {
+			frame, err := renderANIMFrame(&display, frameBody, rowBytes, rowStride, planes, masterPalette)
+			if err != nil {
+				return nil, fmt.Errorf("render ANIM frame %d: %w", frameNumber, err)
+			}
+			if frameNumber == target {
+				return &picsetgo.Image{Image: frame, Format: d.Format(), Warnings: display.warnings}, nil
+			}
+			delay, err := clock.advance(plan.header)
+			if err != nil {
+				return nil, fmt.Errorf("ANIM frame %d: %w", frameNumber, err)
+			}
+			frames = append(frames, picsetgo.AnimationFrame{
+				Image: frame,
+				Delay: delay,
+			})
 		}
-		delay, err := clock.advance(plan.header)
-		if err != nil {
-			return nil, fmt.Errorf("ANIM frame %d: %w", frameNumber, err)
-		}
-		frames = append(frames, picsetgo.AnimationFrame{
-			Image: frame,
-			Delay: delay,
-		})
 		if remainingUses[frameNumber] == 0 {
 			spare = frameBody
 		} else {
@@ -200,6 +212,9 @@ func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, still boo
 		return nil, planErr
 	}
 
+	if first == nil {
+		return nil, picsetgo.ErrEntryIndex
+	}
 	first.Warnings = display.warnings
 	if isHAM(base.camg) {
 		first.Hardware = retainHAMAnimation(first, forms, frames, int64(frameBytes)+stillBytes, base.head, firstInfo)
@@ -319,6 +334,9 @@ func animILBMForms(data []byte) ([][]byte, error) {
 		}
 		chunkEnd := int(chunkEnd64)
 		if string(data[pos:pos+4]) == "FORM" && size >= 4 && string(data[pos+8:pos+12]) == "ILBM" {
+			if len(forms) == picsetgo.MaxCollectionEntries {
+				return nil, picsetgo.ErrDecodeLimit
+			}
 			forms = append(forms, data[pos:chunkEnd])
 		}
 		pos = chunkEnd + int(size&1)
@@ -509,4 +527,36 @@ func (c *animDecodeClock) advance(header *animHeader) (int, error) {
 	}
 	c.remainingThirds = thirds - delay*3
 	return int(delay), nil
+}
+
+// CollectionEntries indexes the ANHD timing words. Decoding replays
+// reference bitplanes up to the requested frame and renders only that frame.
+func (d ANIMDecoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	forms, err := animILBMForms(data)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := d.ImageConfig(data)
+	if err != nil {
+		return nil, err
+	}
+	var clock animDecodeClock
+	out := make([]picsetgo.CollectionEntry, len(forms))
+	for i, form := range forms {
+		f, err := parseANIMFrame(form)
+		if err != nil {
+			return nil, err
+		}
+		delay, err := clock.advance(f.header)
+		if err != nil {
+			return nil, err
+		}
+		info := picsetgo.EntryInfo{Kind: picsetgo.EntryFrame, SourceIndex: i, Width: cfg.Width, Height: cfg.Height, Delay: delay}
+		if f.header != nil && f.header.relTime > 0 {
+			info.Ticks = f.header.relTime
+			info.TimeBase = 60
+		}
+		out[i] = picsetgo.CollectionEntry{Info: info, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) { return d.decode(data, l, i) }}
+	}
+	return out, nil
 }

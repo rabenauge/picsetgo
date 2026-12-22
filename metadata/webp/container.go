@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/rabenauge/picsetgo/metadata"
 	"math"
 )
 
@@ -229,4 +230,36 @@ func (f *frameImage) read(ch chunk) error {
 
 func little24(b []byte) int {
 	return int(b[0]) | int(b[1])<<8 | int(b[2])<<16
+}
+
+// FrameIndex exposes the validated ANMF rectangles as standalone WebP files.
+func FrameIndex(data []byte) (*metadata.AnimationMetadata, func(int) []byte, error) {
+	if len(data) < 21 || string(data[12:16]) != "VP8X" || data[20]&2 == 0 {
+		return nil, nil, nil
+	}
+	d, err := parseContainer(context.Background(), data)
+	if err != nil {
+		return nil, nil, err
+	}
+	m := &metadata.Metadata{Width: d.width, Height: d.height}
+	d.playback(m)
+	var frames [][]byte
+	for _, ch := range d.chunks {
+		if ch.kind == "ANMF" {
+			frames = append(frames, ch.data)
+		}
+	}
+	return m.Animation, func(i int) []byte {
+		if i < 0 || i >= len(frames) {
+			return nil
+		}
+		frame := frames[i]
+		out := []byte("RIFF....WEBP")
+		if string(frame[16:20]) == "ALPH" {
+			out = append(out, encodeChunk("VP8X", append([]byte{16, 0, 0, 0}, frame[6:12]...))...)
+		}
+		out = append(out, frame[16:]...)
+		binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8))
+		return out
+	}, nil
 }

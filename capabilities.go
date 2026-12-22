@@ -32,6 +32,7 @@ type DecoderFeatureProvider interface {
 // DecoderCapabilities combines declarations with the interfaces used by
 // DecodeWithPalette and the forward-only streaming path in DecodeReader.
 type DecoderCapabilities struct {
+	SupportsCollection bool `json:"supportsCollection"` // Native entry enumeration beyond single-image fallback.
 	DecoderFeatures
 	SupportsExternalPalette bool `json:"supportsExternalPalette"`
 	SupportsStreaming       bool `json:"supportsStreaming"`
@@ -104,6 +105,7 @@ func describeDecoder(name string, d Decoder) CodecCapabilities {
 		features.SupportsMultipleImages = cloneBool(features.SupportsMultipleImages)
 		features.SupportsEmbeddedPreview = cloneBool(features.SupportsEmbeddedPreview)
 	}
+	_, features.SupportsCollection = d.(CollectionDecoder)
 	_, features.SupportsStreaming = d.(streamingDecoder)
 	_, features.SupportsExternalPalette = d.(paletteDecoder)
 	c := CodecCapabilities{Format: name, Decoder: &info, CanDecode: true, DecoderCapabilities: features}

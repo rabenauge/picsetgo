@@ -174,8 +174,27 @@ func TestANIM5XORUsesInterleavedReference(t *testing.T) {
 	if !bytes.Equal(original, data) || len(got.Frames) != 3 {
 		t.Fatalf("input changed or unexpected frame count %d", len(got.Frames))
 	}
+	c, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if c.Len() != 3 {
+		t.Fatal(c.Entries())
+	}
 	for i, want := range [][]byte{body, make([]byte, 8), {0x40, 0x77, 0x55, 0x22, 0xcc, 0xf0, 0x30, 0xff}} {
 		frame := got.Frames[i].Image.(*image.Paletted)
+		selected, err := c.Decode(i)
+		if err != nil || len(selected.Frames) != 0 {
+			t.Fatal(i, err)
+		}
+		for y := range 4 {
+			for x := range 16 {
+				if selected.At(x, y) != frame.At(x, y) {
+					t.Fatalf("selected frame %d differs at %d,%d", i, x, y)
+				}
+			}
+		}
 		for y := range 4 {
 			for x := range 16 {
 				bit := (want[y*2+x/8] >> (7 - x%8)) & 1

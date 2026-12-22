@@ -11,8 +11,10 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/pngimage"
+	playback "github.com/rabenauge/picsetgo/metadata/png"
 )
 
 type Decoder struct{}
@@ -61,4 +63,14 @@ func DecodeConfig(r io.Reader) (image.Config, error) { return pngimage.DecodeCon
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return png.DecodeConfig(bytes.NewReader(data))
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	a, frame, poster, err := playback.FrameIndex(data)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	return collectionindex.Frames(d.Format(), a, poster, data[24] == 16, func(i int, l picsetgo.DecodeLimits) (image.Image, error) {
+		return pngimage.Decode(frame(i))
+	}), nil
 }

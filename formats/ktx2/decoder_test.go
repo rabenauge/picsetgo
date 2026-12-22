@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rabenauge/picsetgo"
+
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -687,5 +689,22 @@ func TestASTCReportsInvalidBlockBeforeReadingRestOfLevel(t *testing.T) {
 	_, err = Decode(bytes.NewBuffer(data[:len(data)-1]))
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("truncated final block: %v", err)
+	}
+}
+
+func TestCollectionMip(t *testing.T) {
+	data := ktxFixture(37, 3, 2, 4, 0, nil, [][]byte{make([]byte, 24), {27, 81, 242, 255}}, nil)
+	c, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	info, err := c.Info(1)
+	if err != nil || info.Kind != picsetgo.EntryMipLevel || info.Level != 1 {
+		t.Fatal(info, err)
+	}
+	img, err := c.Decode(1)
+	if err != nil || img.Bounds().Size() != image.Pt(info.Width, info.Height) {
+		t.Fatal(img, err)
 	}
 }

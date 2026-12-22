@@ -24,7 +24,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 16, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(false),
 	}
 }
@@ -69,4 +69,8 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return DecodeConfig(bytes.NewReader(data))
+}
+
+func (Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	return winicon.CollectionEntries(data)
 }

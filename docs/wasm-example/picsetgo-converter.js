@@ -8,6 +8,11 @@ template.innerHTML = `
     <p role="status" aria-live="polite"></p>
     <section hidden aria-label="Source image">
         <header><h2></h2><p class="summary"></p></header>
+        <div class="collection" hidden>
+            <label>Image entry<select name="entry"></select></label>
+            <button type="button" class="archive">Save all as PNGs in ZIP</button>
+            <small>ZIP contains one PNG per entry without optional source metadata.</small>
+        </div>
         <img alt="Source image preview">
         <ul aria-label="Image warnings" hidden></ul>
         <details class="retro-panel" hidden>
@@ -418,7 +423,23 @@ export class PicsetgoConverter extends HTMLElement {
         const root = this.attachShadow({ mode: 'open' });
         root.append(template.content.cloneNode(true));
         this.file = root.querySelector('input');
-        this.format = root.querySelector('select');
+        this.format = root.querySelector('[name=format]');
+        this.collection = root.querySelector('.collection');
+        this.entry = root.querySelector('[name=entry]');
+        this.archive = root.querySelector('.archive');
+        this.entry.addEventListener('change', () => {
+            if (this.entry.value === '') return this.open();
+            this.clearDownload();
+            this.setBusy(true);
+            this.setStatus('Opening entry…');
+            this.worker.postMessage({ type: 'entry', id: ++this.requestId, index: Number(this.entry.value) });
+        });
+        this.archive.addEventListener('click', () => {
+            this.clearDownload();
+            this.setBusy(true);
+            this.setStatus('Preparing archive…');
+            this.worker.postMessage({ type: 'exportAll', id: ++this.requestId, format: 'png' });
+        });
         this.submit = root.querySelector('button[type=submit]');
         this.retro = new RetroPanel(root.querySelector('.retro-panel'));
         this.colors = root.querySelector('.color-panel');
@@ -502,10 +523,12 @@ export class PicsetgoConverter extends HTMLElement {
                     if (this.file.files.length) this.open();
                 } else if (data.id === this.requestId) {
                     if (data.type === 'error') {
+                        this.entry.value = this.selectedEntry ?? '';
                         if (data.transfer) this.showReview(data.transfer);
                         this.setStatus(data.error, true);
                     }
-                    if (data.type === 'open') this.showSource(data.result);
+                    if (data.type === 'open' || data.type === 'entry') this.showSource(data.result);
+                    if (data.type === 'exportAll') this.saveResult(data.result, 'archive');
                     if (data.type === 'export' || data.type === 'icc') this.saveResult(data.result, data.action);
                     this.setBusy(false);
                 }
@@ -544,6 +567,7 @@ export class PicsetgoConverter extends HTMLElement {
         const disabled = !this.ready || this.result.hidden || busy;
         const locked = disabled || this.form.hidden;
         const policy = this.policy.value;
+        this.entry.disabled = this.archive.disabled = disabled;
         this.format.disabled = this.policy.disabled = locked;
         this.form.querySelector('#policy-help').textContent = policyHelp[policy];
         this.choices.hidden = policy !== 'custom';
@@ -648,6 +672,13 @@ export class PicsetgoConverter extends HTMLElement {
     }
 
     clearResult() {
+        this.collection.hidden = true;
+        this.selectedEntry = '';
+        this.entry.replaceChildren();
+        this.clearPreview();
+    }
+
+    clearPreview() {
         this.clearDownload();
         this.original = null;
         this.choices.querySelector('.field-options').replaceChildren();
@@ -663,7 +694,21 @@ export class PicsetgoConverter extends HTMLElement {
         this.result.hidden = true;
     }
 
-    showSource({ bytes, mimeType, format, metadata, previewError }) {
+    showSource({ bytes, mimeType, format, metadata, previewError, entries, entry }) {
+        this.clearPreview();
+        if (entries?.length > 1 || entries?.[0]?.kind === 'frame') {
+            const choices = document.createDocumentFragment();
+            choices.append(new Option('Default view', ''));
+            for (const item of entries) {
+                const details = [item.kind, item.name, item.level ? 'level ' + item.level : '',
+                    item.width ? item.width + ' × ' + item.height : ''].filter(Boolean).join(' · ');
+                choices.append(new Option(item.index + ' · ' + details, String(item.index)));
+            }
+            this.entry.replaceChildren(choices);
+            this.collection.hidden = false;
+        }
+        this.selectedEntry = entry ? String(entry.index) : '';
+        this.entry.value = this.selectedEntry;
         this.original = metadata.normalized;
         this.policy.value = 'preserve';
         this.strict.checked = false;
@@ -862,7 +907,7 @@ export class PicsetgoConverter extends HTMLElement {
         if (!action) this.showReview(result.transfer, result);
         this.downloadURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
         this.download.href = this.downloadURL;
-        const suffix = action === 'set' ? '-profiled' : action === 'remove' ? '-untagged' : '';
+        const suffix = !action && this.selectedEntry !== '' ? '-entry-' + this.selectedEntry : action === 'set' ? '-profiled' : action === 'remove' ? '-untagged' : '';
         this.download.download = downloadName(this.sourceName, extension, suffix);
         this.download.textContent = `Download ${this.download.download}`;
         this.download.hidden = false;

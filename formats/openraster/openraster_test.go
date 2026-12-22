@@ -71,6 +71,14 @@ func TestLayeredRoundTrip(t *testing.T) {
 	data := makeFixture(t, stack, fixtureMember{"base.png", pngFixture(t, 3, 2, red)},
 		fixtureMember{"data/shadows.png", pngFixture(t, 4, 1, blue)},
 		fixtureMember{"mergedimage.png", pngFixture(t, 3, 2, red)})
+	collection, err := picsetgo.OpenCollectionBytes(data)
+	if err != nil || collection.Len() < 2 {
+		t.Fatalf("collection: %v", err)
+	}
+	selected, err := collection.Decode(1)
+	if err != nil || selected.Bounds().Dx() != 4 {
+		t.Fatal(selected, err)
+	}
 	img, err := picsetgo.DecodeReader(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)

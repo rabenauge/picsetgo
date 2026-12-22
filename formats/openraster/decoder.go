@@ -3,6 +3,7 @@ package openraster
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -306,4 +307,84 @@ func (Decoder) PreviewCanvas(data []byte) (*zip.File, image.Point, error) {
 func (d Decoder) ImageConfig(data []byte) (image.Config, error) {
 	_, size, err := d.PreviewCanvas(data)
 	return image.Config{Width: size.X, Height: size.Y}, err
+}
+
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	z, err := openArchive(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, err
+	}
+	members, doc, err := readManifest(z)
+	if err != nil {
+		return nil, err
+	}
+	out := []picsetgo.CollectionEntry{{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryImage, Name: doc.Name, Width: doc.Width, Height: doc.Height}}}
+	if file := members[mergedName]; file != nil {
+		out[0].Decode = func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			load := layerLoader{limits: l, remaining: imagelimit.MaxBytes, workspace: imagelimit.MaxBytes}
+			pixels, err := load.readPNG(file, image.Pt(doc.Width, doc.Height))
+			if err != nil {
+				return d.DecodeLimited(data, l)
+			}
+			return &picsetgo.Image{Image: pixels, Format: format}, nil
+		}
+	}
+	sizes := make(map[*zip.File]image.Point)
+	var walk func([]nodeXML, int, int, int) error
+	walk = func(nodes []nodeXML, depth, x, y int) error {
+		if depth >= maxStackDepth {
+			return picsetgo.ErrDecodeLimit
+		}
+		for _, n := range nodes {
+			xx, yy := x+int(n.X), y+int(n.Y)
+			if n.XMLName.Local == "stack" {
+				if err := walk(n.Nodes, depth+1, xx, yy); err != nil {
+					return err
+				}
+				continue
+			}
+			if len(out) == picsetgo.MaxCollectionEntries {
+				return picsetgo.ErrDecodeLimit
+			}
+			file := members[n.Source]
+			if file == nil || file.UncompressedSize64 > imagelimit.MaxBytes {
+				return fmt.Errorf("invalid layer %q", n.Source)
+			}
+			size, known := sizes[file]
+			if !known {
+				r, err := file.Open()
+				if err != nil {
+					return err
+				}
+				var header [33]byte
+				_, err = io.ReadFull(r, header[:])
+				r.Close()
+				if err != nil {
+					return err
+				}
+				if string(header[:8]) != "\x89PNG\r\n\x1a\n" || string(header[12:16]) != "IHDR" {
+					return errors.New("invalid layer PNG")
+				}
+				size = image.Pt(int(binary.BigEndian.Uint32(header[16:])), int(binary.BigEndian.Uint32(header[20:])))
+				if size.X <= 0 || size.Y <= 0 {
+					return errors.New("invalid layer dimensions")
+				}
+				sizes[file] = size
+			}
+			info := picsetgo.EntryInfo{Kind: picsetgo.EntryLayer, Width: size.X, Height: size.Y, Name: n.Name, SourceIndex: len(out) - 1, X: xx, Y: yy}
+			out = append(out, picsetgo.CollectionEntry{Info: info, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+				load := layerLoader{limits: l, remaining: imagelimit.MaxBytes, workspace: imagelimit.MaxBytes}
+				pixels, err := load.readPNG(file, size)
+				if err != nil {
+					return nil, err
+				}
+				return &picsetgo.Image{Image: pixels, Format: format, Meta: map[string]any{"name": n.Name, "x": xx, "y": yy}}, nil
+			}})
+		}
+		return nil
+	}
+	if err := walk(doc.Roots[0].Nodes, 0, 0, 0); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
