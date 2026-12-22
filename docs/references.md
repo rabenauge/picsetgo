@@ -34,7 +34,7 @@
 - Apple ICNS standard and Retina sizes and `iconutil`. [Apple's high-resolution icon guidelines](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)
 - Apple ICNS classic icon data and transparency masks. [libicns image reader](https://raw.githubusercontent.com/kornelski/libicns/master/src/icns_image.c) and [macOS compatibility tests](https://relikd.github.io/icns-analysis/results/)
 - Apple ICNS container, embedded PNG and JPEG 2000, and interoperability tests. [Pillow ICNS plugin](https://pillow.readthedocs.io/en/stable/_modules/PIL/IcnsImagePlugin.html)
-- PCX: https://www.fileformat.info/format/pcx/egff.htm
+- [PCX and DCX file formats](https://www.fileformat.info/format/pcx/egff.htm)
 - TGA/TARGA: http://www.paulbourke.net/dataformats/tga/
 - DDS: https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dx-graphics-dds-pguide
 - DDS BC1/BC2/BC3 blocks and alpha: https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression

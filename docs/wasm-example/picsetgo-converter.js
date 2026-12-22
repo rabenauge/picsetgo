@@ -724,9 +724,10 @@ export class PicsetgoConverter extends HTMLElement {
             const choices = document.createDocumentFragment();
             choices.append(new Option('Default view', ''));
             for (const item of entries) {
-                const details = [item.kind, item.name, item.level ? 'level ' + item.level : '',
+                const label = item.kind === 'page' ? `Page ${item.index + 1}` : `${item.index} · ${item.kind}`;
+                const details = [label, item.name, item.level ? 'level ' + item.level : '',
                     item.width ? item.width + ' × ' + item.height : ''].filter(Boolean).join(' · ');
-                choices.append(new Option(item.index + ' · ' + details, String(item.index)));
+                choices.append(new Option(details, String(item.index)));
             }
             this.entry.replaceChildren(choices);
             this.collection.hidden = false;
@@ -766,8 +767,17 @@ export class PicsetgoConverter extends HTMLElement {
         const iffFormats = ['ilbm', 'acbm', 'anim'];
         const info = iffFormats.includes(sourceFormat) ? ['Amiga IFF', sourceFormat.toUpperCase()] : [sourceFormat.toUpperCase()];
         if (meta.variant && typeof meta.variant === 'string') info.push(meta.variant);
+        const { pageIndex, pageCount, dpi } = this.original || {};
+        if ((entry ?? entries?.[0])?.kind === 'page' && pageCount && pageIndex != null) {
+            info.push(`Page ${pageIndex + 1} of ${pageCount}`);
+        }
         if (width && height) info.push(`${width} × ${height} px`);
-        if (meta.planes) info.push(`${meta.planes} ${meta.planes === 1 ? 'bitplane' : 'bitplanes'}`);
+        if (sourceFormat === 'dcx') {
+            if (dpi) info.push(dpi.x === dpi.y ? `${dpi.x} dpi` : `${dpi.x} × ${dpi.y} dpi`);
+            if (meta.mode) info.push(meta.mode);
+        } else if (meta.planes) {
+            info.push(`${meta.planes} ${meta.planes === 1 ? 'bitplane' : 'bitplanes'}`);
+        }
         this.summary.textContent = info.join(' · ');
         const rows = document.createDocumentFragment();
         for (const [key, value] of Object.entries({ ...meta, ...this.original?.fields, format: sourceFormat, width, height })) {

@@ -9,6 +9,7 @@
 | Add file selection, previews and downloads to a page | [Web component](#web-component) |
 | Use your own controls and keep the page responsive | [Web Worker](#web-worker) |
 | Call Go functions directly or build your own worker | [JavaScript API](#javascript-api) |
+| Select a page or change its resolution | [Image collections](#image-collections) · [DCX example](#edit-a-dcx-page) |
 | Choose quality, compression or bit depth | [Export settings](#export-settings) |
 | Inspect source properties or edit a profile | [Metadata](#metadata) · [ICC profiles](#icc-profiles) |
 | Reduce the download or run the demo locally | [Build and serve](#build-and-serve) |
@@ -213,6 +214,38 @@ For GIF timing, a patch such as
 `[{"op":"set","field":"frameDuration","values":["120"]}]` sets the selected
 step to 120 milliseconds. Unsupported edits fail without changing other entries.
 
+### Edit a DCX page
+
+The [DCX reader](formats/dcx.md) opens the first PCX page by default.
+The converter labels the second page **Page 2**. Its API index is `1`.
+This example runs in the JavaScript context hosting Go. Pass a `Uint8Array`
+containing the document. The returned `Blob` contains all pages with the
+second page's resolution set to 300 × 150 dpi.
+
+```js
+function editSecondPage(bytes) {
+    const doc = picsetgoCollection(bytes);
+    if (doc.error) throw new Error(doc.error);
+    try {
+        const page = picsetgoEntryMetadata(1);
+        if (page.error) throw new Error(page.error);
+        if (page.entry.format !== "dcx") throw new Error("Expected a DCX document");
+        const { pageIndex, pageCount, dpi } = page.metadata;
+        console.log(pageIndex, pageCount, dpi);
+        const patch = [{ op: "set", field: "dpi", values: ["300:150"] }];
+        const copy = picsetgoUpdateEntryMetadata(1, JSON.stringify(patch));
+        if (copy.error) throw new Error(copy.error);
+        return new Blob([copy.bytes], { type: copy.mimeType });
+    } finally {
+        picsetgoClose();
+    }
+}
+```
+
+Use `[{ op: "remove", field: "dpi" }]` to clear both axes. With the
+[supplied worker](#message-reference), send the patch array directly in
+an `updateEntryMetadata` message. Each edit starts from the open source.
+
 ### Example – convert once or extract an ICC profile
 
 This standalone page needs only `wasm_exec.js` and `picsetgo.wasm`. It uses buffered loading so it works with either MIME type. Start the Go runtime without awaiting its completion. The program stays alive to process calls.
@@ -398,7 +431,7 @@ The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For 
 | `format`, `width`, `height` | Detected source format and dimensions. GIF uses its logical screen size when available. |
 | `warnings` | Array of nonfatal messages or `null`. Iterate over `metadata.warnings ?? []`. |
 | `meta` | Decoder and hardware fields. Names vary by input. A metadata-only result may include just the container variant. |
-| `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, DPI, embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
+| `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, zero-based `pageIndex` and `pageCount` when available, DPI, embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
 | `color` | Optional primaries, white point, transfer function, gamma, CICP and profile details. |
 | `hdr` | Optional sample type, `isHDR`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
 | `retro` | Optional IFF display mode, geometry, hotspot, palette, cycles and component counts. |

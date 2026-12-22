@@ -160,6 +160,9 @@ func constraint(format string, f Field) FieldConstraints {
 	case "sRGB":
 		v.Type = "boolean"
 	case DPI:
+		if format == "dcx" {
+			return FieldConstraints{Type: "integer", Unit: "pixels per inch", Syntax: "X or X:Y, each 1..65535"}
+		}
 		return FieldConstraints{Type: "decimal", Unit: "pixels per inch", Syntax: "positive X or X:Y, registry shorthand for xResolution, yResolution and resolutionUnit"}
 	case Custom:
 		v.Type = "key-value"

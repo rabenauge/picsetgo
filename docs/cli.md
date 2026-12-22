@@ -29,6 +29,7 @@ picsetgo -entry 1 -info-json scan.tiff
 picsetgo -entry 1 -metadata-json scan.tiff
 picsetgo -entry 1 -metadata-policy preserve -o page.png scan.tiff
 picsetgo -entry 1 -set-title "Second page" -o edited.tiff scan.tiff
+picsetgo -entry 1 -set-metadata dpi=300:150 -o edited.dcx scan.dcx
 picsetgo -entry 2 -set-metadata frameDuration=120 -o edited.gif clip.gif
 picsetgo -export-all -format png -o icons.zip app.ico
 ```

@@ -501,3 +501,31 @@ func TestTextureImportReportBridge(t *testing.T) {
 		t.Fatal(js.Global().Get("JSON").Call("stringify", result).String())
 	}
 }
+
+func TestDCXCollectionBridge(t *testing.T) {
+	registerFunctions()
+	defer closeSource()
+	data := make([]byte, 16)
+	copy(data, "\xb1\x68\xde\x3a\x10\x00\x00\x00\x92")
+	page := make([]byte, 130)
+	copy(page, []byte{10, 5, 1, 1, 0, 0, 0, 0, 7})
+	page[65], page[66] = 1, 2
+	data = append(data, page...)
+	page[12], page[14], page[128] = 100, 200, 0x80
+	data = append(data, page...)
+	g := js.Global()
+	input := g.Get("Uint8Array").New(len(data))
+	js.CopyBytesToJS(input, data)
+	if list := g.Call("picsetgoCollection", input).Get("entries"); list.Length() != 2 || list.Index(1).Get("kind").String() != "page" {
+		t.Fatal(list)
+	}
+	details := g.Call("picsetgoEntryMetadata", 1).Get("metadata")
+	if !details.Get("pageIndex").Equal(js.ValueOf(1)) || !details.Get("pageCount").Equal(js.ValueOf(2)) || details.Get("dpi").Get("y").Int() != 200 {
+		t.Fatal(g.Get("JSON").Call("stringify", details))
+	}
+	got := g.Call("picsetgoUpdateEntryMetadata", 1, `[{"op":"set","field":"dpi","values":["300"]}]`)
+	copy(data[146+12:], []byte{44, 1, 44, 1})
+	if got.Get("format").String() != "dcx" || !bytes.Equal(binaryResult(t, got), data) {
+		t.Fatal("unexpected edited DCX")
+	}
+}

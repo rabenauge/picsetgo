@@ -27,6 +27,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | --- | --- |
 | Ordinary stills | One `image` |
 | Classic TIFF and JPEG XR | One `page` per main directory |
+| [DCX](formats/dcx.md) | One `page` per embedded PCX image |
 | ICO, CUR and ICNS | Individual `icon` renditions, with CUR hotspots |
 | GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |
 | TPL, DDS, KTX2, Basis and BLP | Base `texture` and available `mipLevel` entries per supported texture |

@@ -21,6 +21,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/bti"
 	_ "github.com/rabenauge/picsetgo/formats/cameraraw"
 	_ "github.com/rabenauge/picsetgo/formats/cur"
+	_ "github.com/rabenauge/picsetgo/formats/dcx"
 	_ "github.com/rabenauge/picsetgo/formats/dds"
 	_ "github.com/rabenauge/picsetgo/formats/degas"
 	_ "github.com/rabenauge/picsetgo/formats/doodle"

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import multipage DCX documents and inspect, edit or remove the resolution of individual PCX pages without re-encoding them.
 - Compare exported pixels in Go, the CLI and WebAssembly. Optionally require a verified match before saving.
 - Apply EXIF orientation to JPEG, TIFF, PNG and WebP previews and single exports in Go, the CLI and WebAssembly. TIFF pages use their own orientation.
 - Read Atari, Commodore 64 and ZX Spectrum screen metadata, including ST palette registers and C64 load addresses.

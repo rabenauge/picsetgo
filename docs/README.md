@@ -40,7 +40,7 @@ reports the features and field operations available in your build.
 The [complete format index](formats/README.md) links each registry key to its guide.
 Related keys share a guide when they use the same container or hardware layout.
 
-- [Photographs](formats/jpeg.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md)
+- [Photographs](formats/jpeg.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
 - [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)
 - [Animation](formats/gif.md) · [Windows icons and cursors](formats/windows-icons.md) · [Apple icons](formats/apple-icons.md)
 - [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)

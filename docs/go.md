@@ -176,7 +176,7 @@ config, format, err := image.DecodeConfig(headerReader)
 ```
 
 `formats/stdimage` also enables all bundled decoders in PicSetGo's own
-registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DDS, Farbfeld, GIM, GVR, ICNS,
+registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DCX, DDS, Farbfeld, GIM, GVR, ICNS,
 JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PKM, PVR,
 Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
 IFF ILBM/PBM/ACBM/ANIM. The existing

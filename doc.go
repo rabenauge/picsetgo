@@ -69,7 +69,7 @@
 //
 //   - JPEG, PNG, GIF, BMP, TIFF, WebP
 //   - AVIF, HEIC/HEIF (with libheif), JPEG 2000 (JP2 and J2K), JPEG XL, JPEG XR
-//   - TGA, PCX, QOI, Farbfeld
+//   - TGA, PCX, DCX, QOI, Farbfeld
 //   - NetPBM (PBM, PGM, PPM, PAM, PFM)
 //
 // # Professional graphics and HDR

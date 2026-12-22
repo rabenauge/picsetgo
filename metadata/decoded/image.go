@@ -10,6 +10,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/pcxinfo"
 )
 
 // FromImage snapshots the public metadata of an already decoded image.
@@ -36,6 +37,21 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "dcx", "pcx":
+		if img.Format == "dcx" {
+			index, ok := fields["pageIndex"].(int)
+			count, _ := fields["pageCount"].(int)
+			if ok && index >= 0 && index < count {
+				m.PageIndex, m.PageCount = &index, count
+			}
+			m.Variant = "PCX"
+		}
+		version, _ := fields["version"].(int)
+		bits, _ := fields["bitsPerPixel"].(int)
+		planes, _ := fields["planes"].(int)
+		x, _ := fields["xResolution"].(int)
+		y, _ := fields["yResolution"].(int)
+		pcxinfo.Fill(m, version, bits, planes, x, y)
 	case "pbm":
 		// NetPBM also reports "pbm". Its decoder records type="pbm".
 		if img.Meta["type"] == "pbm" {

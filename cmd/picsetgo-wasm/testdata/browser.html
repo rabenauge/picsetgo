@@ -17,6 +17,14 @@ async function until(check, message) {
 }
 
 try {
+    // Two monochrome PCX pages with different widths and resolutions.
+    const dcx = new Uint8Array(16 + 2 * 130);
+    dcx.set([0xb1, 0x68, 0xde, 0x3a, 16, 0, 0, 0, 146]);
+    for (const [offset, width, x, y] of [[16, 8, 72, 72], [146, 4, 100, 200]]) {
+        dcx.set([10, 5, 1, 1, 0, 0, 0, 0, width - 1, 0, 0, 0, x, 0, y, 0], offset);
+        dcx.set([1, 2], offset + 65);
+        dcx[offset + 128] = 0x80;
+    }
     const worker = new Worker("/assets/picsetgo-worker.js");
     try {
         const messages = new Map();
@@ -30,6 +38,18 @@ try {
         assert(gif.type === "capabilities" && gif.result.decoderCapabilities.supportsAnimation, "Missing GIF import");
         assert(messages.get(2).result.some(c => c.format === "tex0" && c.paletteExtension === ".plt0"), "Missing palette information");
         assert(messages.get(3).type === "error", "Expected an unknown format error");
+        worker.postMessage({ type: "collection", id: 4, buffer: dcx.buffer });
+        worker.postMessage({ type: "entryMetadata", id: 5, index: 1 });
+        worker.postMessage({ type: "updateEntryMetadata", id: 6, index: 1,
+            patch: [{ op: "set", field: "dpi", values: ["300:150"] }] });
+        await until(() => messages.has(6), "DCX edit did not finish");
+        const pageInfo = messages.get(5).result?.metadata;
+        assert(pageInfo?.pageIndex === 1 && pageInfo.pageCount === 2 && pageInfo.dpi.y === 200, "Wrong DCX metadata");
+        const edited = messages.get(6).result;
+        const expected = dcx.slice();
+        expected.set([44, 1, 150, 0], 146 + 12);
+        assert(edited?.extension === ".dcx" && edited.bytes.length === expected.length &&
+            edited.bytes.every((b, i) => b === expected[i]), "Unexpected DCX page edit");
     } finally {
         worker.terminate();
     }
@@ -226,6 +246,18 @@ try {
     assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
     await save("png");
     assert(review.textContent.includes("still image") && downloadClicks === 0, "No playback warning before download");
+    choose(dcx, "scan.dcx");
+    const pages = ui.querySelector("[name=entry]");
+    await until(() => !pages.disabled && pages.options.length === 3, "Missing DCX pages");
+    assert(ui.querySelector(".summary").textContent.includes("Page 1 of 2"), "Missing DCX page number");
+    pages.value = "1";
+    pages.dispatchEvent(new Event("change"));
+    await until(() => !pages.disabled && ui.querySelector("img").naturalWidth === 4, "Wrong DCX page preview");
+    const summary = ui.querySelector(".summary").textContent;
+    assert(summary.includes("Page 2 of 2") && summary.includes("100 × 200 dpi"), "Wrong DCX page details");
+    const secondPage = await createImageBitmap((await save("png")).blob);
+    assert(secondPage.width === 4 && secondPage.height === 1, "Wrong DCX page export");
+    secondPage.close();
     for (const [file, codec, width, height] of [
         ["sample.basis", "ETC1S", 13, 9], ["sample.ktx2", "UASTC", 12, 8]
     ]) {

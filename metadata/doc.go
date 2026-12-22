@@ -63,11 +63,11 @@
 //
 // # Pages and embedded previews
 //
-// TIFF and JPEG XR adapters select a page with Page. OpenEXR uses Part.
+// DCX, TIFF and JPEG XR adapters select a page with Page. OpenEXR uses Part.
 // The default is the first page or part. Register a configured adapter in
 // a separate registry to select another one. [Metadata.PageIndex] is
 // zero-based and [Metadata.PageCount] gives the total when available.
-// Privacy cleanup for these formats covers the entire document.
+// Where supported, privacy cleanup covers the entire document.
 //
 // For camera RAW, [Metadata.Previews] lists embedded images. [PreviewInfo]
 // reports dimensions, orientation and a byte range when available. Sensor

@@ -112,6 +112,11 @@ case "$command" in
         {
             printf '{"Replace":{"formats/all/all.go":"%s/all.go"' "$overlay_dir"
             printf ',"metadata/all/adapters.go":"%s/adapters.go"' "$overlay_dir"
+            # DCX uses the PCX decoder without registering standalone PCX.
+            case ",$selection," in
+                *,pcx,*) ;;
+                *,dcx,*) printf ',"formats/pcx/register.go":""' ;;
+            esac
             # TIFF detection still needs the RAW probe, even in a build
             # that excludes the camera decoder and read-only RAW adapter.
             case ",$selection," in

@@ -237,3 +237,18 @@ func TestSegaGlobalIndexDispatch(t *testing.T) {
 		}
 	}
 }
+
+func TestStandardDCX(t *testing.T) {
+	data := make([]byte, 12+128)
+	copy(data, "\xb1\x68\xde\x3a\x0c")
+	copy(data[12:], []byte{10, 5, 1, 1, 0, 0, 0, 0, 7})
+	data[12+65], data[12+66] = 1, 2
+	cfg, name, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || name != "dcx" || cfg.Width != 8 || cfg.Height != 1 {
+		t.Fatalf("DecodeConfig = %+v, %q, %v", cfg, name, err)
+	}
+	img, name, err := image.Decode(bytes.NewReader(append(data, 0x80, 0)))
+	if err != nil || name != "dcx" || !reflect.DeepEqual(cfg.ColorModel, img.ColorModel()) || color.GrayModel.Convert(img.At(0, 0)) != (color.Gray{Y: 255}) {
+		t.Fatalf("Decode = %+v, %q, %v", img, name, err)
+	}
+}

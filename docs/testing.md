@@ -30,13 +30,13 @@ diff -u docs/verification/2026-12-22-metadata-roundtrip.tsv /tmp/metadata-roundt
 
 The [performance audit](verification/2026-12-22-decoder-performance.md) compares
 full and preview decode times, allocated Go bytes and allocation counts for
-all 66 registered decoders, including optional HEIC.
+the 66 decoders registered at the time, including optional HEIC.
 
 ## Bounded previews
 
 The [decoder memory audit](verification/2026-12-21-decoder-limits.md) compares
 the same input corpus before and after the fixes. Its [updated matrix](verification/2026-12-21-decoder-limits-fixed.tsv)
-covers all 66 registered formats. The regression tests check exact and
+covers the 66 formats registered at the time. The regression tests check exact and
 undersized budgets for native samples, padded rows, document layers,
 icon states, distinct frames and still previews.
 

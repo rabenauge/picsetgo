@@ -11,6 +11,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/bmp"
 	"github.com/rabenauge/picsetgo/formats/cameraraw"
 	"github.com/rabenauge/picsetgo/formats/cur"
+	"github.com/rabenauge/picsetgo/formats/dcx"
 	"github.com/rabenauge/picsetgo/formats/dds"
 	"github.com/rabenauge/picsetgo/formats/degas"
 	"github.com/rabenauge/picsetgo/formats/doodle"
@@ -66,6 +67,7 @@ func TestExplicitFormatReaderErrors(t *testing.T) {
 		{"bmp", bmp.Decode},
 		{"cameraraw", cameraraw.Decode},
 		{"cur", cur.Decode},
+		{"dcx", dcx.Decode},
 		{"dds", dds.Decode},
 		{"degas", degas.Decode},
 		{"doodle", doodle.Decode},

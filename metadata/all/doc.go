@@ -14,7 +14,7 @@
 // ICC profile editing is available for avif, heic, heif, jpeg, jpegxr,
 // png, psd, tiff and webp.
 //
-// The ani and dds adapters support field edits without privacy cleanup.
+// The ani, dcx and dds adapters support field edits without privacy cleanup.
 // Camera RAW (cameraraw), raw JPEG 2000 codestreams (j2k) and the texture
 // keys astc, basis, blp, bti, gim, gvr, pkm, pvr, tex0, tim, tim2, tpl,
 // vtf and xvr are read-only. The screen adapters artstudio, atari8-scr,

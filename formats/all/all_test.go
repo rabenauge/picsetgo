@@ -16,7 +16,7 @@ import (
 )
 
 func TestAllRegistersBundledFormatsAndMetadata(t *testing.T) {
-	want := []string{"amigaicon", "ani", "astc", "basis", "pkm", "cameraraw", "cur", "softimagepic", "artstudio", "atari8-scr", "avif", "blp", "bmp", "bti", "dds", "degas", "doodle", "eps", "farbfeld", "gemimg", "gif", "gim", "pvr", "sgi", "sunras", "gvr", "heic", "icns", "ico", "ilbm", "pbm", "acbm", "anim", "jpeg", "jp2", "j2k", "jpegxl", "jpegxr", "koala", "krita", "ktx1", "ktx2", "neochrome", "netpbm", "openexr", "openraster", "pcx", "png", "psd", "qoi", "radiance", "sixel", "tex0", "tga", "tiff", "tim", "tim2", "tpl", "vtf", "wbmp", "webp", "xbm", "xpm", "xvr", "xwd", "zxspectrum-scr"}
+	want := []string{"amigaicon", "ani", "astc", "basis", "pkm", "cameraraw", "cur", "softimagepic", "artstudio", "atari8-scr", "avif", "blp", "bmp", "bti", "dcx", "dds", "degas", "doodle", "eps", "farbfeld", "gemimg", "gif", "gim", "pvr", "sgi", "sunras", "gvr", "heic", "icns", "ico", "ilbm", "pbm", "acbm", "anim", "jpeg", "jp2", "j2k", "jpegxl", "jpegxr", "koala", "krita", "ktx1", "ktx2", "neochrome", "netpbm", "openexr", "openraster", "pcx", "png", "psd", "qoi", "radiance", "sixel", "tex0", "tga", "tiff", "tim", "tim2", "tpl", "vtf", "wbmp", "webp", "xbm", "xpm", "xvr", "xwd", "zxspectrum-scr"}
 	got := picsetgo.RegisteredFormats()
 	slices.Sort(got)
 	slices.Sort(want)
@@ -76,6 +76,7 @@ func TestRecognizedCorruptionReportsCorrectDecoder(t *testing.T) {
 		{"psd", []byte("8BPS")},
 		{"eps", []byte("%!PS-Adobe-3.0 EPSF-3.0\nshowpage")},
 		{"eps", []byte("\xc5\xd0\xd3\xc6")},
+		{"dcx", []byte("\xb1\x68\xde\x3a")},
 		{"tiff", []byte("II\x2a\x00")},
 		{"jp2", []byte("\x00\x00\x00\x0cjP  \r\n\x87\n")}, {"j2k", []byte("\xff\x4f\xff\x51")},
 		{"openexr", []byte{0x76, 0x2f, 0x31, 1}},

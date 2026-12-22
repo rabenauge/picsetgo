@@ -4,7 +4,7 @@
 //	import _ "github.com/rabenauge/picsetgo/formats/stdimage"
 //
 // The additional registrations cover ANI, ASTC, Basis Universal, BLP, BMP,
-// DDS, Farbfeld, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM, JPEG XL, JPEG XR,
+// DCX, DDS, Farbfeld, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM, JPEG XL, JPEG XR,
 // KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, QOI, Radiance HDR, SGI, Softimage
 // PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF and XVR.
 //
@@ -24,6 +24,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/basis"
 	"github.com/rabenauge/picsetgo/formats/blp"
 	"github.com/rabenauge/picsetgo/formats/bmp"
+	"github.com/rabenauge/picsetgo/formats/dcx"
 	"github.com/rabenauge/picsetgo/formats/dds"
 	"github.com/rabenauge/picsetgo/formats/farbfeld"
 	"github.com/rabenauge/picsetgo/formats/gim"
@@ -49,6 +50,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/tpl"
 	"github.com/rabenauge/picsetgo/formats/vtf"
 	"github.com/rabenauge/picsetgo/formats/xvr"
+	"github.com/rabenauge/picsetgo/internal/pcxfile"
 )
 
 func init() {
@@ -64,6 +66,7 @@ func init() {
 		image.RegisterFormat("blp", magic, blp.Decode, blp.DecodeConfig)
 	}
 	image.RegisterFormat("bmp", "BM", bmp.Decode, bmp.DecodeConfig)
+	image.RegisterFormat("dcx", pcxfile.DCXMagic, dcx.Decode, dcx.DecodeConfig)
 	image.RegisterFormat("dds", "DDS ", dds.Decode, dds.DecodeConfig)
 	image.RegisterFormat("farbfeld", "farbfeld", farbfeld.Decode, farbfeld.DecodeConfig)
 	image.RegisterFormat("icns", "icns", icns.Decode, icns.DecodeConfig)

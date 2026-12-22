@@ -8,6 +8,8 @@
 | --- | --- |
 | Input | PCX decoder for 1-bit monochrome, packed 2/4-bit indexed, planar EGA/CGA, 8-bit indexed, and 24-bit RGB images |
 
+[DCX documents](dcx.md) use this decoder for each embedded PCX page.
+
 ## CLI example
 
 ```sh

@@ -33,6 +33,14 @@ fields** to select individual tags. Compare the original with the encoded
 file, check warnings and click **Download**. Changing the settings clears
 the previous download.
 
+For a multipage [DCX document](formats/dcx.md), **Default view** opens
+the first page. Choose another page under **Image entry**. The preview
+shows the page number, dimensions, color mode and available DPI. Expand
+**Source metadata** for the PCX header fields. **Save as** exports the
+selected page. **Save all as PNGs in ZIP** exports every page without
+optional metadata. To edit the original document's resolution, use the
+[WebAssembly API](wasm.md#edit-a-dcx-page) or [CLI](formats/dcx.md).
+
 For IFF images, expand **Retro graphics** to inspect display settings and
 the stored palette. Select a register with the mouse or arrow keys to see
 its RGB value. **Home** and **End** jump to the first and last swatches.
