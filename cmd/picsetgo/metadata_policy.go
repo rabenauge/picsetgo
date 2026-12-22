@@ -70,7 +70,10 @@ func (o *metadataOptions) encode(path string, img *picsetgo.Image, format string
 		return nil, err
 	}
 	for _, s := range plan.Skipped {
-		fmt.Fprintf(stderr, "warning: skipped %s: %s\n", s.Field, s.Reason)
+		fmt.Fprintf(stderr, "warning: skipped %s: %s\n", s.Path(), s.Reason)
+	}
+	for _, w := range plan.Warnings {
+		fmt.Fprintln(stderr, "warning:", w)
 	}
 	return data, nil
 }

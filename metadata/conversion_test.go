@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/rabenauge/picsetgo/metadata"
@@ -102,5 +103,47 @@ func TestStrictRejectsConflictingPhysicalDimensions(t *testing.T) {
 	plan, err := r.PlanConversion(src, dst, metadata.ConversionOptions{Policy: metadata.PolicyStrict})
 	if err == nil || len(plan.Patch) != 0 || len(plan.Skipped) != 1 {
 		t.Fatalf("conflicting pHYs values: %+v %v", plan, err)
+	}
+}
+
+func TestConversionWarningsSeparateFromSkippedFields(t *testing.T) {
+	var r metadata.Registry
+	src := &metadata.Metadata{
+		Previews:  make([]metadata.PreviewInfo, 2),
+		Animation: &metadata.AnimationMetadata{FrameCount: 3, FrameDurations: []float64{25, 25, 25}, LoopMode: "infinite"},
+	}
+	dst := &metadata.Metadata{Format: "gif", Previews: make([]metadata.PreviewInfo, 1),
+		Animation: &metadata.AnimationMetadata{FrameCount: 2, FrameDurations: []float64{20, 30}, LoopCount: new(uint32(0))},
+	}
+	plan, err := r.PlanConversion(src, dst, metadata.ConversionOptions{Policy: metadata.PolicyStrict})
+	if err != nil || len(plan.Skipped) != 0 || len(plan.Warnings) != 3 {
+		t.Fatalf("expected separate warnings for previews, frame count and timing: %+v %v", plan, err)
+	}
+	warnings := strings.Join(plan.Warnings, "\n")
+	for _, want := range []string{"preview", "frame count", "frame[0]"} {
+		if !strings.Contains(warnings, want) {
+			t.Errorf("missing %q in %s", want, warnings)
+		}
+	}
+	dst.Animation = src.Animation
+	for _, opts := range []metadata.ConversionOptions{{Policy: "none"}, {Policy: "privacy"}, {Policy: "strict", Fields: []metadata.Field{"title"}}} {
+		plan, err := r.PlanConversion(src, dst, opts)
+		if err != nil || len(plan.Warnings) != 0 {
+			t.Errorf("intentional exclusion %+v: %+v %v", opts, plan, err)
+		}
+	}
+}
+
+func TestSkippedFrameZeroAndGlobalFields(t *testing.T) {
+	var r metadata.Registry
+	src := &metadata.Metadata{Fields: metadata.Fields{"title": {"outer"}}, FrameFields: []metadata.Fields{{"title": {"first"}}, {"title": {"second"}}}}
+	plan, err := r.PlanConversion(src, &metadata.Metadata{Format: "gif"}, metadata.ConversionOptions{Policy: metadata.PolicyPreserve})
+	if err != nil || len(plan.Skipped) != 3 {
+		t.Fatalf("%+v %v", plan, err)
+	}
+	for i, want := range []string{"title", "frame[0].title", "frame[1].title"} {
+		if got := plan.Skipped[i].Path(); got != want {
+			t.Errorf("got %q want %q", got, want)
+		}
 	}
 }

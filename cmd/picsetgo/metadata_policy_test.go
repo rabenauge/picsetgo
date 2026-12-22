@@ -243,3 +243,69 @@ func TestCLIConversionICC(t *testing.T) {
 		t.Error("assigned Gray profile to WebP")
 	}
 }
+
+func TestCLIConversionPlaybackWarnings(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "source.gif")
+	if _, msg, code := runCLI(t, "-set-metadata", "loopCount=3", "-o", input, "../../testimgs/gif/disposal-transparent.gif"); code != 0 {
+		t.Fatal(msg)
+	}
+	for _, tc := range []struct {
+		target, policy string
+		want           []string
+	}{
+		{"out.png", "strict", []string{"animation", "4 frames", "still", "loop count", "3"}},
+		{"out.anim", "preserve", []string{"frame duration", "frame[0]", "20 ms", "loop count", "3"}},
+		{"out.gif", "preserve", nil},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			dst := filepath.Join(dir, tc.target)
+			_, msg, code := runCLI(t, "-metadata-policy", tc.policy, "-o", dst, input)
+			if code != 0 || strings.Contains(msg, "skipped") || tc.want == nil && msg != "" {
+				t.Fatalf("exit %d: %s", code, msg)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(msg, w) {
+					t.Errorf("missing %q in %q", w, msg)
+				}
+			}
+			if _, err := os.Stat(dst); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestCLIConversionFrameDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "input.anim")
+	if _, msg, code := runCLI(t, "-set-title", "Global", "-set-metadata", "frame[1].title=Two", "-o", src, "../../testimgs/iff/anim5_opaque.iff"); code != 0 {
+		t.Fatal(msg)
+	}
+	dst := filepath.Join(dir, "result.gif")
+	_, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", dst, src)
+	if code != 0 || !strings.Contains(msg, "skipped title:") || !strings.Contains(msg, "skipped frame[1].title:") {
+		t.Errorf("exit %d: %s", code, msg)
+	}
+	_, msg, code = runCLI(t, "-metadata-policy", "strict", "-o", dst, src)
+	if code != 1 || !strings.Contains(msg, "frame[1].title:") {
+		t.Errorf("exit %d: %s", code, msg)
+	}
+}
+
+func TestCLIPrivacyKeepsMatchingDensity(t *testing.T) {
+	input, _ := metadataPNG(t)
+	if _, msg, code := runCLI(t, "-set-metadata", "dpi=300:150", "-set-metadata", "cameraSerial=private", input); code != 0 {
+		t.Fatal(msg)
+	}
+	for _, name := range []string{"output.jpg", "output.png"} {
+		dst := filepath.Join(t.TempDir(), name)
+		if _, msg, code := runCLI(t, "-metadata-policy", "privacy", "-metadata-strict", "-o", dst, input); code != 0 || msg != "" {
+			t.Fatalf("exit %d: %s", code, msg)
+		}
+		m := cliMetadata(t, dst)
+		if dpi := m.Technical.DPI; dpi == nil || dpi.X != 300 || dpi.Y != 150 || m.Fields[metadata.CameraSerial] != nil {
+			t.Errorf("%s: dpi=%v fields=%v", name, dpi, m.Fields)
+		}
+	}
+}

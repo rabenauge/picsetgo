@@ -85,17 +85,35 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 	}
 	dest := &metadata.Metadata{Format: target}
 	switch target {
-	case "ilbm":
+	case "ilbm", "anim":
 		dest.Format = "iff"
-	case "anim":
-		dest, err = r.Read(ctx, "iff", bytes.NewReader(data))
-		if err != nil {
-			return nil, plan, err
-		}
 	case "xyze":
 		dest.Format = "radiance"
 	}
-	plan, err = r.PlanConversion(opts.Source, dest, opts.Transfer)
+	// Compare actual encoded playback, including quantized frame delays.
+	// ANIM also needs the encoded frame scopes to plan frame-local edits.
+	source := opts.Source
+	var unverified bool
+	if target == "anim" || info.SupportsAnimation && source.Animation != nil {
+		readback, err := r.Read(ctx, dest.Format, bytes.NewReader(data))
+		switch {
+		case err == nil:
+			dest = readback
+		case target != "anim" && errors.Is(err, metadata.ErrUnsupported):
+			// A custom registry may lack a playback reader. Do not mistake
+			// unverified playback for a still image.
+			partial := *source
+			partial.Animation = nil
+			source = &partial
+			unverified = true
+		default:
+			return nil, plan, err
+		}
+	}
+	plan, err = r.PlanConversion(source, dest, opts.Transfer)
+	if unverified {
+		plan.Warnings = append(plan.Warnings, "could not verify animation playback in "+target)
+	}
 	if err != nil {
 		return nil, plan, err
 	}

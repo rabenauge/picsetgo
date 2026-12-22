@@ -123,7 +123,7 @@ func photoFields() metadata.Fields {
 
 func main() {
 	report.Comma = '\t'
-	row("sample", "source", "target", "policy", "status", "fields", "equal", "missing", "changed", "added", "skipped", "patch_diff", "icc", "previews", "playback", "dpi", "return_diff")
+	row("sample", "source", "target", "policy", "status", "fields", "equal", "missing", "changed", "added", "skipped", "warnings", "patch_diff", "icc", "previews", "playback", "dpi", "return_diff")
 	text := metadata.Fields{
 		"title": {"Sea"}, "authors": {"Ada"}, "comments": {"Note"}, "copyright": {"Studio"},
 		"description": {"View"}, "keywords": {"blue", "sky"}, "software": {"Editor"}, "pixelsPerMeter": {"6000:3000"},
@@ -241,8 +241,9 @@ func audit(sample, source string, input []byte, target string, policies ...metad
 		}
 		var skipped []string
 		for _, s := range plan.Skipped {
-			skipped = append(skipped, string(s.Field))
+			skipped = append(skipped, s.Path())
 		}
+		warnings := strings.Join(plan.Warnings, " | ")
 		prefix := []string{sample, source, target, string(policy)}
 		if err != nil || c.Metadata == nil {
 			status := "no-reader"
@@ -258,7 +259,7 @@ func audit(sample, source string, input []byte, target string, policies ...metad
 			} else if len(data) == 0 || len(plan.Patch) != 0 {
 				panic("invalid result without metadata adapter")
 			}
-			row(append(prefix, status, strconv.Itoa(len(fieldsByScope(src))), "-", "-", "-", "-", names(skipped), "-", "-", "-", "-", "-", "-")...)
+			row(append(prefix, status, strconv.Itoa(len(fieldsByScope(src))), "-", "-", "-", "-", names(skipped), warnings, "-", "-", "-", "-", "-", "-")...)
 			continue
 		}
 		dst := read(c.Metadata.Format, data)
@@ -312,7 +313,7 @@ func audit(sample, source string, input []byte, target string, policies ...metad
 				back = "same"
 			}
 		}
-		row(append(prefix, "read", strconv.Itoa(len(from)), strconv.Itoa(equal), names(missing), names(changed), names(added), names(skipped), names(mismatches), profile, previews, playback, density, back)...)
+		row(append(prefix, "read", strconv.Itoa(len(from)), strconv.Itoa(equal), names(missing), names(changed), names(added), names(skipped), warnings, names(mismatches), profile, previews, playback, density, back)...)
 	}
 }
 

@@ -12,6 +12,11 @@ import (
 
 const metersPerInch = 0.0254
 
+// Use the exact ratio 254/10000 so only the final division rounds.
+func dpiFromPPM(x, y uint32) *Resolution {
+	return &Resolution{float64(x) * 254 / 10000, float64(y) * 254 / 10000}
+}
+
 func (t *TechnicalMetadata) physicalDetails(f Fields) {
 	if t.XResolution != nil && t.YResolution != nil {
 		x, y := *t.XResolution, *t.YResolution
@@ -30,7 +35,7 @@ func (t *TechnicalMetadata) physicalDetails(f Fields) {
 			// Preserve the more precise EXIF/XMP numbers when pHYs is their
 			// nearest integer representation. Otherwise prefer the native density.
 			if t.DPI == nil || !t.DPI.matches(x, y) {
-				t.DPI = &Resolution{float64(x) * metersPerInch, float64(y) * metersPerInch}
+				t.DPI = dpiFromPPM(x, y)
 				t.PixelAspectRatio = new(float64(y) / float64(x))
 			}
 		}
@@ -74,6 +79,15 @@ func (o ConversionOptions) transferDPI(src *Metadata, dst Capabilities) (*Resolu
 	f := src.Fields
 	usePPM := (explicit || o.selects(PixelsPerMeter)) && len(f[PixelsPerMeter]) == 1
 	useAxes := explicit || o.selects(XResolution) && o.selects(YResolution) && o.selects(ResolutionUnit)
+	// Privacy selects density, not the individual EXIF tags. Use their
+	// precision only when both axes round to the selected native density.
+	if o.Policy == PolicyPrivacy && usePPM && len(f[PixelAspectRatio]) == 0 {
+		if x, y, ok := dimensions.Parse(f[PixelsPerMeter][0], 32); ok {
+			if axes := f.PrintResolution(); axes != nil && axes.matches(x, y) {
+				return axes, false
+			}
+		}
+	}
 	if !explicit {
 		if dst.Format == "png" {
 			if usePPM || !useAxes || len(f[PixelAspectRatio]) != 0 {
@@ -92,7 +106,7 @@ func (o ConversionOptions) transferDPI(src *Metadata, dst Capabilities) (*Resolu
 			if axes != nil && axes.matches(x, y) {
 				return axes, false
 			}
-			return &Resolution{float64(x) * metersPerInch, float64(y) * metersPerInch}, axes != nil
+			return dpiFromPPM(x, y), axes != nil
 		}
 		return nil, false
 	}

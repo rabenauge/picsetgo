@@ -112,3 +112,16 @@ func TestCameraRAWInfoWithoutExtension(t *testing.T) {
 		t.Fatalf("info: %+v, error %v, status %d, stderr %s", info, err, code, stderr)
 	}
 }
+
+func TestCameraRAWConversionPreviewWarning(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "source.nef")
+	data := testfixture.ReadGzip(t, "../../testimgs/cameraraw/nikon-d2h.nef.gz", 3236017)
+	if err := os.WriteFile(input, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, msg, code := runCLI(t, "-metadata-policy", "preserve", "-o", filepath.Join(dir, "output.png"), input)
+	if code != 0 || !strings.Contains(msg, "embedded preview") || !strings.Contains(msg, "2") {
+		t.Fatalf("exit %d: %s", code, msg)
+	}
+}

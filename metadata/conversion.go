@@ -86,7 +86,8 @@ func (o ConversionOptions) selects(f Field) bool {
 
 // PlanConversion maps normalized fields and the ICC profile to a freshly
 // encoded target. Format is the registry key and FrameFields determine which source
-// frames can be addressed. CopyICC requires separate validation by the
+// frames can be addressed. Supply destination playback and preview metadata
+// for comparison. Missing playback describes a still. CopyICC requires validation by the
 // destination ICC writer against the actual encoded samples.
 // Skipped records selected fields that could not be represented. Deliberate
 // exclusions by policy are not losses for strict validation.
@@ -102,13 +103,16 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 		return plan, fmt.Errorf("%w: missing conversion source or target", ErrInvalidPatch)
 	}
 	e, lookupErr := r.lookup(dst.Format)
+	plan.Warnings = conversionWarnings(src, dst, o)
 	var failures []error
-	skip := func(f Field, err error) {
-		plan.Skipped = append(plan.Skipped, SkippedField{f, err.Error()})
-		failures = append(failures, fmt.Errorf("%s: %w", f, err))
+	recordSkip := func(f Field, frame *int, err error) {
+		s := SkippedField{Field: f, Frame: frame, Reason: err.Error()}
+		plan.Skipped = append(plan.Skipped, s)
+		failures = append(failures, fmt.Errorf("%s: %w", s.Path(), err))
 	}
 	dpi, conflict := o.transferDPI(src, e.caps)
 	scope := func(fields Fields, frame *int) {
+		skip := func(f Field, err error) { recordSkip(f, frame, err) }
 		var aspectPlanned bool
 		for _, f := range slices.Sorted(maps.Keys(fields)) {
 			if !o.selects(f) && !(frame == nil && f == DPI && dpi != nil) {
@@ -164,7 +168,7 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 	fields := src.Fields
 	if dpi != nil {
 		if conflict {
-			skip(XResolution, fmt.Errorf("%w: conflicting resolution tags and pixelsPerMeter, using PNG density", ErrUnsupported))
+			recordSkip(XResolution, nil, fmt.Errorf("%w: conflicting resolution tags and pixelsPerMeter, using PNG density", ErrUnsupported))
 		}
 		fields = maps.Clone(fields)
 		if fields == nil {
@@ -181,9 +185,9 @@ func (r *Registry) PlanConversion(src, dst *Metadata, o ConversionOptions) (Tran
 	}
 	if src.Color != nil && len(src.Color.ICCProfile) > 0 && o.selects(ICCProfile) {
 		if !e.caps.CanWriteICC {
-			skip(ICCProfile, fmt.Errorf("%w: %s has no ICC writer", ErrUnsupported, dst.Format))
+			recordSkip(ICCProfile, nil, fmt.Errorf("%w: %s has no ICC writer", ErrUnsupported, dst.Format))
 		} else if err := checkConversionICC(src, dst); err != nil {
-			skip(ICCProfile, err)
+			recordSkip(ICCProfile, nil, err)
 		} else {
 			plan.CopyICC = true
 		}

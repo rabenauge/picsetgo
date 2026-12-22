@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/rabenauge/picsetgo/metadata"
@@ -110,5 +111,18 @@ func TestFrameEditPlan(t *testing.T) {
 	i = 1
 	if _, err = r.PlanClear(dst, o); err == nil || *q.Patch[0].Frame != 0 {
 		t.Fatal(q, err)
+	}
+}
+
+func TestStrictMergeReportsFrameZero(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &metadata.Metadata{FrameFields: []metadata.Fields{{"title": {"Möwe"}}}}
+	dst := &metadata.Metadata{Format: "iff", FrameFields: []metadata.Fields{{}}}
+	_, err = r.PlanMerge(src, dst, metadata.MergeKeep, metadata.EditOptions{Frame: new(0), Strict: true})
+	if err == nil || !strings.Contains(err.Error(), "frame[0].title") {
+		t.Fatal(err)
 	}
 }

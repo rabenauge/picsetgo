@@ -200,6 +200,9 @@
 // field list also select the embedded ICC profile. [TransferPlan.CopyICC]
 // requests a separate [Registry.SetICCProfile] after applying the patch.
 // Other raw packets stay with their original containers.
+// [TransferPlan.Warnings] reports changes to playback and preview counts.
+// These warnings are advisory even in strict mode. [SkippedField.Path]
+// includes a zero-based frame index for frame-local fields.
 //
 // # Removing sensitive information
 //

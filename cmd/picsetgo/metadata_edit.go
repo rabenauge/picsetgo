@@ -134,7 +134,7 @@ func (o *metadataOptions) editFile(ctx context.Context, path, dst string, opts m
 		fmt.Fprintln(stderr, "conflict:", f)
 	}
 	for _, s := range plan.Skipped {
-		fmt.Fprintf(stderr, "warning: skipped %s: %s\n", s.Field, s.Reason)
+		fmt.Fprintf(stderr, "warning: skipped %s: %s\n", s.Path(), s.Reason)
 	}
 	if err != nil {
 		return err

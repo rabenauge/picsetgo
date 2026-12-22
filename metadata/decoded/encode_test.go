@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/rabenauge/picsetgo"
@@ -53,5 +54,16 @@ func TestTechnicalPreservesNativeHotspot(t *testing.T) {
 		if bytes.Contains(out, []byte("GRAB")) != (policy != metadata.PolicyNone) {
 			t.Errorf("hotspot policy %s", policy)
 		}
+	}
+}
+
+func TestConversionWithoutPlaybackReader(t *testing.T) {
+	var r metadata.Registry
+	frame := image.NewGray(image.Rect(0, 0, 2, 2))
+	img := &picsetgo.Image{Image: frame, Frames: []picsetgo.AnimationFrame{{Image: frame, Delay: 1}, {Image: frame, Delay: 2}}}
+	src := &metadata.Metadata{Animation: &metadata.AnimationMetadata{FrameCount: 2, FrameDurations: []float64{10, 20}}}
+	data, plan, err := decoded.EncodeBytes(t.Context(), &r, img, "gif", decoded.EncodeOptions{Source: src, Transfer: metadata.ConversionOptions{Policy: metadata.PolicyStrict}})
+	if err != nil || len(data) == 0 || len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "verify") || src.Animation == nil {
+		t.Fatalf("cannot infer animation loss without a reader: %+v %v", plan, err)
 	}
 }

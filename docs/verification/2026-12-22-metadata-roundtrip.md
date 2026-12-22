@@ -8,12 +8,12 @@ the loss under `preserve` and rejected the conversion under `strict`.
 
 Use a metadata edit when the pixels can stay as encoded. For conversions,
 select an explicit [metadata policy](../../README.md#metadata-policies-during-conversion).
-Check the transfer plan for skipped profiles and verify playback separately.
+Check the transfer plan for skipped fields and playback or preview warnings.
 
 ## What was measured
 
 The [matrix](2026-12-22-metadata-roundtrip.tsv) records 178 forward
-conversions after the ICC fix with Go 1.27.4 on Linux/amd64, using the
+conversions after the ICC, playback and DPI changes with Go 1.27.4 on Linux/amd64, using the
 default build. Of these, 149 yielded outputs with readable metadata,
 17 were rejected by strict validation with no output bytes, and 12 wrote
 formats without a registered metadata reader. Another 72 conversions
@@ -56,7 +56,8 @@ capture settings and resolution. PNG also had `pixelsPerMeter`.
 [PlanConversion](../../metadata/conversion.go) checks the selected
 `Fields`, `FrameFields` and embedded ICC profile. [EncodeBytes](../../metadata/decoded/encode.go)
 applies the resulting patch and calls the destination ICC writer when
-`CopyICC` is set. Other metadata can disappear even if `Skipped` is empty.
+`CopyICC` is set. Preview and playback changes appear in `Warnings`
+separately from `Skipped` and do not trigger a strict failure.
 
 | Input and destination | Observed result |
 | --- | --- |
@@ -68,13 +69,12 @@ applies the resulting patch and calls the destination ICC writer when
 | PNG with two titles, two comments and two authors | PNG kept all values. JPEG kept both authors and comments. The other four targets kept both authors. Unsupported lists were skipped as a whole, causing five strict rejections. |
 | Nikon D2H NEF to JPEG, PNG and TIFF | Of 19 fields, 17 were identical. Exposure time changed from `0.002` to the equivalent `1/500`. Orientation was skipped, causing three strict rejections. Neither of the two stored previews was listed in the outputs. The RAW decoder uses the embedded preview as the image. |
 
-The PNG to JPEG policy checks also showed that `privacy` kept the title,
-copyright and density without the sample's GPS or serials. It reconstructed
-299.9994 × 150.0124 DPI from integer pixels per meter. The `technical`
-policy used the precise resolution tags. The remaining patch difference
-for `privacy` was decimal formatting of the vertical value
-(`150.01239999999999` versus `150.0124`). The three exposure-time differences
-above account for the other patch differences.
+The PNG to JPEG policy checks showed that `privacy` kept the title,
+copyright and exact 300 × 150 DPI without the sample's GPS or serials.
+The original run reconstructed 299.9994 × 150.0124 DPI from integer
+pixels per meter. Both `privacy` and `technical` now retain the precise
+resolution when both axes agree with the rounded PNG density. Only the
+three equivalent exposure-time representations above differ from the patch.
 
 ## Coverage of all 28 export keys
 
@@ -91,14 +91,16 @@ The `exports` sample used seven ASCII text keys and a density of
 | J2K, TIM, TPL | None of the eight source keys |
 | AmigaIcon, Art Studio, BMP, Doodle, Farbfeld, ICNS, ICO, Koala, OpenRaster, QOI, Sixel, XBM | No metadata reader. All eight keys were skipped with an empty patch. The output bytes were not independently inspected for tags. |
 
-## Recommended follow-up
+## Conversion warnings
 
-1. Report omitted embedded previews and changed playback separately from
-   skipped fields.
-2. Include the frame index in skipped-field diagnostics. ANIM to GIF
-   currently reports `title` twice, leaving the two scopes ambiguous.
-3. If exact density matters under `privacy`, use the matching precise
-   resolution tags when both density representations agree.
+- GIF to PNG reports the still image and the omitted loop count. GIF to
+  ANIM reports three changed delays, the first at frame zero, and the loss
+  of the three-play setting. Neither same-format animation test warned.
+- ANIM to GIF reports a change from unspecified playback to infinite
+  repetition. Its skipped fields distinguish `title` from `frame[1].title`.
+- Each Nikon export reports the drop from two embedded previews to zero.
+  The plan records warnings even if a separate field loss rejects an
+  export. The CLI prints the warnings on successful conversions.
 
 ## Reproduce
 
@@ -113,7 +115,8 @@ diff -u docs/verification/2026-12-22-metadata-roundtrip.tsv /tmp/metadata-roundt
 Each row describes one forward conversion. `equal` counts exact field
 matches, including value order. `missing`, `changed` and `added` compare
 all normalized fields, including deliberate policy exclusions. `skipped`
-comes from the transfer plan and can include `iccProfile`. The `icc` column
+comes from the transfer plan and can include `iccProfile`. The `warnings`
+column contains advisory messages from that plan. The `icc` column
 compares the profile bytes directly. `patch_diff` compares the planned values
 with readback before numeric interpretation. `return_diff` compares the
 original and final fields after both legs. Empty lists mean no differences.

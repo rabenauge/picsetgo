@@ -1,179 +1,179 @@
-sample	source	target	policy	status	fields	equal	missing	changed	added	skipped	patch_diff	icc	previews	playback	dpi	return_diff
-exports	png	amigaicon	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	anim	preserve	read	8	4	description,keywords,pixelsPerMeter,software		pixelAspectRatio	description,keywords,pixelsPerMeter,software		-	-	-	152.4:76.2->none	-
-exports	png	artstudio	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	avif	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution			-	-	-	152.4:76.2->152.4:76.2	-
-exports	png	bmp	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	doodle	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	farbfeld	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	gif	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-exports	png	icns	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	ico	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	ilbm	preserve	read	8	4	description,keywords,pixelsPerMeter,software		pixelAspectRatio	description,keywords,pixelsPerMeter,software		-	-	-	152.4:76.2->none	-
-exports	png	j2k	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-exports	png	jp2	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution			-	-	-	152.4:76.2->152.4:76.2	-
-exports	png	jpeg	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution			-	-	-	152.4:76.2->152.4:76.2	-
-exports	png	koala	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	ktx2	preserve	read	8	1	authors,comments,copyright,description,keywords,pixelsPerMeter,title		orientation	authors,comments,copyright,description,keywords,pixelsPerMeter,title		-	-	-	152.4:76.2->none	-
-exports	png	openexr	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-exports	png	openraster	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	png	preserve	read	8	8						-	-	-	152.4:76.2->152.4:76.2	-
-exports	png	qoi	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	radiance	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-exports	png	sixel	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	tiff	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution			-	-	-	152.4:76.2->152.4:76.2	-
-exports	png	tim	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-exports	png	tpl	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-exports	png	webp	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution			-	-	-	152.4:76.2->152.4:76.2	-
-exports	png	xbm	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title	-	-	-	-	-	-
-exports	png	xyze	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	152.4:76.2->none	-
-photo	avif	avif	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	avif	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	jp2	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	jp2	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	jpeg	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	jpeg	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	png	preserve	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	avif	png	strict	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	avif	tiff	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	tiff	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	webp	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	avif	webp	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	avif	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	avif	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	jp2	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	jp2	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	jpeg	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	jpeg	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	png	preserve	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	jp2	png	strict	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	jp2	tiff	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	tiff	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	webp	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jp2	webp	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	avif	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	avif	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	jp2	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	jp2	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	jpeg	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	jpeg	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	png	preserve	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	jpeg	png	strict	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	jpeg	tiff	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	tiff	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	webp	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	jpeg	webp	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	png	avif	preserve	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	avif	strict	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	jp2	preserve	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	jp2	strict	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	jpeg	preserve	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	jpeg	strict	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	png	preserve	read	70	70						-	-	-	300:150->300:150	same
-photo	png	png	strict	read	70	70						-	-	-	300:150->300:150	same
-photo	png	tiff	preserve	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	tiff	strict	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	webp	preserve	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	webp	strict	read	70	69	pixelsPerMeter					-	-	-	300:150->300:150	same
-photo	png	avif	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	jp2	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	jpeg	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	png	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	tiff	default	read	70	1	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance	xResolution,yResolution				-	-	-	300:150->72:72	-
-photo	png	webp	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	jpeg	none	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	jpeg	privacy	read	70	3	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,website,whiteBalance	xResolution,yResolution			dpi	-	-	-	300:150->299.9994:150.0124	-
-photo	png	jpeg	descriptive	read	70	35	cameraMake,cameraModel,cameraSerial,city,country,dateTimeOriginal,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,iso,lensMake,lensModel,lensSerial,locationDescription,meteringMode,offsetTimeOriginal,pixelsPerMeter,region,resolutionUnit,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	jpeg	technical	read	70	17	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website					-	-	-	300:150->300:150	-
-photo	png	jpeg	copyright-only	read	70	1	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	png	jpeg	custom	read	70	2	cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,website,whiteBalance,xResolution,yResolution					-	-	-	300:150->none	-
-photo	tiff	avif	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	avif	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	jp2	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	jp2	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	jpeg	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	jpeg	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	png	preserve	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	tiff	png	strict	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	tiff	tiff	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	tiff	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	webp	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	tiff	webp	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	avif	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	avif	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	jp2	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	jp2	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	jpeg	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	jpeg	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	png	preserve	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	webp	png	strict	read	69	69			pixelsPerMeter			-	-	-	300:150->300:150	same
-photo	webp	tiff	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	tiff	strict	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	webp	preserve	read	69	69						-	-	-	300:150->300:150	same
-photo	webp	webp	strict	read	69	69						-	-	-	300:150->300:150	same
-EXIF	jpeg	avif	strict	read	5	5						-	-	-	-	-
-EXIF	jpeg	jp2	strict	read	5	5						-	-	-	-	-
-EXIF	jpeg	jpeg	strict	read	5	5						-	-	-	-	-
-EXIF	jpeg	png	strict	read	5	5						-	-	-	-	-
-EXIF	jpeg	tiff	strict	read	5	5			resolutionUnit,xResolution,yResolution			-	-	-	none->72:72	-
-EXIF	jpeg	webp	strict	read	5	5						-	-	-	-	-
-IPTC	jpeg	avif	strict	read	5	5						-	-	-	-	-
-IPTC	jpeg	jp2	strict	read	5	5						-	-	-	-	-
-IPTC	jpeg	jpeg	strict	read	5	5						-	-	-	-	-
-IPTC	jpeg	png	strict	read	5	5						-	-	-	-	-
-IPTC	jpeg	tiff	strict	read	5	5			resolutionUnit,xResolution,yResolution			-	-	-	none->72:72	-
-IPTC	jpeg	webp	strict	read	5	5						-	-	-	-	-
-layout	png	avif	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation		-	-	-	-	-
-layout	png	avif	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation	-	-	-	-	-	-
-repeated	png	avif	preserve	read	3	1	comments,title			comments,title		-	-	-	-	-
-repeated	png	avif	strict	rejected	3	-	-	-	-	comments,title	-	-	-	-	-	-
-profile	png	avif	preserve	read	1	1						same	-	-	-	-
-profile	png	avif	strict	read	1	1						same	-	-	-	-
-layout	png	jp2	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation		-	-	-	-	-
-layout	png	jp2	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation	-	-	-	-	-	-
-repeated	png	jp2	preserve	read	3	1	comments,title			comments,title		-	-	-	-	-
-repeated	png	jp2	strict	rejected	3	-	-	-	-	comments,title	-	-	-	-	-	-
-profile	png	jp2	preserve	read	1	1				iccProfile		missing	-	-	-	-
-profile	png	jp2	strict	rejected	1	-	-	-	-	iccProfile	-	-	-	-	-	-
-layout	png	jpeg	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation		-	-	-	-	-
-layout	png	jpeg	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation	-	-	-	-	-	-
-repeated	png	jpeg	preserve	read	3	2	title			title		-	-	-	-	-
-repeated	png	jpeg	strict	rejected	3	-	-	-	-	title	-	-	-	-	-	-
-profile	png	jpeg	preserve	read	1	1						same	-	-	-	-
-profile	png	jpeg	strict	read	1	1						same	-	-	-	-
-layout	png	png	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation		-	-	-	-	-
-layout	png	png	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation	-	-	-	-	-	-
-repeated	png	png	preserve	read	3	3						-	-	-	-	-
-repeated	png	png	strict	read	3	3						-	-	-	-	-
-profile	png	png	preserve	read	1	1						same	-	-	-	-
-profile	png	png	strict	read	1	1						same	-	-	-	-
-layout	png	tiff	preserve	read	4	1	colorSpace,gamma,orientation		resolutionUnit,xResolution,yResolution	colorSpace,gamma,orientation		-	-	-	none->72:72	-
-layout	png	tiff	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation	-	-	-	-	-	-
-repeated	png	tiff	preserve	read	3	1	comments,title		resolutionUnit,xResolution,yResolution	comments,title		-	-	-	none->72:72	-
-repeated	png	tiff	strict	rejected	3	-	-	-	-	comments,title	-	-	-	-	-	-
-profile	png	tiff	preserve	read	1	1			resolutionUnit,xResolution,yResolution			same	-	-	none->72:72	-
-profile	png	tiff	strict	read	1	1			resolutionUnit,xResolution,yResolution			same	-	-	none->72:72	-
-layout	png	webp	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation		-	-	-	-	-
-layout	png	webp	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation	-	-	-	-	-	-
-repeated	png	webp	preserve	read	3	1	comments,title			comments,title		-	-	-	-	-
-repeated	png	webp	strict	rejected	3	-	-	-	-	comments,title	-	-	-	-	-	-
-profile	png	webp	preserve	read	1	1						same	-	-	-	-
-profile	png	webp	strict	read	1	1						same	-	-	-	-
-animation	iff	anim	preserve	read	3	3						-	-	[200 100 50]ms/?->[200 100 50]ms/?	-	-
-animation	iff	anim	strict	read	3	3						-	-	[200 100 50]ms/?->[200 100 50]ms/?	-	-
-animation	gif	anim	preserve	read	1	1			pixelAspectRatio			-	-	[20 50 90 170]ms/3->[16.666666666666668 50 100 166.66666666666666]ms/?	-	-
-animation	gif	anim	strict	read	1	1			pixelAspectRatio			-	-	[20 50 90 170]ms/3->[16.666666666666668 50 100 166.66666666666666]ms/?	-	-
-animation	iff	gif	preserve	read	3	1	frame[1].title,title			title,title		-	-	[200 100 50]ms/?->[200 100 50]ms/0	-	-
-animation	iff	gif	strict	rejected	3	-	-	-	-	title,title	-	-	-	-	-	-
-animation	gif	gif	preserve	read	1	1						-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
-animation	gif	gif	strict	read	1	1						-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
-animation	iff	png	preserve	read	3	2	frame[1].title			title		-	-	[200 100 50]ms/?->still	-	-
-animation	iff	png	strict	rejected	3	-	-	-	-	title	-	-	-	-	-	-
-animation	gif	png	preserve	read	1	1						-	-	[20 50 90 170]ms/3->still	-	-
-animation	gif	png	strict	read	1	1						-	-	[20 50 90 170]ms/3->still	-	-
-nikon	cameraraw	jpeg	preserve	read	19	17	orientation	exposureTime		orientation	exposureTime	-	2->0	-	300:300->300:300	-
-nikon	cameraraw	jpeg	strict	rejected	19	-	-	-	-	orientation	-	-	-	-	-	-
-nikon	cameraraw	png	preserve	read	19	17	orientation	exposureTime	pixelsPerMeter	orientation	exposureTime	-	2->0	-	300:300->300:300	-
-nikon	cameraraw	png	strict	rejected	19	-	-	-	-	orientation	-	-	-	-	-	-
-nikon	cameraraw	tiff	preserve	read	19	17	orientation	exposureTime		orientation	exposureTime	-	2->0	-	300:300->300:300	-
-nikon	cameraraw	tiff	strict	rejected	19	-	-	-	-	orientation	-	-	-	-	-	-
+sample	source	target	policy	status	fields	equal	missing	changed	added	skipped	warnings	patch_diff	icc	previews	playback	dpi	return_diff
+exports	png	amigaicon	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	anim	preserve	read	8	4	description,keywords,pixelsPerMeter,software		pixelAspectRatio	description,keywords,pixelsPerMeter,software			-	-	-	152.4:76.2->none	-
+exports	png	artstudio	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	avif	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
+exports	png	bmp	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	doodle	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	farbfeld	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	gif	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	icns	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	ico	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	ilbm	preserve	read	8	4	description,keywords,pixelsPerMeter,software		pixelAspectRatio	description,keywords,pixelsPerMeter,software			-	-	-	152.4:76.2->none	-
+exports	png	j2k	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	jp2	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
+exports	png	jpeg	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
+exports	png	koala	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	ktx2	preserve	read	8	1	authors,comments,copyright,description,keywords,pixelsPerMeter,title		orientation	authors,comments,copyright,description,keywords,pixelsPerMeter,title			-	-	-	152.4:76.2->none	-
+exports	png	openexr	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	openraster	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	png	preserve	read	8	8							-	-	-	152.4:76.2->152.4:76.2	-
+exports	png	qoi	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	radiance	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	sixel	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	tiff	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
+exports	png	tim	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	tpl	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	webp	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
+exports	png	xbm	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	xyze	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+photo	avif	avif	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	avif	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	jp2	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	jp2	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	jpeg	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	jpeg	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	png	preserve	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	avif	png	strict	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	avif	tiff	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	tiff	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	webp	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	avif	webp	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	avif	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	avif	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	jp2	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	jp2	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	jpeg	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	jpeg	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	png	preserve	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	jp2	png	strict	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	jp2	tiff	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	tiff	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	webp	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jp2	webp	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	avif	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	avif	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	jp2	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	jp2	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	jpeg	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	jpeg	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	png	preserve	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	jpeg	png	strict	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	jpeg	tiff	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	tiff	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	webp	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	jpeg	webp	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	png	avif	preserve	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	avif	strict	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	jp2	preserve	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	jp2	strict	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	jpeg	preserve	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	jpeg	strict	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	png	preserve	read	70	70							-	-	-	300:150->300:150	same
+photo	png	png	strict	read	70	70							-	-	-	300:150->300:150	same
+photo	png	tiff	preserve	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	tiff	strict	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	webp	preserve	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	webp	strict	read	70	69	pixelsPerMeter						-	-	-	300:150->300:150	same
+photo	png	avif	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	jp2	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	jpeg	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	png	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	tiff	default	read	70	1	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance	xResolution,yResolution					-	-	-	300:150->72:72	-
+photo	png	webp	default	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	jpeg	none	read	70	0	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	jpeg	privacy	read	70	5	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,website,whiteBalance						-	-	-	300:150->300:150	-
+photo	png	jpeg	descriptive	read	70	35	cameraMake,cameraModel,cameraSerial,city,country,dateTimeOriginal,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,iso,lensMake,lensModel,lensSerial,locationDescription,meteringMode,offsetTimeOriginal,pixelsPerMeter,region,resolutionUnit,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	jpeg	technical	read	70	17	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website						-	-	-	300:150->300:150	-
+photo	png	jpeg	copyright-only	read	70	1	authors,cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,title,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	png	jpeg	custom	read	70	2	cameraMake,cameraModel,cameraSerial,category,categoryCode,city,comments,contact,contributor,copyright,copyrightYear,country,createdAt,creator,credit,custom,dateTimeOriginal,description,digitizedAt,documentID,exposureCompensation,exposureProgram,exposureTime,fNumber,flash,focalLength,focalLength35mm,focalPlaneResolutionUnit,focalPlaneXResolution,focalPlaneYResolution,focusDistance,gpsAltitude,gpsDirection,gpsDirectionRef,gpsLatitude,gpsLongitude,imageID,iso,keywords,label,language,lensMake,lensModel,lensSerial,license,licenseURL,locationDescription,meteringMode,modifiedAt,offsetTimeOriginal,organization,pixelsPerMeter,projectName,publisher,rating,region,resolutionUnit,rightsHolder,rightsUsageTerms,software,softwareVersion,source,subject,subtitle,website,whiteBalance,xResolution,yResolution						-	-	-	300:150->none	-
+photo	tiff	avif	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	avif	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	jp2	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	jp2	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	jpeg	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	jpeg	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	png	preserve	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	tiff	png	strict	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	tiff	tiff	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	tiff	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	webp	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	tiff	webp	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	avif	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	avif	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	jp2	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	jp2	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	jpeg	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	jpeg	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	png	preserve	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	webp	png	strict	read	69	69			pixelsPerMeter				-	-	-	300:150->300:150	same
+photo	webp	tiff	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	tiff	strict	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	webp	preserve	read	69	69							-	-	-	300:150->300:150	same
+photo	webp	webp	strict	read	69	69							-	-	-	300:150->300:150	same
+EXIF	jpeg	avif	strict	read	5	5							-	-	-	-	-
+EXIF	jpeg	jp2	strict	read	5	5							-	-	-	-	-
+EXIF	jpeg	jpeg	strict	read	5	5							-	-	-	-	-
+EXIF	jpeg	png	strict	read	5	5							-	-	-	-	-
+EXIF	jpeg	tiff	strict	read	5	5			resolutionUnit,xResolution,yResolution				-	-	-	none->72:72	-
+EXIF	jpeg	webp	strict	read	5	5							-	-	-	-	-
+IPTC	jpeg	avif	strict	read	5	5							-	-	-	-	-
+IPTC	jpeg	jp2	strict	read	5	5							-	-	-	-	-
+IPTC	jpeg	jpeg	strict	read	5	5							-	-	-	-	-
+IPTC	jpeg	png	strict	read	5	5							-	-	-	-	-
+IPTC	jpeg	tiff	strict	read	5	5			resolutionUnit,xResolution,yResolution				-	-	-	none->72:72	-
+IPTC	jpeg	webp	strict	read	5	5							-	-	-	-	-
+layout	png	avif	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation			-	-	-	-	-
+layout	png	avif	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation		-	-	-	-	-	-
+repeated	png	avif	preserve	read	3	1	comments,title			comments,title			-	-	-	-	-
+repeated	png	avif	strict	rejected	3	-	-	-	-	comments,title		-	-	-	-	-	-
+profile	png	avif	preserve	read	1	1							same	-	-	-	-
+profile	png	avif	strict	read	1	1							same	-	-	-	-
+layout	png	jp2	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation			-	-	-	-	-
+layout	png	jp2	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation		-	-	-	-	-	-
+repeated	png	jp2	preserve	read	3	1	comments,title			comments,title			-	-	-	-	-
+repeated	png	jp2	strict	rejected	3	-	-	-	-	comments,title		-	-	-	-	-	-
+profile	png	jp2	preserve	read	1	1				iccProfile			missing	-	-	-	-
+profile	png	jp2	strict	rejected	1	-	-	-	-	iccProfile		-	-	-	-	-	-
+layout	png	jpeg	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation			-	-	-	-	-
+layout	png	jpeg	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation		-	-	-	-	-	-
+repeated	png	jpeg	preserve	read	3	2	title			title			-	-	-	-	-
+repeated	png	jpeg	strict	rejected	3	-	-	-	-	title		-	-	-	-	-	-
+profile	png	jpeg	preserve	read	1	1							same	-	-	-	-
+profile	png	jpeg	strict	read	1	1							same	-	-	-	-
+layout	png	png	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation			-	-	-	-	-
+layout	png	png	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation		-	-	-	-	-	-
+repeated	png	png	preserve	read	3	3							-	-	-	-	-
+repeated	png	png	strict	read	3	3							-	-	-	-	-
+profile	png	png	preserve	read	1	1							same	-	-	-	-
+profile	png	png	strict	read	1	1							same	-	-	-	-
+layout	png	tiff	preserve	read	4	1	colorSpace,gamma,orientation		resolutionUnit,xResolution,yResolution	colorSpace,gamma,orientation			-	-	-	none->72:72	-
+layout	png	tiff	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation		-	-	-	-	-	-
+repeated	png	tiff	preserve	read	3	1	comments,title		resolutionUnit,xResolution,yResolution	comments,title			-	-	-	none->72:72	-
+repeated	png	tiff	strict	rejected	3	-	-	-	-	comments,title		-	-	-	-	-	-
+profile	png	tiff	preserve	read	1	1			resolutionUnit,xResolution,yResolution				same	-	-	none->72:72	-
+profile	png	tiff	strict	read	1	1			resolutionUnit,xResolution,yResolution				same	-	-	none->72:72	-
+layout	png	webp	preserve	read	4	1	colorSpace,gamma,orientation			colorSpace,gamma,orientation			-	-	-	-	-
+layout	png	webp	strict	rejected	4	-	-	-	-	colorSpace,gamma,orientation		-	-	-	-	-	-
+repeated	png	webp	preserve	read	3	1	comments,title			comments,title			-	-	-	-	-
+repeated	png	webp	strict	rejected	3	-	-	-	-	comments,title		-	-	-	-	-	-
+profile	png	webp	preserve	read	1	1							same	-	-	-	-
+profile	png	webp	strict	read	1	1							same	-	-	-	-
+animation	iff	anim	preserve	read	3	3							-	-	[200 100 50]ms/?->[200 100 50]ms/?	-	-
+animation	iff	anim	strict	read	3	3							-	-	[200 100 50]ms/?->[200 100 50]ms/?	-	-
+animation	gif	anim	preserve	read	1	1			pixelAspectRatio		frame duration changed for 3 frames (first at frame[0], 20 ms to 16.666667 ms) | loop count changed from 3 to unspecified		-	-	[20 50 90 170]ms/3->[16.666666666666668 50 100 166.66666666666666]ms/?	-	-
+animation	gif	anim	strict	read	1	1			pixelAspectRatio		frame duration changed for 3 frames (first at frame[0], 20 ms to 16.666667 ms) | loop count changed from 3 to unspecified		-	-	[20 50 90 170]ms/3->[16.666666666666668 50 100 166.66666666666666]ms/?	-	-
+animation	iff	gif	preserve	read	3	1	frame[1].title,title			frame[1].title,title	loop count changed from unspecified to infinite		-	-	[200 100 50]ms/?->[200 100 50]ms/0	-	-
+animation	iff	gif	strict	rejected	3	-	-	-	-	frame[1].title,title	loop count changed from unspecified to infinite	-	-	-	-	-	-
+animation	gif	gif	preserve	read	1	1							-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
+animation	gif	gif	strict	read	1	1							-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
+animation	iff	png	preserve	read	3	2	frame[1].title			frame[1].title	animation reduced to a still image (source had 3 frames)		-	-	[200 100 50]ms/?->still	-	-
+animation	iff	png	strict	rejected	3	-	-	-	-	frame[1].title	animation reduced to a still image (source had 3 frames)	-	-	-	-	-	-
+animation	gif	png	preserve	read	1	1					animation reduced to a still image (source had 4 frames) | loop count omitted (source was 3)		-	-	[20 50 90 170]ms/3->still	-	-
+animation	gif	png	strict	read	1	1					animation reduced to a still image (source had 4 frames) | loop count omitted (source was 3)		-	-	[20 50 90 170]ms/3->still	-	-
+nikon	cameraraw	jpeg	preserve	read	19	17	orientation	exposureTime		orientation	embedded preview count changed from 2 to 0	exposureTime	-	2->0	-	300:300->300:300	-
+nikon	cameraraw	jpeg	strict	rejected	19	-	-	-	-	orientation	embedded preview count changed from 2 to 0	-	-	-	-	-	-
+nikon	cameraraw	png	preserve	read	19	17	orientation	exposureTime	pixelsPerMeter	orientation	embedded preview count changed from 2 to 0	exposureTime	-	2->0	-	300:300->300:300	-
+nikon	cameraraw	png	strict	rejected	19	-	-	-	-	orientation	embedded preview count changed from 2 to 0	-	-	-	-	-	-
+nikon	cameraraw	tiff	preserve	read	19	17	orientation	exposureTime		orientation	embedded preview count changed from 2 to 0	exposureTime	-	2->0	-	300:300->300:300	-
+nikon	cameraraw	tiff	strict	rejected	19	-	-	-	-	orientation	embedded preview count changed from 2 to 0	-	-	-	-	-	-

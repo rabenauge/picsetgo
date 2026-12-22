@@ -175,9 +175,10 @@ func (r *Registry) planEdit(src, dst *Metadata, mode MergeMode, o EditOptions) (
 			change.Op, change.Values = Set, slices.Clone(values)
 		}
 		if err := e.validate(Patch{change}); err != nil {
-			plan.Skipped = append(plan.Skipped, SkippedField{f, err.Error()})
+			s := SkippedField{Field: f, Frame: change.Frame, Reason: err.Error()}
+			plan.Skipped = append(plan.Skipped, s)
 			if o.Strict {
-				failures = append(failures, fmt.Errorf("%s: %w", f, err))
+				failures = append(failures, fmt.Errorf("%s: %w", s.Path(), err))
 			}
 			continue
 		}

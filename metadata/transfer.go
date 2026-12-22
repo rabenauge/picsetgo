@@ -19,8 +19,17 @@ type TransferOptions struct {
 
 // SkippedField explains why a source field could not be transferred.
 type SkippedField struct {
+	Frame  *int   `json:"frame,omitempty"` // Zero-based frame, or nil for a global field.
 	Field  Field  `json:"field"`
 	Reason string `json:"reason"`
+}
+
+// Path identifies the field using the same syntax as the CLI's -set-metadata.
+func (s SkippedField) Path() string {
+	if s.Frame != nil {
+		return fmt.Sprintf("frame[%d].%s", *s.Frame, s.Field)
+	}
+	return string(s.Field)
 }
 
 // TransferPlan describes a proposed transfer. The destination writer still
@@ -28,6 +37,8 @@ type SkippedField struct {
 type TransferPlan struct {
 	Patch   Patch          `json:"patch,omitempty"`
 	Skipped []SkippedField `json:"skipped,omitempty"`
+	// Warnings describe preview and playback changes outside strict field validation.
+	Warnings []string `json:"warnings,omitempty"`
 	// CopyICC requests a separate SetICCProfile with the source profile.
 	// Binary profiles are never part of Patch or the serialized plan.
 	CopyICC bool `json:"copyICC,omitempty"`

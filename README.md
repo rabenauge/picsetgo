@@ -834,8 +834,16 @@ applies to JPEG XL, Camera RAW and tone-mapped or floating-point previews
 where the source profile may no longer describe the decoded pixels.
 Policies that exclude profiles omit them silently.
 
-Check animation separately. Even a successful `strict` export can turn
-an animated GIF into a still PNG. When only the tags need changing,
+With a metadata policy other than `none`, the CLI also warns when an
+animation becomes a still, the frame count changes, delays are rounded or
+the number of plays changes. Timing warnings give the number of affected
+frames and the first changed delay. `preserve` and `strict` without a field
+list also report a lower embedded preview count. These warnings do not
+block a strict export. Use `-animation all` to reject a still-only target
+when the decoder supplied frames.
+
+Skipped fields use zero-based paths such as `frame[1].title`. A bare
+`title` belongs to the whole image. When only the tags need changing,
 edit the metadata directly.
 The [round-trip audit](docs/verification/2026-12-22-metadata-roundtrip.md)
 shows which fields survived each tested conversion.
@@ -844,6 +852,9 @@ shows which fields survived each tested conversion.
 [IFF BMHD](https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap)
 stores those dimensions directly. [PNG pHYs](https://www.w3.org/TR/png-3/#11pHYs)
 stores horizontal and vertical densities, so the ratio is inverted on disk.
+When both resolution axes round to the PNG pixels-per-meter values,
+`privacy` keeps the more precise DPI on targets that support it. If the
+values disagree, the PNG density takes precedence for both axes.
 For PNG `pixelsPerMeter` values such as `6000:3000`, export to IFF retains
 the reduced pixel ratio `1:2` and reports the loss of absolute density.
 
@@ -933,12 +944,16 @@ if err != nil {
 }
 ```
 
-`data` holds the converted file. Check `plan.Skipped` for reasons even on a
-strict failure, which returns no bytes. For a custom selection use
+`data` holds the converted file. Check `plan.Warnings` for preview and
+playback changes. Inspect `plan.Skipped` for reasons even on a strict
+failure, which returns no bytes. Each skipped field has an optional
+`Frame` index and a `Path()` method. For a custom selection use
 `Policy: metadata.PolicyCustom` and `Fields: []metadata.Field{metadata.Title, metadata.Authors}`.
 To plan changes separately, call `registry.PlanConversion(src, dst, options)`
-with the metadata of a freshly encoded destination. Its format key and
-frame count determine which fields can be transferred. If `plan.CopyICC`
+with the metadata of a freshly encoded destination. Include its animation
+and preview details for comparison. Missing animation metadata describes
+a still image. Its format key and frame fields determine which fields
+can be transferred. If `plan.CopyICC`
 is true, apply `registry.SetICCProfile` with `src.Color.ICCProfile` after
 the field patch, even when the patch is empty. The writer validates the
 profile against the encoded file. `decoded.EncodeBytes` handles both steps.

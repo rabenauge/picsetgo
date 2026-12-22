@@ -11,7 +11,8 @@
 // nil source. Preserve, technical and unrestricted strict conversions
 // also copy compatible ICC profiles without transforming colors. Supply
 // pixels in the source color space. Inspect the returned transfer plan
-// for skipped fields, including [metadata.ICCProfile].
+// for skipped fields, including [metadata.ICCProfile]. Warnings describe
+// playback changes and omitted previews separately from strict failures.
 //
 // The destination needs a registered pixel encoder and, for metadata edits,
 // a matching metadata adapter. Importing decoded registers no extra codecs.

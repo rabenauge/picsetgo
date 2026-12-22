@@ -401,3 +401,17 @@ func TestAnimationFieldScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivacyDensityDisagreement(t *testing.T) {
+	r, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &metadata.Metadata{Format: "png", Fields: metadata.Fields{
+		"pixelsPerMeter": {"11811:5906"}, "xResolution": {"300"}, "yResolution": {"72"}, "resolutionUnit": {"2"},
+	}}
+	plan, err := r.PlanConversion(src, &metadata.Metadata{Format: "jpeg"}, metadata.ConversionOptions{Policy: metadata.PolicyPrivacy, Strict: true})
+	if err != nil || len(plan.Patch) != 1 || plan.Patch[0].Field != metadata.DPI || plan.Patch[0].Values[0] != "299.9994:150.0124" || len(plan.Skipped) != 0 {
+		t.Fatalf("expected native PNG density on both axes: %+v %v", plan, err)
+	}
+}
