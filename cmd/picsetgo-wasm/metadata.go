@@ -127,7 +127,14 @@ func (s *source) inspect(data []byte) error {
 	return nil
 }
 
-func (s *source) withMetadata(result map[string]any) map[string]any {
+func (s *source) withMetadata(result map[string]any, c *picsetgo.Collection, entry *picsetgo.EntryInfo) map[string]any {
+	if s.img != nil {
+		r := picsetgo.AnalyzeImport(s.img, picsetgo.ImportSource{Metadata: s.transferSource, Collection: c, Entry: entry})
+		result["importReport"] = jsJSON(struct {
+			picsetgo.ImportReport
+			Summary string `json:"summary"`
+		}{r, r.String()})
+	}
 	data, err := json.Marshal(s.info)
 	if err != nil {
 		return failure(err.Error())
@@ -201,12 +208,17 @@ func (s *source) applyMetadata(m *metadata.Metadata) {
 		}
 	}
 	s.info.Warnings = append(s.info.Warnings, m.Warnings...)
-	// Retain the data needed by PlanConversion, without keeping native
+	// Retain the data needed by transfer and import reports, without keeping native
 	// packets, field provenance or the container's other inspection data.
 	s.transferSource = &metadata.Metadata{
-		Format: m.Format, Fields: m.Fields, FrameFields: m.FrameFields,
+		Format: m.Format, Width: m.Width, Height: m.Height, Fields: m.Fields, FrameFields: m.FrameFields,
 		Technical: m.Technical, Color: m.Color, HDR: m.HDR,
 		Animation: m.Animation, Previews: m.Previews,
+	}
+	if t := m.Texture; t != nil {
+		s.transferSource.Texture = &metadata.TextureMetadata{
+			TextureCount: t.TextureCount, FaceCount: t.FaceCount, Depth: t.Depth, ArraySize: t.ArraySize, MipmapCount: t.MipmapCount,
+		}
 	}
 	s.info.Normalized = normalized(m)
 	s.info.HDR = m.HDR

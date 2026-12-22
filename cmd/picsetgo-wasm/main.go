@@ -101,7 +101,11 @@ func convert(this js.Value, args []js.Value) any {
 			return failure("expected a boolean autoOrient option")
 		}
 	}
-	src, err := readSource(args[0], palette, wantsOrientation(transfer))
+	data, err := inputBytes(args[0], maxInputBytes)
+	if err != nil {
+		return failure(err.Error())
+	}
+	src, err := sourceFromBytes(data, palette, wantsOrientation(transfer))
 	if err != nil {
 		return failure(err.Error())
 	}
@@ -112,7 +116,12 @@ func convert(this js.Value, args []js.Value) any {
 	if result["error"] != nil {
 		return result
 	}
-	return src.withMetadata(result)
+	// One-shot conversions must not use the worker's open collection.
+	c, _ := picsetgo.OpenCollectionBytes(data)
+	if c != nil {
+		defer c.Close()
+	}
+	return src.withMetadata(result, c, nil)
 }
 
 // A transfer object can follow the existing palette or integer setting,
@@ -206,7 +215,7 @@ func openImage(this js.Value, args []js.Value) any {
 	if collection != nil {
 		result["entries"] = jsJSON(collection.Entries())
 	}
-	result = src.withMetadata(result)
+	result = src.withMetadata(result, collection, nil)
 	if result["error"] == nil {
 		opened = src
 	}

@@ -107,7 +107,7 @@ func selectEntry(_ js.Value, args []js.Value) any {
 		src.info.Warnings = append(src.info.Warnings, "Metadata: "+err.Error())
 	}
 	result["entry"] = jsJSON(info)
-	result = src.withMetadata(result)
+	result = src.withMetadata(result, collection, &info)
 	if result["error"] == nil {
 		opened = src
 	}

@@ -18,6 +18,7 @@
 - [Identification and bounded previews](previews.md) covers detection, memory limits, orientation and external palettes.
 - [Image collections](collections.md) covers individual pages, frames, layers, icons, previews, parts and texture levels.
 - [Choosing an output format](saving.md) explains the shared encoder registry and links to the [Go export API](go.md#shared-export-api).
+- [Import reports](import-reports.md) identify limitations of the decoded image.
 - [Pixel loss reports](pixel-reports.md) compare the exported image with its source.
 - [Native export and context APIs](exports.md) cover hardware layouts, explicit conversion profiles and precision-preserving samples.
 

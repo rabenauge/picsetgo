@@ -15,6 +15,7 @@ template.innerHTML = `
             <small>ZIP contains one PNG per entry without optional source metadata.</small>
         </div>
         <img alt="Source image preview">
+        <p class="import-summary" hidden></p>
         <ul aria-label="Image warnings" hidden></ul>
         <details class="retro-panel" hidden>
             <summary>Retro graphics <span></span></summary>
@@ -717,7 +718,7 @@ export class PicsetgoConverter extends HTMLElement {
         this.result.hidden = true;
     }
 
-    showSource({ bytes, mimeType, format, metadata, previewError, entries, entry }) {
+    showSource({ bytes, mimeType, format, metadata, previewError, entries, entry, importReport }) {
         this.clearPreview();
         if (entries?.length > 1 || entries?.[0]?.kind === 'frame') {
             const choices = document.createDocumentFragment();
@@ -754,6 +755,10 @@ export class PicsetgoConverter extends HTMLElement {
             this.previewURL = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
             this.preview.src = this.previewURL;
         }
+        const imported = this.result.querySelector('.import-summary');
+        imported.hidden = !importReport;
+        imported.dataset.status = importReport?.status || '';
+        imported.textContent = importReport?.summary || '';
         this.showColor(metadata);
         this.retro.show(metadata.retro);
         this.result.querySelector('h2').textContent = this.sourceName;

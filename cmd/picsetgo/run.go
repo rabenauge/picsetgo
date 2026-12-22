@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -98,6 +99,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		textureUsage += " [-texture-index index]"
 	}
 	list := flags.Bool("collection", false, "list collection entries as JSON without decoding pixels")
+	importReport := flags.Bool("import-report", false, "report import limitations on stderr (inspect only unless exporting)")
+	importJSON := flags.Bool("import-report-json", false, "write an import report to stdout as JSON")
 	pixelReport := flags.Bool("pixel-report", false, "compare decoded output pixels and print a summary on stderr")
 	pixelJSON := flags.Bool("pixel-report-json", false, "compare decoded output pixels and write a JSON report to stdout")
 	strictPixels := flags.Bool("strict-pixels", false, "require a verified pixel match before writing the output")
@@ -123,10 +126,16 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	checkPixels := *pixelReport || *pixelJSON || *strictPixels
+	checkImport := *importReport || *importJSON
+	importOnly := checkImport && !checkPixels && *outPath == "" && strings.TrimSpace(*outFormat) == "" && meta.transfer.Policy == ""
+	noDecode := *list || *formatsJSON || *exportFormatsJSON || meta.capabilities != "" || *exportAll ||
+		meta.profile.active() || meta.bulk.active() || meta.active() && meta.transfer.Policy == ""
+	if checkImport && (noDecode || *importJSON && (preview || *infoJSON || *infoOnly)) {
+		fmt.Fprintln(stderr, "error: import reporting requires a single decoded image and -import-report-json needs stdout without a preview or info output")
+		return 2
+	}
 	if checkPixels {
-		inspect := *list || *infoJSON || *infoOnly || *formatsJSON || *exportFormatsJSON || meta.capabilities != ""
-		metadataOnly := meta.profile.active() || meta.bulk.active() || meta.active() && meta.transfer.Policy == ""
-		if inspect || metadataOnly || *exportAll || preview && *outPath == "" && strings.TrimSpace(*outFormat) == "" {
+		if noDecode || *infoJSON || *infoOnly || preview && *outPath == "" && strings.TrimSpace(*outFormat) == "" {
 			fmt.Fprintln(stderr, "error: pixel reporting requires a single image export")
 			return 2
 		}
@@ -136,6 +145,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var collection *picsetgo.Collection
+	var source picsetgo.ImportSource
 	selected := false
 	conflict := ""
 	flags.Visit(func(f *flag.Flag) {
@@ -185,7 +195,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 				}
 				return 0
 			}
-			if !*autoOrient && (*infoJSON || *infoOnly && !preview) && meta.transfer.Policy == "" {
+			if !checkImport && !*autoOrient && (*infoJSON || *infoOnly && !preview) && meta.transfer.Policy == "" {
 				if *infoJSON {
 					err = json.NewEncoder(stdout).Encode(info)
 				} else {
@@ -197,13 +207,18 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 				}
 				return 0
 			}
-			if meta.transfer.Policy != "" && meta.transfer.Policy != "none" {
+			needMetadata := meta.transfer.Policy != "" && meta.transfer.Policy != "none"
+			if checkImport || needMetadata {
+				source.Collection, source.Entry = collection, &info
 				m, err := collection.Metadata(*entry)
-				if err != nil {
+				if err != nil && needMetadata {
 					fmt.Fprintln(stderr, "error:", err)
 					return 1
 				}
-				meta.entrySource = m.Metadata
+				if err == nil {
+					source.Metadata = m.Metadata
+					meta.entrySource = m.Metadata
+				}
 			}
 		}
 	}
@@ -285,7 +300,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	var options picsetgo.EncodeOptions
 	var formatInfo picsetgo.ExportFormatInfo
 	previewOnly := preview && out == "" && strings.TrimSpace(*outFormat) == ""
-	if !*infoJSON && !*infoOnly && !previewOnly {
+	if !*infoJSON && !*infoOnly && !previewOnly && !importOnly {
 		var err error
 		formatInfo, err = picsetgo.ExportFormat(format)
 		if err != nil {
@@ -349,6 +364,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "error: specify a separate output for the entry")
 		return 2
 	}
+	var original []byte
 	decodeFile := picsetgo.DecodeFile
 	if selected && *autoOrient {
 		decodeFile = func(string) (*picsetgo.Image, error) {
@@ -370,21 +386,31 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				return nil, err
 			}
+			original = texture
 			return picsetgo.DecodeWithPalette(texture, palette)
 		}
 	} else if mipLevel > 0 || textureIndex > 0 {
 		decodeFile = func(path string) (*picsetgo.Image, error) {
-			return decodeTextureSelection(path, textureIndex, mipLevel)
+			if !checkImport {
+				return decodeTextureSelection(path, textureIndex, mipLevel)
+			}
+			b, err := readInputFile(path)
+			if err != nil {
+				return nil, err
+			}
+			original = b
+			return decodeTexture(bytes.NewReader(b), b[:min(12, len(b))], textureIndex, mipLevel)
 		}
-	} else if *autoOrient {
+	} else if *autoOrient || checkImport {
 		decodeFile = func(path string) (*picsetgo.Image, error) {
 			b, err := readInputFile(path)
 			if err != nil {
 				return nil, err
 			}
+			original = b
 			img, err := decodePreviewImage(b)
-			if err != nil {
-				return nil, err
+			if err != nil || !*autoOrient {
+				return img, err
 			}
 			return img.AutoOrient(b), nil
 		}
@@ -400,6 +426,29 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	b := img.Bounds()
 	for _, warning := range img.Warnings {
 		fmt.Fprintln(stderr, "warning:", warning)
+	}
+
+	var imported picsetgo.ImportReport
+	if checkImport {
+		if selected {
+			imported = picsetgo.AnalyzeImport(img, source)
+		} else if mipLevel > 0 || textureIndex > 0 {
+			imported = textureImportReport(img, original, textureIndex, mipLevel)
+		} else {
+			imported = img.ImportReport(original)
+		}
+		if *importReport {
+			fmt.Fprintln(stderr, imported)
+		}
+		if *importJSON && !*pixelJSON {
+			if err := json.NewEncoder(stdout).Encode(imported); err != nil {
+				fmt.Fprintln(stderr, "error:", err)
+				return 1
+			}
+		}
+		if importOnly && !*infoOnly && !*infoJSON && !preview {
+			return 0
+		}
 	}
 
 	// Conversion policies may exclude private fields. Keep the unfiltered
@@ -442,7 +491,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	status := stdout
-	if *pixelJSON {
+	if *pixelJSON || *importJSON {
 		status = io.Discard
 	} else if preview {
 		status = stderr
@@ -479,7 +528,11 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		if *pixelJSON {
-			if err := json.NewEncoder(stdout).Encode(report); err != nil {
+			var result any = report
+			if *importJSON {
+				result = map[string]any{"importReport": imported, "pixelReport": report}
+			}
+			if err := json.NewEncoder(stdout).Encode(result); err != nil {
 				fmt.Fprintln(stderr, "error:", err)
 				return 1
 			}
@@ -552,6 +605,25 @@ func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, err
 		}
 		input, signature = reader, prefix
 	}
+	return decodeTexture(input, signature, index, level)
+}
+
+func textureImportReport(img *picsetgo.Image, data []byte, index, level int) picsetgo.ImportReport {
+	var src picsetgo.ImportSource
+	if c, err := picsetgo.OpenCollectionBytes(data); err == nil {
+		defer c.Close()
+		for _, e := range c.Entries() {
+			if e.SourceIndex == index && e.Level == level && (e.Kind == picsetgo.EntryTexture || e.Kind == picsetgo.EntryMipLevel) {
+				src.Collection, src.Entry = c, &e
+				src.Metadata, _ = c.GlobalMetadata()
+				break
+			}
+		}
+	}
+	return picsetgo.AnalyzeImport(img, src)
+}
+
+func decodeTexture(input io.Reader, signature []byte, index, level int) (*picsetgo.Image, error) {
 	if matchTPLTexture != nil && matchTPLTexture(signature) {
 		return decodeTPLTexture(input, index, level)
 	}

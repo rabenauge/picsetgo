@@ -65,3 +65,22 @@ func TestInvalidComposite(t *testing.T) {
 		}
 	}
 }
+
+func TestImportReportCompositeChannels(t *testing.T) {
+	for _, tc := range []struct {
+		data []byte
+		code string
+	}{
+		{document(1, 4, 8, 3, 0, []byte{193, 81, 19, 127}), "channels"},
+		{layerDocument([]byte{22, 33, 44, 255}, -2, 256), "composite"},
+	} {
+		img, err := picsetgo.Decode(tc.data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := img.ImportReport(tc.data)
+		if len(r.Findings) != 1 || r.Findings[0].Code != tc.code {
+			t.Error(r)
+		}
+	}
+}

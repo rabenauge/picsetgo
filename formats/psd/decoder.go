@@ -101,6 +101,9 @@ func DecodeContext(ctx context.Context, r io.Reader) (*picsetgo.Image, error) {
 	if d.alphaIndex >= 0 {
 		planes = append(planes[:d.colors], planes[d.alphaIndex])
 	}
+	if omitted := d.h.channels - len(planes); omitted > 0 {
+		d.meta["omittedChannels"] = omitted
+	}
 	img, warnings, err := render(d.h, planes, d.palette, d.alphaIndex >= 0)
 	if err != nil {
 		return nil, err

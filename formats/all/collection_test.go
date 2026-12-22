@@ -229,3 +229,34 @@ func TestFrameDisposal(t *testing.T) {
 		t.Fatal(img)
 	}
 }
+
+func TestImportReportAPNG(t *testing.T) {
+	for _, name := range []string{"png", "poster"} {
+		data := animationFixture(t, name)
+		img, err := picsetgo.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := img.ImportReport(data)
+		if r.Status != picsetgo.ImportLimited || len(r.Findings) != 1 || r.Findings[0].Code != "frames" {
+			t.Fatalf("%s: %v", name, r)
+		}
+		c, err := picsetgo.OpenCollectionBytes(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		frame, err := c.Decode(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := c.Metadata(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = picsetgo.AnalyzeImport(frame, picsetgo.ImportSource{Metadata: m.Metadata, Collection: c, Entry: &m.Entry})
+		if r.Status != picsetgo.ImportNoIssue || r.Source.Frames != 1 || r.Source.EntryIndex == nil || *r.Source.EntryIndex != 1 {
+			t.Fatal(r)
+		}
+	}
+}

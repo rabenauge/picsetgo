@@ -192,4 +192,8 @@ func TestFallsBackToSmallerValidImage(t *testing.T) {
 	if decoded.Bounds() != image.Rect(0, 0, 1, 1) {
 		t.Fatalf("selected bounds = %v", decoded.Bounds())
 	}
+	r := decoded.ImportReport(data)
+	if len(r.Findings) != 1 || r.Findings[0].Code != "collection_subset" || r.Source.Width != 1 {
+		t.Fatal(r, r.Source)
+	}
 }

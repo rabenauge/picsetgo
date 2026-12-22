@@ -31,7 +31,8 @@ and PixelEdith, a pixel art tool.
 ## What you can do
 
 - **Load images** from files, byte slices and streams. Identify the format by
-  content, set memory limits and request a preview before decoding a full image.
+  content, set memory limits, request previews and
+  [check for import losses](docs/import-reports.md).
 - **Save images** through a shared encoder API. Choose an output format and
   control options such as JPEG quality, bit depth and animation playback.
   [Check for pixel loss](docs/pixel-reports.md) before saving.

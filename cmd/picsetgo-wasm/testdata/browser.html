@@ -375,8 +375,13 @@ try {
     await until(() => !submit.disabled && ui.querySelector(".color").textContent.includes("Saturation"), "Replacement not visible");
     const clean = await profileDownload(remove);
     assert(new Uint8Array(await clean.blob.arrayBuffer()).join() === new Uint8Array(await high.blob.arrayBuffer()).join(), "JPEG was re-encoded");
+    choose(new Blob(["Pf\n1 1\n-1.0\n", Uint8Array.of(0,0,0,64)]), "scene.pfm");
+    await until(() => !submit.disabled, "PFM preview unavailable");
+    const imported = ui.querySelector(".import-summary");
+    assert(imported && !imported.hidden && imported.dataset.status === "limited" && imported.textContent.includes("8-bit"), "Missing PFM import report");
     choose(new Blob(["#?RADIANCE\nEXPOSURE=2\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n", Uint8Array.of(128,128,128,128)]), "scene.hdr");
     await until(() => !submit.disabled && ui.querySelector(".hdr")?.textContent.includes("Exposure"), "Missing HDR details");
+    assert(imported.dataset.status === "no_issue_detected" && imported.textContent.includes("floating-point"), "Wrong native HDR report");
     assert(profiles.hidden && ui.querySelector(".color").textContent.includes("Linear"), "Stale color information");
     assert(ui.querySelector(".hdr").textContent.includes("Reinhard"), "Missing preview tone mapping");
     choose(await (await fetch("/sample-hdr.png")).blob(), "hdr.png");
@@ -390,6 +395,7 @@ try {
     ui.host.style.width = "";
     choose(await (await fetch("/sample.heic")).blob(), "landscape.heic");
     await until(() => !profiles.hidden && !picker.disabled, "HEIC metadata unavailable without a preview");
+    assert(imported.hidden, "Stale import report after metadata-only open");
     assert(submit.disabled && ui.querySelector("img").hidden && !ui.querySelector("img").hasAttribute("src"), "Stale preview or export");
     pickICC(icc);
     const heic = await profileDownload(assign);

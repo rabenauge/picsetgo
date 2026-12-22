@@ -6,6 +6,7 @@
 See the [WebAssembly guide](wasm.md) for complete HTML examples, the
 worker protocol, the JavaScript API and builds with selected formats.
 
+The [import report](import-reports.md) below the preview highlights limitations such as missing frames or reduced precision.
 Choose [Pixel comparison](pixel-reports.md#browser-and-webassembly) to check the exported pixels before downloading.
 
 Copy `picsetgo-converter.js`, `picsetgo-converter.css`, `picsetgo-worker.js`,

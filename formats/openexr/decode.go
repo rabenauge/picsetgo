@@ -66,17 +66,27 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	if h.Has("chromaticities") {
 		warnings = append(warnings, "OpenEXR chromaticities are not applied; the preview assumes linear sRGB/Rec.709 primaries.")
 	}
-	if td := h.TileDescription(); td != nil && td.Mode != levelOne {
+	td := h.TileDescription()
+	multipleLevels := td != nil && td.Mode != levelOne
+	if multipleLevels {
 		warnings = append(warnings, "Only the highest-resolution OpenEXR tile level was imported.")
 	}
 	if nonfinite > 0 {
 		warnings = append(warnings, fmt.Sprintf("%d non-finite OpenEXR samples are preserved; the preview maps them to zero.", nonfinite))
 	}
 	box := func(w box2i) []int32 { return []int32{w.Min.X, w.Min.Y, w.Max.X, w.Max.Y} }
-	return &picsetgo.Image{Image: img, Format: d.Format(), Warnings: warnings, Meta: map[string]any{
-		"width": width, "height": height, "compression": h.Compression().String(), "tiled": h.IsTiled(), "channels": channelTypes, "selectedChannels": names,
+	meta := map[string]any{
+		"width": width, "height": height, "compression": h.Compression().String(), "tiled": h.IsTiled(),
+		"channels": channelTypes, "selectedChannels": names,
 		"dataWindow": box(dw), "displayWindow": box(h.DisplayWindow()), "preview": "reinhard-srgb", "premultipliedAlpha": true,
-	}}, nil
+	}
+	if multipleLevels {
+		meta["multipleTileLevels"] = true
+	}
+	if omitted := h.Channels().Len() - len(planes); omitted > 0 {
+		meta["omittedChannels"] = omitted
+	}
+	return &picsetgo.Image{Image: img, Format: d.Format(), Warnings: warnings, Meta: meta}, nil
 }
 
 // DecodeConfig reads only the bounded header and reports the SDR preview model.

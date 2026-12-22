@@ -236,7 +236,7 @@ input[type=checkbox] {
 .review { border-top: 1px solid #b9c7bb; padding-top: 1rem; }
 .review h3 { margin: 0; font-size: 1.1rem; }
 .review-summary { margin: .3rem 0; font-variant-numeric: tabular-nums; }
-.pixel-summary {
+.import-summary, .pixel-summary {
     background: #e6efe7;
     border-left: .25rem solid #317354;
     border-radius: .35rem;
@@ -245,6 +245,7 @@ input[type=checkbox] {
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
+.import-summary[data-status=limited], .import-summary[data-status=unverified],
 .pixel-summary[data-status=changed], .pixel-summary[data-status=unverified] {
     background: #fff3da;
     color: #663b08;

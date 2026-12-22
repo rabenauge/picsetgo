@@ -132,6 +132,10 @@ func TestTileResolutionLevels(t *testing.T) {
 			if err != nil {
 				t.Fatalf("mode=%d rounding=%d: %v", mode, round, err)
 			}
+			r := img.ImportReport(data)
+			if len(r.Findings) != 1 || r.Findings[0].Code != "tile_levels" {
+				t.Fatal(r)
+			}
 			raw := img.Image.(*openexr.FloatImage)
 			for i, want := range []float32{0, .5, 1, 2, 4, 8} {
 				got, _, _, _ := raw.RGBAFloat32At(i%3, i/3)

@@ -111,7 +111,8 @@ decoded budget for the additional read.
   the decoder's primary resolution may differ from the input size.
 
 The baseline is the raster after decoding, entry selection and any requested
-orientation. This cannot detect earlier losses during import. It does not
-verify other layers, unselected resolutions, playback timing, color
-management or native channels outside the exposed samples. Use the separate
+orientation. Use an [import report](import-reports.md) to check for earlier
+reductions in precision or missing frames. The export comparison excludes
+other layers, unselected resolutions, playback timing, color management
+and native channels outside the exposed samples. Use the separate
 [metadata policy](metadata/transfer.md) to check tags, profiles and playback.

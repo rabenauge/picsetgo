@@ -98,6 +98,10 @@ func TestDecode16BitColorsAndTransparency(t *testing.T) {
 		{R: 132, G: 132, B: 132, A: 255}, {R: 24, G: 16, B: 8, A: 255},
 	})
 	decoded, _ := (Decoder{}).Decode(data)
+	r := decoded.ImportReport(data)
+	if len(r.Findings) != 1 || r.Findings[0].Code != "opaque_stp" {
+		t.Fatal(r)
+	}
 	if decoded.Meta["bitDepth"] != 16 || decoded.Meta["semiTransparentPixels"] != 1 || !strings.Contains(strings.Join(decoded.Warnings, " "), "STP") {
 		t.Fatalf("metadata=%v warnings=%v", decoded.Meta, decoded.Warnings)
 	}

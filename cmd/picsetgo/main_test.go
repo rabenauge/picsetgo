@@ -391,3 +391,57 @@ func TestPixelReportCLI(t *testing.T) {
 	invoke(2, "-pixel-report-json", "-preview")
 	invoke(2, "-pixel-report", "-metadata-json")
 }
+
+func TestImportReportCLI(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "in.pfm")
+	output := filepath.Join(dir, "in.png")
+	data, err := os.ReadFile("../../testimgs/netpbm/gray-le.pfm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(input, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	invoke := func(want int, args ...string) {
+		t.Helper()
+		stdout.Reset()
+		stderr.Reset()
+		if got := run("picsetgo", append(args, input), &stdout, &stderr); got != want {
+			t.Fatalf("%v: got %d: %s %s", args, got, stdout.String(), stderr.String())
+		}
+	}
+	invoke(0, "-import-report")
+	if !strings.Contains(stderr.String(), "8-bit") || stdout.Len() != 0 {
+		t.Fatal(stdout.String(), stderr.String())
+	}
+	invoke(0, "-import-report-json")
+	var r picsetgo.ImportReport
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil || r.Status != picsetgo.ImportLimited || r.Source.SampleBits != 32 {
+		t.Fatal(stdout.String(), err)
+	}
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatal("inspection wrote output", err)
+	}
+	invoke(0, "-import-report-json", "-pixel-report-json", "-strict-pixels", "-o", output)
+	var both struct {
+		ImportReport picsetgo.ImportReport
+		PixelReport  picsetgo.PixelReport
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &both); err != nil || both.ImportReport.Status != picsetgo.ImportLimited || both.PixelReport.Status != picsetgo.PixelsIdentical {
+		t.Fatal(stdout.String(), err)
+	}
+	if _, err := os.Stat(output); err != nil {
+		t.Fatal(err)
+	}
+	invoke(2, "-import-report-json", "-preview")
+	invoke(2, "-import-report-json", "-info-json")
+	invoke(2, "-import-report", "-metadata-json")
+	invoke(2, "-import-report", "-export-all", "-o", output)
+	input = "../../testimgs/gif/disposal-transparent.gif"
+	invoke(0, "-entry", "2", "-import-report-json")
+	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil || r.Status != picsetgo.ImportNoIssue || r.Source.EntryIndex == nil || *r.Source.EntryIndex != 2 || r.Source.Frames != 1 {
+		t.Fatal(stdout.String(), err)
+	}
+}

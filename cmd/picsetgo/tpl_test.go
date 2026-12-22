@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/formats/tpl"
 )
 
@@ -63,6 +65,11 @@ func TestCLISelectsTPLTextureAndMip(t *testing.T) {
 	output := filepath.Join(dir, "level.png")
 	if err := os.WriteFile(input, buf.Bytes(), 0600); err != nil {
 		t.Fatal(err)
+	}
+	text, diagnostic, status := runCLI(t, "-texture-index", "1", "-mip-level", "1", "-import-report-json", input)
+	var report picsetgo.ImportReport
+	if status != 0 || json.Unmarshal([]byte(text), &report) != nil || report.Source.EntryIndex == nil || *report.Source.EntryIndex != 2 || report.Source.Width != 2 || len(report.Findings) != 0 {
+		t.Fatal(text, diagnostic)
 	}
 	if stdout, stderr, code := runCLI(t, "-texture-index", "1", "-mip-level", "1", "-o", output, input); code != 0 {
 		t.Fatalf("selected TPL mip exit=%d stdout=%s stderr=%s", code, stdout, stderr)

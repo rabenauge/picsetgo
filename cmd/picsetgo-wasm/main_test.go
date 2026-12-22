@@ -456,3 +456,48 @@ func TestPixelReportBridge(t *testing.T) {
 		t.Fatal("invalid option accepted")
 	}
 }
+
+func TestImportReportBridge(t *testing.T) {
+	registerFunctions()
+	defer closeSource()
+	g := js.Global()
+	input := func(name string) js.Value {
+		data, err := os.ReadFile("../../testimgs/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := g.Get("Uint8Array").New(len(data))
+		js.CopyBytesToJS(b, data)
+		return b
+	}
+	pfm := input("netpbm/gray-le.pfm")
+	for _, result := range []js.Value{g.Call("picsetgoOpen", pfm), g.Call("picsetgoConvert", pfm, "png")} {
+		r := result.Get("importReport")
+		if r.IsUndefined() || r.Get("status").String() != "limited" || r.Get("findings").Index(0).Get("code").String() != "float_to_integer" || !strings.Contains(r.Get("summary").String(), "8-bit") {
+			t.Fatal("missing float conversion report", r)
+		}
+	}
+	g.Call("picsetgoOpen", input("gif/disposal-transparent.gif"))
+	r := g.Call("picsetgoSelectEntry", 1).Get("importReport")
+	if r.IsUndefined() || r.Get("status").String() != "no_issue_detected" || r.Get("source").Get("entryIndex").Int() != 1 {
+		t.Fatal("stale frame report", r)
+	}
+}
+
+func TestTextureImportReportBridge(t *testing.T) {
+	registerFunctions()
+	defer closeSource()
+	// Two RGBA8888 frames in a VTF 7.1 file.
+	data := make([]byte, 64+8)
+	copy(data, "VTF\x00")
+	data[4], data[8], data[12] = 7, 1, 64
+	data[16], data[18], data[24], data[56] = 1, 1, 2, 1
+	copy(data[57:], []byte{255, 255, 255, 255})
+	b := js.Global().Get("Uint8Array").New(len(data))
+	js.CopyBytesToJS(b, data)
+	result := js.Global().Call("picsetgoOpen", b)
+	r := result.Get("importReport")
+	if r.IsUndefined() || r.Get("status").String() != "limited" || r.Get("findings").Index(0).Get("code").String() != "texture_subset" {
+		t.Fatal(js.Global().Get("JSON").Call("stringify", result).String())
+	}
+}

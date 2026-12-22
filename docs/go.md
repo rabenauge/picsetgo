@@ -4,6 +4,8 @@
 
 Start with the [installation guide](getting-started.md). Use `formats/all` for the full registry or import the individual format packages your program needs.
 
+Use an [import report](import-reports.md#go) to compare the decoded raster with the original file headers.
+
 ## Decode a file
 
 ```go
