@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Report lost embedded previews and changed animation playback during metadata conversion. Identify skipped frame fields by index and keep precise DPI under `privacy` when PNG density tags agree.
-- Preserve compatible ICC profiles during Go and CLI conversions with `preserve`, `technical` and unrestricted `strict`. Report skipped profiles and reject their loss in strict mode.
-- Inspect decoder features in Go and the CLI. Query format capabilities in JavaScript with `picsetgoFormatCapabilities()` or the worker's `capabilities` request.
-- Query decoder, encoder and metadata support together in Go and with `picsetgo -format-capabilities`.
+- Warn about lost previews and playback changes. Show frame indices for skipped fields.
+- Keep precise DPI under `privacy` when PNG density tags agree.
+- Preserve compatible ICC profiles. Strict mode fails if a selected profile is lost.
+- Query decoder, encoder and metadata support in Go, the CLI and WebAssembly.
 
 ## picsetgo V 0.6.2
 
