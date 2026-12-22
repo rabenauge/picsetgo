@@ -2607,6 +2607,62 @@ invalidation. For a full texture, use `DecodeWithPalette(data, palette)` directl
 
 ## Format registry API
 
+Use `-format-capabilities` to see which operations your build supports
+without opening an image. A format key returns one JSON object. `all`
+returns an array sorted by key.
+
+```bash
+picsetgo -format-capabilities png
+picsetgo -format-capabilities all
+```
+
+In Go, import the codecs you need and supply a metadata registry.
+This example uses all bundled codecs and adapters.
+
+```go
+import (
+    "fmt"
+
+    "github.com/rabenauge/picsetgo/capabilities"
+    _ "github.com/rabenauge/picsetgo/formats/all"
+    "github.com/rabenauge/picsetgo/metadata/all"
+)
+
+func showFormats() error {
+    registry, err := all.NewRegistry()
+    if err != nil {
+        return err
+    }
+    for _, c := range capabilities.Registered(registry) {
+        fmt.Println(c.Format, c.CanDecode, c.CanEncode)
+    }
+    if c, ok := capabilities.Lookup("png", registry); ok {
+        if c.Encoder != nil {
+            fmt.Println("Maximum bits per channel", c.Encoder.MaxBitDepth)
+        }
+        if c.Metadata != nil {
+            fmt.Println("ICC editing", c.Metadata.CanWriteICC)
+        }
+    }
+    return nil
+}
+```
+
+Both functions return independent snapshots. Pass `nil` for codecs alone.
+Lookup trims whitespace and ignores case. Each key appears once, including
+keys with only a decoder, an encoder or a metadata adapter. The optional
+`decoder` and `encoder` objects keep their own extensions and MIME types.
+Check `canDecode` before offering pixel decoding. HEIC can be recognized
+even when the build omits libheif. A `paletteExtension` such as `.plt0`
+identifies a possible companion file.
+
+The optional `metadata` object includes field operations and constraints.
+Use `metadata.format` for adapter calls. ILBM, PBM, ACBM and ANIM share
+`iff`, and XYZE uses `radiance`. An adapter registered directly for the
+codec key takes precedence. Individual files can impose further limits.
+
+### Decoder discovery
+
 Use `picsetgo.RegisteredFormatInfos()` to get the currently registered decoders
 as machine-readable data:
 

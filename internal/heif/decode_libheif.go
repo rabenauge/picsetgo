@@ -57,6 +57,9 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
+// Enabled reports whether the native HEIC decoder was built in.
+const Enabled = true
+
 // NativeMemoryLimit reports support for the libheif context allocation limit.
 const NativeMemoryLimit = C.picsetgo_has_memory_limit != 0
 

@@ -97,6 +97,9 @@ func TestConcurrentRegistrationAndDecode(t *testing.T) {
 					t.Errorf("invalid snapshot: %v", names)
 				}
 				RegisteredFormatInfos()
+				if c, ok := LookupCodecCapabilities("stable"); !ok || !c.CanDecode {
+					t.Errorf("missing decoder during registration: %+v", c)
+				}
 			}
 		})
 	}

@@ -9,6 +9,9 @@ import (
 	"github.com/rabenauge/picsetgo"
 )
 
+// Enabled reports whether the native HEIC decoder was built in.
+const Enabled = false
+
 // NativeMemoryLimit is unavailable without the native decoder.
 const NativeMemoryLimit = false
 

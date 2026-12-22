@@ -114,14 +114,14 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if meta.capabilities != "" {
+		return meta.describe(flags, stdout, stderr)
+	}
 	if meta.profile.active() {
 		return meta.runProfile(flags, *outPath, stderr)
 	}
 	if meta.bulk.active() {
 		return meta.runBulk(flags, *outPath, stdout, stderr)
-	}
-	if meta.capabilities != "" {
-		return meta.describe(flags, stdout, stderr)
 	}
 	if meta.transfer.Policy != "" || len(meta.transfer.Fields) > 0 && meta.copyFrom == "" {
 		if err := meta.validateConversion(*infoOnly || *infoJSON || *formatsJSON || *exportFormatsJSON || preview && *outPath == ""); err != nil {

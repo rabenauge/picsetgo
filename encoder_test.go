@@ -136,6 +136,9 @@ func TestConcurrentEncoderRegistrationAndExport(t *testing.T) {
 					t.Error(err)
 				}
 				RegisteredExportFormats()
+				if c, ok := LookupCodecCapabilities(name); !ok || !c.CanEncode {
+					t.Errorf("missing encoder after registration: %+v", c)
+				}
 			}
 		})
 	}

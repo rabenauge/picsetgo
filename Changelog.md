@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Query decoder, encoder and metadata support together in Go and with `picsetgo -format-capabilities`.
+
 ## picsetgo V 0.6.2
 
 - Enforce caller limits on padded and floating-point rasters, layered documents, icons and animation frames.

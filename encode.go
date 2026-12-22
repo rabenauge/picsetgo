@@ -53,7 +53,7 @@ func (e *EncodeError) Unwrap() error { return e.Err }
 func Encode(w io.Writer, img *Image, format string, options *EncodeOptions) error {
 	entry, err := lookupEncoder(format)
 	if err != nil {
-		return &EncodeError{Format: normalizeExportName(format), Err: err}
+		return &EncodeError{Format: normalizeFormatName(format), Err: err}
 	}
 	err = encodeWith(entry, w, img, options)
 	if err != nil {
@@ -109,7 +109,7 @@ func EncodeBytes(img *Image, format string, options *EncodeOptions) ([]byte, err
 func EncodeDataURLAs(img *Image, format string, options *EncodeOptions) (string, error) {
 	info, err := ExportFormat(format)
 	if err != nil {
-		return "", &EncodeError{Format: normalizeExportName(format), Err: err}
+		return "", &EncodeError{Format: normalizeFormatName(format), Err: err}
 	}
 	data, err := EncodeBytes(img, info.Format, options)
 	if err != nil {

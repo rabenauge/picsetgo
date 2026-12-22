@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/rabenauge/picsetgo/capabilities"
 	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
@@ -19,6 +20,7 @@ import (
 type metadataOptions struct {
 	profile          profileOptions
 	bulk             bulkEdit
+	capabilityFlag   string
 	capabilities     string
 	text, json       bool
 	format, copyFrom string
@@ -30,13 +32,16 @@ type metadataOptions struct {
 
 func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 	o := new(metadataOptions)
-	fs.Func("metadata-capabilities", "print metadata capabilities as JSON for a format key or all", func(key string) error {
-		if key == "" || o.capabilities != "" {
-			return fmt.Errorf("expected one format key or all")
-		}
-		o.capabilities = key
-		return nil
-	})
+	for _, scope := range []string{"format", "metadata"} {
+		name := scope + "-capabilities"
+		fs.Func(name, "print "+scope+" capabilities as JSON for a format key or all", func(key string) error {
+			if strings.TrimSpace(key) == "" || o.capabilities != "" {
+				return fmt.Errorf("expected one format key or all")
+			}
+			o.capabilityFlag, o.capabilities = name, key
+			return nil
+		})
+	}
 	o.profile.flags(fs)
 	o.bulk.flags(fs)
 	o.conversionFlags(fs)
@@ -321,7 +326,7 @@ func (o *metadataOptions) privacyFlags(fs *flag.FlagSet) {
 // Capability queries never open or edit an image.
 func (o *metadataOptions) describe(fs *flag.FlagSet, stdout, stderr io.Writer) int {
 	if fs.NArg() != 0 || fs.NFlag() != 1 || o.capabilities == "" {
-		fmt.Fprintln(stderr, "error: use -metadata-capabilities with a single format key or all")
+		fmt.Fprintf(stderr, "error: use -%s with a single format key or all\n", o.capabilityFlag)
 		return 2
 	}
 	r, err := all.NewRegistry()
@@ -329,9 +334,19 @@ func (o *metadataOptions) describe(fs *flag.FlagSet, stdout, stderr io.Writer) i
 		fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
-	key := strings.ToLower(o.capabilities)
+	key := strings.ToLower(strings.TrimSpace(o.capabilities))
 	var result any
-	if key == "all" {
+	switch {
+	case o.capabilityFlag == "format-capabilities" && key == "all":
+		result = capabilities.Registered(r)
+	case o.capabilityFlag == "format-capabilities":
+		c, ok := capabilities.Lookup(key, r)
+		if !ok {
+			fmt.Fprintf(stderr, "error: unknown format %q\n", key)
+			return 2
+		}
+		result = c
+	case key == "all":
 		formats := map[string]metadata.Capabilities{}
 		for _, format := range r.Formats() {
 			c, e := r.Capabilities(format)
@@ -342,7 +357,7 @@ func (o *metadataOptions) describe(fs *flag.FlagSet, stdout, stderr io.Writer) i
 			formats[format] = c
 		}
 		result = formats
-	} else {
+	default:
 		result, err = r.Capabilities(key)
 		if err != nil {
 			fmt.Fprintln(stderr, "error:", err)

@@ -39,3 +39,10 @@ func TestDirectDecodersRejectOtherFormats(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledDecoderCapabilities(t *testing.T) {
+	c, ok := picsetgo.LookupCodecCapabilities("heic")
+	if !ok || c.Decoder == nil || c.CanDecode {
+		t.Fatalf("HEIC should be recognized without pixel decoding: %+v", c)
+	}
+}

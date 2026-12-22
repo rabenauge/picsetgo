@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/capabilities"
 )
 
 // This encoder exists only in the test binary (including child processes).
@@ -186,5 +187,62 @@ func TestCLIUnknownOutputExtensionKeepsPNGFallback(t *testing.T) {
 	}
 	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCLIFormatCapabilities(t *testing.T) {
+	stdout, stderr, code := runCLI(t, "-format-capabilities", "PNG")
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit=%d stderr=%s", code, stderr)
+	}
+	var png capabilities.Format
+	if err := json.Unmarshal([]byte(stdout), &png); err != nil {
+		t.Fatal(err)
+	}
+	if png.Format != "png" || !png.CanDecode || !png.CanEncode || png.Decoder.Format != "png" || png.Encoder.MaxBitDepth != 16 || !png.Metadata.CanRead || !png.Metadata.CanWriteICC {
+		t.Fatalf("PNG capabilities %+v", png)
+	}
+
+	stdout, stderr, code = runCLI(t, "-format-capabilities", "all")
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit=%d stderr=%s", code, stderr)
+	}
+	var list []capabilities.Format
+	if err := json.Unmarshal([]byte(stdout), &list); err != nil {
+		t.Fatal(err)
+	}
+	byName := make(map[string]capabilities.Format)
+	for _, c := range list {
+		byName[c.Format] = c
+	}
+	for name, key := range map[string]string{
+		"ilbm": "iff", "pbm": "iff", "acbm": "iff", "anim": "iff",
+		"xyze": "radiance", "heif": "heif", "tex0": "tex0",
+	} {
+		if m := byName[name].Metadata; m == nil || m.Format != key {
+			t.Errorf("%s metadata %+v, want %q", name, m, key)
+		}
+	}
+	if c := byName["test-export"]; !c.CanEncode || c.CanDecode || c.Metadata != nil {
+		t.Errorf("custom encoder %+v", c)
+	}
+	if c := byName["tex0"]; c.PaletteExtension != ".plt0" {
+		t.Errorf("TEX0 companion %q", c.PaletteExtension)
+	}
+	if m := byName["j2k"].Metadata; m == nil || !m.CanRead || m.CanWrite {
+		t.Errorf("expected read-only J2K metadata, got %+v", m)
+	}
+}
+
+func TestCLIFormatCapabilitiesRejectsInvalidQueries(t *testing.T) {
+	for _, args := range [][]string{
+		{"-format-capabilities", "unknown"},
+		{"-format-capabilities", "all", "input.png"},
+		{"-format-capabilities", "jpeg", "-strip-metadata"},
+		{"-format-capabilities", "png", "-metadata-capabilities", "all"},
+	} {
+		if stdout, _, code := runCLI(t, args...); code != 2 || stdout != "" {
+			t.Errorf("%v returned %d and %d output bytes", args, code, len(stdout))
+		}
 	}
 }

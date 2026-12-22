@@ -18,6 +18,9 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "heic" }
 
+// CanDecode reports whether this build includes the native HEIC decoder.
+func (Decoder) CanDecode() bool { return heif.Enabled }
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format:      "heic",

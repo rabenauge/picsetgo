@@ -23,6 +23,10 @@
 // Import [github.com/rabenauge/picsetgo/formats/qoi] for lossless 8-bit
 // RGB and RGBA still image export with the format key "qoi".
 //
+// [RegisteredCodecCapabilities] and [LookupCodecCapabilities] describe both
+// input and output support. Use [github.com/rabenauge/picsetgo/capabilities]
+// to include the adapters in your metadata registry.
+//
 // # Metadata
 //
 // [Image] carries decoder-specific information in Meta, Hardware and Warnings.

@@ -1,6 +1,7 @@
 // Command picsetgo inspects, converts and exports images. It also reads,
 // copies, edits and removes metadata without re-encoding the image.
 //
+//	picsetgo -format-capabilities all
 //	picsetgo -metadata-capabilities all
 //	picsetgo -metadata-json photo.jpg
 //	picsetgo -set-metadata "title=North Sea" -o edited.jpg photo.jpg

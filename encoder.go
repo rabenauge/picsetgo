@@ -125,7 +125,7 @@ func ExportFormatByExtension(extension string) (ExportFormatInfo, error) {
 }
 
 func lookupEncoder(format string) (registeredEncoder, error) {
-	name := normalizeExportName(format)
+	name := normalizeFormatName(format)
 	encoderMu.RLock()
 	entry, ok := encoders[name]
 	encoderMu.RUnlock()
@@ -141,12 +141,12 @@ func cloneExportInfo(info ExportFormatInfo) ExportFormatInfo {
 	return info
 }
 
-func normalizeExportName(name string) string {
+func normalizeFormatName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
 
 func normalizeExtension(ext string) string {
-	return "." + strings.TrimPrefix(normalizeExportName(ext), ".")
+	return "." + strings.TrimPrefix(normalizeFormatName(ext), ".")
 }
 
 func validExportName(name string) bool {
@@ -163,7 +163,7 @@ func validExportName(name string) bool {
 
 func validatedExportInfo(original ExportFormatInfo) (ExportFormatInfo, error) {
 	info := cloneExportInfo(original)
-	info.Format = normalizeExportName(info.Format)
+	info.Format = normalizeFormatName(info.Format)
 	if !validExportName(info.Format) {
 		return info, fmt.Errorf("picsetgo: invalid export format name %q", info.Format)
 	}

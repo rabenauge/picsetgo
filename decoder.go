@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
@@ -12,7 +13,9 @@ import (
 // ErrInputTooLarge indicates that the encoded input exceeds 512 MiB.
 var ErrInputTooLarge = imagelimit.ErrInputTooLarge
 
-// Decoder identifies and decodes one graphics format.
+// Decoder identifies and decodes one graphics format. A decoder with an
+// optional backend may implement CanDecode() bool to report build availability
+// in [CodecCapabilities]. The default is true.
 type Decoder interface {
 	Format() string
 	Match(data []byte) bool
@@ -93,21 +96,25 @@ func RegisteredFormats() []string {
 // registered decoders. Decoders without explicit metadata still appear with
 // their format name.
 func RegisteredFormatInfos() []FormatInfo {
-	mu.RLock()
-	defer mu.RUnlock()
-	out := make([]FormatInfo, 0, len(decoders))
-	for _, d := range decoders {
-		if describer, ok := d.(FormatDescriber); ok {
-			info := describer.FormatInfo()
-			if info.Format == "" {
-				info.Format = d.Format()
-			}
-			out = append(out, info)
-			continue
-		}
-		out = append(out, FormatInfo{Format: d.Format()})
+	registered := registeredDecoders()
+	out := make([]FormatInfo, 0, len(registered))
+	for _, d := range registered {
+		out = append(out, decoderFormatInfo(d))
 	}
 	return out
+}
+
+func decoderFormatInfo(d Decoder) FormatInfo {
+	var info FormatInfo
+	if describer, ok := d.(FormatDescriber); ok {
+		info = describer.FormatInfo()
+		info.Extensions = slices.Clone(info.Extensions)
+		info.MimeTypes = slices.Clone(info.MimeTypes)
+	}
+	if info.Format == "" {
+		info.Format = d.Format()
+	}
+	return info
 }
 
 // Decode detects the source format and decodes it.
