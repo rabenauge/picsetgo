@@ -1,5 +1,11 @@
 # Testing picsetgo
 
+## Metadata field coverage
+
+The [field audit](verification/2026-12-22-metadata-coverage.md) checks
+where each normalized photo field is stored, edited and removed. It includes
+an optional Exiv2 comparison for JPEG tag paths and independent inputs.
+
 ## Metadata round trips
 
 The [round-trip audit](verification/2026-12-22-metadata-roundtrip.md)

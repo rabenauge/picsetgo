@@ -1,0 +1,60 @@
+tag	value	normalized	preserved
+Exif.GPSInfo.GPSDateStamp	2025:01:02	-	yes
+Exif.GPSInfo.GPSMapDatum	WGS-84	-	yes
+Exif.GPSInfo.GPSSpeed	60/1	-	yes
+Exif.GPSInfo.GPSSpeedRef	K	-	yes
+Exif.GPSInfo.GPSTimeStamp	3/1 4/1 5/1	-	yes
+Exif.Photo.CameraOwnerName	Ada	-	yes
+Exif.Photo.Contrast	1	-	yes
+Exif.Photo.DateTimeDigitized	2025:01:02 03:04:05	-	yes
+Exif.Photo.DateTimeOriginal	2025:01:02 03:04:05	dateTimeOriginal	yes
+Exif.Photo.DigitalZoomRatio	2/1	-	yes
+Exif.Photo.ExposureMode	1	-	yes
+Exif.Photo.LensSpecification	24/1 70/1 28/10 40/10	-	yes
+Exif.Photo.LightSource	1	-	yes
+Exif.Photo.OffsetTime	+01:00	-	yes
+Exif.Photo.OffsetTimeDigitized	+01:00	-	yes
+Exif.Photo.OffsetTimeOriginal	+01:00	offsetTimeOriginal	yes
+Exif.Photo.Saturation	1	-	yes
+Exif.Photo.SceneCaptureType	1	-	yes
+Exif.Photo.Sharpness	1	-	yes
+Exif.Photo.SubSecTime	123	-	yes
+Exif.Photo.SubSecTimeDigitized	123	-	yes
+Exif.Photo.SubSecTimeOriginal	123	-	yes
+Iptc.Application2.BylineTitle	Reporter	-	yes
+Iptc.Application2.CountryCode	DEU	-	yes
+Iptc.Application2.DateCreated	2025-01-02	-	yes
+Iptc.Application2.DigitizationDate	2025-01-02	-	yes
+Iptc.Application2.DigitizationTime	03:04:05+00:00	-	yes
+Iptc.Application2.Headline	Story	subtitle	yes
+Iptc.Application2.Program	Editor	-	yes
+Iptc.Application2.ProgramVersion	1.0	-	yes
+Iptc.Application2.SpecialInstructions	No crops	-	yes
+Iptc.Application2.SubLocation	Park	locationDescription	yes
+Iptc.Application2.Subject	IPTC:01002003	-	yes
+Iptc.Application2.TimeCreated	03:04:05+00:00	-	yes
+Iptc.Application2.TransmissionReference	Job123	-	yes
+Iptc.Application2.Urgency	3	-	yes
+Iptc.Application2.Writer	Ada	-	yes
+Xmp.aux.Lens	Prime	lensModel	yes
+Xmp.aux.LensSerialNumber	ABC	lensSerial	yes
+Xmp.aux.SerialNumber	ABC	cameraSerial	yes
+Xmp.dc.format	image/jpeg	-	yes
+Xmp.dc.identifier	Photo123	-	yes
+Xmp.dc.source	Archive	source	yes
+Xmp.exif.DateTimeDigitized	2025-01-02T03:04:05Z	digitizedAt	yes
+Xmp.iptc.CountryCode	DEU	-	yes
+Xmp.iptc.IntellectualGenre	Interview	-	yes
+Xmp.iptc.Location	Park	locationDescription	yes
+Xmp.photoshop.AuthorsPosition	Reporter	-	yes
+Xmp.photoshop.CaptionWriter	Ada	-	yes
+Xmp.photoshop.DateCreated	2025-01-02T03:04:05Z	-	yes
+Xmp.photoshop.Headline	Story	subtitle	yes
+Xmp.photoshop.Instructions	No crops	-	yes
+Xmp.photoshop.Source	Archive	source	yes
+Xmp.photoshop.TransmissionReference	Job123	-	yes
+Xmp.photoshop.Urgency	3	-	yes
+Xmp.xmp.CreateDate	2025-01-02T03:04:05Z	createdAt	yes
+Xmp.xmp.MetadataDate	2025-01-02T03:04:05Z	-	yes
+Xmp.xmpMM.InstanceID	uuid:12345678-1234-1234-1234-123456789abc	-	yes
+Xmp.xmpRights.Marked	True	-	yes

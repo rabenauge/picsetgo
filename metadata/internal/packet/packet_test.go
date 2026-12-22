@@ -3,6 +3,7 @@ package packet
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"math"
@@ -366,6 +367,36 @@ func TestSignedPhotoPrecision(t *testing.T) {
 		want, _ := metadata.Number(value)
 		if m.Camera == nil || m.Camera.ExposureCompensation == nil || math.Abs(*m.Camera.ExposureCompensation-want) > 1e-8 {
 			t.Fatal(value, fields)
+		}
+	}
+}
+
+func TestXMPSublocationOnImage(t *testing.T) {
+	const prefix = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:i="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"><i:CreatorContactInfo rdf:parseType="Resource"><i:CiTelWork>1234</i:CiTelWork>`
+	const suffix = `</i:CreatorContactInfo></rdf:Description></rdf:RDF>`
+	for _, input := range []string{"", prefix + suffix, prefix + "<i:Location>Old</i:Location>" + suffix} {
+		var data []byte
+		if input != "" {
+			data = []byte(input)
+		}
+		if strings.Contains(input, "Old") {
+			m, err := ParseXMP(data, 4096)
+			if err != nil || !slices.Equal(m[metadata.LocationDescription], []string{"Old"}) {
+				t.Fatal(m, err)
+			}
+		}
+		out, err := RewriteXMP(data, metadata.Patch{{Field: metadata.LocationDescription, Op: metadata.Set, Values: []string{"Park"}}}, 4096)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := openXMP(out, 4096)
+		if err != nil {
+			t.Fatal(err)
+		}
+		typ := propertyType{field: metadata.LocationDescription, name: xml.Name{Space: iptcNS, Local: "Location"}}
+		props := p.descriptions[0].properties(typ, nil)
+		if len(props) != 1 || props[0].node.text.String() != "Park" || bytes.Contains(out, []byte("Old")) || (input != "" && !bytes.Contains(out, []byte("<i:CiTelWork>1234</i:CiTelWork>"))) {
+			t.Errorf("unexpected location or changed contact: %s", out)
 		}
 	}
 }

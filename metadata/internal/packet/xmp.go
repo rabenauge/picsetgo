@@ -333,6 +333,10 @@ func (n *xmlNode) properties(typ propertyType, found []property) []property {
 	return found
 }
 
+func (typ propertyType) isContact() bool {
+	return typ.field == metadata.Contact || typ.field == metadata.Website
+}
+
 func (p *xmpPacket) properties(typ propertyType) ([]property, error) {
 	var found []property
 	for _, subject := range p.rdf.children {
@@ -343,7 +347,7 @@ func (p *xmpPacket) properties(typ propertyType) ([]property, error) {
 			return nil, fmt.Errorf("%w: XMP %s on a typed RDF subject", metadata.ErrUnsupported, typ.name.Local)
 		}
 	}
-	if typ.name.Space == iptcNS {
+	if typ.isContact() || typ.field == metadata.LocationDescription {
 		node, err := p.contactResource()
 		if err != nil {
 			return nil, err
@@ -659,7 +663,17 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]b
 			values, keep = nil, false
 		}
 	}
-	if before, present := old[typ.field]; present == keep && slices.Equal(before, values) {
+	// Older releases nested Location under CreatorContactInfo. Move only
+	// the edited property, leaving unknown contact details intact.
+	var legacy bool
+	if typ.field == metadata.LocationDescription && keep && len(props) == 1 {
+		contact, err := p.contactResource()
+		if err != nil {
+			return nil, err
+		}
+		legacy = contact != nil && len(contact.properties(typ, nil)) != 0
+	}
+	if before, present := old[typ.field]; !legacy && present == keep && slices.Equal(before, values) {
 		return p.data, nil
 	}
 	// Apply returns independent slices; escaping cannot change the patch or source.
@@ -668,7 +682,7 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]b
 	}
 	if len(props) == 0 {
 		rendered := renderProperty(typ, values)
-		if typ.name.Space == iptcNS {
+		if typ.isContact() {
 			node, err := p.contactResource()
 			if err != nil {
 				return nil, err
@@ -685,6 +699,21 @@ func (p *xmpPacket) edit(typ propertyType, patch metadata.Patch, limit int) ([]b
 		return addContent(p.data, p.rdf, desc, false), nil
 	}
 	v := props[0]
+	if legacy {
+		a, b := v.node.start, v.node.end
+		if v.attrIndex >= 0 {
+			a, b, err = attributeSpan(p.data, v.node, v.attrIndex)
+			if err != nil {
+				return nil, err
+			}
+		}
+		// Reparse after removal because offsets in the image description changed.
+		clean, err := openXMP(splice(p.data, a, b, ""), limit)
+		if err != nil {
+			return nil, err
+		}
+		return addContent(clean.data, clean.descriptions[0], renderProperty(typ, values), false), nil
+	}
 	if v.attrIndex >= 0 {
 		a, b, err := attributeSpan(p.data, v.node, v.attrIndex)
 		if err != nil {
