@@ -1,11 +1,22 @@
 # PicSetGo
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/rabenauge/picsetgo.svg)](https://pkg.go.dev/github.com/rabenauge/picsetgo)
+[![Documentation checks](https://img.shields.io/github/actions/workflow/status/rabenauge/picsetgo/docs.yml?branch=main&label=docs)](docs/README.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![WebAssembly demo](https://img.shields.io/badge/WebAssembly-demo-654FF0)](https://rabenauge.github.io/picsetgo/)
+[![Latest tagged release](https://img.shields.io/github/v/tag/rabenauge/picsetgo?sort=semver&label=release)](https://github.com/rabenauge/picsetgo/tags)
+[![Go tests](https://github.com/rabenauge/picsetgo/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/rabenauge/picsetgo/actions/workflows/tests.yml)
+
 **Read the past. Preserve the present. Convert for the future.**
 
 PicSetGo is a Go library, command-line tool and WebAssembly converter for
 **loading and saving images, exploring image collections and managing metadata**.
 It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
+
+<!-- format-counts -->
+The default build supports **66 import formats** and **28 export formats**.
+<!-- /format-counts -->
 
 [Try it in your browser](https://rabenauge.github.io/picsetgo/) ·
 [Documentation](docs/README.md) ·

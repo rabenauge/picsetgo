@@ -17,8 +17,8 @@ help:
 	  '  help     List targets and format packages' \
 	  '  build    Build the CLI (default target)' \
 	  '  test     Run the full Go test suite' \
-	  '  docs     Regenerate the format support table' \
-	  '  docs-check  Verify format support and local documentation links' \
+	  '  docs     Regenerate README counts and the format support table' \
+	  '  docs-check  Verify format counts, the table and local links' \
 	  '  install  Install the selected CLI (PREFIX or DESTDIR can change the destination)' \
 	  '  wasm     Build the browser bundle' \
 	  '  serve    Build and serve the browser bundle (PORT=8080 by default)' \

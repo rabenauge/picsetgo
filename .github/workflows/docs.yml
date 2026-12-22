@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Check the format table and internal links
+      - name: Check README counts, the format table and internal links
         run: make docs-check
       - name: Test the documentation tools
         run: go test ./internal/docgen

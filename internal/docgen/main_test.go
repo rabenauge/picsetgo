@@ -17,9 +17,12 @@ func TestTableSeparatesCodecsAndAdapters(t *testing.T) {
 		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "tags"}, Metadata: &metadata.Capabilities{CanRead: true, CanWrite: true}},
 	}
 	routes := map[string]string{"icons": "icons.md", "tags": "metadata.md"}
-	got, err := table(formats, routes)
+	got, counts, err := table(formats, routes)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if counts.imports != 1 || counts.exports != 0 {
+		t.Errorf("metadata-only key included in counts: %+v", counts)
 	}
 	for _, row := range []string{"[icons](icons.md) | Yes | - | Yes | - | -", "[tags](metadata.md) | - | - | - | Yes | Yes"} {
 		if !strings.Contains(got, row) {
@@ -27,7 +30,7 @@ func TestTableSeparatesCodecsAndAdapters(t *testing.T) {
 		}
 	}
 	delete(routes, "tags")
-	if _, err := table(formats, routes); err == nil {
+	if _, _, err := table(formats, routes); err == nil {
 		t.Fatal("missing format guide silently omitted")
 	}
 }
@@ -44,16 +47,54 @@ func TestTableReportsXYZEThroughRadiance(t *testing.T) {
 	routes := map[string]string{"radiance": "radiance.md", "xyze": "radiance.md"}
 	for _, available := range []bool{true, false} {
 		radiance.CanDecode = available
-		got, err := table([]capabilities.Format{xyze, radiance}, routes)
+		got, counts, err := table([]capabilities.Format{xyze, radiance}, routes)
 		if err != nil {
 			t.Fatal(err)
 		}
 		want := "-"
+		imports := 0
 		if available {
 			want = "Yes (via radiance)"
+			imports = 2
+		}
+		if counts.imports != imports || counts.exports != 2 {
+			t.Errorf("Radiance available = %t, unexpected counts: %+v", available, counts)
 		}
 		if !strings.Contains(got, "[xyze](radiance.md) | "+want+" | Yes |") {
 			t.Errorf("Radiance available = %t, expected XYZE decode cell %q", available, want)
+		}
+	}
+}
+
+func TestOptionalHEICDoesNotChangeCounts(t *testing.T) {
+	heic, ok := capabilities.Lookup("heic", nil)
+	if !ok || heic.Decoder == nil {
+		t.Fatal("missing HEIC registration")
+	}
+	for _, available := range []bool{false, true} {
+		heic.CanDecode = available
+		_, counts, err := table([]capabilities.Format{heic}, map[string]string{"heic": "heic.md"})
+		if err != nil || counts.imports != 0 {
+			t.Fatalf("HEIC available = %t, counts = %+v, error = %v", available, counts, err)
+		}
+	}
+}
+
+func TestReadmeCounts(t *testing.T) {
+	const before = "# PicSetGo\n\n<!-- format-counts -->\n"
+	const after = "\n<!-- /format-counts -->\n\n## Project\n"
+	const original = before + "old totals" + after
+	counts := formatCounts{imports: 12, exports: 3}
+	got, err := counts.updateReadme(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != before+"The default build supports **12 import formats** and **3 export formats**."+after {
+		t.Fatalf("unexpected README: %s", got)
+	}
+	for _, invalid := range []string{"", before, after, after + before, original + original} {
+		if _, err := counts.updateReadme(invalid); err == nil {
+			t.Errorf("accepted missing or duplicate markers in %q", invalid)
 		}
 	}
 }
