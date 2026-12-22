@@ -17,6 +17,22 @@ async function until(check, message) {
 }
 
 try {
+    const worker = new Worker("/assets/picsetgo-worker.js");
+    try {
+        const messages = new Map();
+        worker.onmessage = ({ data }) => messages.set(data.id ?? data.type, data);
+        await until(() => messages.has("ready"), "Capability worker did not load");
+        worker.postMessage({ type: "capabilities", id: 1, format: "gif" });
+        worker.postMessage({ type: "capabilities", id: 2 });
+        worker.postMessage({ type: "capabilities", id: 3, format: "missing" });
+        await until(() => messages.has(3), "No capability replies");
+        const gif = messages.get(1);
+        assert(gif.type === "capabilities" && gif.result.decoderCapabilities.supportsAnimation, "Missing GIF import");
+        assert(messages.get(2).result.some(c => c.format === "tex0" && c.paletteExtension === ".plt0"), "Missing palette information");
+        assert(messages.get(3).type === "error", "Expected an unknown format error");
+    } finally {
+        worker.terminate();
+    }
     await import("/assets/picsetgo-converter.js");
     const ui = document.querySelector("picsetgo-converter").shadowRoot;
     const select = ui.querySelector("select");

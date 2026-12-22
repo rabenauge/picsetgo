@@ -25,6 +25,15 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "radiance" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(false),
+		SupportsAnimation: new(false), SupportsHDR: new(true),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (d Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: d.Format(), Description: "Radiance HDR (RGBE and XYZE)",
 		Extensions: []string{".hdr", ".pic", ".rgbe", ".xyze"}, MimeTypes: []string{mimeType}}

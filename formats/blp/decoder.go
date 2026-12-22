@@ -19,6 +19,16 @@ type Decoder struct{}
 
 func init()                    { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string { return "blp" }
+
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(true), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (d Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: d.Format(), Description: "Blizzard BLP1 and BLP2 textures with mipmaps", Extensions: []string{".blp"}, MimeTypes: []string{"image/x-blp"}}
 }

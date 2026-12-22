@@ -305,3 +305,36 @@ func binaryResult(t *testing.T, response js.Value) []byte {
 	js.CopyBytesToGo(result, value)
 	return result
 }
+
+func TestFormatCapabilitiesBridge(t *testing.T) {
+	registerFunctions()
+	query := js.Global().Get("picsetgoFormatCapabilities")
+	if query.Type() != js.TypeFunction {
+		t.Fatal("missing format capability query")
+	}
+	entry := query.Invoke(" PNG ")
+	if entry.Get("format").String() != "png" || !entry.Get("canDecode").Bool() ||
+		entry.Get("decoderCapabilities").Get("supportsAnimation").Bool() ||
+		entry.Get("encoder").Get("maxBitDepth").Int() != 16 || !entry.Get("metadata").Get("canWriteICC").Bool() {
+		t.Fatal("incomplete PNG capabilities")
+	}
+	all := query.Invoke()
+	var found bool
+	for i := 0; i < all.Length(); i++ {
+		c := all.Index(i)
+		if c.Get("format").String() == "heic" {
+			found = true
+			if c.Get("canDecode").Bool() || !c.Get("metadata").Get("canRead").Bool() {
+				t.Fatal("HEIC availability differs from the WASM build")
+			}
+		}
+	}
+	if !found {
+		t.Fatal("missing HEIC entry")
+	}
+	for _, args := range [][]any{{"bad-format"}, {""}, {123}, {"png", "gif"}} {
+		if query.Invoke(args...).Get("error").Type() != js.TypeString {
+			t.Fatalf("invalid arguments accepted: %v", args)
+		}
+	}
+}

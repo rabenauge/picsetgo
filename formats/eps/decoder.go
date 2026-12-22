@@ -33,6 +33,15 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "eps" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 16, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(true),
+	}
+}
+
 func (d Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format:      d.Format(),

@@ -18,6 +18,15 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "heic" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 // CanDecode reports whether this build includes the native HEIC decoder.
 func (Decoder) CanDecode() bool { return heif.Enabled }
 

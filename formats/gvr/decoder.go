@@ -32,6 +32,15 @@ func (Decoder) PaletteExtension() string { return ".gvp" }
 
 func (Decoder) Format() string { return "gvr" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (d Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format: d.Format(), Description: "Sega GameCube/Wii GVR texture",

@@ -20,6 +20,16 @@ type Decoder struct{}
 
 func init()                    { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string { return "pkm" }
+
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: "pkm", Description: "PKM 1.0/2.0 ETC and EAC textures", Extensions: []string{".pkm"}}
 }

@@ -24,6 +24,16 @@ type Decoder struct{}
 
 func init()                    { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string { return "basis" }
+
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(true), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: "basis", Description: "Basis Universal ETC1S and UASTC LDR 4x4 textures", Extensions: []string{".basis"}}
 }

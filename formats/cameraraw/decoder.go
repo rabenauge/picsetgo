@@ -25,7 +25,17 @@ var errUnknown = errors.New("unrecognized camera RAW container")
 
 type Decoder struct{}
 
-func (Decoder) Format() string            { return "cameraraw" }
+func (Decoder) Format() string { return "cameraraw" }
+
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 16, SupportsTransparency: new(false),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(true),
+	}
+}
+
 func (Decoder) SpecializesFormat() string { return "tiff" }
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: "cameraraw", Description: "Camera RAW Preview Import (embedded camera-rendered images)", Extensions: []string{".dng", ".cr2", ".nef", ".nrw", ".arw", ".pef", ".orf", ".rw2", ".srw", ".cr3", ".raf", ".rwl", ".sr2", ".srf", ".iiq", ".erf", ".mef"}}

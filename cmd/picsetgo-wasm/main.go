@@ -14,6 +14,7 @@ import (
 	"syscall/js"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/capabilities"
 	_ "github.com/rabenauge/picsetgo/formats/all"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
@@ -220,7 +221,30 @@ func exportOpened(this js.Value, args []js.Value) any {
 }
 
 func exportFormats(this js.Value, args []js.Value) any {
-	data, err := json.Marshal(picsetgo.RegisteredExportFormatInfos())
+	return jsJSON(picsetgo.RegisteredExportFormatInfos())
+}
+
+// Query on demand so the metadata field catalog stays out of worker startup.
+func formatCapabilities(this js.Value, args []js.Value) any {
+	if len(args) > 1 || len(args) == 1 && args[0].Type() != js.TypeString {
+		return failure("expected an optional format key")
+	}
+	r, err := registry()
+	if err != nil {
+		return failure(err.Error())
+	}
+	if len(args) == 0 {
+		return jsJSON(capabilities.Registered(r))
+	}
+	c, ok := capabilities.Lookup(args[0].String(), r)
+	if !ok {
+		return failure("unknown format")
+	}
+	return jsJSON(c)
+}
+
+func jsJSON(value any) any {
+	data, err := json.Marshal(value)
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
@@ -279,6 +303,7 @@ func registerFunctions() {
 	global := js.Global()
 	global.Set("picsetgoMaxInputBytes", maxInputBytes)
 	global.Set("picsetgoExportFormats", js.FuncOf(exportFormats))
+	global.Set("picsetgoFormatCapabilities", js.FuncOf(formatCapabilities))
 	global.Set("picsetgoICC", js.FuncOf(profileAction))
 	global.Set("picsetgoMaxICCBytes", metadata.MaxICCSize)
 	global.Set("picsetgoOpen", js.FuncOf(openImage))

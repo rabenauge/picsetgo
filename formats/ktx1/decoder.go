@@ -28,6 +28,15 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "ktx1" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 16, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(true),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: "ktx1", Description: "Khronos KTX 1.0 textures with byte, packed 16-bit, BC1–BC7, ETC1/2, EAC, ASTC LDR, or PVRTC1/2 samples",
 		Extensions: []string{".ktx"}, MimeTypes: []string{"image/ktx"}}

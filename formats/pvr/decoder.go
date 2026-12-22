@@ -18,6 +18,15 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return "pvr" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 32, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(true),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 // PaletteExtension names the sibling palette used only by indexed Dreamcast textures.
 func (Decoder) PaletteExtension() string { return ".pvp" }
 

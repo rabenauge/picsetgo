@@ -43,6 +43,8 @@ self.onmessage = ({ data: { type, id, buffer, palette, format, setting, action }
         if (type === 'open') {
             const source = new Uint8Array(buffer);
             result = palette ? self.picsetgoOpen(source, new Uint8Array(palette)) : self.picsetgoOpen(source);
+        } else if (type === 'capabilities') {
+            result = format === undefined ? self.picsetgoFormatCapabilities() : self.picsetgoFormatCapabilities(format);
         } else if (type === 'icc') {
             result = action === 'set' ? self.picsetgoICC(action, new Uint8Array(buffer)) : self.picsetgoICC(action);
         } else if (type === 'export') {

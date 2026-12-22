@@ -270,3 +270,56 @@ func TestBTIWithICOPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestBundledDecoderCapabilities(t *testing.T) {
+	for _, c := range picsetgo.RegisteredCodecCapabilities() {
+		f := c.DecoderCapabilities
+		if c.Decoder == nil {
+			if f != nil {
+				t.Errorf("encoder-only %s has decoder capabilities", c.Format)
+			}
+			continue
+		}
+		if f == nil || f.SupportsAnimation == nil || f.SupportsTransparency == nil || f.SupportsHDR == nil || f.SupportsMipmaps == nil || f.SupportsMultipleImages == nil || f.SupportsEmbeddedPreview == nil || f.MaxBitDepth <= 0 {
+			t.Errorf("%s has incomplete decoder capabilities: %+v", c.Format, f)
+			continue
+		}
+		if f.SupportsExternalPalette != (c.PaletteExtension != "") {
+			t.Errorf("%s palette support disagrees with companion", c.Format)
+		}
+	}
+}
+
+func TestDecoderOperations(t *testing.T) {
+	features := func(name string) *picsetgo.DecoderCapabilities {
+		t.Helper()
+		c, ok := picsetgo.LookupCodecCapabilities(name)
+		if !ok || c.DecoderCapabilities == nil {
+			t.Fatalf("no decoder capabilities for %s", name)
+		}
+		return c.DecoderCapabilities
+	}
+	// These describe operations available to callers, even where an input
+	// container has features that the decoder does not expose.
+	if png := features("png"); png.MaxBitDepth != 16 || !*png.SupportsTransparency || *png.SupportsAnimation || *png.SupportsHDR {
+		t.Error("PNG should expose a 16-bit still with transparency")
+	}
+	if gif := features("gif"); !*gif.SupportsAnimation || !*gif.SupportsTransparency || *gif.SupportsMultipleImages {
+		t.Error("GIF frames should count as animation")
+	}
+	if dds := features("dds"); !*dds.SupportsHDR || !*dds.SupportsMipmaps || !dds.SupportsStreaming {
+		t.Error("DDS should expose native HDR samples, selectable mipmaps and streaming")
+	}
+	if psd := features("psd"); psd.MaxBitDepth != 32 || !*psd.SupportsEmbeddedPreview || !psd.SupportsStreaming {
+		t.Error("PSD should expose 32-bit samples, thumbnail access and streaming")
+	}
+	if tpl := features("tpl"); !*tpl.SupportsMultipleImages || !*tpl.SupportsMipmaps || tpl.SupportsStreaming {
+		t.Error("TPL should expose texture and level selection without forward streaming")
+	}
+	if !features("tex0").SupportsExternalPalette || features("jpeg").SupportsExternalPalette {
+		t.Error("unexpected companion palette support")
+	}
+	if *features("tiff").SupportsMultipleImages || *features("tim2").SupportsMipmaps {
+		t.Error("first-page and base-level imports must not advertise selection")
+	}
+}

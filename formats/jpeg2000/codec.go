@@ -31,7 +31,17 @@ func init() {
 	}
 }
 
-func (f format) Format() string                  { return f.name }
+func (f format) Format() string { return f.name }
+
+func (format) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 16, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (f format) Match(data []byte) bool          { return bytes.HasPrefix(data, []byte(f.magic)) }
 func (f format) MatchSignature(data []byte) bool { return f.Match(data) }
 func (f format) FormatInfo() picsetgo.FormatInfo {

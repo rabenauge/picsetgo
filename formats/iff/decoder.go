@@ -35,6 +35,19 @@ func (PBMDecoder) Format() string  { return "pbm" }
 func (ACBMDecoder) Format() string { return "acbm" }
 func (ANIMDecoder) Format() string { return "anim" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(true),
+		SupportsAnimation: new(true), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
+func (PBMDecoder) DecoderFeatures() picsetgo.DecoderFeatures  { return (Decoder{}).DecoderFeatures() }
+func (ACBMDecoder) DecoderFeatures() picsetgo.DecoderFeatures { return (Decoder{}).DecoderFeatures() }
+func (ANIMDecoder) DecoderFeatures() picsetgo.DecoderFeatures { return (Decoder{}).DecoderFeatures() }
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format:      "ilbm",

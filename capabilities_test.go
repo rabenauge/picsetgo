@@ -1,6 +1,7 @@
 package picsetgo
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 )
@@ -65,5 +66,46 @@ func TestFormatCapabilitySnapshots(t *testing.T) {
 	next := RegisteredCodecCapabilities()[0]
 	if next.Decoder.Extensions[0] != ".png" || next.Decoder.MimeTypes[0] != "image/png" || next.Encoder.Extensions[0] != ".png" {
 		t.Fatalf("mutated snapshot %+v", next)
+	}
+}
+
+type featureDecoder struct {
+	registryDecoder
+	features DecoderFeatures
+}
+
+func (d featureDecoder) DecoderFeatures() DecoderFeatures { return d.features }
+
+func TestDecoderFeatureDeclarations(t *testing.T) {
+	isolatedRegistry(t)
+	isolatedEncoders(t)
+	Register(registryDecoder{name: "unknown"})
+	Register(featureDecoder{registryDecoder{name: "partial"}, DecoderFeatures{
+		SupportsAnimation: new(false), SupportsHDR: new(true), MaxBitDepth: 32,
+	}})
+	c, _ := LookupCodecCapabilities("partial")
+	f := c.DecoderCapabilities
+	if f == nil || f.SupportsAnimation == nil || *f.SupportsAnimation || f.SupportsHDR == nil || !*f.SupportsHDR || f.SupportsTransparency != nil || f.MaxBitDepth != 32 {
+		t.Fatalf("partial decoder declaration %+v", f)
+	}
+	*f.SupportsHDR = false
+	again, _ := LookupCodecCapabilities("partial")
+	if !*again.DecoderCapabilities.SupportsHDR {
+		t.Fatal("snapshot changed the decoder declaration")
+	}
+	c, _ = LookupCodecCapabilities("unknown")
+	if c.DecoderCapabilities.SupportsAnimation != nil || c.DecoderCapabilities.MaxBitDepth != 0 {
+		t.Fatalf("invented features for a plain decoder: %+v", c)
+	}
+	b, err := json.Marshal(again.DecoderCapabilities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(b, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := fields["supportsTransparency"]; present || fields["supportsAnimation"] != false || fields["supportsHDR"] != true {
+		t.Fatalf("unknown and false should differ in JSON: %s", b)
 	}
 }

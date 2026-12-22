@@ -24,6 +24,15 @@ func init() { picsetgo.Register(Decoder{}) }
 
 func (Decoder) Format() string { return format }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 16, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format: format, Description: "OpenRaster layered image", Extensions: []string{".ora"}, MimeTypes: []string{mimeType},

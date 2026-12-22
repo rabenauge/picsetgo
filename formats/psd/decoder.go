@@ -26,6 +26,15 @@ func init() {
 
 func (Decoder) Format() string { return "psd" }
 
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 32, SupportsTransparency: new(true),
+		SupportsAnimation: new(false), SupportsHDR: new(true),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(true),
+	}
+}
+
 func (d Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format: d.Format(), Description: "Adobe Photoshop document (saved composite)",

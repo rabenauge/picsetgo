@@ -133,6 +133,7 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 
 | Request sent with `worker.postMessage` | Successful response |
 | --- | --- |
+| `{ type: "capabilities", id }` with optional `format` | `{ type: "capabilities", id, result }` with the full list or one format entry |
 | `{ type: "open", id, buffer }` with optional `palette` | `{ type: "open", id, result }` with source metadata and a preview or `previewError` |
 | `{ type: "export", id, format }` with optional integer `setting` | `{ type: "export", id, result }` with encoded bytes |
 | `{ type: "icc", id, action }` with `buffer` for `"set"` | `{ type: "icc", id, action, result }` with a profile or source-format copy |
@@ -144,7 +145,7 @@ A request failure returns `{ type: "error", id, error }`. You can try another op
 
 ## JavaScript API
 
-The [Go bridge](../cmd/picsetgo-wasm/main.go) registers eight synchronous functions in the JavaScript context that starts Go. Direct calls can block the main thread. Use the supplied worker for interactive applications or load the bridge in your own dedicated worker.
+The [Go bridge](../cmd/picsetgo-wasm/main.go) registers nine synchronous functions in the JavaScript context that starts Go. Direct calls can block the main thread. Use the supplied worker for interactive applications or load the bridge in your own dedicated worker.
 
 Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file bytes. Convert a file with `new Uint8Array(await file.arrayBuffer())`. Optional `palette` arguments take encoded companion files. Omit unused arguments. In particular, omit the second argument to `picsetgoExport` for encoder defaults.
 
@@ -155,6 +156,7 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 | `picsetgoClose()` | Drops the current source and returns `null`. Independent results already copied to JavaScript remain usable. |
 | `picsetgoConvert(bytes, format, palette?)` | Converts once with default encoder settings. Returns binary output plus source `metadata`. Leaves the open source unchanged. |
 | `picsetgoExportFormats()` | Returns an array of encoder descriptors for this build. No open source required. |
+| `picsetgoFormatCapabilities(format?)` | Returns [one format or the full list](#format-capabilities) for this build without opening or changing an image. |
 | `picsetgoICC(action, profile?)` | Returns binary output from the open source. See [ICC profiles](#icc-profiles). |
 | `picsetgoToImage(bytes)` | Legacy preview helper. Returns a PNG or GIF data URL, or an error string. |
 | `picsetgoGetMeta(bytes)` | Returns the source summary as a JSON string, or a plain error string. It attempts to decode the image and can fall back to container metadata. |
@@ -237,6 +239,30 @@ form.onsubmit = async event => {
 </script>
 </html>
 ```
+
+## Format capabilities
+
+Call `picsetgoFormatCapabilities()` for all registered keys in alphabetical
+order. Pass a key to fetch one entry, including its metadata field rules.
+Unknown keys return `{ error }`. The worker fetches this information on
+demand and keeps the existing `ready.formats` encoder list.
+
+```js
+const gif = picsetgoFormatCapabilities("gif");
+if (gif.error) throw new Error(gif.error);
+if (gif.canDecode && gif.decoderCapabilities?.supportsAnimation === true) {
+    console.log("GIF animation import available");
+}
+```
+
+In the worker API, send `worker.postMessage({ type: "capabilities", id: 1, format: "gif" })`
+after `ready` and read `data.result` in the matching response. Omit `format`
+to request the full list.
+
+The [decoder flags](../README.md#decoder-capabilities) describe the linked
+Go packages. For instance, a selectable mip level may require a Go API.
+The browser's PNG and JPEG fallback is independent of decoder registration
+in selective builds. A HEIC entry can provide metadata with `canDecode: false`.
 
 ## Export settings
 

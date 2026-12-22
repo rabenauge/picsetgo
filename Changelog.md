@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inspect decoder features in Go and the CLI. Query format capabilities in JavaScript with `picsetgoFormatCapabilities()` or the worker's `capabilities` request.
 - Query decoder, encoder and metadata support together in Go and with `picsetgo -format-capabilities`.
 
 ## picsetgo V 0.6.2

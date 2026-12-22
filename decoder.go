@@ -125,6 +125,11 @@ func Decode(data []byte) (*Image, error) {
 	return decodeBytes(data, registeredDecoders())
 }
 
+type paletteDecoder interface {
+	SignatureMatcher
+	DecodeWithPalette(texture, palette []byte) (*Image, error)
+}
+
 // DecodeWithPalette decodes a texture with a separate palette file. The
 // texture signature selects the registered decoder, which validates the
 // supplied palette against the texture. Both arguments contain complete files.
@@ -136,9 +141,7 @@ func DecodeWithPalette(texture, palette []byte) (*Image, error) {
 	if d == nil {
 		return nil, errors.New("unknown or unsupported texture signature")
 	}
-	paired, ok := d.(interface {
-		DecodeWithPalette(texture, palette []byte) (*Image, error)
-	})
+	paired, ok := d.(paletteDecoder)
 	if !ok {
 		return nil, fmt.Errorf("%s does not accept a companion palette", d.Format())
 	}

@@ -17,6 +17,16 @@ type Decoder struct{}
 
 func init()                    { picsetgo.Register(Decoder{}) }
 func (Decoder) Format() string { return "doodle" }
+
+func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	return picsetgo.DecoderFeatures{
+		MaxBitDepth: 8, SupportsTransparency: new(false),
+		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsEmbeddedPreview: new(false),
+	}
+}
+
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{Format: "doodle", Description: "C64 Doodle HiRes bitmap", Extensions: []string{".dd"}, MimeTypes: []string{"application/x-c64-image"}}
 }

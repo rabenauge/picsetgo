@@ -2661,6 +2661,32 @@ Use `metadata.format` for adapter calls. ILBM, PBM, ACBM and ANIM share
 `iff`, and XYZE uses `radiance`. An adapter registered directly for the
 codec key takes precedence. Individual files can impose further limits.
 
+### Decoder capabilities
+
+Read `c.DecoderCapabilities` in Go or `decoderCapabilities` in JSON.
+The object is present when a decoder is registered. Check `canDecode`
+for backend availability first. A true flag applies to at least one
+supported variant. Inspect the file to determine which features it uses.
+
+| JSON field | Meaning |
+| --- | --- |
+| `supportsAnimation` | Decoding can populate `Image.Frames`, including palette cycles and ZX Spectrum FLASH. PNG, WebP and JPEG XL import a still. |
+| `supportsTransparency` | Some pixels can be transparent, including binary masks. |
+| `supportsHDR` | Native HDR samples are available through the format package, including PFM through `netpbm.DecodeSamplesContext`. |
+| `maxBitDepth` | Maximum retained bits per color channel. For RGBE and XYZE this counts the eight component bits. |
+| `supportsMipmaps` | The package lets callers select a stored mip level. |
+| `supportsMultipleImages` | Callers can access distinct images such as TPL textures, OpenRaster layers or Amiga icon states. Frames, mipmaps, previews and automatic selection of one rendition are excluded. |
+| `supportsEmbeddedPreview` | The package can read a stored preview or thumbnail, as in Camera RAW, EPS or Photoshop files. |
+| `supportsExternalPalette` | The decoder accepts a companion through `DecodeWithPalette`. |
+| `supportsStreaming` | `DecodeReader` can dispatch to the decoder's own forward reader. Buffering depends on the codec and input. Seekable reader support alone does not qualify. |
+
+Custom decoders can implement `picsetgo.DecoderFeatureProvider` by returning
+`picsetgo.DecoderFeatures` from `DecoderFeatures()`. Use `new(true)` or
+`new(false)` for known flags. A nil flag or a zero bit depth means unknown
+and is omitted from JSON. The registry derives the last two flags from the
+decoder's methods. See the [WASM API](docs/wasm.md#format-capabilities)
+for direct JavaScript and worker queries.
+
 ### Decoder discovery
 
 Use `picsetgo.RegisteredFormatInfos()` to get the currently registered decoders
