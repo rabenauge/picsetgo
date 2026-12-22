@@ -21,7 +21,7 @@ func TestTableSeparatesCodecsAndAdapters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []string{"[icons](icons.md) | Yes | — | Yes | — | —", "[tags](metadata.md) | — | — | — | Yes | Yes"} {
+	for _, row := range []string{"[icons](icons.md) | Yes | - | Yes | - | -", "[tags](metadata.md) | - | - | - | Yes | Yes"} {
 		if !strings.Contains(got, row) {
 			t.Fatalf("missing %q in %s", row, got)
 		}
@@ -29,6 +29,32 @@ func TestTableSeparatesCodecsAndAdapters(t *testing.T) {
 	delete(routes, "tags")
 	if _, err := table(formats, routes); err == nil {
 		t.Fatal("missing format guide silently omitted")
+	}
+}
+
+func TestTableReportsXYZEThroughRadiance(t *testing.T) {
+	radiance, ok := capabilities.Lookup("radiance", nil)
+	if !ok || !radiance.CanDecode {
+		t.Fatal("missing Radiance decoder")
+	}
+	xyze, ok := capabilities.Lookup("xyze", nil)
+	if !ok || !xyze.CanEncode {
+		t.Fatal("missing XYZE encoder")
+	}
+	routes := map[string]string{"radiance": "radiance.md", "xyze": "radiance.md"}
+	for _, available := range []bool{true, false} {
+		radiance.CanDecode = available
+		got, err := table([]capabilities.Format{xyze, radiance}, routes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "-"
+		if available {
+			want = "Yes (via radiance)"
+		}
+		if !strings.Contains(got, "[xyze](radiance.md) | "+want+" | Yes |") {
+			t.Errorf("Radiance available = %t, expected XYZE decode cell %q", available, want)
+		}
 	}
 }
 

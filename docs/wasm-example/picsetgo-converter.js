@@ -837,7 +837,7 @@ export class PicsetgoConverter extends HTMLElement {
         const messages = [...(transfer.warnings || [])];
         for (const { frame, field, reason } of transfer.skipped || []) {
             const path = frame == null ? field : `frame[${frame}].${field}`;
-            messages.push(`Skipped ${path} — ${reason}`);
+            messages.push(`Skipped ${path} - ${reason}`);
         }
         for (const message of new Set(messages)) {
             const li = document.createElement('li');

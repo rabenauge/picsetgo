@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/rabenauge/picsetgo/capabilities"
@@ -96,7 +97,7 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 - **Collection** means the decoder can index individual entries. Other decoders still open as a single image.
 - **Read tags** and **Write tags** refer to metadata adapters. Writing means at least one field supports Set.
   Some keys identify only an adapter. Several codecs can share one adapter.
-- **Yes** applies to at least one supported variant. **—** means the registry does not advertise the operation.
+- **Yes** applies to at least one supported variant. **-** means the registry does not advertise the operation.
 
 | Format key | Decode | Encode | Collection | Read tags | Write tags |
 | --- | :---: | :---: | :---: | :---: | :---: |
@@ -105,15 +106,22 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 		if v {
 			return "Yes"
 		}
-		return "—"
+		return "-"
 	}
+	// XYZE has its own export key but shares the Radiance input decoder.
+	readsXYZE := slices.ContainsFunc(formats, func(f capabilities.Format) bool {
+		return f.Format == "radiance" && f.CanDecode && f.Decoder != nil && slices.Contains(f.Decoder.Extensions, ".xyze")
+	})
 	for _, f := range formats {
 		path, ok := routes[f.Format]
 		if !ok {
 			return "", fmt.Errorf("no format guide for %q. Add a formats marker under docs/formats", f.Format)
 		}
 		decode := yes(f.CanDecode)
-		if f.Format == "heic" && f.Decoder != nil {
+		switch {
+		case f.Format == "xyze" && !f.CanDecode && readsXYZE:
+			decode = "Yes (via radiance)"
+		case f.Format == "heic" && f.Decoder != nil:
 			decode = "Optional"
 		}
 		fmt.Fprintf(&b, "| [%s](%s) | %s | %s | %s | %s | %s |\n", f.Format, path, decode, yes(f.CanEncode), yes(f.DecoderCapabilities != nil && f.DecoderCapabilities.SupportsCollection), yes(f.Metadata != nil && f.Metadata.CanRead), yes(f.Metadata != nil && f.Metadata.CanWrite))

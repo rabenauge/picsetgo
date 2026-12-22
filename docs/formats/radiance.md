@@ -16,7 +16,13 @@ picsetgo -o preview.png environment.hdr
 picsetgo -o environment.exr environment.hdr
 picsetgo -o environment.hdr environment.exr
 picsetgo -o environment.xyze environment.hdr
+picsetgo -o preview.png environment.xyze
 ```
+
+The `radiance` decoder reads both RGBE and XYZE. For an XYZE file,
+`picsetgo -info-json` reports `format: "radiance"` and `meta.encoding: "xyze"`.
+The separate `xyze` key selects the output encoding. To check whether your
+build can read XYZE, run `picsetgo -format-capabilities radiance`.
 
 The Pure Go decoder reads RGBE and XYZE with all eight orientations and
 uncompressed, legacy pixel-RLE and component-RLE scanlines. It retains
