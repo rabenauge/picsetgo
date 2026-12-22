@@ -12,7 +12,7 @@ import (
 // Additional descriptive fields complement the seven shared text fields.
 // Category holds full names. CategoryCode holds a legacy IPTC code of one
 // to three printable ASCII characters. Rating accepts -1 or a value from
-// 0 to 5. CreatedAt and DigitizedAt use RFC 3339. Contact and Website map
+// 0 to 5. CreatedAt and DigitizedAt use RFC 3339. DigitizedAt also accepts local EXIF time. Contact and Website map
 // to the IPTC creator's work email and URL.
 //
 // Creator, Subject, CopyrightYear, SoftwareVersion, Organization,
@@ -61,6 +61,9 @@ func validateDescription(f Field, v string) error {
 	case Language:
 		ok = languageTag(v)
 	case CreatedAt, DigitizedAt:
+		if f == DigitizedAt && validPhoto(DateTimeOriginal, v) {
+			return nil
+		}
 		_, err := time.Parse(time.RFC3339, v)
 		ok = err == nil
 	default:

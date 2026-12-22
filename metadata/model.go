@@ -43,6 +43,21 @@ type HardwareMetadata struct {
 // CameraMetadata reports capture fields available from the source. EXIF date
 // and offset strings are kept as recorded, with absent values left empty.
 type CameraMetadata struct {
+	OffsetTime          string   `json:"offsetTime,omitempty"`
+	OffsetTimeDigitized string   `json:"offsetTimeDigitized,omitempty"`
+	SubSecTime          string   `json:"subSecTime,omitempty"`
+	SubSecTimeOriginal  string   `json:"subSecTimeOriginal,omitempty"`
+	SubSecTimeDigitized string   `json:"subSecTimeDigitized,omitempty"`
+	CameraOwnerName     string   `json:"cameraOwnerName,omitempty"`
+	LensSpecification   string   `json:"lensSpecification,omitempty"`
+	LightSource         *int     `json:"lightSource,omitempty"`
+	ExposureMode        *int     `json:"exposureMode,omitempty"`
+	DigitalZoomRatio    *float64 `json:"digitalZoomRatio,omitempty"`
+	SceneCaptureType    *int     `json:"sceneCaptureType,omitempty"`
+	Contrast            *int     `json:"contrast,omitempty"`
+	Saturation          *int     `json:"saturation,omitempty"`
+	Sharpness           *int     `json:"sharpness,omitempty"`
+
 	Make                     string   `json:"make,omitempty"`
 	Model                    string   `json:"model,omitempty"`
 	SerialNumber             string   `json:"serialNumber,omitempty"`

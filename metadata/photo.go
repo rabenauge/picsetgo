@@ -12,6 +12,25 @@ import (
 // Photo fields use decimal degrees, meters, millimeters and seconds.
 // Camera settings, orientation, color space and resolution units use EXIF codes.
 const (
+	OffsetTime               Field = "offsetTime"
+	OffsetTimeDigitized      Field = "offsetTimeDigitized"
+	SubSecTime               Field = "subSecTime"
+	SubSecTimeOriginal       Field = "subSecTimeOriginal"
+	SubSecTimeDigitized      Field = "subSecTimeDigitized"
+	CameraOwnerName          Field = "cameraOwnerName"
+	LensSpecification        Field = "lensSpecification"
+	LightSource              Field = "lightSource"
+	ExposureMode             Field = "exposureMode"
+	DigitalZoomRatio         Field = "digitalZoomRatio"
+	SceneCaptureType         Field = "sceneCaptureType"
+	Contrast                 Field = "contrast"
+	Saturation               Field = "saturation"
+	Sharpness                Field = "sharpness"
+	GPSTimeStamp             Field = "gpsTimeStamp"
+	GPSSpeedRef              Field = "gpsSpeedRef"
+	GPSSpeed                 Field = "gpsSpeed"
+	GPSMapDatum              Field = "gpsMapDatum"
+	GPSDateStamp             Field = "gpsDateStamp"
 	CameraMake               Field = "cameraMake"
 	CameraModel              Field = "cameraModel"
 	CameraSerial             Field = "cameraSerial"
@@ -66,6 +85,11 @@ type LocationMetadata struct {
 // GPSMetadata uses pointers so that an equatorial coordinate or sea level
 // is distinguishable from an absent value.
 type GPSMetadata struct {
+	DateStamp    string   `json:"dateStamp,omitempty"`
+	TimeStamp    string   `json:"timeStamp,omitempty"`
+	Speed        *float64 `json:"speed,omitempty"`
+	SpeedRef     string   `json:"speedRef,omitempty"`
+	MapDatum     string   `json:"mapDatum,omitempty"`
 	Latitude     *float64 `json:"latitude,omitempty"`
 	Longitude    *float64 `json:"longitude,omitempty"`
 	Altitude     *float64 `json:"altitude,omitempty"`
@@ -112,6 +136,10 @@ func Number(s string) (float64, bool) {
 
 const captureTime = "2006:01:02 15:04:05"
 
+func digits(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
+}
+
 func validPhoto(f Field, value string) bool {
 	if strings.IndexByte(value, 0) >= 0 {
 		return false
@@ -120,7 +148,39 @@ func validPhoto(f Field, value string) bool {
 	case DateTimeOriginal, ModifiedAt:
 		t, err := time.Parse(captureTime, value)
 		return err == nil && t.Format(captureTime) == value
-	case OffsetTimeOriginal:
+	case GPSDateStamp:
+		t, err := time.Parse("2006:01:02", value)
+		return err == nil && t.Format("2006:01:02") == value
+	case GPSTimeStamp:
+		clock, frac, ok := strings.Cut(value, ".")
+		t, err := time.Parse("15:04:05", clock)
+		return err == nil && t.Format("15:04:05") == clock && (!ok || len(frac) <= 9 && digits(frac))
+	case SubSecTime, SubSecTimeOriginal, SubSecTimeDigitized:
+		return digits(value)
+	case GPSSpeedRef:
+		return value == "K" || value == "M" || value == "N"
+	case GPSSpeed, DigitalZoomRatio:
+		v, ok := Number(value)
+		return ok && v >= 0 && v <= math.MaxUint32
+	case LensSpecification:
+		parts := strings.Split(value, " ")
+		if len(parts) != 4 {
+			return false
+		}
+		for _, part := range parts {
+			if _, ok := Number(part); !ok || !strings.Contains(part, "/") {
+				return false
+			}
+		}
+		return true
+	case LightSource:
+		_, err := strconv.ParseUint(value, 10, 16)
+		return err == nil
+	case Contrast, Saturation, Sharpness, ExposureMode:
+		return value == "0" || value == "1" || value == "2"
+	case SceneCaptureType:
+		return value == "0" || value == "1" || value == "2" || value == "3"
+	case OffsetTimeOriginal, OffsetTime, OffsetTimeDigitized:
 		t, err := time.Parse("-07:00", value)
 		return err == nil && len(value) == 6 && t.Format("-07:00") == value && value[1:3] <= "14" && (value[1:3] != "14" || value[4:] == "00")
 	case GPSDirectionRef:
@@ -180,7 +240,14 @@ func validPhoto(f Field, value string) bool {
 // Keep the typed view and the RAW export on the same field mapping.
 func (c *CameraMetadata) textFields() map[Field]*string {
 	return map[Field]*string{
-		ImageID: &c.CaptureID, CameraMake: &c.Make, CameraModel: &c.Model, CameraSerial: &c.SerialNumber,
+		OffsetTime:          &c.OffsetTime,
+		OffsetTimeDigitized: &c.OffsetTimeDigitized,
+		SubSecTime:          &c.SubSecTime,
+		SubSecTimeOriginal:  &c.SubSecTimeOriginal,
+		SubSecTimeDigitized: &c.SubSecTimeDigitized,
+		CameraOwnerName:     &c.CameraOwnerName,
+		LensSpecification:   &c.LensSpecification,
+		ImageID:             &c.CaptureID, CameraMake: &c.Make, CameraModel: &c.Model, CameraSerial: &c.SerialNumber,
 		LensMake: &c.LensMake, LensModel: &c.LensModel, LensSerial: &c.LensSerialNumber,
 		DateTimeOriginal: &c.DateTimeOriginal, OffsetTimeOriginal: &c.OffsetTimeOriginal, ModifiedAt: &c.ModifiedAt,
 	}
@@ -188,13 +255,20 @@ func (c *CameraMetadata) textFields() map[Field]*string {
 
 func (c *CameraMetadata) settings() map[Field]**int {
 	return map[Field]**int{
-		Flash: &c.Flash, WhiteBalance: &c.WhiteBalance, ExposureProgram: &c.ExposureProgram, MeteringMode: &c.MeteringMode,
+		LightSource:      &c.LightSource,
+		ExposureMode:     &c.ExposureMode,
+		SceneCaptureType: &c.SceneCaptureType,
+		Contrast:         &c.Contrast,
+		Saturation:       &c.Saturation,
+		Sharpness:        &c.Sharpness,
+		Flash:            &c.Flash, WhiteBalance: &c.WhiteBalance, ExposureProgram: &c.ExposureProgram, MeteringMode: &c.MeteringMode,
 	}
 }
 
 func (c *CameraMetadata) measurements() map[Field]**float64 {
 	return map[Field]**float64{
-		ExposureTime: &c.ExposureTime, FNumber: &c.FNumber, FocalLength: &c.FocalLength,
+		DigitalZoomRatio: &c.DigitalZoomRatio,
+		ExposureTime:     &c.ExposureTime, FNumber: &c.FNumber, FocalLength: &c.FocalLength,
 		FocalPlaneXResolution: &c.FocalPlaneXResolution, FocalPlaneYResolution: &c.FocalPlaneYResolution,
 		ExposureCompensation: &c.ExposureCompensation, FocusDistance: &c.FocusDistance,
 	}
@@ -273,7 +347,10 @@ func (m *Metadata) WithDetails() *Metadata {
 	if c != (CameraMetadata{}) {
 		m.Camera = &c
 	}
-	gps := GPSMetadata{number(GPSLatitude), number(GPSLongitude), number(GPSAltitude), number(GPSDirection), first(GPSDirectionRef)}
+	gps := GPSMetadata{
+		Latitude: number(GPSLatitude), Longitude: number(GPSLongitude), Altitude: number(GPSAltitude), Direction: number(GPSDirection), DirectionRef: first(GPSDirectionRef),
+		DateStamp: first(GPSDateStamp), TimeStamp: first(GPSTimeStamp), Speed: number(GPSSpeed), SpeedRef: first(GPSSpeedRef), MapDatum: first(GPSMapDatum),
+	}
 	if gps != (GPSMetadata{}) {
 		m.GPS = &gps
 	}

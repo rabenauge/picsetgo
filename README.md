@@ -723,7 +723,10 @@ distinct from a measured zero.
 | Focal plane | `focalPlaneXResolution` and `focalPlaneYResolution` in pixels per `focalPlaneResolutionUnit` (1 unspecified, 2 inch, 3 cm, 4 mm, 5 µm) |
 | Capture ID | `imageID` also appears as `camera.captureID`. Native EXIF writes require 32 hexadecimal digits. |
 | Place | `country`, `region`, `city` and `locationDescription` (sublocation). `-remove-gps` also removes these names. |
-| Time | `dateTimeOriginal` and `modifiedAt` use `YYYY:MM:DD HH:MM:SS`. `offsetTimeOriginal` uses a signed offset such as `+02:00`. |
+| Time | `dateTimeOriginal`, `modifiedAt` and local `digitizedAt` use `YYYY:MM:DD HH:MM:SS`. With a known offset, `digitizedAt` also supports RFC 3339. |
+| Time components | `offsetTimeOriginal`, `offsetTime`, `offsetTimeDigitized` use signed offsets such as `+02:00`. `subSecTimeOriginal`, `subSecTime`, `subSecTimeDigitized` preserve digits such as `007`. |
+| Additional EXIF | `cameraOwnerName`, `lensSpecification` (four fractions such as `24/1 70/1 28/10 40/10`), `digitalZoomRatio` and the EXIF codes `lightSource`, `exposureMode`, `sceneCaptureType`, `contrast`, `saturation`, `sharpness`. |
+| GPS log | `gpsDateStamp` (`YYYY:MM:DD`) and `gpsTimeStamp` (`HH:MM:SS` with optional fractions) are UTC. `gpsSpeedRef` selects km/h (`K`), mph (`M`) or knots (`N`) for `gpsSpeed`. `gpsMapDatum` names the geodetic datum. |
 | Position | `gpsLatitude` and `gpsLongitude` in decimal degrees, south and west negative. `gpsAltitude` in meters. `gpsDirection` in degrees from 0 up to 360 exclusive. `gpsDirectionRef` is `T` or `M`. |
 | Image | `xResolution`, `yResolution` and the EXIF codes `resolutionUnit`, `orientation` and `colorSpace`. KTX keeps its own axis syntax for `orientation`. |
 | Rights | `rightsHolder` accepts multiple values. `license` maps to the Creative Commons license resource, `licenseURL` to the rights statement and `rightsUsageTerms` to the default language alternative. |

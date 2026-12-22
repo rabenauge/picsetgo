@@ -2,6 +2,7 @@ field	EXIF	IPTC	XMP
 authors	Exif.Image.Artist	Iptc.Application2.Byline	Xmp.dc.creator
 cameraMake	Exif.Image.Make	-	Xmp.tiff.Make
 cameraModel	Exif.Image.Model	-	Xmp.tiff.Model
+cameraOwnerName	Exif.Photo.CameraOwnerName	-	Xmp.exifEX.CameraOwnerName
 cameraSerial	Exif.Photo.BodySerialNumber	-	Xmp.exifEX.BodySerialNumber
 category	-	Iptc.Application2.SuppCategory	Xmp.photoshop.SupplementalCategories
 categoryCode	-	Iptc.Application2.Category	Xmp.photoshop.Category
@@ -9,6 +10,7 @@ city	-	Iptc.Application2.City	Xmp.photoshop.City
 colorSpace	Exif.Photo.ColorSpace	-	Xmp.exif.ColorSpace
 comments	Exif.Photo.UserComment	-	Xmp.exif.UserComment
 contact	-	Iptc.Application2.Contact	Xmp.iptc.CreatorContactInfo/Iptc4xmpCore:CiEmailWork
+contrast	Exif.Photo.Contrast	-	Xmp.exif.Contrast
 contributor	-	-	Xmp.dc.contributor
 copyright	Exif.Image.Copyright	Iptc.Application2.Copyright	Xmp.dc.rights
 copyrightYear	-	-	Xmp.picsetgo.CopyrightYear
@@ -19,9 +21,11 @@ credit	-	Iptc.Application2.Credit	Xmp.photoshop.Credit
 custom	-	-	Xmp.picsetgo.Custom
 dateTimeOriginal	Exif.Photo.DateTimeOriginal	-	Xmp.exif.DateTimeOriginal
 description	Exif.Image.ImageDescription	Iptc.Application2.Caption	Xmp.dc.description
-digitizedAt	-	-	Xmp.exif.DateTimeDigitized
+digitalZoomRatio	Exif.Photo.DigitalZoomRatio	-	Xmp.exif.DigitalZoomRatio
+digitizedAt	Exif.Photo.DateTimeDigitized, Exif.Photo.OffsetTimeDigitized	-	Xmp.exif.DateTimeDigitized
 documentID	-	-	Xmp.xmpMM.DocumentID
 exposureCompensation	Exif.Photo.ExposureBiasValue	-	Xmp.exif.ExposureBiasValue
+exposureMode	Exif.Photo.ExposureMode	-	Xmp.exif.ExposureMode
 exposureProgram	Exif.Photo.ExposureProgram	-	Xmp.exif.ExposureProgram
 exposureTime	Exif.Photo.ExposureTime	-	Xmp.exif.ExposureTime
 fNumber	Exif.Photo.FNumber	-	Xmp.exif.FNumber
@@ -33,10 +37,15 @@ focalPlaneXResolution	Exif.Photo.FocalPlaneXResolution	-	Xmp.exif.FocalPlaneXRes
 focalPlaneYResolution	Exif.Photo.FocalPlaneYResolution	-	Xmp.exif.FocalPlaneYResolution
 focusDistance	Exif.Photo.SubjectDistance	-	Xmp.exif.SubjectDistance
 gpsAltitude	Exif.GPSInfo.GPSAltitude, Exif.GPSInfo.GPSAltitudeRef	-	Xmp.exif.GPSAltitude, Xmp.exif.GPSAltitudeRef
+gpsDateStamp	Exif.GPSInfo.GPSDateStamp	-	Xmp.picsetgo.GPSDateStamp
 gpsDirection	Exif.GPSInfo.GPSImgDirection	-	Xmp.exif.GPSImgDirection
 gpsDirectionRef	Exif.GPSInfo.GPSImgDirectionRef	-	Xmp.exif.GPSImgDirectionRef
 gpsLatitude	Exif.GPSInfo.GPSLatitude, Exif.GPSInfo.GPSLatitudeRef	-	Xmp.exif.GPSLatitude
 gpsLongitude	Exif.GPSInfo.GPSLongitude, Exif.GPSInfo.GPSLongitudeRef	-	Xmp.exif.GPSLongitude
+gpsMapDatum	Exif.GPSInfo.GPSMapDatum	-	Xmp.exif.GPSMapDatum
+gpsSpeed	Exif.GPSInfo.GPSSpeed	-	Xmp.exif.GPSSpeed
+gpsSpeedRef	Exif.GPSInfo.GPSSpeedRef	-	Xmp.exif.GPSSpeedRef
+gpsTimeStamp	Exif.GPSInfo.GPSTimeStamp	-	Xmp.exif.GPSTimeStamp
 imageID	Exif.Photo.ImageUniqueID	-	Xmp.exif.ImageUniqueID
 iso	Exif.Photo.ISOSpeedRatings	-	Xmp.exif.ISOSpeedRatings
 keywords	-	Iptc.Application2.Keywords	Xmp.dc.subject
@@ -45,11 +54,15 @@ language	-	Iptc.Application2.Language	Xmp.dc.language
 lensMake	Exif.Photo.LensMake	-	Xmp.exifEX.LensMake
 lensModel	Exif.Photo.LensModel	-	Xmp.exifEX.LensModel
 lensSerial	Exif.Photo.LensSerialNumber	-	Xmp.exifEX.LensSerialNumber
+lensSpecification	Exif.Photo.LensSpecification	-	Xmp.exifEX.LensSpecification
 license	-	-	Xmp.cc.license
 licenseURL	-	-	Xmp.xmpRights.WebStatement
+lightSource	Exif.Photo.LightSource	-	Xmp.exif.LightSource
 locationDescription	-	Iptc.Application2.SubLocation	Xmp.iptc.Location
 meteringMode	Exif.Photo.MeteringMode	-	Xmp.exif.MeteringMode
 modifiedAt	Exif.Image.DateTime	-	Xmp.xmp.ModifyDate
+offsetTime	Exif.Photo.OffsetTime	-	Xmp.exifEX.OffsetTime
+offsetTimeDigitized	Exif.Photo.OffsetTimeDigitized	-	Xmp.exifEX.OffsetTimeDigitized
 offsetTimeOriginal	Exif.Photo.OffsetTimeOriginal	-	Xmp.exifEX.OffsetTimeOriginal
 organization	-	-	Xmp.picsetgo.Organization
 orientation	Exif.Image.Orientation	-	Xmp.tiff.Orientation
@@ -60,9 +73,15 @@ region	-	Iptc.Application2.ProvinceState	Xmp.photoshop.State
 resolutionUnit	Exif.Image.ResolutionUnit	-	Xmp.tiff.ResolutionUnit
 rightsHolder	-	-	Xmp.xmpRights.Owner
 rightsUsageTerms	-	-	Xmp.xmpRights.UsageTerms
+saturation	Exif.Photo.Saturation	-	Xmp.exif.Saturation
+sceneCaptureType	Exif.Photo.SceneCaptureType	-	Xmp.exif.SceneCaptureType
+sharpness	Exif.Photo.Sharpness	-	Xmp.exif.Sharpness
 software	Exif.Image.Software	-	Xmp.xmp.CreatorTool
 softwareVersion	-	-	Xmp.picsetgo.SoftwareVersion
 source	-	Iptc.Application2.Source	Xmp.photoshop.Source
+subSecTime	Exif.Photo.SubSecTime	-	Xmp.picsetgo.SubSecTime
+subSecTimeDigitized	Exif.Photo.SubSecTimeDigitized	-	Xmp.picsetgo.SubSecTimeDigitized
+subSecTimeOriginal	Exif.Photo.SubSecTimeOriginal	-	Xmp.picsetgo.SubSecTimeOriginal
 subject	-	-	Xmp.picsetgo.Subject
 subtitle	-	Iptc.Application2.Headline	Xmp.photoshop.Headline
 title	-	Iptc.Application2.ObjectName	Xmp.dc.title

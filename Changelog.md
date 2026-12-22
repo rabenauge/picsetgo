@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read and edit EXIF digitization times, offsets, subseconds, camera ownership, lens settings and GPS logs.
 - Write XMP sublocations on the image and retain support for older nested values.
 - Choose metadata policies in the browser and compare fields, ICC profiles and playback before downloading.
 - Warn about lost previews and playback changes. Show frame indices for skipped fields.

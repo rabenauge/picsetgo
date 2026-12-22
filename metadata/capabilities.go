@@ -181,6 +181,9 @@ func constraint(format string, f Field) FieldConstraints {
 	case CreatedAt, DigitizedAt:
 		v.Type = "datetime"
 		v.Syntax = "RFC 3339"
+		if f == DigitizedAt {
+			v.Syntax += " or YYYY:MM:DD HH:MM:SS"
+		}
 	case WhiteBalance, ExposureProgram, MeteringMode, FocalPlaneResolutionUnit:
 		v.Type = "integer"
 		switch f {
@@ -240,7 +243,25 @@ func constraint(format string, f Field) FieldConstraints {
 	case DateTimeOriginal, ModifiedAt:
 		v.Type = "datetime"
 		v.Syntax = "YYYY:MM:DD HH:MM:SS"
-	case OffsetTimeOriginal:
+	case GPSDateStamp:
+		v.Type, v.Syntax = "date", "YYYY:MM:DD (UTC)"
+	case GPSTimeStamp:
+		v.Type, v.Syntax = "time", "HH:MM:SS with optional fractional seconds (UTC)"
+	case GPSSpeedRef:
+		v.AllowedValues = []string{"K", "M", "N"}
+	case DigitalZoomRatio, GPSSpeed:
+		v.Type, v.Syntax = "rational", "nonnegative decimal or numerator/denominator"
+	case LensSpecification:
+		v.Type, v.Syntax = "rational", "four space-separated unsigned fractions"
+	case SubSecTime, SubSecTimeOriginal, SubSecTimeDigitized:
+		v.Syntax = "fractional second digits, including leading zeros"
+	case LightSource:
+		v.Type, v.Syntax = "integer", "0..65535"
+	case SceneCaptureType:
+		v.Type, v.Syntax = "integer", "0..3"
+	case Contrast, Saturation, Sharpness, ExposureMode:
+		v.Type, v.Syntax = "integer", "0..2"
+	case OffsetTimeOriginal, OffsetTime, OffsetTimeDigitized:
 		v.Type = "offset"
 		v.Syntax = "±HH:MM, up to 14:00"
 	}

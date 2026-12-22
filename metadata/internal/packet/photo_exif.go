@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/rabenauge/picsetgo/internal/exifcomment"
 	"github.com/rabenauge/picsetgo/internal/exifgps"
@@ -26,6 +27,26 @@ const (
 type photoTag struct{ scope, tag, kind uint16 }
 
 var photoTags = map[metadata.Field]photoTag{
+	metadata.DigitizedAt:              {exifIFD, 0x9004, 2},
+	metadata.OffsetTime:               {exifIFD, 0x9010, 2},
+	metadata.OffsetTimeDigitized:      {exifIFD, 0x9012, 2},
+	metadata.SubSecTime:               {exifIFD, 0x9290, 2},
+	metadata.SubSecTimeOriginal:       {exifIFD, 0x9291, 2},
+	metadata.SubSecTimeDigitized:      {exifIFD, 0x9292, 2},
+	metadata.CameraOwnerName:          {exifIFD, 0xa430, 2},
+	metadata.LensSpecification:        {exifIFD, 0xa432, 5},
+	metadata.LightSource:              {exifIFD, 0x9208, 3},
+	metadata.ExposureMode:             {exifIFD, 0xa402, 3},
+	metadata.DigitalZoomRatio:         {exifIFD, 0xa404, 5},
+	metadata.SceneCaptureType:         {exifIFD, 0xa406, 3},
+	metadata.Contrast:                 {exifIFD, 0xa408, 3},
+	metadata.Saturation:               {exifIFD, 0xa409, 3},
+	metadata.Sharpness:                {exifIFD, 0xa40a, 3},
+	metadata.GPSTimeStamp:             {gpsIFD, 0x07, 5},
+	metadata.GPSSpeedRef:              {gpsIFD, 0x0c, 2},
+	metadata.GPSSpeed:                 {gpsIFD, 0x0d, 5},
+	metadata.GPSMapDatum:              {gpsIFD, 0x12, 2},
+	metadata.GPSDateStamp:             {gpsIFD, 0x1d, 2},
 	metadata.Comments:                 {exifIFD, exifcomment.Tag, 7},
 	metadata.CameraMake:               {0, 271, 2},
 	metadata.CameraModel:              {0, 272, 2},
@@ -162,7 +183,7 @@ func (d PhotoDirectory) raw(e []byte, kind uint16) []byte {
 			n = 2
 		}
 	case 5, 10:
-		if n != 1 && n != 3 {
+		if n != 1 && n != 3 && n != 4 {
 			return nil
 		}
 		n *= 8
@@ -207,6 +228,42 @@ func (d PhotoDirectory) decode(f metadata.Field, t photoTag, entries map[uint16]
 		v, ok := exifgps.Measurement(t.tag, d.Order, raw, d.raw(entries[t.tag-1], kind))
 		return decimal(v), ok
 	}
+	if f == metadata.GPSTimeStamp {
+		if len(raw) != 24 {
+			return "", false
+		}
+		var seconds float64
+		for i := 0; i < 3; i++ {
+			a, b := d.Order.Uint32(raw[8*i:]), d.Order.Uint32(raw[8*i+4:])
+			if b == 0 {
+				return "", false
+			}
+			x := float64(a) / float64(b)
+			if x >= 60 || i == 0 && x >= 24 {
+				return "", false
+			}
+			seconds = seconds*60 + x
+		}
+		ticks := int64(math.Round(seconds * 1e9))
+		if ticks >= 86400e9 {
+			return "", false
+		}
+		return time.Unix(0, ticks).UTC().Format("15:04:05.999999999"), true
+	}
+	if f == metadata.LensSpecification {
+		if len(raw) != 32 {
+			return "", false
+		}
+		var parts [4]string
+		for i := range parts {
+			a, b := d.Order.Uint32(raw[8*i:]), d.Order.Uint32(raw[8*i+4:])
+			if b == 0 {
+				return "", false
+			}
+			parts[i] = fmt.Sprintf("%d/%d", a, b)
+		}
+		return strings.Join(parts[:], " "), true
+	}
 	if len(raw) != 8 {
 		return "", false
 	}
@@ -234,6 +291,27 @@ func (d PhotoDirectory) decode(f metadata.Field, t photoTag, entries map[uint16]
 // Read returns the recognizable values. A malformed child is never followed
 // recursively and cannot be overwritten by Edit.
 func (d PhotoDirectory) Read() metadata.Fields {
+	out := d.readTags()
+	// Keep a timezone-less EXIF clock local. When the offset is available,
+	// expose the same timestamp as XMP while retaining its component tags.
+	stamp, zone := out[metadata.DigitizedAt], out[metadata.OffsetTimeDigitized]
+	if len(stamp) > 0 && len(zone) > 0 && len(stamp[0]) == 19 {
+		at := xmpDate(stamp[0])
+		if frac := out[metadata.SubSecTimeDigitized]; len(frac) > 0 && strings.Trim(frac[0], "0123456789") == "" && frac[0] != "" {
+			at += "." + frac[0]
+		}
+		at += zone[0]
+		if _, err := time.Parse(time.RFC3339, at); err == nil {
+			if zone[0] == "+00:00" {
+				at = strings.TrimSuffix(at, "+00:00") + "Z"
+			}
+			out[metadata.DigitizedAt] = []string{at}
+		}
+	}
+	return out
+}
+
+func (d PhotoDirectory) readTags() metadata.Fields {
 	out := metadata.Fields{}
 	for _, scope := range []uint16{0, exifIFD, gpsIFD} {
 		rows := d.Entries
@@ -413,7 +491,11 @@ func (d *photoWriter) encode(f metadata.Field, t photoTag, s string) ([]byte, er
 		return d.entry(t.tag, 3, 1, b)
 	}
 	parts := []string{s}
-	if f == metadata.GPSLatitude || f == metadata.GPSLongitude {
+	if f == metadata.GPSTimeStamp {
+		parts = strings.Split(s, ":")
+	} else if f == metadata.LensSpecification {
+		parts = strings.Split(s, " ")
+	} else if f == metadata.GPSLatitude || f == metadata.GPSLongitude {
 		v, _ := metadata.Number(s)
 		// Round the total before splitting so seconds cannot round up to 60.
 		const unit = 10000000
@@ -452,6 +534,31 @@ func (d PhotoDirectory) replace(rows [][]byte, changes map[uint16][]byte) [][]by
 	return out
 }
 
+// Split the RFC 3339 form in patch order so a later component edit wins.
+func digitizationTags(p metadata.Patch) metadata.Patch {
+	var tags metadata.Patch
+	for _, ch := range p {
+		if ch.Field != metadata.DigitizedAt || ch.Op != metadata.Set || len(ch.Values) != 1 || ch.Frame != nil {
+			tags = append(tags, ch)
+			continue
+		}
+		v := ch.Values[0]
+		stamp, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			tags = append(tags, ch)
+			continue
+		}
+		ch.Values = []string{stamp.Format("2006:01:02 15:04:05")}
+		tags = append(tags, ch, metadata.Change{Field: metadata.OffsetTimeDigitized, Op: metadata.Set, Values: []string{stamp.Format("-07:00")}})
+		sub := metadata.Change{Field: metadata.SubSecTimeDigitized, Op: metadata.Remove}
+		if frac := fractionDigits(v); frac != "" {
+			sub.Op, sub.Values = metadata.Set, []string{frac}
+		}
+		tags = append(tags, sub)
+	}
+	return tags
+}
+
 // Edit returns replacement image directory entries and bytes to append at
 // EOF. Unchanged values, private entries and MakerNote offsets stay in place.
 func (d PhotoDirectory) Edit(p metadata.Patch, limit int) ([][]byte, []byte, error) {
@@ -459,8 +566,8 @@ func (d PhotoDirectory) Edit(p metadata.Patch, limit int) ([][]byte, []byte, err
 	for f := range photoTags {
 		caps.Fields[f] = metadata.FieldCapabilities{Set: true, Remove: true}
 	}
-	old := d.Read()
-	fields, err := caps.Apply(old, p)
+	old := d.readTags()
+	fields, err := caps.Apply(old, digitizationTags(p))
 	if err != nil {
 		return nil, nil, err
 	}

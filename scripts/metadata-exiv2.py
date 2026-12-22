@@ -87,8 +87,15 @@ def probe(cli, base, file, tag, value):
     fields = info["fields"]
     if fields.pop(field) != ["Control"]:
         raise ValueError(info)
+    # The normalized API exposes GPS time as a clock and scalar
+    # measurements as decimals. These reference inputs use whole units.
+    expected = value
+    if tag == "Exif.GPSInfo.GPSTimeStamp":
+        expected = ":".join(f"{int(part.removesuffix('/1')):02d}" for part in value.split())
+    if tag in {"Exif.GPSInfo.GPSSpeed", "Exif.Photo.DigitalZoomRatio"}:
+        expected = value.removesuffix("/1")
     for name, values in fields.items():
-        if values != [value]:
+        if values != [expected]:
             raise ValueError((tag, name, values))
     subprocess.run([cli, option, "Edited", file], stdout=subprocess.DEVNULL, check=True)
     after = read(file)

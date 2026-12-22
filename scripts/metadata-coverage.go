@@ -42,6 +42,26 @@ var (
 // Two distinct values per normalized field. Use compact ASCII strings so
 // that native character limits do not obscure which mappings exist.
 var values = map[metadata.Field][2]string{
+	"offsetTime":          {"+01:00", "-02:00"},
+	"offsetTimeDigitized": {"+03:00", "-02:00"},
+	"subSecTime":          {"007", "123"},
+	"subSecTimeOriginal":  {"007", "123"},
+	"subSecTimeDigitized": {"007", "123"},
+	"cameraOwnerName":     {"Ada", "Lee"},
+	"lensSpecification":   {"24/1 70/1 28/10 40/10", "35/1 80/1 4/1 4/1"},
+	"lightSource":         {"1", "4"},
+	"exposureMode":        {"1", "2"},
+	"digitalZoomRatio":    {"1.5", "2"},
+	"sceneCaptureType":    {"1", "3"},
+	"contrast":            {"0", "1"},
+	"saturation":          {"1", "2"},
+	"sharpness":           {"1", "2"},
+	"gpsTimeStamp":        {"03:04:05.125", "12:34:56"},
+	"gpsSpeedRef":         {"K", "M"},
+	"gpsSpeed":            {"60", "15.5"},
+	"gpsMapDatum":         {"WGS-84", "NAD83"},
+	"gpsDateStamp":        {"2025:01:02", "2026:03:04"},
+
 	"authors": {"Ada", "Lee"}, "comments": {"Note", "Text"}, "copyright": {"Studio", "Press"},
 	"description": {"North", "South"}, "keywords": {"blue", "red"}, "software": {"Tool", "Editor"}, "title": {"Sea", "Sky"},
 	"cameraMake": {"Maker", "Vendor"}, "cameraModel": {"Model", "Body"}, "cameraSerial": {"ABC123", "DEF456"},

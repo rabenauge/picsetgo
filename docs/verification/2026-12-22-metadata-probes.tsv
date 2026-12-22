@@ -1,26 +1,26 @@
 tag	value	normalized	preserved
-Exif.GPSInfo.GPSDateStamp	2025:01:02	-	yes
-Exif.GPSInfo.GPSMapDatum	WGS-84	-	yes
-Exif.GPSInfo.GPSSpeed	60/1	-	yes
-Exif.GPSInfo.GPSSpeedRef	K	-	yes
-Exif.GPSInfo.GPSTimeStamp	3/1 4/1 5/1	-	yes
-Exif.Photo.CameraOwnerName	Ada	-	yes
-Exif.Photo.Contrast	1	-	yes
-Exif.Photo.DateTimeDigitized	2025:01:02 03:04:05	-	yes
+Exif.GPSInfo.GPSDateStamp	2025:01:02	gpsDateStamp	yes
+Exif.GPSInfo.GPSMapDatum	WGS-84	gpsMapDatum	yes
+Exif.GPSInfo.GPSSpeed	60/1	gpsSpeed	yes
+Exif.GPSInfo.GPSSpeedRef	K	gpsSpeedRef	yes
+Exif.GPSInfo.GPSTimeStamp	3/1 4/1 5/1	gpsTimeStamp	yes
+Exif.Photo.CameraOwnerName	Ada	cameraOwnerName	yes
+Exif.Photo.Contrast	1	contrast	yes
+Exif.Photo.DateTimeDigitized	2025:01:02 03:04:05	digitizedAt	yes
 Exif.Photo.DateTimeOriginal	2025:01:02 03:04:05	dateTimeOriginal	yes
-Exif.Photo.DigitalZoomRatio	2/1	-	yes
-Exif.Photo.ExposureMode	1	-	yes
-Exif.Photo.LensSpecification	24/1 70/1 28/10 40/10	-	yes
-Exif.Photo.LightSource	1	-	yes
-Exif.Photo.OffsetTime	+01:00	-	yes
-Exif.Photo.OffsetTimeDigitized	+01:00	-	yes
+Exif.Photo.DigitalZoomRatio	2/1	digitalZoomRatio	yes
+Exif.Photo.ExposureMode	1	exposureMode	yes
+Exif.Photo.LensSpecification	24/1 70/1 28/10 40/10	lensSpecification	yes
+Exif.Photo.LightSource	1	lightSource	yes
+Exif.Photo.OffsetTime	+01:00	offsetTime	yes
+Exif.Photo.OffsetTimeDigitized	+01:00	offsetTimeDigitized	yes
 Exif.Photo.OffsetTimeOriginal	+01:00	offsetTimeOriginal	yes
-Exif.Photo.Saturation	1	-	yes
-Exif.Photo.SceneCaptureType	1	-	yes
-Exif.Photo.Sharpness	1	-	yes
-Exif.Photo.SubSecTime	123	-	yes
-Exif.Photo.SubSecTimeDigitized	123	-	yes
-Exif.Photo.SubSecTimeOriginal	123	-	yes
+Exif.Photo.Saturation	1	saturation	yes
+Exif.Photo.SceneCaptureType	1	sceneCaptureType	yes
+Exif.Photo.Sharpness	1	sharpness	yes
+Exif.Photo.SubSecTime	123	subSecTime	yes
+Exif.Photo.SubSecTimeDigitized	123	subSecTimeDigitized	yes
+Exif.Photo.SubSecTimeOriginal	123	subSecTimeOriginal	yes
 Iptc.Application2.BylineTitle	Reporter	-	yes
 Iptc.Application2.CountryCode	DEU	-	yes
 Iptc.Application2.DateCreated	2025-01-02	-	yes

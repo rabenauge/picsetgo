@@ -32,6 +32,26 @@ type propertyType struct {
 }
 
 var propertyTypes = []propertyType{
+	{metadata.OffsetTime, xml.Name{Space: exifEXNS, Local: "OffsetTime"}, ""},
+	{metadata.OffsetTimeDigitized, xml.Name{Space: exifEXNS, Local: "OffsetTimeDigitized"}, ""},
+	{metadata.SubSecTime, xml.Name{Space: picsetgoNS, Local: "SubSecTime"}, ""},
+	{metadata.SubSecTimeOriginal, xml.Name{Space: picsetgoNS, Local: "SubSecTimeOriginal"}, ""},
+	{metadata.SubSecTimeDigitized, xml.Name{Space: picsetgoNS, Local: "SubSecTimeDigitized"}, ""},
+	{metadata.CameraOwnerName, xml.Name{Space: exifEXNS, Local: "CameraOwnerName"}, ""},
+	{metadata.LensSpecification, xml.Name{Space: exifEXNS, Local: "LensSpecification"}, ""},
+	{metadata.LightSource, xml.Name{Space: exifNS, Local: "LightSource"}, ""},
+	{metadata.ExposureMode, xml.Name{Space: exifNS, Local: "ExposureMode"}, ""},
+	{metadata.DigitalZoomRatio, xml.Name{Space: exifNS, Local: "DigitalZoomRatio"}, ""},
+	{metadata.SceneCaptureType, xml.Name{Space: exifNS, Local: "SceneCaptureType"}, ""},
+	{metadata.Contrast, xml.Name{Space: exifNS, Local: "Contrast"}, ""},
+	{metadata.Saturation, xml.Name{Space: exifNS, Local: "Saturation"}, ""},
+	{metadata.Sharpness, xml.Name{Space: exifNS, Local: "Sharpness"}, ""},
+	{metadata.GPSTimeStamp, xml.Name{Space: exifNS, Local: "GPSTimeStamp"}, ""},
+	{metadata.GPSSpeedRef, xml.Name{Space: exifNS, Local: "GPSSpeedRef"}, ""},
+	{metadata.GPSSpeed, xml.Name{Space: exifNS, Local: "GPSSpeed"}, ""},
+	{metadata.GPSMapDatum, xml.Name{Space: exifNS, Local: "GPSMapDatum"}, ""},
+	{metadata.GPSDateStamp, xml.Name{Space: picsetgoNS, Local: "GPSDateStamp"}, ""},
+
 	{metadata.Title, xml.Name{Space: dcNS, Local: "title"}, "Alt"},
 	{metadata.Description, xml.Name{Space: dcNS, Local: "description"}, "Alt"},
 	{metadata.Comments, xml.Name{Space: exifNS, Local: "UserComment"}, "Alt"},

@@ -150,19 +150,31 @@ func normalizeXMP(f metadata.Fields) {
 		}
 	}
 	delete(f, altitudeRef)
-	for _, key := range []metadata.Field{metadata.DateTimeOriginal, metadata.ModifiedAt} {
-		if v := f[key]; len(v) == 1 {
-			t, err := time.Parse(time.RFC3339, v[0])
-			if err == nil {
-				if key == metadata.DateTimeOriginal {
-					f[metadata.OffsetTimeOriginal] = []string{t.Format("-07:00")}
-				}
-			} else {
-				t, err = time.Parse("2006-01-02T15:04:05", v[0])
+	for _, group := range xmpClocks {
+		v := f[group.clock]
+		if len(v) != 1 {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, v[0])
+		if err == nil {
+			if group.clock == metadata.DigitizedAt {
+				continue
 			}
-			if err == nil {
-				v[0] = t.Format("2006:01:02 15:04:05")
+			f[group.zone] = []string{t.Format("-07:00")}
+		} else {
+			t, err = time.Parse("2006-01-02T15:04:05", v[0])
+		}
+		if err == nil {
+			if frac := fractionDigits(v[0]); frac != "" {
+				f[group.frac] = []string{frac}
 			}
+			v[0] = t.Format("2006:01:02 15:04:05")
+		}
+	}
+	if v := f[metadata.GPSTimeStamp]; len(v) == 1 {
+		if t, err := time.Parse(time.RFC3339, v[0]); err == nil {
+			f[metadata.GPSDateStamp] = []string{t.UTC().Format("2006:01:02")}
+			v[0] = t.UTC().Format("15:04:05.999999999")
 		}
 	}
 	if v := f[metadata.ExposureCompensation]; len(v) == 1 {
@@ -181,7 +193,7 @@ func normalizeXMP(f metadata.Fields) {
 	if v := f[metadata.FocalLength35mm]; len(v) == 1 && v[0] == "0" {
 		delete(f, metadata.FocalLength35mm)
 	}
-	for _, key := range []metadata.Field{metadata.FocusDistance, metadata.FocalPlaneXResolution, metadata.FocalPlaneYResolution, metadata.GPSDirection, metadata.FocalLength, metadata.XResolution, metadata.YResolution, metadata.FNumber} {
+	for _, key := range []metadata.Field{metadata.FocusDistance, metadata.FocalPlaneXResolution, metadata.FocalPlaneYResolution, metadata.GPSDirection, metadata.GPSSpeed, metadata.DigitalZoomRatio, metadata.FocalLength, metadata.XResolution, metadata.YResolution, metadata.FNumber} {
 		if v := f[key]; len(v) == 1 {
 			if x, ok := metadata.Number(v[0]); ok {
 				v[0] = decimal(x)
@@ -193,12 +205,19 @@ func normalizeXMP(f metadata.Fields) {
 // Map paired EXIF values to their XMP representation before editing XML.
 func xmpChanges(data []byte, p metadata.Patch, limit int) (metadata.Patch, error) {
 	var result metadata.Patch
-	var date, offset bool
+	var touched [len(xmpClocks)]bool
+	var gps bool
+changes:
 	for _, c := range p {
-		if c.Field == metadata.DateTimeOriginal || c.Field == metadata.OffsetTimeOriginal {
-			date = date || c.Field == metadata.DateTimeOriginal
-			offset = offset || c.Field == metadata.OffsetTimeOriginal
+		if c.Field == metadata.GPSDateStamp || c.Field == metadata.GPSTimeStamp {
+			gps = true
 			continue
+		}
+		for i, g := range xmpClocks {
+			if c.Field == g.clock || c.Field == g.zone || c.Field == g.frac {
+				touched[i] = true
+				continue changes
+			}
 		}
 		if c.Field == metadata.GPSAltitude {
 			ref := metadata.Change{Field: altitudeRef, Op: c.Op}
@@ -226,7 +245,7 @@ func xmpChanges(data []byte, p metadata.Patch, limit int) (metadata.Patch, error
 				}
 				whole, part := math.Modf(math.Abs(v))
 				c.Values = []string{fmt.Sprintf("%d,%s%c", int(whole), decimal(part*60), dir[i])}
-			case metadata.ExposureCompensation, metadata.FocusDistance, metadata.FocalPlaneXResolution, metadata.FocalPlaneYResolution, metadata.FNumber, metadata.FocalLength, metadata.ExposureTime, metadata.GPSDirection, metadata.XResolution, metadata.YResolution, metadata.GPSAltitude:
+			case metadata.ExposureCompensation, metadata.FocusDistance, metadata.FocalPlaneXResolution, metadata.FocalPlaneYResolution, metadata.FNumber, metadata.FocalLength, metadata.ExposureTime, metadata.GPSDirection, metadata.GPSSpeed, metadata.DigitalZoomRatio, metadata.XResolution, metadata.YResolution, metadata.GPSAltitude:
 				n, q, err := photoRational(c.Field, c.Values[0])
 				if err != nil {
 					return nil, err
@@ -236,13 +255,11 @@ func xmpChanges(data []byte, p metadata.Patch, limit int) (metadata.Patch, error
 				} else {
 					c.Values = []string{fmt.Sprintf("%d/%d", n, q)}
 				}
-			case metadata.ModifiedAt:
-				c.Values = []string{xmpDate(c.Values[0])}
 			}
 		}
 		result = append(result, c)
 	}
-	if date || offset {
+	if gps || touched != [len(xmpClocks)]bool{} {
 		current, err := ParseXMP(data, limit)
 		if err != nil {
 			return nil, err
@@ -251,23 +268,82 @@ func xmpChanges(data []byte, p metadata.Patch, limit int) (metadata.Patch, error
 		if err != nil {
 			return nil, err
 		}
-		at, zone := next[metadata.DateTimeOriginal], next[metadata.OffsetTimeOriginal]
-		stamp := metadata.Change{Op: metadata.Remove, Field: metadata.DateTimeOriginal}
-		suffix := metadata.Change{Op: metadata.Remove, Field: metadata.OffsetTimeOriginal}
-		if len(at) > 0 {
-			if len(at[0]) != 19 || at[0][4] != ':' || at[0][7] != ':' || at[0][10] != ' ' {
-				return nil, fmt.Errorf("%w: partial XMP date", metadata.ErrUnsupported)
+		emit := func(f metadata.Field, v string) {
+			ch := metadata.Change{Field: f, Op: metadata.Remove}
+			if v != "" {
+				ch.Op = metadata.Set
+				ch.Values = []string{v}
 			}
-			stamp.Op, stamp.Values = metadata.Set, []string{xmpDate(at[0])}
-			if len(zone) > 0 {
-				stamp.Values[0] += zone[0]
-			}
-		} else if len(zone) > 0 {
-			suffix.Op, suffix.Values = metadata.Set, zone
+			result = append(result, ch)
 		}
-		result = append(result, stamp, suffix)
+		first := func(f metadata.Field) string {
+			if len(next[f]) > 0 {
+				return next[f][0]
+			}
+			return ""
+		}
+		if gps {
+			date, clock := first(metadata.GPSDateStamp), first(metadata.GPSTimeStamp)
+			if date != "" && clock != "" {
+				if _, err := time.Parse("2006:01:02", date); err != nil {
+					return nil, fmt.Errorf("%w: partial GPS date", metadata.ErrUnsupported)
+				}
+				clock = strings.ReplaceAll(date, ":", "-") + "T" + clock + "Z"
+				date = ""
+			}
+			emit(metadata.GPSDateStamp, date)
+			emit(metadata.GPSTimeStamp, clock)
+		}
+		for i, g := range xmpClocks {
+			if !touched[i] {
+				continue
+			}
+			at, zone, frac := first(g.clock), first(g.zone), first(g.frac)
+			if at != "" {
+				if g.clock == metadata.DigitizedAt && len(at) > 19 {
+					// RFC 3339 already carries its own precision and offset.
+					if _, err := time.Parse(time.RFC3339, at); err != nil {
+						return nil, fmt.Errorf("%w: partial XMP date", metadata.ErrUnsupported)
+					}
+				} else {
+					if len(at) != 19 || at[4] != ':' || at[7] != ':' || at[10] != ' ' {
+						return nil, fmt.Errorf("%w: partial XMP date", metadata.ErrUnsupported)
+					}
+					at = xmpDate(at)
+					if frac != "" {
+						at += "." + frac
+						frac = ""
+					}
+					if g.clock != metadata.DigitizedAt {
+						at += zone
+						zone = ""
+					}
+				}
+			}
+			emit(g.clock, at)
+			emit(g.zone, zone)
+			emit(g.frac, frac)
+		}
 	}
 	return result, nil
+}
+
+var xmpClocks = [...]struct{ clock, zone, frac metadata.Field }{
+	{metadata.DateTimeOriginal, metadata.OffsetTimeOriginal, metadata.SubSecTimeOriginal},
+	{metadata.ModifiedAt, metadata.OffsetTime, metadata.SubSecTime},
+	{metadata.DigitizedAt, metadata.OffsetTimeDigitized, metadata.SubSecTimeDigitized},
+}
+
+// Keep leading and trailing zeros, including precision beyond nanoseconds.
+func fractionDigits(stamp string) string {
+	if len(stamp) <= 20 || stamp[19] != '.' && stamp[19] != ',' {
+		return ""
+	}
+	frac := stamp[20:]
+	if i := strings.IndexAny(frac, "Z+-"); i >= 0 {
+		return frac[:i]
+	}
+	return frac
 }
 
 func xmpDate(v string) string { return strings.ReplaceAll(v[:10], ":", "-") + "T" + v[11:] }

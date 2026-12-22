@@ -11,43 +11,46 @@ below reflect the updated implementation.
 
 ## What PicSetGo writes
 
-The [field matrix](2026-12-22-metadata-coverage.tsv) covers 71 global
+The [field matrix](2026-12-22-metadata-coverage.tsv) covers 90 global
 JPEG fields across 11 format keys and 23 combinations of format and writer
-preference. Of 1,633 initial writes, 1,622 succeeded. All successful cases
+preference. Of 2,070 initial writes, 2,059 succeeded. All successful cases
 read back, accepted a replacement value and removed the field. The other
 11 returned `metadata.ErrUnsupported`.
 
 | JPEG preference | EXIF | IPTC/IIM | XMP | JPEG COM | Rejected fields |
 |---|---:|---:|---:|---:|---|
-| Default | 0 | 0 | 70 | 1 | None |
-| XMP | 0 | 0 | 71 | 0 | None |
-| EXIF | 39 | 0 | 30 | 0 | `keywords`, `title` |
-| IPTC | 0 | 16 | 53 | 1 | `software` |
+| Default | 0 | 0 | 89 | 1 | None |
+| XMP | 0 | 0 | 90 | 0 | None |
+| EXIF | 59 | 0 | 29 | 0 | `keywords`, `title` |
+| IPTC | 0 | 16 | 72 | 1 | `software` |
 
 These are counts of normalized fields. One field can produce several
 physical tags. For example, EXIF latitude includes a hemisphere reference.
 The [native tag table](2026-12-22-metadata-tags.tsv) lists the paths
-Exiv2 found in 126 JPEGs where the requested standard was used. A dash
+Exiv2 found in 165 JPEGs where the requested standard was used. A dash
 means no direct output for that standard in this test. Structural pointers
 and the IIM record version are omitted.
 
-Seven XMP fields use the PicSetGo namespace — `creator`, `subject`,
+Seven descriptive XMP fields use the PicSetGo namespace — `creator`, `subject`,
 `copyrightYear`, `softwareVersion`, `organization`, `custom` and
 `projectName`. For the Dublin Core properties `dc:creator` and
 `dc:subject`, use `authors` and `keywords` respectively.
+
+When stored alone, `gpsDateStamp` and the three subsecond fields use
+the PicSetGo namespace. Paired values use the corresponding XMP timestamp.
 
 ### Format differences
 
 - WebP with EXIF and TIFF with native TIFF tags reject `keywords` and
   `title` like JPEG with EXIF. AVIF, HEIC, HEIF, JP2 and JPEG XL with
-  EXIF store both in XMP. Each of these five writes 39 fields in EXIF
-  and 32 in XMP.
+  EXIF store both in XMP. Each of these five writes 59 fields in EXIF
+  and 31 in XMP.
 - The [PSD adapter](../../metadata/psd/adapter.go) declares `copyright`
   and `software` read-only. Both preferences reject them. Its IPTC
-  preference writes 15 fields in IIM and 54 in XMP.
-- PNG writes seven native fields, 63 in XMP and `licenseURL` in both.
+  preference writes 15 fields in IIM and 73 in XMP.
+- PNG writes seven native fields, 82 in XMP and `licenseURL` in both.
   TIFF keeps three resolution fields in TIFF by default. JPEG XR with
-  the JXR preference writes eight fields in native tags and 63 in XMP.
+  the JXR preference writes eight fields in native tags and 82 in XMP.
 
 The matrix records the source reported by `FieldSources`. A plus joins
 multiple sources. A trailing `*` means appending a second value worked,
@@ -60,38 +63,31 @@ eight fields. IIM accepted them for `authors`, `category` and `keywords`.
 ## What independent files reveal
 
 The [input probes](2026-12-22-metadata-probes.tsv) cover 59 selected
-JPEG tags. Thirteen appeared in normalized fields with the expected value,
-including XMP aliases for body and lens metadata. **46 had no normalized
+JPEG tags. Thirty-three appeared in normalized fields with the expected value,
+including XMP aliases for body and lens metadata. **26 had no normalized
 read result and no matching native tag in the output table.** These
 are specific gaps in the tested API. They do not measure a percentage
 of the full standards.
 
 | Family | Probed | Unmapped | Examples |
 |---|---:|---:|---|
-| EXIF | 22 | 20 | Digitization time, subseconds, camera owner, lens specification, GPS date, time and speed |
+| EXIF | 22 | 0 | Digitization time, subseconds, camera owner, lens specification, GPS date, time and speed |
 | IPTC/IIM | 15 | 13 | Creation date and time, country code, instructions, byline title, writer, program and version |
 | XMP | 22 | 13 | Photoshop creation date, country code, instructions, metadata date, instance ID, rights marking |
 
 All 59 target values survived an unrelated edit in the same packet,
 including `CameraOwnerName` and `GPSTimeStamp`. The absence of a
 normalized field therefore gives no assurance that a file lacks that
-information. This exercise did not test sanitization or preservation
-through conversion.
+information. The preservation probes cover same-file edits only.
 
-### Next priorities after the sublocation fix
+### EXIF follow-up
 
-1. **Capture and digitization times.** Map EXIF `DateTimeDigitized`,
-   its offset and the three subsecond tags. The XMP equivalent already
-   populates `digitizedAt`. Keep date, offset and precision associated
-   with the correct event. See the [EXIF tag reference](https://exiv2.org/tags.html).
-2. **Editorial exchange.** Cover IIM date and time together with
-   `photoshop:DateCreated`, then country code and instructions in both
-   standards. Keep image creation distinct from file creation and
-   metadata modification. See the [IPTC mappings](https://www.iptc.org/std/photometadata/specification/IPTC-PhotoMetadata-2025.1.html)
-   and [Adobe XMP Basic properties](https://developer.adobe.com/xmp/docs/xmp-namespaces/xmp/).
-3. **Selective removal.** Include owner and GPS time and speed fields in
-   detection, editing and removal tests. Verify the resulting native
-   tags with a second reader.
+All 20 previously missing EXIF probes now have native mappings. The
+[EXIF tag reference](https://exiv2.org/tags.html) describes the separate
+clocks. The [Adobe XMP EXIF reference](https://developer.adobe.com/xmp/docs/xmp-namespaces/exif/)
+describes the combined GPS timestamp. Independent checks of 18 JPEG samples
+confirmed removal of owner, GPS and time component tags using
+`-remove-personal-data` or `-remove-gps`. These checks inspected active tags.
 
 ## Method and reproduction
 
