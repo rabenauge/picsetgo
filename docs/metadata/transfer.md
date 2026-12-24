@@ -55,8 +55,9 @@ The [round-trip audit](../verification/2026-12-22-metadata-roundtrip.md)
 shows which fields survived each tested conversion.
 
 `pixelAspectRatio` is physical pixel width to height, such as `10:11`.
-[IFF BMHD](https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap)
-stores those dimensions directly. [PNG pHYs](https://www.w3.org/TR/png-3/#11pHYs)
+IFF stores those dimensions directly in [DGBL for DEEP](reading.md#rgb8-rgbn-and-deep)
+or [BMHD for other bitmaps](https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap).
+[PNG pHYs](https://www.w3.org/TR/png-3/#11pHYs)
 stores horizontal and vertical densities, so the ratio is inverted on disk.
 When both resolution axes round to the PNG pixels-per-meter values,
 `privacy` keeps the more precise DPI on targets that support it. If the

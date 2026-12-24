@@ -1,5 +1,5 @@
-// Package iff registers Amiga IFF ILBM, PBM, ACBM and ANIM decoders and
-// ILBM and ANIM encoders with PicSetGo.
+// Package iff registers Amiga IFF ILBM, PBM, ACBM, RGB8, RGBN, DEEP and
+// ANIM decoders and ILBM and ANIM encoders with PicSetGo.
 //
 // Import the package for its registration side effects when using the
 // PicSetGo codec registry.
@@ -15,6 +15,10 @@
 // bitplanes, 8-bit chunky PBM, HAM6, HAM8, Extra Half-Brite and ANIM-5,
 // ANIM-7 and ANIM-8 vertical deltas. The decoders handle uncompressed
 // data, ByteRun1 and Atari ST VDAT compression where applicable.
+//
+// RGB8 and RGBN expose genlock as transparency. DEEP reads the first
+// RGB bitmap with up to 16 bits per component and optional alpha.
+// It supports raw pixels, pixel RLE and 8-bit TVDC.
 //
 // Display features include mask planes, transparent colors, PCHG, SHAM and
 // CTBL scanline palettes, and CRNG, CCRT and DRNG color cycling.

@@ -147,7 +147,7 @@ func matchesImportFormat(format, native string) bool {
 	case "netpbm":
 		return format == "netpbm" || format == "pbm" || format == "pgm" || format == "ppm" || format == "pam" || format == "pfm" || format == "phm"
 	case "iff":
-		return format == "iff" || format == "ilbm" || format == "pbm" || format == "acbm" || format == "anim"
+		return format == "iff" || format == "ilbm" || format == "pbm" || format == "acbm" || format == "rgb8" || format == "rgbn" || format == "deep" || format == "anim"
 	}
 	return native == "" || format == native
 }

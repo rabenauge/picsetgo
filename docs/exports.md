@@ -134,9 +134,10 @@ binary alpha and writes a mask plane when needed. Color channels must be
 representable in eight bits. The CLI flag for 24-bit RGB is `-ilbm-24bit`.
 The Go API also accepts `Compression` (`"none"` or `"byterun1"`) in this mode.
 
-IFF bitmap metadata uses Go `int` values for the raw BMHD `xAspect` and
-`yAspect` fields and `[]string` for ordered `annotations`. Default ILBM export
-writes these values back, including duplicate or empty ANNO chunks. ANIM export
+IFF bitmap metadata uses Go `int` values for `xAspect` and `yAspect`
+(DGBL in DEEP, BMHD in other bitmaps) and `[]string` for ordered
+`annotations`. Default ILBM export writes these values back, including
+duplicate or empty ANNO chunks. ANIM export
 writes the comments in their original order in the first ILBM and uses the
 source aspect for every bitmap header. The CLI exposes the same fields through
 `-info-json`. An optional brush hotspot (GRAB) appears as `grabX` and

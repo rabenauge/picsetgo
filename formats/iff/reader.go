@@ -8,7 +8,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 )
 
-// Decode reads an IFF ILBM, PBM, ACBM or ANIM image. It buffers the input and
+// Decode reads an IFF bitmap or ANIM image. It buffers the input and
 // returns a *picsetgo.Image, including any metadata and animation frames.
 // The caller retains ownership of the reader.
 func Decode(r io.Reader) (image.Image, error) {
@@ -18,7 +18,7 @@ func Decode(r io.Reader) (image.Image, error) {
 type readerDecoder struct{ Decoder }
 
 func (readerDecoder) Decode(data []byte) (*picsetgo.Image, error) {
-	for _, d := range []picsetgo.Decoder{Decoder{}, PBMDecoder{}, ACBMDecoder{}, ANIMDecoder{}} {
+	for _, d := range decoders {
 		if d.Match(data) {
 			img, err := d.Decode(data)
 			if err != nil {

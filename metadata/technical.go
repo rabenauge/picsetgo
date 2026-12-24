@@ -96,6 +96,9 @@ func (m *Metadata) technicalDetails() {
 	t := m.Technical
 	if t.MIMEType == "" {
 		t.MIMEType = mimeTypes[m.Format]
+		if m.Format == "iff" && (m.Variant == "RGB8" || m.Variant == "RGBN" || m.Variant == "DEEP") {
+			t.MIMEType = "image/x-iff"
+		}
 		if m.Format == "iff" && m.Variant == "ANIM" {
 			t.MIMEType = "video/x-anim"
 		}

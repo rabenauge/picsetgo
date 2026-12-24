@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"io"
 
+	"github.com/rabenauge/picsetgo/internal/iffdata"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 )
@@ -33,10 +34,13 @@ func iffConfig(r io.Reader, animFrame, allowWrapper bool) (image.Config, error) 
 	if size < 4 {
 		return image.Config{}, errors.New("invalid IFF FORM size")
 	}
-	if kind != "ILBM" && kind != "PBM " && kind != "ACBM" && (kind != "ANIM" || animFrame) {
+	if kind != "ILBM" && kind != "PBM " && kind != "ACBM" && !isDirect(kind) && (kind != "ANIM" || animFrame) {
 		return image.Config{}, fmt.Errorf("unsupported IFF FORM %q", kind)
 	}
 	p := &parsed{formType: kind}
+	if kind == "DEEP" {
+		p.deep = new(iffdata.Deep)
+	}
 	var nestedConfig image.Config
 	var nestedErr error
 	var nestedCount int
@@ -60,7 +64,30 @@ func iffConfig(r io.Reader, animFrame, allowWrapper bool) (image.Config, error) 
 		if id == "BMHD" || id == "BODY" || id == "ABIT" {
 			hasBitmapChunks = true
 		}
-		if id == "FORM" && (kind == "ANIM" || kind == "ILBM" && allowWrapper && !hasBitmapChunks && n >= 4) {
+		if p.deep != nil {
+			switch id {
+			case "DBOD":
+				return p.directConfig()
+			case "DGBL", "DLOC", "DPEL", "TVDC":
+				b, err := imagereader.Header(chunk, int(min(n, 4+4*iffdata.MaxElements+1)))
+				if err != nil {
+					return image.Config{}, err
+				}
+				if err = p.deep.Header(id, b); err != nil {
+					return image.Config{}, err
+				}
+			}
+			if _, err := io.CopyN(io.Discard, chunk, chunk.N); err != nil {
+				return image.Config{}, err
+			}
+		} else if kind == "RGB8" && id == "BODY" && remaining == n+4 {
+			// ADPro may overstate the FORM length by four bytes.
+			return p.directConfig()
+		} else if isDirect(kind) && id != "BMHD" {
+			if _, err := io.CopyN(io.Discard, chunk, n); err != nil {
+				return image.Config{}, err
+			}
+		} else if id == "FORM" && (kind == "ANIM" || kind == "ILBM" && allowWrapper && !hasBitmapChunks && n >= 4) {
 			formType, err := imagereader.Header(chunk, 4)
 			if err != nil {
 				return image.Config{}, err
@@ -150,6 +177,9 @@ func iffConfig(r io.Reader, animFrame, allowWrapper bool) (image.Config, error) 
 			return image.Config{}, errMultipleWrappedILBM
 		}
 		return nestedConfig, nestedErr
+	}
+	if isDirect(kind) {
+		return p.directConfig()
 	}
 	return bitmapConfig(p, animFrame)
 }

@@ -74,7 +74,7 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 		switch h[:4] {
 		case "FORM":
 			switch h[8:12] {
-			case "ILBM", "ACBM", "PBM ", "ANIM":
+			case "ILBM", "ACBM", "PBM ", "ANIM", "RGB8", "RGBN", "DEEP":
 				return "iff", nil
 			}
 		case "RIFF":

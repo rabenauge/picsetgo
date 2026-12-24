@@ -88,6 +88,11 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	if err := readRetro(ctx, m); err != nil {
 		return nil, err
 	}
+	if m.Variant == "DEEP" {
+		if err := readDeep(ctx, m, &d.root); err != nil {
+			return nil, err
+		}
+	}
 	if err := d.playback(m); err != nil {
 		return nil, err
 	}
@@ -151,6 +156,10 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 			// Later property assignments override earlier values in this scope.
 			delete(fields, field)
 		}
+		// TVPaint and ADPro terminate comments with one or more NULs.
+		if m.Variant == "RGB8" || m.Variant == "RGBN" || m.Variant == "DEEP" {
+			data = bytes.TrimRight(data, "\x00")
+		}
 		if !validText(data) {
 			m.Warnings = append(m.Warnings, fmt.Sprintf("IFF %s contains text outside printable ASCII and LF", id))
 			continue
@@ -209,10 +218,14 @@ func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p me
 				g = d.frames[0]
 			}
 			x, y, _ := dimensions.Parse(change.Values[0], 8)
+			id, offset := "BMHD", 14
+			if string(g.header[8:12]) == "DEEP" {
+				id, offset = "DGBL", 6
+			}
 			found := false
 			for _, chunk := range g.chunks {
-				if chunk.id() == "BMHD" {
-					chunk.data()[14], chunk.data()[15] = byte(x), byte(y)
+				if chunk.id() == id && len(chunk.data()) >= offset+2 {
+					chunk.data()[offset], chunk.data()[offset+1] = byte(x), byte(y)
 					found = true
 				}
 			}
@@ -245,7 +258,7 @@ func (g *group) apply(change metadata.Change) {
 		if matches(c) {
 			lastMatch = i
 		}
-		if firstPayload == len(g.chunks) && (c.frame != nil || c.id() == "BODY" || c.id() == "ABIT" || c.id() == "DLTA") {
+		if firstPayload == len(g.chunks) && (c.frame != nil || c.id() == "BODY" || c.id() == "ABIT" || c.id() == "DBOD" || c.id() == "DLTA") {
 			firstPayload = i
 		}
 	}

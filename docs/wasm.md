@@ -434,14 +434,19 @@ The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For 
 | `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, zero-based `pageIndex` and `pageCount` when available, DPI, embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
 | `color` | Optional primaries, white point, transfer function, gamma, CICP and profile details. |
 | `hdr` | Optional sample type, `isHDR`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
-| `retro` | Optional IFF display mode, geometry, hotspot, palette, cycles and component counts. |
+| `retro` | Optional [retro graphics summary](metadata/reading.md#retro-graphics) with platform, geometry, display mode, hotspot, palette, cycles and component counts when available. |
 | `iccProfileSize`, `canWriteICC` | Embedded profile size in bytes and whether the adapter supports profile edits. |
 
 **EXIF and privacy.** Source summaries may contain sensitive fields even when a privacy policy excludes them from the export. Treat values as private, untrusted text and render them with `textContent`. Use the [metadata API or CLI](metadata/editing.md#inspect-and-edit-metadata) for general edits and sanitization of existing files.
 
 **Color and HDR.** The original container supplies color and HDR declarations when supported. A tone-mapped preview can look different. Read `metadata.color?.transferFunction` and `metadata.hdr?.sampleType` independently.
 
-**IFF graphics.** The `retro` summary includes up to 256 palette entries and 64 cycle declarations. Use `paletteSize` and `cycleCount` for the totals when present. The component previews one active CRNG, CCRT or DRNG cycle at a time in the swatches. **Step**, **Play** and **Reset palette** leave downloads unchanged. Try the [HAM8 sample](../testimgs/iff/ilbm_ham8_aga_gradient.iff) to inspect its 64 stored colors. For full component offsets and scanline tables, use `picsetgo -metadata-json`.
+**IFF graphics.** For [RGB8, RGBN and DEEP](metadata/reading.md#rgb8-rgbn-and-deep),
+read the decoded pixel aspect from `meta.xAspect` and `meta.yAspect`. DEEP
+also exposes the first bitmap's element descriptors in `meta.pixelElements`.
+Use `picsetgo -metadata-json` for the full native chunk offsets and scanline tables.
+
+For palette images, the `retro` summary includes up to 256 palette entries and 64 cycle declarations. Use `paletteSize` and `cycleCount` for the totals when present. The component previews one active CRNG, CCRT or DRNG cycle at a time in the swatches. **Step**, **Play** and **Reset palette** leave downloads unchanged. Try the [HAM8 sample](../testimgs/iff/ilbm_ham8_aga_gradient.iff) to inspect its 64 stored colors.
 
 ## ICC profiles
 

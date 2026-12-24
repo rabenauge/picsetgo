@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) · [Format support](../README.md)
 
-<!-- formats: iff ilbm acbm pbm anim -->
+<!-- formats: iff ilbm acbm pbm rgb8 rgbn deep anim -->
 
 ## Input
 
@@ -13,6 +13,31 @@
 - IFF/ANIM decoder for ANIM-5, ANIM-7 and ANIM-8 animations
 - IFF/PBM decoder for 8-bit chunky paletted images
 - IFF/ILBM uncompressed BODY, ByteRun1, and Atari ST VDAT compression
+
+### RGB8, RGBN and DEEP
+
+The [RGB8 and RGBN](https://wiki.amigaos.net/wiki/RGBN_and_RGB8_IFF_Image_Data)
+decoders read run-length encoded RGB with 8 or 4 bits per channel. Genlock
+pixels become transparent and retain their RGB values. RGBN maps each
+4-bit sample to the full 8-bit range by multiplying by 17.
+
+The [DEEP](https://wiki.amigaos.net/wiki/DEEP_IFF_Chunky_Pixel_Image) decoder
+uses the component order in DPEL and the bitmap dimensions in DLOC, falling
+back to the display dimensions in DGBL. It imports the first DBOD and warns
+if more follow. Supported layouts include packed RGB with 1 to 16 bits per
+channel, optional alpha or opacity, and TVPaint premultiplied alpha.
+Compression options are raw, whole-pixel RLE and TVDC for 8-bit elements.
+Extra elements such as depth buffers are skipped. Huffman and JPEG compression
+and non-RGB color models are unsupported.
+
+All three formats use the [`iff` metadata adapter](../../metadata/reading.md#iff-metadata).
+It can [edit text and pixel aspect ratio](../../metadata/editing.md#edit-iff-metadata)
+without re-encoding the image. Use `-metadata-json` to see the stored channel depths.
+
+```sh
+picsetgo -metadata-json picture.deep
+picsetgo -o picture.png picture.rgb8
+```
 
 ## Output
 
@@ -29,8 +54,9 @@ The IFF bitmap decoders read indexed and 24-bit planar ILBM, ACBM contiguous
 bitplanes, HAM6/HAM8, Extra Half-Brite (EHB), 8-bit chunky PBM and Atari ST
 VDAT-compressed bitplanes. ANIM-5, ANIM-7 and ANIM-8 can be exported to GIF or ANIM.
 
-For IFF bitmaps, `-info-json` and the Go API expose the BMHD pixel aspect as
+For IFF bitmaps, `-info-json` and the Go API expose the pixel aspect as
 `xAspect` and `yAspect` and list ANNO comments in file order under `annotations`.
+The aspect comes from DGBL for DEEP and BMHD for the other bitmaps.
 ILBM and ANIM export preserve the source aspect and comments. ANIM stores the
 comments in its first ILBM frame. An explicit indexed display profile supplies
 its own pixel aspect. Optional GRAB brush hotspots use signed pixel coordinates

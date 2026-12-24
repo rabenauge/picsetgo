@@ -37,6 +37,7 @@ var adapters = []metadata.CapabilityProvider{
 	retro.Adapter{Format: "degas"},
 	retro.Adapter{Format: "doodle"},
 	retro.Adapter{Format: "koala"},
+	retro.Adapter{Format: "macpaint"},
 	retro.Adapter{Format: "neochrome"},
 	retro.Adapter{Format: "zxspectrum-scr"},
 	texture.Adapter{Format: "astc"}, texture.Adapter{Format: "basis"},

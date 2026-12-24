@@ -179,7 +179,7 @@ config, format, err := image.DecodeConfig(headerReader)
 registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DCX, DDS, Farbfeld, GIM, GVR, ICNS,
 JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, PKM, PVR,
 Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
-IFF ILBM/PBM/ACBM/ANIM. The existing
+IFF ILBM/PBM/ACBM/RGB8/RGBN/DEEP/ANIM. The existing
 `formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
 WebP keep their Go decoders and their PicSetGo adapters; the bridge does not
 register competing implementations for them. As with any Go image codec,

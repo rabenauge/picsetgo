@@ -52,7 +52,7 @@ even when the build omits libheif. A `paletteExtension` such as `.plt0`
 identifies a possible companion file.
 
 The optional `metadata` object includes field operations and constraints.
-Use `metadata.format` for adapter calls. ILBM, PBM, ACBM and ANIM share
+Use `metadata.format` for adapter calls. ILBM, PBM, ACBM, RGB8, RGBN, DEEP and ANIM share
 `iff`. XYZE uses `radiance` and PHM uses `netpbm`. An adapter registered directly for the
 codec key takes precedence. Individual files can impose further limits.
 

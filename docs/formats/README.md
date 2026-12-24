@@ -31,6 +31,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [cur](windows-icons.md) | Yes | - | Yes | - | - |
 | [dcx](dcx.md) | Yes | - | Yes | Yes | Yes |
 | [dds](textures/dds.md) | Yes | - | Yes | Yes | Yes |
+| [deep](retro/amiga.md) | Yes | - | - | Yes | Yes |
 | [degas](retro/atari.md) | Yes | - | - | Yes | - |
 | [doodle](retro/c64.md) | Yes | Yes | - | Yes | - |
 | [eps](eps.md) | Yes | - | - | - | - |
@@ -54,6 +55,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [krita](krita.md) | Yes | - | - | - | - |
 | [ktx1](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | Yes |
 | [ktx2](textures/ktx2.md) | Yes | Yes | Yes | Yes | Yes |
+| [macpaint](retro/macpaint.md) | Yes | - | - | Yes | - |
 | [neochrome](retro/atari.md) | Yes | - | - | Yes | - |
 | [netpbm](netpbm.md) | Yes | - | - | Yes | - |
 | [openexr](openexr.md) | Yes | Yes | Yes | Yes | Yes |
@@ -67,6 +69,8 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [pvr](textures/gim-pvr.md) | Yes | - | - | Yes | - |
 | [qoi](qoi.md) | Yes | Yes | - | - | - |
 | [radiance](radiance.md) | Yes | Yes | - | Yes | Yes |
+| [rgb8](retro/amiga.md) | Yes | - | - | Yes | Yes |
+| [rgbn](retro/amiga.md) | Yes | - | - | Yes | Yes |
 | [sgi](workstation.md) | Yes | - | - | - | - |
 | [sixel](sixel.md) | Yes | Yes | - | - | - |
 | [softimagepic](softimage.md) | Yes | - | - | - | - |

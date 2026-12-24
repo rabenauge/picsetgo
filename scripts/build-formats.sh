@@ -48,7 +48,7 @@ metadata_adapters() {
         pkg=$name
         entry="$name.Adapter{}"
         case "$name" in
-            artstudio|degas|doodle|koala|neochrome|atari8scr|zxspectrum)
+            artstudio|degas|doodle|koala|macpaint|neochrome|atari8scr|zxspectrum)
                 case "$name" in
                     atari8scr) key=atari8-scr ;;
                     zxspectrum) key=zxspectrum-scr ;;

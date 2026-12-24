@@ -15,8 +15,8 @@ func recordComponent(m *metadata.Metadata, c chunk, frame *int) {
 	id := c.id()
 	component := metadata.NativeComponent{Name: id, Frame: frame, Offset: new(int64(c.offset)), Size: new(int64(len(c.data())))}
 	switch id {
-	case "BODY", "ABIT", "DLTA":
-	case "BMHD", "CAMG", "CMAP", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
+	case "BODY", "ABIT", "DLTA", "DBOD":
+	case "DGBL", "DPEL", "DLOC", "TVDC", "DCHG", "BMHD", "CAMG", "CMAP", "GRAB", "CRNG", "CCRT", "DRNG", "PCHG", "SHAM", "CTBL", "ANHD", "DPAN":
 		component.NativeIndex = new(len(m.Native))
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: "IFF", Name: id, Data: bytes.Clone(c.data()), Frame: frame})
 	default:
@@ -79,7 +79,7 @@ func readRetro(ctx context.Context, m *metadata.Metadata) error {
 			}
 		}
 	}
-	if header != nil {
+	if header != nil && m.Variant != "DEEP" {
 		readBitmapHeader(m, header)
 	}
 	readDisplayMode(m)
@@ -140,9 +140,25 @@ func readBitmapHeader(m *metadata.Metadata, data []byte) {
 		t.SetChannels(1, int(data[8]))
 		t.ColorModel = "Indexed"
 	}
-	if data[14] != 0 && data[15] != 0 {
-		m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", data[14], data[15])}
-		m.FieldSources.Record("IFF", "BMHD", metadata.Fields{metadata.PixelAspectRatio: m.Fields[metadata.PixelAspectRatio]})
+	if m.Variant == "RGB8" || m.Variant == "RGBN" {
+		r.Bitplanes = 0
+		depth := 8
+		if m.Variant == "RGBN" {
+			depth = 4
+		}
+		t.SetChannelDepths(depth, depth, depth, 1)
+		t.ColorModel, t.AlphaMode, t.HasAlpha = "RGB", "genlock", new(true)
+		if data[10] == 4 {
+			t.Compression, t.Lossless = "RLE", new(true)
+		}
+	}
+	readAspect(m, "BMHD", data[14], data[15])
+}
+
+func readAspect(m *metadata.Metadata, id string, x, y byte) {
+	if x != 0 && y != 0 {
+		m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", x, y)}
+		m.FieldSources.Record("IFF", id, metadata.Fields{metadata.PixelAspectRatio: m.Fields[metadata.PixelAspectRatio]})
 	}
 }
 
@@ -267,5 +283,54 @@ func readScanlines(ctx context.Context, r *metadata.RetroMetadata, b metadata.Na
 		p.Lines[j] = metadata.PaletteLine{Line: line.Line * step, Changes: changes}
 	}
 	r.ScanlinePalettes = append(r.ScanlinePalettes, p)
+	return nil
+}
+
+// DGBL and DLOC describe the first DBOD. Subsequent declarations remain
+// available in Native even when this reader does not render their layout.
+func readDeep(ctx context.Context, m *metadata.Metadata, g *group) error {
+	var h iffdata.Deep
+	for _, c := range g.chunks {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if c.id() == "DBOD" {
+			break
+		}
+		if err := h.Header(c.id(), c.data()); err != nil {
+			return err
+		}
+	}
+	m.Width, m.Height = h.Width, h.Height
+	t := m.Technical
+	if m.Retro != nil {
+		m.Retro.NativeWidth, m.Retro.NativeHeight = h.Width, h.Height
+		m.Retro.PageWidth, m.Retro.PageHeight = h.PageWidth, h.PageHeight
+	}
+	if h.PageWidth > 0 {
+		readAspect(m, "DGBL", h.XAspect, h.YAspect)
+		t.Compression = map[int]string{0: "None", 1: "RLE", 2: "Huffman", 3: "Dynamic Huffman", 4: "JPEG", 5: "TVDC"}[h.Compression]
+		if t.Compression != "" {
+			t.Lossless = new(h.Compression != 4)
+		}
+	}
+	if len(h.Elements) > 0 {
+		var channels [4]bool
+		depths := make([]int, len(h.Elements))
+		for i, e := range h.Elements {
+			depths[i] = e.Bits
+			if ch := e.Channel(); ch >= 0 {
+				channels[ch] = true
+			}
+		}
+		if channels[0] && channels[1] && channels[2] {
+			t.ColorModel = "RGB"
+		}
+		t.HasAlpha = new(channels[3])
+		if h.Premultiplied() {
+			t.AlphaMode = "premultiplied"
+		}
+		t.SetChannelDepths(depths...)
+	}
 	return nil
 }

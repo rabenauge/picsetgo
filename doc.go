@@ -130,12 +130,13 @@
 //
 // # Retro computer graphics
 //
-//   - Amiga IFF ILBM, ACBM, PBM and ANIM
+//   - Amiga IFF ILBM, ACBM, PBM, RGB8, RGBN, DEEP and ANIM
 //   - Amiga HAM6, HAM8 and Extra Half-Brite
 //   - Amiga palette animations
 //   - Atari ST DEGAS and DEGAS Elite
 //   - Atari ST NEOchrome
 //   - Atari 8-bit Graphics 0
+//   - Macintosh MacPaint, including MacBinary PNTG files
 //   - GEM IMG
 //   - Commodore 64 Art Studio, Doodle and KoalaPainter
 //   - ZX Spectrum SCR

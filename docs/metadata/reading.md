@@ -35,7 +35,7 @@ standard. Review inspection output before sharing it.
 ## Technical image information
 
 `-metadata-json` and `Metadata.Technical` expose header information without
-decoding pixels. `mimeType` follows the detected format. IFF reports indexed, EHB, HAM6, HAM8 or 24-bit RGB data and reads interlace from CAMG when present. `fileSize` is the
+decoding pixels. `mimeType` follows the detected format. `fileSize` is the
 remaining image size in bytes when known. `formatVersion`, `byteOrder`,
 `compression`, `lossless`, `interlaced` and `gamma` depend on the format.
 An omitted boolean means unknown. A stored value of `false` is explicit.
@@ -59,6 +59,7 @@ native graphics information without rendering the image.
 | `degas`, `neochrome` | ST resolution, bitplanes, all 16 original palette words and the active display palette. Display colors follow the bundled ST decoder. The raw words retain extra bits. |
 | `atari8-scr` | Graphics 0 screen and character cell dimensions. The file supplies no palette. |
 | `koala`, `artstudio`, `doodle` | C64 load address when present, bitmap and screen offsets, color RAM, background or border color when stored. Koala's 160 logical columns render at 320 pixels. |
+| `macpaint` | Version, dimensions, compression and bitmap offset. Native blocks retain the version 2 fill patterns and optional MacBinary header. |
 | `zxspectrum-scr` | Screen size, attribute cell dimensions and the bitmap and attribute ranges. |
 
 Some screen layouts have no signature. Automatic detection falls back to
@@ -71,7 +72,15 @@ picsetgo -metadata-json testimgs/degas/TITEL.PI1
 picsetgo -metadata testimgs/koala/rabenauge.koa
 ```
 
-For IFF ILBM, ACBM, PBM and ANIM, `-metadata` prints a compact `retro=`
+## IFF metadata
+
+Use the metadata key `iff` for ILBM, ACBM, PBM, RGB8, RGBN, DEEP and ANIM.
+For a DEEP file, `-metadata-json` reports `"format": "iff"` and
+`"variant": "DEEP"`. The [image decoder](../formats/retro/amiga.md) uses
+the lowercase key `deep`. Portable Bitmap files use the separate
+`netpbm` metadata adapter.
+
+For these IFF files, `-metadata` prints a compact `retro=`
 summary and up to 64 `retro.cycle[n]` lines with the register range,
 direction, state and available timing. Use `-metadata-json` for the full
 `retro` object or inspect [`Metadata.Retro`](../../metadata/retro.go) in Go.
@@ -79,12 +88,35 @@ direction, state and available timing. Use `-metadata-json` for the full
 ```sh
 picsetgo -metadata testimgs/iff/ilbm_ham8_aga_gradient.iff
 picsetgo -metadata-json testimgs/iff/ilbm_ham8_aga_gradient.iff
+picsetgo -metadata-capabilities iff
 ```
+
+### RGB8, RGBN and DEEP
+
+| FORM | What to look for in `-metadata-json` |
+| --- | --- |
+| RGB8 | `technical.bitsPerChannel` is `[8, 8, 8, 1]`, totaling 25 bits per pixel. |
+| RGBN | `technical.bitsPerChannel` is `[4, 4, 4, 1]`, totaling 13 bits per pixel. |
+| DEEP | `technical.bitsPerChannel` follows the element order in `DPEL`. TVPaint element 17 sets `technical.alphaMode` to `premultiplied`. |
+
+RGB8 and RGBN use the final bit for genlock. The reader reports
+`alphaMode` as `genlock` and `hasAlpha` as true. These fields describe
+the layout. To find out whether any pixel is transparent, decode the image.
+
+For DEEP, `DGBL` supplies the display size, compression and pixel aspect
+ratio. `retro.pageWidth` and `retro.pageHeight` keep that display size.
+If present, `DLOC` supplies the bitmap's `width` and `height`. The summary
+describes the first `DBOD`. Later headers remain available in `native`.
+The reader can identify Huffman and JPEG compression even though the
+[DEEP decoder](../formats/retro/amiga.md#rgb8-rgbn-and-deep) cannot render them.
+
+### Display modes and native chunks
 
 - `BMHD` supplies native and page dimensions, masking, the transparent index
   when applicable, and bitplane count for planar images. `CAMG` provides the
   mode word and, when identifiable, the video standard and display mode.
-  `Technical` reports the color model, pixel aspect ratio and interlace.
+  `technical` reports the color model (including indexed, EHB, HAM6, HAM8
+  and RGB), pixel aspect ratio and interlace when available.
 - `CMAP` supplies the stored RGB values as packed `0xRRGGBB` numbers and
   `#rrggbbaa` colors. Transparency is recorded separately. `GRAB` supplies
   a signed hotspot. No missing colors are synthesized.
@@ -97,11 +129,15 @@ picsetgo -metadata-json testimgs/iff/ilbm_ham8_aga_gradient.iff
   [DPAN declaration](https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations#DPAN)
   is separate from the observed frame count and ANHD timing.
 - `nativeComponents` includes frame indices and payload byte ranges.
-  `nativeIndex` links to retained chunks. BODY, ABIT and DLTA use byte
-  ranges alone. Offsets refer to the inspected file and may change on edit.
+  `nativeIndex` links to retained chunks such as DEEP's `TVDC` table and
+  `DCHG` timing declarations. `BODY`, `DBOD`, `ABIT` and `DLTA` use byte
+  ranges alone. Offsets point to the payload, exclude the chunk header
+  and may change on edit. The size excludes padding.
 
 Retro details are read-only and excluded from metadata transfers.
 Existing decoder information remains in `Hardware` and `DecoderFields`.
+See [editing IFF metadata](editing.md#edit-iff-metadata) for text, pixel
+aspect ratio and animation timing.
 
 ## Inspect an already decoded image
 

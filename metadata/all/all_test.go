@@ -18,6 +18,7 @@ func TestDetectRegisteredFormats(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ want, header string }{
+		{"iff", "FORM\x00\x00\x00\x04RGB8"}, {"iff", "FORM\x00\x00\x00\x04RGBN"}, {"iff", "FORM\x00\x00\x00\x04DEEP"},
 		{"iff", "FORM\x00\x00\x00\x04ILBM"}, {"iff", "FORM\x00\x00\x00\x04ANIM"},
 		{"png", "\x89PNG\r\n\x1a\n"}, {"jpeg", "\xff\xd8\xff\xe0"},
 		{"ani", "RIFF\x04\x00\x00\x00ACON"}, {"webp", "RIFF\x04\x00\x00\x00WEBP"}, {"tiff", "II*\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00"}, {"tiff", "MM\x00+"},

@@ -26,7 +26,7 @@ help:
 	  '  clean    Remove the selected build' \
 	  '' 'Omit FORMATS to include all format packages.' \
 	  'Selected builds are stored in build/formats/ with packages ordered as listed below.' \
-	  'iff includes ILBM, PBM, ACBM and ANIM.' \
+	  'iff includes ILBM, PBM, ACBM, RGB8, RGBN, DEEP and ANIM.' \
 	  'Select tex0, gvr or pvr for companion palette input with -palette.' \
 	  'Select basis, blp, dds, ktx2 or tpl for -mip-level and sixel for -preview.' '' 'Available format packages'
 	@$(FORMAT_TOOL) list | xargs | fold -s -w 76

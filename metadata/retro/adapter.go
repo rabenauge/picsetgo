@@ -1,4 +1,4 @@
-// Package retro inspects Atari, Commodore and ZX Spectrum screen files
+// Package retro inspects Atari, Commodore, Macintosh and ZX Spectrum screen files
 // without rendering pixels. Several raw layouts are identified by size alone.
 package retro
 
@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/bitplane"
+	"github.com/rabenauge/picsetgo/internal/macpaintfile"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
@@ -21,6 +22,9 @@ type Adapter struct{ Format string }
 func (a Adapter) Capabilities() metadata.Capabilities {
 	c := metadata.Capabilities{Format: a.Format}
 	switch a.Format {
+	case "macpaint":
+		c.CanRead, c.SupportsRawMetadata = true, true
+		c.SupportedStandards = []string{"MacPaint", "MacBinary"}
 	case "artstudio", "degas", "doodle", "koala", "neochrome", "atari8-scr", "zxspectrum-scr":
 		c.CanRead = true
 		c.SupportedStandards = []string{strings.ToUpper(a.Format)}
@@ -35,6 +39,18 @@ const maxScreen = 1 << 20 // Allow padding and no-op packets in compressed DEGAS
 func Detect(src io.ReaderAt, size int64, header []byte) (string, error) {
 	if src == nil || size < 4 || size > maxScreen || len(header) < 4 {
 		return "", nil
+	}
+	if size >= macpaintfile.MinSize && header[0] == 0 && header[1] <= 63 {
+		data := header
+		if int64(len(header)) != size {
+			data = make([]byte, size)
+			if _, err := src.ReadAt(data, 0); err != nil {
+				return "", err
+			}
+		}
+		if macpaintfile.Match(data) {
+			return "macpaint", nil
+		}
 	}
 	mode := binary.BigEndian.Uint16(header)
 	if mode&0x8000 != 0 && mode&3 < 3 && size > 34 {
@@ -98,6 +114,23 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	tech := &metadata.TechnicalMetadata{FileSize: int64(len(b)), ColorModel: "indexed"}
 	m := &metadata.Metadata{Format: key, Retro: r, Technical: tech}
 	switch key {
+	case "macpaint":
+		f, _ := macpaintfile.Parse(b) // Detect validated the entire data fork.
+		r.Platform, r.DisplayMode = "Macintosh", "monochrome"
+		r.NativeWidth, r.NativeHeight = macpaintfile.Width, macpaintfile.Height
+		tech.SetChannels(1, 1)
+		tech.FormatVersion = fmt.Sprint(f.Version)
+		tech.ColorModel, tech.ByteOrder, tech.Compression = "Gray", "big", "PackBits"
+		tech.MIMEType = "image/x-macpaint"
+		tech.HasAlpha, tech.Lossless = new(false), new(true)
+		if f.Offset > 0 {
+			m.Variant = "MacBinary"
+			m.Native = append(m.Native, metadata.NativeBlock{Standard: "MacBinary", Name: "header", Data: bytes.Clone(b[:128])})
+		}
+		if f.Patterns != nil {
+			m.Native = append(m.Native, metadata.NativeBlock{Standard: "MacPaint", Name: "patterns", Data: bytes.Clone(f.Patterns)})
+		}
+		component(r, "bitmap", f.Offset+macpaintfile.HeaderSize, len(f.Raster))
 	case "degas", "neochrome":
 		atariST(m, b)
 	case "atari8-scr":

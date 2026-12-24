@@ -15,7 +15,7 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-The default build supports **68 import formats** and **28 export formats**.
+The default build supports **72 import formats** and **28 export formats**.
 <!-- /format-counts -->
 
 [Try it in your browser](https://rabenauge.github.io/picsetgo/) ·

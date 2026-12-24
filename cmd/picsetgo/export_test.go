@@ -217,6 +217,7 @@ func TestCLIFormatCapabilities(t *testing.T) {
 	}
 	for name, key := range map[string]string{
 		"ilbm": "iff", "pbm": "iff", "acbm": "iff", "anim": "iff",
+		"rgb8": "iff", "rgbn": "iff", "deep": "iff", "macpaint": "macpaint",
 		"xyze": "radiance", "heif": "heif", "tex0": "tex0",
 	} {
 		if m := byName[name].Metadata; m == nil || m.Format != key {

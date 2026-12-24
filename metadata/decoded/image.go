@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/rabenauge/picsetgo"
@@ -69,11 +70,13 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 			break
 		}
 		fallthrough
-	case "ilbm", "acbm", "anim":
+	case "ilbm", "acbm", "anim", "rgb8", "rgbn", "deep":
 		fields = maps.Clone(fields)
 		extractIFFText(m, fields)
 		mime := "image/x-ilbm"
-		if img.Format == "anim" {
+		if img.Format == "rgb8" || img.Format == "rgbn" || img.Format == "deep" {
+			mime = "image/x-iff"
+		} else if img.Format == "anim" {
 			mime = "video/x-anim"
 		}
 		m.Technical = &metadata.TechnicalMetadata{MIMEType: mime, ByteOrder: "big"}
@@ -161,6 +164,12 @@ func extractIFFText(m *metadata.Metadata, fields map[string]any) {
 		if m.Fields == nil {
 			m.Fields = make(metadata.Fields)
 		}
-		m.Fields[prop.field] = slices.Clone(values)
+		normalized := slices.Clone(values)
+		if m.Format == "rgb8" || m.Format == "rgbn" || m.Format == "deep" {
+			for i, v := range normalized {
+				normalized[i] = strings.TrimRight(v, "\x00")
+			}
+		}
+		m.Fields[prop.field] = normalized
 	}
 }

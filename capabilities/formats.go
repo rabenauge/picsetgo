@@ -69,7 +69,7 @@ func withMetadata(c Format, r *metadata.Registry, keys map[string]string) Format
 	key := keys[c.Format]
 	if key == "" {
 		switch c.Format {
-		case "ilbm", "pbm", "acbm", "anim":
+		case "ilbm", "pbm", "acbm", "anim", "rgb8", "rgbn", "deep":
 			key = keys["iff"]
 		case "xyze":
 			key = keys["radiance"]

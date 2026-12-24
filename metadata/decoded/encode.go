@@ -47,7 +47,8 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 		// Retain encoder-specific geometry only on matching native targets.
 		switch target {
 		case "ilbm", "anim":
-			if img.Format == "ilbm" || img.Format == "anim" || img.Format == "acbm" || img.Format == "pbm" {
+			switch img.Format {
+			case "ilbm", "anim", "acbm", "pbm", "rgb8", "rgbn", "deep":
 				keys = append(keys, "grabX", "grabY")
 			}
 		case "openexr":

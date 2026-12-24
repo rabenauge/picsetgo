@@ -387,3 +387,70 @@ func TestFrameSourcesAreScoped(t *testing.T) {
 		t.Fatal(s, m.FrameConflicts)
 	}
 }
+
+func TestDirectIFFMetadata(t *testing.T) {
+	r := registry(t)
+	for _, kind := range []string{"RGBN", "RGB8", "DEEP"} {
+		t.Run(kind, func(t *testing.T) {
+			hdr := make([]byte, 20)
+			hdr[1], hdr[3], hdr[8], hdr[10], hdr[14], hdr[15] = 2, 1, 25, 4, 1, 2
+			bits := 25
+			if kind == "RGBN" {
+				hdr[8] = 13
+				bits = 13
+			}
+			head := chunk("BMHD", hdr, 0)
+			id := "BODY"
+			if kind == "DEEP" {
+				bits = 32
+				head = chunk("DGBL", []byte{0, 80, 0, 40, 0, 1, 1, 2}, 0)
+				head = append(head, chunk("DLOC", []byte{0, 2, 0, 1, 0, 1, 0, 2}, 0)...)
+				head = append(head, chunk("DPEL", []byte{0, 0, 0, 4, 0, 1, 0, 8, 0, 2, 0, 8, 0, 3, 0, 8, 0, 4, 0, 8}, 0)...)
+				id = "DBOD"
+			}
+			raster := chunk(id, []byte{0xff, 1, 2, 3, 4}, 0x9a)
+			b := form(kind, head, chunk("AUTH", []byte("Author"), 0), raster)
+			m, err := r.Read(t.Context(), "iff", bytes.NewReader(b))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.Variant != kind || m.Width != 2 || m.Height != 1 || m.Technical.BitsPerPixel != bits || m.Technical.HasAlpha == nil || !*m.Technical.HasAlpha || m.Technical.Compression == "" || m.Fields[metadata.Authors][0] != "Author" || m.Fields[metadata.PixelAspectRatio][0] != "1:2" {
+				t.Fatalf("metadata %+v %+v", m, m.Technical)
+			}
+			components := m.Retro.NativeComponents
+			if c := components[len(components)-1]; c.Name != id || c.NativeIndex != nil || *c.Size != 5 {
+				t.Fatalf("bad component %+v", c)
+			}
+			var out bytes.Buffer
+			patch := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"New"}}, {Op: metadata.Set, Field: metadata.PixelAspectRatio, Values: []string{"3:4"}}}
+			if err := r.Update(t.Context(), "iff", bytes.NewReader(b), &out, patch); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.HasSuffix(out.Bytes(), raster) {
+				t.Fatal("changed raster or padding")
+			}
+			m, err = r.Read(t.Context(), "iff", &out)
+			if err != nil || m.Fields[metadata.Title][0] != "New" || m.Fields[metadata.PixelAspectRatio][0] != "3:4" {
+				t.Fatalf("metadata %+v %v", m, err)
+			}
+		})
+	}
+}
+
+func TestRGB8ADProMetadata(t *testing.T) {
+	raster := chunk("BODY", []byte{1, 2, 3, 2}, 0)
+	b := form("RGB8", bitmapHeader(), chunk("ANNO", []byte("ADPro\x00\x00"), 42), raster)
+	binary.BigEndian.PutUint32(b[4:], uint32(len(b)-4))
+	r := registry(t)
+	m, err := r.Read(t.Context(), "iff", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.Fields[metadata.Comments], []string{"ADPro"}) || !bytes.Equal(m.Native[1].Data, []byte("ADPro\x00\x00")) {
+		t.Fatalf("comments %+v, native %+v", m.Fields, m.Native)
+	}
+	var out bytes.Buffer
+	if err := r.Update(t.Context(), "iff", bytes.NewReader(b), &out, nil); err != nil || !bytes.Equal(out.Bytes(), b) {
+		t.Fatalf("no-op %v", err)
+	}
+}

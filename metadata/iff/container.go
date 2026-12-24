@@ -33,6 +33,7 @@ func (c chunk) data() []byte {
 type group struct {
 	header []byte // Original group ID, size and type.
 	chunks []chunk
+	adpro  bool // RGB8 FORM size counts the four-byte type twice.
 }
 
 type document struct {
@@ -51,7 +52,7 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 		return nil, errors.New("iff: expected FORM header")
 	}
 	switch string(data[8:12]) {
-	case "ILBM", "ACBM", "PBM ", "ANIM":
+	case "ILBM", "ACBM", "PBM ", "ANIM", "RGB8", "RGBN", "DEEP":
 	default:
 		return nil, fmt.Errorf("%w: IFF FORM %q", metadata.ErrUnsupported, data[8:12])
 	}
@@ -59,12 +60,19 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 	// Scan the complete padded stream and verify that exact layout below.
 	declared := int64(binary.BigEndian.Uint32(data[4:8]))
 	externalPad := declared%2 == 1 && declared+9 == int64(len(data)) && string(data[8:12]) == "ILBM"
-	if declared != int64(len(data)-8) && !externalPad {
+	adpro := string(data[8:12]) == "RGB8" && declared+4 == int64(len(data))
+	if declared != int64(len(data)-8) && !externalPad && !adpro {
 		return nil, errors.New("iff: top-level FORM size does not match input")
 	}
 	d := &document{size: len(data)}
 	if err := d.scan(ctx, data, &d.root, 0, 0); err != nil {
 		return nil, err
+	}
+	if adpro {
+		if len(d.root.chunks) == 0 || d.root.chunks[len(d.root.chunks)-1].id() != "BODY" {
+			return nil, errors.New("iff: expected complete final RGB8 BODY")
+		}
+		d.root.adpro = true
 	}
 	if externalPad {
 		if len(d.root.chunks) == 0 {
@@ -158,6 +166,9 @@ func (g *group) write(ctx context.Context, dst io.Writer) error {
 	// Descriptive changes leave that chunk in place.
 	if g.header[7]&1 != 0 {
 		n--
+	}
+	if g.adpro {
+		n += 4
 	}
 	binary.BigEndian.PutUint32(header[4:8], uint32(n))
 	if err := streamio.Write(ctx, dst, header[:]); err != nil {

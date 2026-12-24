@@ -4,7 +4,7 @@
 //	import _ "github.com/rabenauge/picsetgo/formats/stdimage"
 //
 // The additional registrations cover ANI, ASTC, Basis Universal, BLP, BMP,
-// DCX, DDS, Farbfeld, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM, JPEG XL, JPEG XR,
+// DCX, DDS, Farbfeld, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM/RGB8/RGBN/DEEP, JPEG XL, JPEG XR,
 // KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, QOI, Radiance HDR, SGI, Softimage
 // PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF and XVR.
 //
@@ -122,6 +122,7 @@ func init() {
 	}
 	for _, format := range []struct{ name, kind string }{
 		{"ilbm", "ILBM"}, {"pbm", "PBM "}, {"acbm", "ACBM"}, {"anim", "ANIM"},
+		{"rgb8", "RGB8"}, {"rgbn", "RGBN"}, {"deep", "DEEP"},
 	} {
 		image.RegisterFormat(format.name, "FORM????"+format.kind, iff.Decode, iff.DecodeConfig)
 	}

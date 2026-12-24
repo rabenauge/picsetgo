@@ -85,7 +85,9 @@ go test -tags=browser -count=1 ./cmd/picsetgo-wasm
 
 ## Retro screen metadata
 
-Run `go test -count=1 ./metadata/retro` to check seven screen formats.
+Run `go test -count=1 ./metadata/retro` to check Atari, Commodore and ZX Spectrum metadata.
+Run `go test -count=1 ./formats/all -run MacPaint` to check MacPaint detection,
+PackBits validation, MacBinary data forks and the read-only metadata adapter.
 The Atari reference test compares the active palette and dimensions
 against the pixel decoder for 56 DEGAS and NEOchrome files.
 
@@ -99,8 +101,14 @@ indexed images, cycle declarations and cumulative ANIM frame timing.
 Six generated cases check decoded pixels against CRNG, CCRT and DRNG cycles
 and PCHG, SHAM and CTBL scanline changes.
 
+Separate [decoder tests](../formats/iff/direct_test.go) cover RGB8, RGBN
+and DEEP. The [adapter tests](../metadata/iff/adapter_test.go) check
+channel depths, comments, pixel aspect changes and byte preservation
+of the encoded raster and its padding.
+
 ```sh
 go test -count=1 -run '^TestRetroMetadata' ./formats/iff
+go test -count=1 -run 'DirectIFF|RGB8ADPro|Deep' ./formats/iff ./metadata/iff
 ```
 
 ## Camera RAW Preview Import

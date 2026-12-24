@@ -24,7 +24,7 @@
 // your own file detector. Stream methods always take an explicit format key.
 // [Registry.Formats] lists the keys available in the current registry.
 // A key selects a container reader. For example, "iff" covers ILBM, ACBM,
-// PBM and ANIM. [Metadata.Variant] identifies the specific layout when known.
+// PBM, RGB8, RGBN, DEEP and ANIM. [Metadata.Variant] identifies the specific layout when known.
 // Use [Registry.Capabilities] to check individual field operations, profile
 // writing and privacy cleanup independently. An adapter can support a field
 // on only some variants of a format.

@@ -764,7 +764,7 @@ export class PicsetgoConverter extends HTMLElement {
         this.retro.show(metadata.retro);
         this.result.querySelector('h2').textContent = this.sourceName;
         const { format: sourceFormat, width, height, meta, warnings } = metadata;
-        const iffFormats = ['ilbm', 'acbm', 'anim'];
+        const iffFormats = ['ilbm', 'acbm', 'rgb8', 'rgbn', 'deep', 'anim'];
         const info = iffFormats.includes(sourceFormat) ? ['Amiga IFF', sourceFormat.toUpperCase()] : [sourceFormat.toUpperCase()];
         if (meta.variant && typeof meta.variant === 'string') info.push(meta.variant);
         const { pageIndex, pageCount, dpi } = this.original || {};
@@ -775,6 +775,8 @@ export class PicsetgoConverter extends HTMLElement {
         if (sourceFormat === 'dcx') {
             if (dpi) info.push(dpi.x === dpi.y ? `${dpi.x} dpi` : `${dpi.x} × ${dpi.y} dpi`);
             if (meta.mode) info.push(meta.mode);
+        } else if (sourceFormat === 'rgb8' || sourceFormat === 'rgbn') {
+            info.push(sourceFormat === 'rgb8' ? '24-bit RGB' : '12-bit RGB');
         } else if (meta.planes) {
             info.push(`${meta.planes} ${meta.planes === 1 ? 'bitplane' : 'bitplanes'}`);
         }

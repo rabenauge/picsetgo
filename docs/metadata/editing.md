@@ -48,6 +48,34 @@ fails if none can be copied. `-metadata-strict` aborts on any skipped field.
 File-specific write errors always abort the operation. Ordinary field
 removal can leave old bytes in the file.
 
+## Edit IFF metadata
+
+The [IFF adapter](reading.md#iff-metadata) edits ILBM, ACBM, PBM, RGB8,
+RGBN, DEEP and ANIM in place or in a separate copy. These commands create
+a copy, then read back the title, comments and pixel aspect ratio.
+
+```sh
+picsetgo -set-title "Harbor" -add-metadata "comments=Evening" -set-metadata pixelAspectRatio=10:11 -o edited.deep picture.deep
+picsetgo -metadata-json edited.deep
+```
+
+| Field | IFF chunk | Supported edits |
+| --- | --- | --- |
+| `title`, `authors`, `copyright` | `NAME`, `AUTH`, `(c) ` | Set or remove one value per field, up to 255 bytes each. |
+| `comments` | `ANNO` | Set, append or remove comments. Repeated comments keep their order. |
+| `pixelAspectRatio` | `DGBL` for DEEP, otherwise `BMHD` | Set the physical width and height of a pixel as two integers from 1 to 255. |
+| `frameDuration` | `ANHD` in ANIM | Use a [duration](animation.md) that fits a whole number of 60 Hz ticks, such as `1/60s` or `100` (milliseconds). |
+
+Use printable ASCII and line feeds for text. For RGB8, RGBN and DEEP, the
+reader strips trailing NUL bytes from normalized text and keeps the original
+bytes in `native`. The `TEXT` chunk is available only in `native`.
+
+Global text belongs to the outer FORM. For ANIM, set `Change.Frame` in Go
+or use a CLI field such as `frame[0].title` to edit a direct ILBM frame.
+Pixel aspect ratio is global and uses the first frame's bitmap header in
+ANIM. Editing these fields preserves the encoded image data and unrelated
+chunks, including their padding.
+
 ## Merge and clear metadata
 
 ```sh

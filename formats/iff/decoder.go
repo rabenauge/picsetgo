@@ -23,11 +23,15 @@ type PBMDecoder struct{}
 type ACBMDecoder struct{}
 type ANIMDecoder struct{}
 
+var decoders = [...]picsetgo.Decoder{
+	Decoder{}, PBMDecoder{}, ACBMDecoder{}, ANIMDecoder{},
+	RGB8Decoder{}, RGBNDecoder{}, DEEPDecoder{},
+}
+
 func init() {
-	picsetgo.Register(Decoder{})
-	picsetgo.Register(PBMDecoder{})
-	picsetgo.Register(ACBMDecoder{})
-	picsetgo.Register(ANIMDecoder{})
+	for _, d := range decoders {
+		picsetgo.Register(d)
+	}
 }
 
 func (Decoder) Format() string     { return "ilbm" }
@@ -111,6 +115,7 @@ type parsed struct {
 	lineChunks     scanlineChunks
 	formType       string
 	head           bmhd
+	deep           *iffdata.Deep
 	cmap           color.Palette
 	body           []byte
 	annotations    []string
@@ -712,14 +717,23 @@ func parseBitmap(data []byte, allowWrapper, allowInitialDelta bool) (*parsed, er
 	if formSize < 4 {
 		return nil, errors.New("invalid IFF FORM size")
 	}
+	// ADPro RGB8 files may count the FORM type twice. The final BODY
+	// must still fit exactly within the real file.
+	adpro := matchFormType(data, "RGB8") && uint64(formSize)+4 == uint64(len(data))
+	if adpro {
+		formSize -= 4
+	}
 	if uint64(formSize)+8 > uint64(len(data)) {
 		return nil, errors.New("IFF FORM is truncated")
 	}
 	formType := string(data[8:12])
-	if formType != "ILBM" && formType != "PBM " && formType != "ACBM" {
+	if formType != "ILBM" && formType != "PBM " && formType != "ACBM" && !isDirect(formType) {
 		return nil, fmt.Errorf("unsupported IFF bitmap FORM %q", formType)
 	}
 	p := &parsed{formType: formType}
+	if formType == "DEEP" {
+		p.deep = new(iffdata.Deep)
+	}
 	var nested []byte
 	var nestedCount, nestedAnnotationIndex int
 	var hasBMHD bool
@@ -741,6 +755,22 @@ func parseBitmap(data []byte, allowWrapper, allowInitialDelta bool) (*parsed, er
 			chunks = chunks[1:]
 		}
 
+		if isDirect(formType) {
+			switch string(id) {
+			case "NAME", "AUTH", "(c) ", "ANNO", "GRAB":
+				// Share the text and hotspot handling below.
+			default:
+				if p.deep != nil {
+					if err := p.deepChunk(string(id), chunk); err != nil {
+						return nil, err
+					}
+					continue
+				}
+				if string(id) != "BMHD" && string(id) != "BODY" && string(id) != "CAMG" {
+					continue
+				}
+			}
+		}
 		switch string(id) {
 		case "BMHD":
 			if len(chunk) < 20 {
@@ -768,6 +798,12 @@ func parseBitmap(data []byte, allowWrapper, allowInitialDelta bool) (*parsed, er
 			p.indexedChunks.hasCMAP = true
 			p.indexedChunks.cmapEntries = len(p.cmap)
 		case "BODY":
+			if adpro {
+				if len(chunks) != 0 {
+					return nil, errors.New("IFF FORM is truncated")
+				}
+				p.warnings = append(p.warnings, "RGB8 FORM size exceeds input by four bytes, using complete final BODY")
+			}
 			p.body = chunk
 			p.bitmapChunkID = "BODY"
 		case "DLTA":
@@ -822,6 +858,12 @@ func parseBitmap(data []byte, allowWrapper, allowInitialDelta bool) (*parsed, er
 	}
 	if len(chunks) != 0 {
 		return nil, fmt.Errorf("incomplete IFF chunk header: %d trailing bytes", len(chunks))
+	}
+	if p.deep != nil {
+		if len(p.body) == 0 {
+			return nil, errors.New("missing DEEP DBOD")
+		}
+		return p, nil
 	}
 	if !hasBMHD && p.bitmapChunkID == "" && nestedCount != 0 {
 		if nestedCount > 1 {

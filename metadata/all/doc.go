@@ -18,7 +18,7 @@
 // Camera RAW (cameraraw), raw JPEG 2000 codestreams (j2k), NetPBM (netpbm)
 // and the texture keys astc, basis, blp, bti, gim, gvr, pkm, pvr, tex0, tim,
 // tim2, tpl, vtf and xvr are read-only. The screen adapters artstudio, atari8-scr,
-// degas, doodle, koala, neochrome and zxspectrum-scr also read only.
+// degas, doodle, koala, macpaint, neochrome and zxspectrum-scr also read only.
 // Some raw screen layouts are recognizable by length alone.
 //
 // Selective builds may include fewer adapters. Call the registry's Formats

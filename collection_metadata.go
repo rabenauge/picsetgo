@@ -51,7 +51,7 @@ func (c *Collection) adapter(info EntryInfo) (*metadata.Registry, string, error)
 	}
 	key := info.Format
 	switch key {
-	case "ilbm", "pbm", "acbm", "anim":
+	case "ilbm", "pbm", "acbm", "anim", "rgb8", "rgbn", "deep":
 		key = "iff"
 	case "xyze":
 		key = "radiance"
