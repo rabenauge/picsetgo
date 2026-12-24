@@ -184,7 +184,7 @@ and omits optional source metadata.
 | Direct call | Effect |
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
-| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. |
+| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. For [BNTX](formats/textures/bntx.md), `metadata.texture` describes the selected texture. |
 | `picsetgoSelectEntry(i, options?)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
 | `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
 | `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |
@@ -436,7 +436,7 @@ The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For 
 | `format`, `width`, `height` | Detected source format and dimensions. GIF uses its logical screen size when available. |
 | `warnings` | Array of nonfatal messages or `null`. Iterate over `metadata.warnings ?? []`. |
 | `meta` | Decoder and hardware fields. Names vary by input. A metadata-only result may include just the container variant. |
-| `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, zero-based `pageIndex` and `pageCount` when available, DPI, embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
+| `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, zero-based `pageIndex` and `pageCount` when available, DPI, texture layout in `texture` (excluding key/value packets), embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
 | `color` | Optional primaries, white point, transfer function, gamma, CICP and profile details. |
 | `hdr` | Optional sample type, `isHDR`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
 | `retro` | Optional [retro graphics summary](metadata/reading.md#retro-graphics) with platform, geometry, display mode, hotspot, palette, cycles and component counts when available. |

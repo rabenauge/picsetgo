@@ -45,6 +45,14 @@ func readTexture(m *metadata.Metadata, fields map[string]any) {
 		t.NativeFlags = map[string]uint32{"flags": number("flags")}
 	}
 	switch m.Format {
+	case "bntx":
+		t.Name, t.Platform, t.ByteOrder = text("textureName"), "Nintendo Switch", text("byteOrder")
+		t.ArraySize = number("arraySize")
+		t.IsArray = t.ArraySize > 1
+		t.NativeFlags = map[string]uint32{}
+		for _, k := range []string{"formatID", "tileMode", "layout", "textureType", "flags", "alignment", "version", "textureIndex"} {
+			t.NativeFlags[k] = number(k)
+		}
 	case "tim":
 		t.Platform = "PlayStation"
 		if fields["vramX"] != nil && fields["vramY"] != nil {

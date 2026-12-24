@@ -31,7 +31,7 @@ func RegisterCollectionMetadata(factory func() (*metadata.Registry, error)) {
 
 // EntryMetadata combines the native metadata with the selected descriptor.
 // Frame is the individual playback step, including its original time base.
-// Page and part adapters read only the requested directory's fields.
+// Page, part and BNTX adapters read only the requested directory's fields.
 type EntryMetadata struct {
 	*metadata.Metadata
 	Entry EntryInfo                        `json:"entry"`
@@ -58,7 +58,7 @@ func (c *Collection) adapter(info EntryInfo) (*metadata.Registry, string, error)
 	case "phm":
 		key = "netpbm"
 	}
-	if info.Kind == EntryPage || info.Kind == EntryPart {
+	if info.Kind == EntryPage || info.Kind == EntryPart || key == "bntx" {
 		r, err = r.ForEntry(key, info.SourceIndex)
 	}
 	return r, key, err
@@ -78,7 +78,7 @@ func (c *Collection) readMetadata(info EntryInfo, b []byte) (*metadata.Metadata,
 }
 
 // GlobalMetadata reads the original container with the default native
-// selection (first page or part). No pixels are decoded.
+// selection (first page, part or texture). No pixels are decoded.
 func (c *Collection) GlobalMetadata() (*metadata.Metadata, error) {
 	e, b, err := c.entry(0)
 	if err != nil {

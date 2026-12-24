@@ -18,6 +18,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/basis"
 	_ "github.com/rabenauge/picsetgo/formats/blp"
 	_ "github.com/rabenauge/picsetgo/formats/bmp"
+	_ "github.com/rabenauge/picsetgo/formats/bntx"
 	_ "github.com/rabenauge/picsetgo/formats/bti"
 	_ "github.com/rabenauge/picsetgo/formats/cameraraw"
 	_ "github.com/rabenauge/picsetgo/formats/cur"

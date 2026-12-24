@@ -24,6 +24,8 @@ Use zero-based indices from `-collection`. Listing and entry inspection read
 headers without rendering pixels. Use a separate output for entry edits.
 
 ```sh
+picsetgo -collection materials.bntx
+picsetgo -texture-index 1 -mip-level 2 -o mip.png materials.bntx
 picsetgo -collection stereo.mpo
 picsetgo -entry 1 -o view.png stereo.mpo
 picsetgo -collection scan.tiff
@@ -38,8 +40,10 @@ picsetgo -export-all -format png -o icons.zip app.ico
 
 The ZIP contains numbered files starting at `00000`. It uses the chosen
 encoder's options and omits optional source metadata. Use a single entry
-with `-metadata-policy` to transfer metadata during conversion. The existing
-`-texture-index` and `-mip-level` flags remain available separately.
+with `-metadata-policy` to transfer metadata during conversion. For [BNTX](formats/textures/bntx.md)
+and [TPL](formats/textures/tpl.md), you can also select a texture and level
+with `-texture-index` and `-mip-level`. Use `-entry` for a specific BNTX array
+layer or cube face.
 
 ## Terminal preview
 

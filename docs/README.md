@@ -44,7 +44,7 @@ Related keys share a guide when they use the same container or hardware layout.
 - [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)
 - [Animation](formats/gif.md) · [Windows icons and cursors](formats/windows-icons.md) · [Apple icons](formats/apple-icons.md)
 - [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)
-- [DDS](formats/textures/dds.md) · [KTX2](formats/textures/ktx2.md) · [Basis Universal](formats/textures/basis.md) · [TPL](formats/textures/tpl.md)
+- [DDS](formats/textures/dds.md) · [KTX2](formats/textures/ktx2.md) · [Basis Universal](formats/textures/basis.md) · [TPL](formats/textures/tpl.md) · [BNTX](formats/textures/bntx.md)
 - [Specifications, codec sources and license notices](references.md)
 
 ## Development

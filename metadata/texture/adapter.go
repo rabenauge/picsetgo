@@ -20,7 +20,7 @@ type Adapter struct{ Format string }
 
 var readers = map[string]func(*document) error{
 	"astc": (*document).astc, "pkm": (*document).pkm, "basis": (*document).basis,
-	"blp": (*document).blp, "vtf": (*document).vtf, "pvr": (*document).pvr,
+	"bntx": (*document).bntx, "blp": (*document).blp, "vtf": (*document).vtf, "pvr": (*document).pvr,
 	"tim": (*document).tim, "tim2": (*document).tim2, "gim": (*document).gim,
 	"tpl": (*document).tpl, "bti": (*document).bti, "tex0": (*document).tex0,
 	"gvr": (*document).sega, "xvr": (*document).sega,
@@ -42,6 +42,7 @@ func big16(b []byte) uint32 { return uint32(be.Uint16(b)) }
 func u24(b []byte) uint32   { return u16(b) | uint32(b[2])<<16 }
 
 type document struct {
+	index  int
 	ctx    context.Context
 	src    io.Reader
 	at     io.ReaderAt
@@ -83,6 +84,10 @@ func (d *document) read(off int64, n int) ([]byte, error) {
 }
 
 func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
+	return a.read(ctx, src, 0)
+}
+
+func (a Adapter) read(ctx context.Context, src io.Reader, index int) (*metadata.Metadata, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -93,7 +98,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	if src == nil {
 		return nil, errors.New("missing texture input")
 	}
-	d := document{ctx: ctx, src: streamio.WithContext(ctx, src)}
+	d := document{index: index, ctx: ctx, src: streamio.WithContext(ctx, src)}
 	if r, ok := src.(interface {
 		io.ReaderAt
 		io.Seeker

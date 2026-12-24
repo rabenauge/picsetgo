@@ -168,7 +168,7 @@ var signatures = []struct{ magic, format string }{
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},
 	{"\x76\x2f\x31\x01", "openexr"}, {"#?RADIANCE", "radiance"}, {"#?RGBE", "radiance"}, {"#?AUTOPANO", "radiance"},
-	{"\x13\xab\xa1\x5c", "astc"}, {"sB\x13\x00\x4d\x00", "basis"},
+	{"BNTX", "bntx"}, {"\x13\xab\xa1\x5c", "astc"}, {"sB\x13\x00\x4d\x00", "basis"},
 	{"BLP1", "blp"}, {"BLP2", "blp"}, {"MIG.00.1", "gim"}, {".GIM1.00", "gim"},
 	{"GVRT", "gvr"}, {"XVRT", "xvr"}, {"PKM 10", "pkm"}, {"PKM 20", "pkm"},
 	{"PVR\x03", "pvr"}, {"\x03RVP", "pvr"}, {"TEX0", "tex0"}, {"TIM2", "tim2"},

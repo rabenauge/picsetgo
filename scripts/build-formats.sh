@@ -55,6 +55,7 @@ metadata_adapters() {
                     *) key=$name ;;
                 esac
                 pkg=retro; entry="retro.Adapter{Format:\"$key\"}" ;;
+            bntx) pkg=texture; entry='texture.BNTXAdapter{}' ;;
             astc|basis|blp|bti|gim|gvr|pkm|pvr|tex0|tim|tim2|tpl|vtf|xvr)
                 pkg=texture; entry="texture.Adapter{Format:\"$name\"}" ;;
             avif) pkg=heif; entry='heif.Adapter{}' ;;
@@ -152,6 +153,10 @@ case "$command" in
             case ",$selection," in
                 *,tim,*) ;;
                 *) printf ',"cmd/picsetgo/tim.go":"","cmd/picsetgo-wasm/tim.go":""' ;;
+            esac
+            case ",$selection," in
+                *,bntx,*) ;;
+                *) printf ',"cmd/picsetgo/bntx.go":""' ;;
             esac
             case ",$selection," in
                 *,tpl,*) ;;

@@ -3,6 +3,7 @@
 [Documentation](../README.md) · [Metadata](README.md)
 
 ```sh
+picsetgo -entry 2 -metadata-json materials.bntx
 picsetgo -metadata texture.vtf
 picsetgo -metadata-json atlas.tpl
 picsetgo -metadata-json formats/basis/testdata/uastc.basis
@@ -34,6 +35,17 @@ the required prefix up to 16 MiB.
 Format references include the [Basis file header](https://github.com/BinomialLLC/basis_universal/blob/master/transcoder/basisu_file_headers.h),
 [Arm ASTC block sizes](https://github.com/ARM-software/astc-encoder/blob/main/Source/astcenc_percentile_tables.cpp)
 and [Valve texture flags](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h).
+
+## Nintendo Switch BNTX
+
+By default, the adapter reads the first texture. Use `Collection.Metadata(i)`
+for a [BNTX](../formats/textures/bntx.md) entry or
+`registry.ForEntry("bntx", textureIndex)` for a texture table index.
+`Texture.Name` and `MipmapLevels` describe the selected texture. The entry
+descriptor gives the selected level's width, height and layer. `Swizzle`
+lists the four output channel sources using `rgba` and constants `0` and
+`1`. `NativeFlags` includes the numeric format ID, texture index, tile mode,
+layout, alignment and file version. BNTX is read-only.
 
 ## KTX
 

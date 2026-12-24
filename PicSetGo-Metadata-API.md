@@ -10,7 +10,7 @@ Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen
 
 Die Markierung einer Überschrift gilt für alle darunter aufgeführten Punkte, soweit kein Einzelstatus angegeben ist. Bei Feldern gilt sie für Formate, die diese Angabe unterstützen. Maßgeblich ist die eigenständige [Metadaten-API](metadata/doc.go). Einige Decoder liefern darüber hinaus eigene Informationen.
 
-Die vollständige Version liest Metadaten für **47 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
+Die vollständige Version liest Metadaten für **48 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
 
 Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. MacPaint hat mit `macpaint` einen eigenen, nur lesbaren Adapter.
 
@@ -147,7 +147,8 @@ Relevant für PSD, PSB, Krita, OpenRaster, TIFF und OpenEXR. Ebenenbearbeitung v
 
 | Feld | Beschreibung | Stand |
 |---|---|---|
-| TextureType | 1D, 2D, 3D, Cubemap, Array | ✅ |
+| Type | 1D, 2D, 3D, Cubemap, Array | ✅ |
+| Name | Name der ausgewählten BNTX-Textur | ✅ |
 | TextureFormat | Native Formatbezeichnung | ✅ |
 | GPUCompression | BC1–BC7, ETC, ASTC, PVRTC usw. | ✅ |
 | MipmapCount, MipmapLevels | Anzahl und Abmessungen der Mipmaps | ✅ |
@@ -162,9 +163,10 @@ Relevant für PSD, PSB, Krita, OpenRaster, TIFF und OpenEXR. Ebenenbearbeitung v
 | NativeFlags | Formatspezifische Flags | ✅ |
 | KeyValueMetadata | Native Schlüssel-Wert-Metadaten | ✅ |
 
-`Metadata.Texture` deckt alle 17 Formatschlüssel ab. Geometrie und Array-Eigenschaft stehen in `Type` und `IsArray`. Bei Sammlungen beziehen sich die Detailangaben auf das erste Bild. Die Leser melden verlässliche Headerangaben auch für Varianten, deren Pixel der Decoder nicht unterstützt.
+`Metadata.Texture` deckt alle 18 Formatschlüssel ab. Geometrie und Array-Eigenschaft stehen in `Type` und `IsArray`. Standardmäßig beziehen sich die Detailangaben auf die erste Textur. Die Leser melden verlässliche Headerangaben auch für Varianten, deren Pixel der Decoder nicht unterstützt.
 
 - ✅ DDS, KTX1 und KTX2 unterstützen zusätzlich ausgewählte Änderungen.
+- ✅ [Nintendo Switch BNTX](docs/formats/textures/bntx.md) liefert pro Textur Name, Format, sRGB-Kennzeichnung, Kanalzuordnung, Mip-Stufen und Angaben zu Arrays und Cubemaps. `Collection.Metadata(i)` liest die Textur des ausgewählten Eintrags. `NativeFlags` enthält unter anderem Format-ID, Speicherlayout und Ausrichtung. Nur Lesezugriff.
 - ✅ Basis Universal, VTF, BLP, PVR, TIM, TIM2, GIM, TPL, BTI, TEX0, GVR, XVR, ASTC und PKM sind lesbar. Mögliche Schreibfunktionen stehen gesondert in Abschnitt 21.
 
 ## 8. Retrocomputing-Metadaten 🟡
@@ -543,7 +545,7 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | RGFX, IMAG und Maya IFF | ⬜ | ⬜ | P3 |
 | Sonstige Bildformate | ⬜ Je nach Format | ⬜ Je nach Format | P3 |
 
-APNG verwendet den Schlüssel `png`, animiertes WebP den Schlüssel `webp`. ANI, DCX und MPO sind zusätzlich zum ursprünglichen Plan umgesetzt. „Weitere Gaming-Formate“ umfasst die übrigen zwölf nur lesbaren Texturformate aus Abschnitt 7.
+APNG verwendet den Schlüssel `png`, animiertes WebP den Schlüssel `webp`. ANI, DCX und MPO sind zusätzlich zum ursprünglichen Plan umgesetzt. „Weitere Gaming-Formate“ umfasst die übrigen dreizehn nur lesbaren Texturformate aus Abschnitt 7.
 
 Bei Amiga Workbench Icons bezieht sich „offen“ auf die eigenständige Metadaten-API. Bereits vorhandene Bilddecoder bleiben davon unberührt. Schreibunterstützung ist nur bei geeigneten nativen Strukturen vorgesehen. Formate ohne eigene Textmetadaten wie QOI sollen keine proprietären Erweiterungen erhalten. XMP-Sidecars sind eine spätere Option.
 

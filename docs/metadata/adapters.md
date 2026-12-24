@@ -25,6 +25,7 @@
 | `astc`, `basis`, `pkm`, `pvr` | Block geometry, compression and declared color space. Includes 3D ASTC, Basis collections, PowerVR v2/v3 and Dreamcast PVRT. | Read-only. |
 | `vtf`, `blp` | Source texture flags, faces and frame counts, BLP encoding and populated mip levels. | Read-only. |
 | `tim`, `tim2`, `gim` | PlayStation image formats and palettes, TIM video memory coordinates and picture counts. | Read-only. |
+| [`bntx`](../formats/textures/bntx.md) | Nintendo Switch texture names, pixel formats, arrays, cube faces, mipmaps, channel selectors and layout flags. | Read-only. |
 | `tpl`, `bti`, `tex0`, `gvr`, `xvr` | GameCube, Wii and Xbox formats, embedded palette details and available sampler settings. | Read-only. |
 | `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
 | `dds` | Legacy and DX10 texture headers with native format IDs, mipmaps, arrays, cubemap faces, volumes and alpha modes when declared. | Edit `alphaMode` in DX10 and standard DXT2–DXT5 files. Set `sRGB` on matching DXGI formats. |

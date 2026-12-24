@@ -78,7 +78,7 @@ func (t *TechnicalMetadata) SetChannels(count, depth int) {
 
 var mimeTypes = map[string]string{
 	"dcx": "image/x-dcx", "pcx": "image/x-pcx",
-	"astc": "image/astc", "blp": "image/x-blp", "vtf": "image/x-vtf", "pvr": "image/x-pvr", "tim": "image/x-tim",
+	"bntx": "image/x-bntx", "astc": "image/astc", "blp": "image/x-blp", "vtf": "image/x-vtf", "pvr": "image/x-pvr", "tim": "image/x-tim",
 	"tpl": "image/x-nintendo-tpl", "bti": "image/x-nintendo-bti", "tex0": "image/x-nintendo-tex0",
 	"gvr": "image/x-sega-gvr", "xvr": "image/x-sega-xvr",
 	"avif": "image/avif", "heic": "image/heic", "heif": "image/heif", "dds": "image/vnd.ms-dds",

@@ -46,6 +46,9 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 		}
 		http.ServeFile(w, r, filepath.Join("../../docs/wasm-example", file))
 	})
+	mux.HandleFunc("GET /sample.bntx", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(testfixture.BNTX())
+	})
 	oriented := testfixture.OrientedPNG(t, 6)
 	mux.HandleFunc("GET /oriented.png", func(w http.ResponseWriter, r *http.Request) { w.Write(oriented) })
 	hdr := hdrPNG(t)

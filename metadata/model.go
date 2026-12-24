@@ -118,6 +118,7 @@ type TexturePosition struct {
 // TextureMetadata describes the declared GPU texture layout. API-specific
 // format identifiers retain the values stored in the container.
 type TextureMetadata struct {
+	Name                   string              `json:"name,omitempty"`
 	Type                   string              `json:"type,omitempty"`
 	TextureFormat          string              `json:"textureFormat,omitempty"`
 	TextureCount           uint32              `json:"textureCount,omitempty"` // Images or pictures, independent of mip levels and cube faces.

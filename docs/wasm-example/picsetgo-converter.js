@@ -725,7 +725,8 @@ export class PicsetgoConverter extends HTMLElement {
             choices.append(new Option('Default view', ''));
             for (const item of entries) {
                 const label = item.kind === 'page' ? `Page ${item.index + 1}` : `${item.index} · ${item.kind}`;
-                const details = [label, item.name, item.level ? 'level ' + item.level : '',
+                const layer = item.format === 'bntx' ? 'layer ' + (item.layer ?? 0) : '';
+                const details = [label, item.name, layer, item.level ? 'level ' + item.level : '',
                     item.width ? item.width + ' × ' + item.height : ''].filter(Boolean).join(' · ');
                 choices.append(new Option(details, String(item.index)));
             }

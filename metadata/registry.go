@@ -180,13 +180,13 @@ func (r *Registry) Update(ctx context.Context, format string, src io.Reader, dst
 	return e.adapter.(Writer).Rewrite(ctx, src, dst, p)
 }
 
-// EntryAdapter selects a page or part without changing the registered adapter.
+// EntryAdapter selects a page, part or texture without changing the registered adapter.
 type EntryAdapter interface {
 	ForEntry(index int) CapabilityProvider
 }
 
 // ForEntry returns an independent single-format registry targeting one
-// page or part. Formats without native selection return ErrUnsupported.
+// page, part or texture. Formats without native selection return ErrUnsupported.
 func (r *Registry) ForEntry(format string, index int) (*Registry, error) {
 	e, err := r.lookup(format)
 	if err != nil {
