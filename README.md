@@ -51,7 +51,7 @@ and PixelEdith, a pixel art tool.
 | Documents and HDR | [TIFF](docs/formats/tiff.md), [DCX](docs/formats/dcx.md), [Photoshop](docs/formats/photoshop.md), [OpenRaster](docs/formats/openraster.md), [OpenEXR](docs/formats/openexr.md), [Radiance](docs/formats/radiance.md), [PHM](docs/formats/netpbm.md#phm-import) |
 | Icons and cursors | [ICO, CUR and ANI](docs/formats/windows-icons.md), [ICNS](docs/formats/apple-icons.md), [Amiga Workbench](docs/formats/retro/amiga-icons.md) |
 | Games and textures | [DDS](docs/formats/textures/dds.md), [KTX2](docs/formats/textures/ktx2.md), [Basis Universal](docs/formats/textures/basis.md), [PlayStation TIM](docs/formats/textures/playstation.md), [Nintendo TPL](docs/formats/textures/tpl.md) |
-| Retro graphics | [Amiga IFF](docs/formats/retro/amiga.md), [Atari](docs/formats/retro/atari.md), [Commodore 64](docs/formats/retro/c64.md), [ZX Spectrum](docs/formats/retro/zx-spectrum.md) |
+| Retro graphics | [Amiga IFF](docs/formats/retro/amiga.md) (ILBM, ACBM, PBM, ANIM, [RGB8, RGBN and DEEP](docs/formats/retro/amiga.md#rgb8-rgbn-and-deep)), [MacPaint](docs/formats/retro/macpaint.md), [Atari](docs/formats/retro/atari.md), [Commodore 64](docs/formats/retro/c64.md), [ZX Spectrum](docs/formats/retro/zx-spectrum.md) |
 
 The [full format table](docs/formats/README.md) lists decoding, encoding,
 collection access and metadata operations separately. It is generated from
