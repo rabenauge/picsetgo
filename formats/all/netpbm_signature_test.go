@@ -50,3 +50,19 @@ func TestNetPBMSignatureWinsOverTGAHeuristic(t *testing.T) {
 		t.Fatalf("truncated PPM: image=%v error=%v", decoded, err)
 	}
 }
+
+func TestPHMCollectionUsesNetPBMMetadata(t *testing.T) {
+	c, err := picsetgo.OpenCollectionBytes([]byte("Ph\n# Coast\n1 1\n-1\n\x00\x3c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	info, err := c.Info(0)
+	if err != nil || info.Format != "phm" {
+		t.Fatalf("PHM entry %+v, %v", info, err)
+	}
+	m, err := c.GlobalMetadata()
+	if err != nil || m.Variant != "Ph" || len(m.Fields["comments"]) != 1 || m.Fields["comments"][0] != "Coast" {
+		t.Fatalf("PHM metadata %+v, %v", m, err)
+	}
+}

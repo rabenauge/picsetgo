@@ -53,7 +53,7 @@ identifies a possible companion file.
 
 The optional `metadata` object includes field operations and constraints.
 Use `metadata.format` for adapter calls. ILBM, PBM, ACBM and ANIM share
-`iff`, and XYZE uses `radiance`. An adapter registered directly for the
+`iff`. XYZE uses `radiance` and PHM uses `netpbm`. An adapter registered directly for the
 codec key takes precedence. Individual files can impose further limits.
 
 ## Decoder capabilities

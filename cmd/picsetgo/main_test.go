@@ -121,7 +121,7 @@ func TestCLIFormatsJSON(t *testing.T) {
 	for _, info := range infos {
 		found[info.Format] = true
 	}
-	if !found["bmp"] || !found["ico"] || !found["anim"] || !found["tiff"] || !found["tim"] || !found["tim2"] || !found["heic"] || !found["avif"] || !found["openexr"] {
+	if !found["bmp"] || !found["ico"] || !found["anim"] || !found["tiff"] || !found["tim"] || !found["tim2"] || !found["heic"] || !found["avif"] || !found["openexr"] || !found["phm"] {
 		t.Fatalf("missing formats: %v", found)
 	}
 }

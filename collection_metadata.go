@@ -55,6 +55,8 @@ func (c *Collection) adapter(info EntryInfo) (*metadata.Registry, string, error)
 		key = "iff"
 	case "xyze":
 		key = "radiance"
+	case "phm":
+		key = "netpbm"
 	}
 	if info.Kind == EntryPage || info.Kind == EntryPart {
 		r, err = r.ForEntry(key, info.SourceIndex)

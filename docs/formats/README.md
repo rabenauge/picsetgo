@@ -60,6 +60,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [openraster](openraster.md) | Yes | Yes | Yes | - | - |
 | [pbm](retro/amiga.md) | Yes | - | - | Yes | Yes |
 | [pcx](pcx.md) | Yes | - | - | - | - |
+| [phm](netpbm.md) | Yes | - | - | Yes | - |
 | [pkm](textures/pkm-astc.md) | Yes | - | - | Yes | - |
 | [png](png.md) | Yes | Yes | Yes | Yes | Yes |
 | [psd](photoshop.md) | Yes | - | Yes | Yes | Yes |

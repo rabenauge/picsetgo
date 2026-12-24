@@ -249,3 +249,23 @@ func TestCLIFormatCapabilitiesRejectsInvalidQueries(t *testing.T) {
 		}
 	}
 }
+
+func TestCLIPHMCapabilities(t *testing.T) {
+	stdout, stderr, code := runCLI(t, "-format-capabilities", "phm")
+	if code != 0 {
+		t.Fatalf("exit=%d stderr=%s", code, stderr)
+	}
+	var c capabilities.Format
+	if err := json.Unmarshal([]byte(stdout), &c); err != nil {
+		t.Fatal(err)
+	}
+	if !c.CanDecode || c.CanEncode || c.Decoder == nil || len(c.Decoder.Extensions) != 1 || c.Decoder.Extensions[0] != ".phm" {
+		t.Fatalf("PHM format %+v", c)
+	}
+	if d := c.DecoderCapabilities; d == nil || d.MaxBitDepth != 16 || d.SupportsHDR == nil || !*d.SupportsHDR || d.SupportsTransparency == nil || *d.SupportsTransparency {
+		t.Fatalf("PHM decoder %+v", d)
+	}
+	if m := c.Metadata; m == nil || m.Format != "netpbm" || !m.CanRead || m.CanWrite {
+		t.Fatalf("PHM metadata %+v", m)
+	}
+}

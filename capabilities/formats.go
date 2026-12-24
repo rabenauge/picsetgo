@@ -73,6 +73,8 @@ func withMetadata(c Format, r *metadata.Registry, keys map[string]string) Format
 			key = keys["iff"]
 		case "xyze":
 			key = keys["radiance"]
+		case "phm":
+			key = keys["netpbm"]
 		}
 	}
 	if key != "" {

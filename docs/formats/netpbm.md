@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Format support](README.md)
 
-<!-- formats: netpbm -->
+<!-- formats: netpbm phm -->
 
 | Operation | Support |
 | --- | --- |
@@ -10,6 +10,9 @@
 | Metadata | Read sample layout and header comments using the `netpbm` registry key. PFM and PHM also expose byte order and scale. |
 
 ## PHM import
+
+The input format key is `phm`. The decoder is included in the `netpbm`
+package and uses its metadata adapter.
 
 Portable HalfFloatMap stores one grayscale channel (`Ph`) or three RGB channels
 (`PH`) as 16-bit floating-point samples. A negative scale selects little-endian
@@ -26,6 +29,7 @@ to formats that support multiple comments. PHM headers are limited to 1 MiB.
 
 ```sh
 picsetgo -info sample.ppm
+picsetgo -format-capabilities phm
 picsetgo -metadata scene.phm
 picsetgo -metadata-policy preserve -o scene.png scene.phm
 ```

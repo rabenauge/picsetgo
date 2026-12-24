@@ -13,7 +13,37 @@ import (
 
 type Decoder struct{}
 
-func init() { picsetgo.Register(Decoder{}) }
+// Register the narrower signature first so registry lookups and collections
+// report PHM while the package decoder still accepts the whole family.
+func init() {
+	picsetgo.Register(phmDecoder{})
+	picsetgo.Register(Decoder{})
+}
+
+type phmDecoder struct{ Decoder }
+
+func (phmDecoder) Format() string { return "phm" }
+
+func (d phmDecoder) FormatInfo() picsetgo.FormatInfo {
+	return picsetgo.FormatInfo{
+		Format:      d.Format(),
+		Description: "Portable HalfFloatMap (16-bit floating-point grayscale or RGB)",
+		Extensions:  []string{".phm"},
+	}
+}
+
+func (d phmDecoder) DecoderFeatures() picsetgo.DecoderFeatures {
+	features := d.Decoder.DecoderFeatures()
+	features.MaxBitDepth = 16
+	features.SupportsTransparency = new(false)
+	return features
+}
+
+func (d phmDecoder) MatchSignature(data []byte) bool {
+	return d.Decoder.MatchSignature(data) && (data[1] == 'H' || data[1] == 'h')
+}
+
+func (d phmDecoder) Match(data []byte) bool { return d.MatchSignature(data) }
 
 func (Decoder) Format() string { return "netpbm" }
 
@@ -29,8 +59,8 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format:      "netpbm",
-		Description: "Netpbm PBM/PGM/PPM/PAM (P1–P7) and PFM/PHM",
-		Extensions:  []string{".pbm", ".pgm", ".ppm", ".pam", ".pfm", ".phm"},
+		Description: "Netpbm PBM/PGM/PPM/PAM (P1–P7) and PFM",
+		Extensions:  []string{".pbm", ".pgm", ".ppm", ".pam", ".pfm"},
 		MimeTypes:   []string{"image/x-portable-bitmap", "image/x-portable-graymap", "image/x-portable-pixmap", "image/x-portable-anymap"},
 	}
 }
