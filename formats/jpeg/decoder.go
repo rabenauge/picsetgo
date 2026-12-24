@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"image"
 	stdjpeg "image/jpeg"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/jpegcodec"
+	"github.com/rabenauge/picsetgo/internal/ultrahdr"
 	"golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
 )
@@ -29,15 +31,15 @@ func (Decoder) Format() string { return "jpeg" }
 func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 8, SupportsTransparency: new(false),
-		SupportsAnimation: new(false), SupportsHDR: new(false),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
+		SupportsAnimation: new(false), SupportsHDR: new(true),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
 		SupportsEmbeddedPreview: new(true),
 	}
 }
 
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
-		Format: "jpeg", Description: "JPEG photograph",
+		Format: "jpeg", Description: "JPEG photograph, including Ultra HDR",
 		Extensions: []string{".jpg", ".jpeg"}, MimeTypes: []string{"image/jpeg"},
 	}
 }
@@ -56,38 +58,65 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
-	r := bytes.NewReader(data)
-	cfg, err := DecodeConfig(r)
+	img, planes, err := decodeRaster(data, limits, 0)
 	if err != nil {
 		return nil, err
 	}
+	m, err := ultrahdr.Find(context.Background(), data)
+	if err != nil {
+		img.Warnings = append(img.Warnings, err.Error())
+	} else if m != nil {
+		gain, _, err := decodeRaster(data[m.Offset:m.Offset+m.Size], limits, planes)
+		if errors.Is(err, picsetgo.ErrDecodeLimit) {
+			return nil, err
+		}
+		if err != nil {
+			img.Warnings = append(img.Warnings, "Ultra HDR JPEG: cannot decode gain map: "+err.Error())
+		} else {
+			img.Image = &UltraHDRImage{Image: img.Image, GainMap: gain.Image, Parameters: *m}
+			img.Meta["gainMap"] = *m
+			img.Meta["variant"] = "Ultra HDR"
+			if !m.UseBaseColorSpace {
+				img.Warnings = append(img.Warnings, "Ultra HDR JPEG: linear samples assume matching base and gain map primaries.")
+			}
+		}
+	}
+	return img, nil
+}
+
+func decodeRaster(data []byte, limits picsetgo.DecodeLimits, retained int64) (*picsetgo.Image, int64, error) {
+	r := bytes.NewReader(data)
+	cfg, err := DecodeConfig(r)
+	if err != nil {
+		return nil, 0, err
+	}
 	if err := limits.CheckRaster(cfg.Width, cfg.Height, 4); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var planes int64
 	for marker, segment := range exiforient.JPEGSegments(data) {
 		if marker >= 0xc0 && marker <= 0xc2 {
 			planes, err = jpegcodec.PlaneBytes(segment)
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 			break
 		}
 	}
 	if planes == 0 {
-		return nil, stdjpeg.FormatError("missing frame header")
+		return nil, 0, stdjpeg.FormatError("missing frame header")
 	}
-	if err := limits.CheckBytes(planes); err != nil {
-		return nil, err
+	if err := limits.CheckBytes(retained + planes); err != nil {
+		return nil, 0, err
 	}
 	r.Reset(data)
 	pixels, err := stdjpeg.Decode(r)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return &picsetgo.Image{Image: pixels, Format: d.Format(), Meta: map[string]any{
+	return &picsetgo.Image{Image: pixels, Format: "jpeg", Meta: map[string]any{
 		"width": cfg.Width, "height": cfg.Height,
-	}}, nil
+	}}, planes, nil
 }
 
 // Decode reads a JPEG image in its native pixel representation.
@@ -161,7 +190,7 @@ func orientJPEG(ctx context.Context, src image.Image, orientation int) (*image.N
 	return result, nil
 }
 
-// CollectionEntries exposes JPEG-compressed EXIF IFD1 thumbnails.
+// CollectionEntries keeps EXIF thumbnail indices stable and appends the Ultra HDR gain map.
 func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
 	cfg, err := d.ImageConfig(data)
 	if err != nil {
@@ -184,6 +213,16 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 			return nil, picsetgo.ErrDecodeLimit
 		}
 		out = append(out, picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryPreview, SourceIndex: len(out) - 1, Name: "EXIF thumbnail", Width: small.Width, Height: small.Height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) { return d.DecodeLimited(b, l) }})
+	}
+	if m, _ := ultrahdr.Find(context.Background(), data); m != nil {
+		if len(out) == picsetgo.MaxCollectionEntries {
+			return nil, picsetgo.ErrDecodeLimit
+		}
+		b := data[m.Offset : m.Offset+m.Size]
+		out = append(out, picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryGainMap, Name: "Ultra HDR gain map", Width: m.Width, Height: m.Height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+			img, _, err := decodeRaster(b, l, 0)
+			return img, err
+		}})
 	}
 	return out, nil
 }

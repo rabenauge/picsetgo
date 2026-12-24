@@ -13,7 +13,9 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/rabenauge/picsetgo/internal/exiforient"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/ultrahdr"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/internal/packet"
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
@@ -32,7 +34,7 @@ type Adapter struct {
 }
 
 func (Adapter) Capabilities() metadata.Capabilities {
-	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPAndIIMFields()}
+	c := metadata.Capabilities{Format: "jpeg", SupportedStandards: []string{"EXIF", "XMP", "IPTC", "COM", "ICC", "ISO 21496-1"}, SupportsRawMetadata: true, SupportsUnicode: true, CanRead: true, CanWriteICC: true, CanRewriteLosslessly: true, CanSanitize: true, Fields: packet.XMPAndIIMFields()}
 	c.Fields[metadata.Comments] = metadata.FieldCapabilities{Read: true, Set: true, Remove: true, Add: true, Multiple: true}
 	return c.Describe()
 }
@@ -82,7 +84,9 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 	} else if profile != nil {
 		m.Color = &metadata.ColorMetadata{ICCProfile: profile}
 	}
+	remaining := maxNativeBytes
 	for _, s := range d.segments {
+		remaining -= len(s.payload)
 		name := s.kind
 		if s.id != 0xfe {
 			name = fmt.Sprintf("APP%d", s.id-0xe0)
@@ -137,6 +141,27 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 			}
 		}
 		break
+	}
+	if gain, err := ultrahdr.Find(ctx, data); err != nil {
+		m.Warnings = append(m.Warnings, err.Error())
+	} else if gain != nil {
+		m.Variant = "Ultra HDR"
+		m.HDR = &metadata.HDRMetadata{IsHDR: new(true), GainMap: gain}
+		for id, b := range exiforient.JPEGSegments(data[gain.Offset : gain.Offset+gain.Size]) {
+			if id != 0xe1 && id != 0xe2 {
+				continue
+			}
+			kind := kindOf(id, b)
+			if kind != "XMP" && kind != "ISO 21496-1" {
+				continue
+			}
+			if len(b) > remaining || len(m.Native) >= maxSegments {
+				m.Warnings = append(m.Warnings, "JPEG: gain map metadata exceeds native block limit")
+				break
+			}
+			remaining -= len(b)
+			m.Native = append(m.Native, metadata.NativeBlock{Standard: kind, Name: fmt.Sprintf("APP%d", id-0xe0), Source: "GainMap", Data: bytes.Clone(b)})
+		}
 	}
 	return m.WithDetails(), ctx.Err()
 }
@@ -401,7 +426,7 @@ func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metada
 	if err != nil {
 		return err
 	}
-	if len(p) > 0 && d.mpf {
+	if len(p) > 0 && d.multiPicture {
 		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
 	}
 	if err := d.updateJFIF(p); err != nil {
@@ -491,7 +516,7 @@ func (Adapter) RewriteICC(ctx context.Context, r io.Reader, w io.Writer, profile
 	if err != nil {
 		return err
 	}
-	if d.mpf {
+	if d.multiPicture {
 		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
 	}
 	var edits []replacement

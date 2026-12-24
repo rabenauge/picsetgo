@@ -39,6 +39,11 @@ PQ and HLG signal HDR. The inspector also recognizes HDR formats such as
 Radiance RGBE/XYZE, floating-point OpenEXR and JPEG XR, 32-bit PSD and
 BC6H textures. Integer precision alone does not determine dynamic range.
 
+[Ultra HDR JPEG](../formats/jpeg.md#ultra-hdr) reports `hdr.isHDR` and
+`hdr.gainMap`. The gain limits and display capacities are in stops (log₂).
+Scalar gain, gamma and offset values are repeated in RGB order. The channel
+count describes the auxiliary JPEG itself.
+
 [PNG](https://www.w3.org/TR/png-3/) and the primary image in AVIF, HEIC
 and HEIF can provide `maxCLL`, `maxFALL` and `masteringDisplay`. Luminance
 uses cd/m². A zero content light level is unknown. The mastering display

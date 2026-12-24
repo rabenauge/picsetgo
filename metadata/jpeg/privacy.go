@@ -26,7 +26,7 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 	if err != nil {
 		return err
 	}
-	if d.mpf || d.extended && (!p.Removes(metadata.StripMetadata) || p&metadata.KeepCopyright != 0) {
+	if d.multiPicture || d.extended && (!p.Removes(metadata.StripMetadata) || p&metadata.KeepCopyright != 0) {
 		return fmt.Errorf("%w: multi-picture JPEG or extended XMP", metadata.ErrUnsupported)
 	}
 	pos := 0

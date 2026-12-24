@@ -268,6 +268,9 @@ Das globale Feld `pixelAspectRatio` gibt Pixelbreite und -höhe als ganze Zahlen
 - ✅ Der [NetPBM-Leser](metadata/netpbm/adapter.go) meldet für PFM 32-Bit- und für PHM 16-Bit-Gleitkommazahlen. Er liest die Byte-Reihenfolge, den Skalierungsfaktor und die lineare Übertragungsfunktion.
 - ✅ `MaxCLL`, `MaxFALL` und `MasteringDisplay` aus PNG und dem Hauptbild von AVIF, HEIC und HEIF. Helligkeitswerte sind in cd/m² angegeben.
 - ✅ `ToneMapping` benennt das bekannte Verfahren. Bei `decoded.FromImage` kann es die Vorschau betreffen. `ToneMappingParameters` enthält abweichende JPEG-XL-Vorgaben.
+- ✅ [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr) verwendet den Formatschlüssel `jpeg`, die Variante `Ultra HDR` und `HDR.IsHDR = true`. `HDR.GainMap` enthält die Position und Länge des zweiten JPEGs, seine Abmessungen und Kanalzahl sowie die Verstärkung, Gammawerte, Offsets und HDR-Anzeigekapazitäten. Verstärkung und Kapazitäten sind logarithmisch zur Basis 2 angegeben. Bei vollständigen ISO-21496-1- und XMP-Angaben haben die ISO-Werte Vorrang.
+
+Die Gain Map lässt sich als Sammlungseintrag `gainMap` öffnen. Die XMP- und ISO-Originaldaten des Zusatzbilds stehen in `Native` mit `Source = "GainMap"`. Metadatenänderungen und Datenschutzbereinigung sind für diese Mehrbilddateien gesperrt, damit die Gain Map erhalten bleibt.
 
 Die HDR-Angaben sind lesbar und von Textübertragungen ausgenommen. Die Auswertung berücksichtigt auch JPEG XR, PSD/PSB, TIFF und BC6H-Texturen. `-metadata` zeigt die Zusammenfassung, `-metadata-json` zusätzlich die Profildaten.
 
@@ -510,7 +513,7 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | [MacPaint](docs/formats/retro/macpaint.md) einschließlich MacBinary | ✅ | Nur lesen | – |
 | [NetPBM](docs/formats/netpbm.md) einschließlich PFM und PHM | ✅ | Nur lesen | – |
 | PNG einschließlich APNG | ✅ | ✅ | P1 |
-| JPEG | ✅ | ✅ | P1 |
+| JPEG einschließlich Ultra HDR | ✅ | ✅ Einzelbilder · ⬜ Ultra HDR | P1 |
 | WebP einschließlich Animationen | ✅ | ✅ | P1 |
 | TIFF | ✅ | ✅ | P1 |
 | DCX | ✅ | ✅ Auflösung pro Seite | – |

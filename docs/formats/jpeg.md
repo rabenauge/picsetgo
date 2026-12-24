@@ -6,9 +6,46 @@
 
 | Operation | Support |
 | --- | --- |
-| Input | JPEG photographs (`.jpg`, `.jpeg`), including baseline and progressive 8-bit images in grayscale or color. |
+| Input | JPEG photographs (`.jpg`, `.jpeg`), including baseline and progressive 8-bit images in grayscale or color and [Ultra HDR](#ultra-hdr) images. |
 | Output | JPEG (`.jpg`, `.jpeg`) with adjustable quality |
-| Image collections | The primary photograph comes first, followed by readable JPEG thumbnails from EXIF. See [entry selection](../collections.md). |
+| Image collections | The primary photograph comes first, followed by readable JPEG thumbnails from EXIF and the Ultra HDR gain map when present. See [entry selection](../collections.md). |
+
+## Ultra HDR
+
+[Ultra HDR JPEG](https://developer.android.com/media/platform/hdr-image-format)
+stores a base photograph and a second JPEG called a gain map. The map describes
+how much to brighten or darken each part of the photograph. PicSetGo uses the
+existing `jpeg` format key and reports `Variant` as `Ultra HDR`.
+
+```sh
+picsetgo -metadata photo.jpg
+picsetgo -collection photo.jpg
+picsetgo -o photo.hdr photo.jpg
+```
+
+To extract the map, find the index of the `gainMap` entry in the collection.
+For example, use `picsetgo -entry 1 -o gain.png photo.jpg` when the index is 1.
+
+In Go, the decoded `img.Image` is a `*jpeg.UltraHDRImage` from `formats/jpeg`.
+Its `At` method displays the base image. `GainMap` holds the grayscale or RGB
+image at its stored resolution. `RGBAFloat32At` returns linear RGB relative
+to SDR white at full HDR headroom. It samples smaller maps bilinearly before
+applying inverse gamma and the per-channel gain. If the base is already HDR,
+the linear view uses that rendition directly. The calculation assumes the
+sRGB transfer curve and matching primaries. It performs no ICC conversion.
+HDR encoders such as Radiance use `PremultipliedRGBAFloat32At`.
+
+`Metadata.HDR.GainMap` (JSON `hdr.gainMap`) includes the map's byte offset,
+length, dimensions, channel count, gain limits, gamma, offsets and display
+capacities. The reader checks the XMP container directory or MPF index and
+prefers valid ISO 21496-1 parameters over XMP when both are present. The
+auxiliary XMP and ISO packets appear in `Native` with `Source` set to `GainMap`.
+A missing or damaged map can leave the base image usable with a warning.
+Decode limits apply to both rasters.
+
+Ultra HDR support is read-only. The JPEG encoder writes the base rendition
+without a gain map. Metadata edits, ICC replacement and privacy cleanup of
+multi-picture JPEGs are unavailable.
 
 ## Writing
 

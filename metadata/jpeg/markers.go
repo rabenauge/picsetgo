@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/rabenauge/picsetgo/internal/jpegstream"
+	"github.com/rabenauge/picsetgo/internal/ultrahdr"
 	"github.com/rabenauge/picsetgo/metadata"
 )
 
@@ -27,14 +29,14 @@ type segment struct {
 }
 
 type document struct {
-	tech          metadata.TechnicalMetadata
-	width, height int
-	insert        int
-	markerCount   int
-	end           int
-	segments      []segment
-	warnings      []string
-	extended, mpf bool
+	tech                   metadata.TechnicalMetadata
+	width, height          int
+	insert                 int
+	markerCount            int
+	end                    int
+	segments               []segment
+	warnings               []string
+	extended, multiPicture bool
 }
 
 func kindOf(id byte, b []byte) string {
@@ -49,46 +51,13 @@ func kindOf(id byte, b []byte) string {
 		return "ExtendedXMP"
 	case id == 0xed && bytes.HasPrefix(b, []byte(photoshopID)):
 		return "IPTC"
+	case id == 0xe2 && bytes.HasPrefix(b, []byte(ultrahdr.ISOHeader)):
+		return "ISO 21496-1"
 	case id == 0xe2 && bytes.HasPrefix(b, []byte("MPF\x00")):
 		return "MPF"
 	default:
 		return fmt.Sprintf("APP%d", id-0xe0)
 	}
-}
-
-// nextMarker leaves entropy bytes, FF00 byte stuffing, restart markers and
-// fill bytes in the original stream, including between progressive scans.
-func nextMarker(ctx context.Context, data []byte, pos int, scan bool) (int, int, error) {
-	for pos < len(data) {
-		if err := ctx.Err(); err != nil {
-			return 0, 0, err
-		}
-		if scan {
-			block := data[pos : pos+min(len(data)-pos, 64<<10)]
-			i := bytes.IndexByte(block, 0xff)
-			if i < 0 {
-				pos += len(block)
-				continue
-			}
-			pos += i
-		}
-		if data[pos] != 0xff {
-			return 0, 0, errors.New("JPEG: expected marker")
-		}
-		for pos < len(data) && data[pos] == 0xff {
-			pos++
-		}
-		if pos == len(data) {
-			break
-		}
-		id := data[pos]
-		if scan && (id == 0 || id >= 0xd0 && id <= 0xd7) {
-			pos++
-			continue
-		}
-		return pos - 1, pos + 1, nil
-	}
-	return 0, 0, errors.New("JPEG: missing end marker")
 }
 
 func isFrame(id byte) bool { return id >= 0xc0 && id <= 0xcf && id != 0xc4 && id != 0xc8 && id != 0xcc }
@@ -98,11 +67,11 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 		return nil, errors.New("JPEG: missing start marker")
 	}
 	doc := &document{insert: 2}
-	var scan, hasScan bool
+	var scan, hasScan, gainHeader bool
 	nativeBytes := 0
 	for pos, count := 2, 0; count < maxSegments; count++ {
 		leading := pos == doc.insert
-		start, next, err := nextMarker(ctx, data, pos, scan)
+		start, next, err := jpegstream.NextMarker(ctx, data, pos, scan)
 		if err != nil {
 			return nil, err
 		}
@@ -115,6 +84,11 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 			}
 			doc.markerCount = count + 1
 			doc.end = next
+			// Some Ultra HDR files use only the XMP directory. The single-image
+			// writer cannot sanitize the secondary image or discard its metadata.
+			if gainHeader && next < len(data) {
+				doc.multiPicture = true
+			}
 			return doc, nil
 		case id == 1:
 			pos = next
@@ -188,11 +162,14 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 			case "IPTC":
 				s.fields, err = parseIPTC(b)
 			case "XMP":
+				gainHeader = gainHeader || bytes.Contains(b, []byte(ultrahdr.GainNS))
 				s.fields, err = parseXMP(b[len(xmpHeader):])
 			case "ExtendedXMP":
 				doc.extended = true
+			case "ISO 21496-1":
+				gainHeader = true
 			case "MPF":
-				doc.mpf = true
+				doc.multiPicture = true
 			}
 			if err != nil {
 				if !errors.Is(err, metadata.ErrUnsupported) {

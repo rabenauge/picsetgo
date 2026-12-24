@@ -25,7 +25,8 @@ func (i *Image) oriented(o int) *Image {
 	if o < 2 || o > 8 || i.Image == nil {
 		return i
 	}
-	if _, ok := i.Image.(*orientedImage); ok {
+	switch i.Image.(type) {
+	case *orientedImage, *orientedFloatImage:
 		return i
 	}
 	out := *i
@@ -57,12 +58,30 @@ func orientPixels(src image.Image, o int) image.Image {
 	if o >= 5 {
 		size.X, size.Y = size.Y, size.X
 	}
-	return &orientedImage{src, image.Rectangle{Max: size}, o}
+	v := &orientedImage{src, image.Rectangle{Max: size}, o}
+	if hdr, ok := src.(floatRaster); ok {
+		return &orientedFloatImage{v, hdr}
+	}
+	return v
 }
 
 func (v *orientedImage) Bounds() image.Rectangle { return v.bounds }
 func (v *orientedImage) ColorModel() color.Model { return v.src.ColorModel() }
 func (v *orientedImage) At(x, y int) color.Color {
+	return v.src.At(v.sourceXY(x, y))
+}
+
+// Only expose floating-point samples when the original raster has them.
+type orientedFloatImage struct {
+	*orientedImage
+	hdr floatRaster
+}
+
+func (v *orientedFloatImage) PremultipliedRGBAFloat32At(x, y int) (float32, float32, float32, float32) {
+	return v.hdr.PremultipliedRGBAFloat32At(v.sourceXY(x, y))
+}
+
+func (v *orientedImage) sourceXY(x, y int) (int, int) {
 	b := v.src.Bounds()
 	if v.orientation >= 5 {
 		x, y = y, x
@@ -75,5 +94,5 @@ func (v *orientedImage) At(x, y int) color.Color {
 	case 3, 4, 6, 7:
 		y = b.Dy() - 1 - y
 	}
-	return v.src.At(b.Min.X+x, b.Min.Y+y)
+	return b.Min.X + x, b.Min.Y + y
 }

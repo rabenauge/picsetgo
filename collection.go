@@ -25,6 +25,7 @@ const (
 	EntryTexture         EntryKind = "texture"
 	EntryMipLevel        EntryKind = "mipLevel"
 	EntryPreview         EntryKind = "preview"
+	EntryGainMap         EntryKind = "gainMap"
 	EntryPart            EntryKind = "part"
 	MaxCollectionEntries           = 65535
 )

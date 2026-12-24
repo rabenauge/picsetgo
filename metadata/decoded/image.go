@@ -39,6 +39,11 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "jpeg":
+		if g, ok := fields["gainMap"].(metadata.GainMapMetadata); ok {
+			m.Variant = "Ultra HDR"
+			m.HDR = &metadata.HDRMetadata{IsHDR: new(true), GainMap: &g}
+		}
 	case "phm", "pfm":
 		m.Variant, _ = fields["variant"].(string)
 		order, _ := fields["byteOrder"].(string)

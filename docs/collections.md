@@ -32,7 +32,8 @@ func exportPage(path string, index int, dst io.Writer) error {
 | GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |
 | TPL, DDS, KTX2, Basis and BLP | Base `texture` and available `mipLevel` entries per supported texture |
 | OpenRaster | Composite `image` followed by PNG-backed `layer` entries |
-| JPEG and PSD/PSB | Primary `image` and supported embedded `preview` entries |
+| [JPEG](formats/jpeg.md#ultra-hdr) | Primary `image`, EXIF `preview` entries, then the Ultra HDR `gainMap` if present |
+| PSD/PSB | Primary `image` and supported embedded `preview` entries |
 | Camera RAW | Embedded `preview` images in decoder preference order |
 | Multipart OpenEXR | Named `part` entries. The pixel decoder supports flat parts |
 

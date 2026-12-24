@@ -119,8 +119,8 @@ func (s *source) inspect(data []byte) error {
 		return err
 	}
 	s.applyMetadata(m)
-	s.info.CanWriteICC = caps.CanWriteICC
-	if caps.CanWriteICC {
+	s.info.CanWriteICC = caps.CanWriteICC && (m.HDR == nil || m.HDR.GainMap == nil)
+	if s.info.CanWriteICC {
 		s.key, s.variant, s.mime = key, m.Variant, m.Technical.MIMEType
 		s.original = data
 	}

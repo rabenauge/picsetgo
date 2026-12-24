@@ -36,6 +36,7 @@ type ToneMappingParameters struct {
 // ScaleFactor is the positive PFM or PHM sample multiplier.
 // Exposure and ColorCorrection are cumulative Radiance multipliers.
 type HDRMetadata struct {
+	GainMap               *GainMapMetadata       `json:"gainMap,omitempty"`
 	IsHDR                 *bool                  `json:"isHDR,omitempty"`
 	SampleType            SampleType             `json:"sampleType,omitempty"`
 	ScaleFactor           *float64               `json:"scaleFactor,omitempty"`
@@ -116,4 +117,26 @@ func (h *HDRMetadata) texture(t *TextureMetadata) {
 	case strings.Contains(name, "UNORM") || strings.Contains(name, "SNORM") || strings.Contains(name, "_UINT") || strings.Contains(name, "_SINT") || t.SRGB:
 		h.SampleType = SampleInteger
 	}
+}
+
+// GainMapMetadata describes the auxiliary JPEG in an Ultra HDR image.
+// Offset is relative to the file start. Gains and capacities are in stops.
+// Per-channel values are in RGB order, with scalar values repeated.
+type GainMapMetadata struct {
+	Standard           string     `json:"standard"`
+	Version            string     `json:"version"`
+	Offset             int        `json:"offset"`
+	Size               int        `json:"size"`
+	Width              int        `json:"width"`
+	Height             int        `json:"height"`
+	Channels           int        `json:"channels"`
+	BaseRenditionIsHDR bool       `json:"baseRenditionIsHDR"`
+	UseBaseColorSpace  bool       `json:"useBaseColorSpace"`
+	GainMapMin         [3]float64 `json:"gainMapMin"`
+	GainMapMax         [3]float64 `json:"gainMapMax"`
+	Gamma              [3]float64 `json:"gamma"`
+	OffsetSDR          [3]float64 `json:"offsetSDR"`
+	OffsetHDR          [3]float64 `json:"offsetHDR"`
+	HDRCapacityMin     float64    `json:"hdrCapacityMin"`
+	HDRCapacityMax     float64    `json:"hdrCapacityMax"`
 }
