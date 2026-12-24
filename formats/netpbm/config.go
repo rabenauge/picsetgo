@@ -7,18 +7,20 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 const (
 	maxPAMHeaderLine = 64 * 1024
-	maxPAMHeader     = 1024 * 1024
+	maxTextHeader    = 1024 * 1024
 )
 
-// DecodeConfig reads a P1–P7 or PFM header without allocating or decoding pixels.
+// DecodeConfig reads a P1–P7, PFM or PHM header without allocating or decoding pixels.
 func DecodeConfig(r io.Reader) (image.Config, error) {
-	h, _, err := readImportHeader(r, true)
+	h, _, err := readImportHeader(r, true, nil)
 	if err != nil {
 		return image.Config{}, err
 	}
@@ -31,7 +33,7 @@ func (h SampleHeader) import16Bit() bool {
 
 func (h SampleHeader) importColorModel() color.Model {
 	switch {
-	case h.SampleType == "float32" || h.Channels == 4:
+	case h.floating() || h.Channels == 4:
 		return color.NRGBAModel
 	case h.Channels == 2:
 		if h.import16Bit() {
@@ -51,7 +53,36 @@ func (h SampleHeader) importColorModel() color.Model {
 	}
 }
 
-func readImportHeader(input io.Reader, configOnly bool) (SampleHeader, *bufio.Reader, error) {
+// ReadHeader returns the sample layout and comments before the raster.
+// It may buffer part of the raster, but does not require or decode pixels.
+func ReadHeader(r io.Reader) (SampleHeader, []string, error) {
+	comments := headerComments{collect: true}
+	h, _, err := readImportHeader(r, true, &comments)
+	if err != nil {
+		return SampleHeader{}, nil, err
+	}
+	return h, comments.values, nil
+}
+
+type headerComments struct {
+	collect bool
+	values  []string
+	size    int64
+}
+
+func (c *headerComments) add(line string) {
+	_, text, _ := strings.Cut(line, "#")
+	text = strings.TrimRight(text, "\r\n")
+	c.size += 64 + 4*int64(len(text))
+	if c.collect {
+		if !utf8.ValidString(text) {
+			text = latinSample([]byte(text))
+		}
+		c.values = append(c.values, text)
+	}
+}
+
+func readImportHeader(input io.Reader, configOnly bool, comments *headerComments) (SampleHeader, *bufio.Reader, error) {
 	var magic [2]byte
 	if input == nil {
 		return SampleHeader{}, nil, errors.New("netpbm: nil reader")
@@ -64,18 +95,28 @@ func readImportHeader(input io.Reader, configOnly bool) (SampleHeader, *bufio.Re
 	}
 
 	kind := magic[1]
-	pfm := kind == 'F' || kind == 'f'
-	var pfmInput *io.LimitedReader
-	if pfm {
-		pfmInput = &io.LimitedReader{R: input, N: maxSampleInput - int64(len(magic))}
-		input = pfmInput
+	floating := floatMagic(kind)
+	// Bound comment storage, including on streams without a raster.
+	// PFM has no comments and keeps its original input limit.
+	headerLimit := maxTextHeader
+	if kind == 'F' || kind == 'f' {
+		headerLimit = maxSampleInput - len(magic)
+	}
+	var limited *io.LimitedReader
+	if floating || comments != nil {
+		limited = &io.LimitedReader{R: input, N: int64(headerLimit)}
+		input = limited
+	}
+	var comment func(string)
+	if comments != nil {
+		comment = comments.add
 	}
 	r := bufio.NewReader(input)
 	separator, err := r.Peek(1)
 	if err != nil {
 		return SampleHeader{}, nil, err
 	}
-	if !importSpace(separator[0], pfm) {
+	if !importSpace(separator[0], floating) {
 		return SampleHeader{}, nil, errors.New("missing NetPBM magic separator")
 	}
 	var h SampleHeader
@@ -87,13 +128,13 @@ func readImportHeader(input io.Reader, configOnly bool) (SampleHeader, *bufio.Re
 				return "", err
 			}
 			headerBytes += len(line)
-			if headerBytes > maxPAMHeader {
+			if headerBytes > maxTextHeader {
 				return "", errors.New("PAM header exceeds 1 MiB")
 			}
 			return line, nil
-		}, nil, false)
+		}, comment, false)
 	} else {
-		h, err = readPNMHeader(kind, func() (string, error) { return importToken(r, pfm, configOnly && !pfm) }, pfm)
+		h, err = readPNMHeader(kind, func() (string, error) { return importToken(r, kind, configOnly && !floating, comment) }, floating)
 	}
 	if err != nil {
 		return SampleHeader{}, nil, err
@@ -111,14 +152,19 @@ func readImportHeader(input io.Reader, configOnly bool) (SampleHeader, *bufio.Re
 			return SampleHeader{}, nil, fmt.Errorf("NetPBM output: %w", err)
 		}
 	}
-	if pfm {
+	if floating {
 		if err := sampleGeometry(h); err != nil {
 			return SampleHeader{}, nil, err
 		}
-		// The bytes left under the input cap must include the separator.
-		if int64(h.rawBytes()) >= pfmInput.N+int64(r.Buffered()) {
-			return SampleHeader{}, nil, sampleError("LIMIT_EXCEEDED", "PFM raster exceeds input limit")
+		// A config probe may end at the scale. Reserve room for at least
+		// one separator byte. The full decoder checks the actual raster.
+		h.offset = len(magic) + headerLimit - int(limited.N) - r.Buffered()
+		if h.rawBytes() >= maxSampleInput-h.offset {
+			return SampleHeader{}, nil, sampleError("LIMIT_EXCEEDED", h.floatName()+" raster exceeds input limit")
 		}
+	}
+	if comments != nil {
+		h.MetadataBytes = comments.size
 	}
 	return h, r, nil
 }
@@ -160,18 +206,28 @@ func importSpace(b byte, strict bool) bool {
 	return b <= ' '
 }
 
-func importToken(r *bufio.Reader, pfm, limitToken bool) (string, error) {
+func importToken(r *bufio.Reader, kind byte, limitToken bool, comment func(string)) (string, error) {
+	strict := floatMagic(kind)
+	pfm := kind == 'F' || kind == 'f'
 	for {
 		b, err := r.Peek(1)
 		if err != nil {
 			return "", err
 		}
-		if importSpace(b[0], pfm) {
+		if importSpace(b[0], strict) {
 			_, _ = r.ReadByte()
 			continue
 		}
 		if pfm || b[0] != '#' {
 			break
+		}
+		if comment != nil {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return "", err
+			}
+			comment(line)
+			continue
 		}
 		for {
 			_, err := r.ReadSlice('\n')
@@ -194,7 +250,7 @@ func importToken(r *bufio.Reader, pfm, limitToken bool) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if importSpace(b[0], pfm) || (!pfm && b[0] == '#') {
+		if importSpace(b[0], strict) || (!pfm && b[0] == '#') {
 			break
 		}
 		if limitToken && len(token) == len(smallToken) {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/netpbminfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/pcxinfo"
 )
 
@@ -37,6 +38,16 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "phm", "pfm":
+		m.Variant, _ = fields["variant"].(string)
+		order, _ := fields["byteOrder"].(string)
+		scale, _ := fields["scaleFactor"].(float64)
+		netpbminfo.FloatMap(m, order, scale)
+		if fields["preview"] == "reinhard-srgb" {
+			m.HDR.ToneMapping = "Reinhard"
+		}
+		comments, _ := fields["comments"].([]string)
+		netpbminfo.Comments(m, comments)
 	case "dcx", "pcx":
 		if img.Format == "dcx" {
 			index, ok := fields["pageIndex"].(int)

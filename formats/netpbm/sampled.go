@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"image"
 	"math"
+
+	"github.com/rabenauge/picsetgo/internal/texturebc"
 )
 
-// PreviewOptions interprets PFM samples without changing their native values.
+// PreviewOptions interprets PFM/PHM samples without changing their native values.
 // Zero options use bottom-up rows, zero exposure and luminance-preserving Reinhard.
 type PreviewOptions struct {
 	RowOrder    string  `json:"rowOrder"`
@@ -21,6 +23,7 @@ type SampleWarning struct {
 }
 
 // SampledImage owns all returned arrays. Exactly one native sample slice is set.
+// Floats holds PFM samples and exactly expanded PHM half floats.
 // Preview is straight sRGB/alpha8; uint colors use BT709 transfer, alpha stays linear.
 type SampledImage struct {
 	// ConversionSteps records transformations only for converted RGBA input.
@@ -57,15 +60,20 @@ func DecodeSamplesContext(ctx context.Context, data []byte, options PreviewOptio
 		options.ToneMapping = "reinhard"
 	}
 	if (options.RowOrder != "top-down" && options.RowOrder != "bottom-up") || (options.ToneMapping != "clip" && options.ToneMapping != "reinhard") || math.IsNaN(options.Exposure) || math.IsInf(options.Exposure, 0) {
-		return nil, sampleError("INVALID_OPTION", "invalid PFM preview options")
+		return nil, sampleError("INVALID_OPTION", "invalid float map preview options")
 	}
 	n := h.Width * h.Height * h.Channels
 	r := &SampledImage{Header: h, Comments: h.comments}
-	if h.SampleType == "float32" {
+	if h.floating() {
 		r.RowOrder = options.RowOrder
 		r.Floats = make([]float32, n)
 		negative := 0
 		rowSamples := h.Width * h.Channels
+		size := h.sampleSize()
+		var order binary.ByteOrder = binary.BigEndian
+		if h.ByteOrder == "little-endian" {
+			order = binary.LittleEndian
+		}
 		for row := 0; row < h.Height; row++ {
 			if e = ctx.Err(); e != nil {
 				return nil, e
@@ -75,14 +83,15 @@ func DecodeSamplesContext(ctx context.Context, data []byte, options PreviewOptio
 				target = h.Height - 1 - row
 			}
 			for i := 0; i < rowSamples; i++ {
-				off := h.offset + (row*rowSamples+i)*4
-				bits := binary.BigEndian.Uint32(data[off:])
-				if h.ByteOrder == "little-endian" {
-					bits = binary.LittleEndian.Uint32(data[off:])
+				off := h.offset + (row*rowSamples+i)*size
+				var v float32
+				if size == 2 {
+					v = texturebc.HalfToFloat32(order.Uint16(data[off:]))
+				} else {
+					v = math.Float32frombits(order.Uint32(data[off:]))
 				}
-				v := math.Float32frombits(bits)
 				if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-					return nil, invalidSample("PFM samples must be finite")
+					return nil, invalidSample(h.floatName() + " samples must be finite")
 				}
 				if v < 0 {
 					negative++
@@ -95,7 +104,7 @@ func DecodeSamplesContext(ctx context.Context, data []byte, options PreviewOptio
 			if negative == 1 {
 				word = "sample"
 			}
-			r.Warnings = []SampleWarning{{"PFM_NEGATIVE_PREVIEW_CLIPPED", fmt.Sprintf("Clipped %d negative PFM %s for the RGBA preview.", negative, word), negative}}
+			r.Warnings = []SampleWarning{{h.floatName() + "_NEGATIVE_PREVIEW_CLIPPED", fmt.Sprintf("Clipped %d negative %s %s for the RGBA preview.", negative, h.floatName(), word), negative}}
 		}
 	} else {
 		r.Unsigned = make([]uint16, n)

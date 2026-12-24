@@ -67,7 +67,7 @@ supported variant. Inspect the file to determine which features it uses.
 | --- | --- |
 | `supportsAnimation` | Decoding can populate `Image.Frames`, including palette cycles and ZX Spectrum FLASH. The standard PNG, WebP and JPEG XL decoders import still images. Use collections for APNG and animated WebP. |
 | `supportsTransparency` | Some pixels can be transparent, including binary masks. |
-| `supportsHDR` | Native HDR samples are available through the format package, including PFM through `netpbm.DecodeSamplesContext`. |
+| `supportsHDR` | Native HDR samples are available through the format package, including PFM and PHM through `netpbm.DecodeSamplesContext`. |
 | `maxBitDepth` | Maximum retained bits per color channel. For RGBE and XYZE this counts the eight component bits. |
 | `supportsMipmaps` | The package lets callers select a stored mip level. |
 | `supportsMultipleImages` | Callers can access distinct images such as TPL textures, OpenRaster layers or Amiga icon states. Frames, mipmaps, previews and automatic selection of one rendition are excluded. |

@@ -44,7 +44,7 @@ func (r *SampledImage) previewContext(ctx context.Context, options PreviewOption
 		dst := out.Pix[p*4 : p*4+4]
 		dst[3] = 255
 		src := p * h.Channels
-		if h.SampleType == "float32" {
+		if h.floating() {
 			if options.RowOrder != r.RowOrder {
 				src = ((h.Height-1-p/h.Width)*h.Width + p%h.Width) * h.Channels
 			}

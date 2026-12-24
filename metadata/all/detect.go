@@ -67,6 +67,9 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 			}
 		}
 	}
+	if len(b) >= 3 && b[0] == 'P' && strings.IndexByte("1234567FfHh", b[1]) >= 0 && strings.IndexByte(" \t\n\r\v\f", b[2]) >= 0 {
+		return "netpbm", nil
+	}
 	if len(h) >= 12 {
 		switch h[:4] {
 		case "FORM":

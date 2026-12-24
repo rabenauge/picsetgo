@@ -18,6 +18,7 @@
 | `ani` | Windows RIFF ACON cursor steps, icon indices, hotspots and timing tables. | Edit the default or per-step rate while preserving embedded ICO and CUR images. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
+| `netpbm` | [NetPBM](../formats/netpbm.md) variant, channel layout, precision and header comments. PFM and PHM also provide HDR sample type, byte order and scale. | Read-only. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |
 | `cameraraw` | Capture information, stored previews and available EXIF, XMP, IPTC and ICC packets from supported Camera RAW families. | Read-only. |
 | `astc`, `basis`, `pkm`, `pvr` | Block geometry, compression and declared color space. Includes 3D ASTC, Basis collections, PowerVR v2/v3 and Dreamcast PVRT. | Read-only. |

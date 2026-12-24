@@ -20,10 +20,13 @@ func readPNMHeader(kind byte, token func() (string, error), strict bool) (Sample
 		return h, headerError("read NetPBM height", err, strict)
 	}
 
-	if kind == 'F' || kind == 'f' {
+	if floatMagic(kind) {
 		h.FormatID, h.SampleType = "netpbm.pfm", "float32"
+		if kind == 'H' || kind == 'h' {
+			h.FormatID, h.SampleType = "netpbm.phm", "float16"
+		}
 		h.ModeID = "grayscale"
-		if kind == 'F' {
+		if kind == 'F' || kind == 'H' {
 			h.ModeID, h.Channels = "rgb", 3
 		}
 		h.ChannelModel = h.ModeID
@@ -33,7 +36,7 @@ func readPNMHeader(kind byte, token func() (string, error), strict bool) (Sample
 		}
 		scale, err := strconv.ParseFloat(t, 64)
 		if err != nil || !validSampleFloat(t) || scale == 0 || math.IsNaN(scale) || math.IsInf(scale, 0) {
-			return h, invalidSample("PFM scale must be finite and nonzero")
+			return h, invalidSample(h.floatName() + " scale must be finite and nonzero")
 		}
 		h.ScaleFactor, h.ByteOrder = math.Abs(scale), "big-endian"
 		if scale < 0 {

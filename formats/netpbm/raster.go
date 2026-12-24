@@ -14,7 +14,7 @@ func (h SampleHeader) sampleSize() int {
 	if h.SampleType == "float32" {
 		return 4
 	}
-	if h.MaxSampleValue > 255 {
+	if h.SampleType == "float16" || h.MaxSampleValue > 255 {
 		return 2
 	}
 	return 1

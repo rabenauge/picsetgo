@@ -329,13 +329,19 @@ hardware export approval. These APIs do not replace the registered
 ## NetPBM and PFM sample APIs
 
 `formats/netpbm.InspectSamples` and `DecodeSamplesContext` cover P1–P7,
-all six PAM tuples, and grayscale/RGB PFM (`Pf`/`PF`). `SampledImage` retains
-native `[]uint16` or `[]float32` samples independently of its sRGB preview.
-Integer color preview uses the BT.709 transfer curve; alpha stays linear.
-PFM preview options control row order, exposure and Reinhard/clip tone mapping.
+all six PAM tuples, grayscale/RGB PFM (`Pf`/`PF`) and PHM (`Ph`/`PH`).
+`SampledImage` retains native `[]uint16` or `[]float32` samples independently
+of its sRGB preview.
+Integer color preview uses the BT.709 transfer curve. Alpha stays linear.
+PFM and PHM preview options control row order, exposure and Reinhard/clip tone mapping.
 `RenderSamplesContext` can regenerate the preview without changing native
-samples. Negative PFM samples are retained, with a warning when clipped for
-preview; nonfinite samples are rejected.
+samples. Negative samples are retained, with a warning when clipped for
+preview. Nonfinite samples are rejected.
+
+PHM input has `SampleType: "float16"`. Every finite sample expands exactly
+to `float32` in `Floats`. To write these values as PFM, pass
+`SampleEncodeOptions{FormatID: "netpbm.pfm"}`. This preserves sample values
+and scale. PHM encoding is unavailable.
 
 `ConvertSamplesContext` explicitly converts an `image.Image` to the selected
 native sample layout. Integer `MaxSampleValue` ranges from 1 to 65535; dithering is
@@ -344,7 +350,7 @@ requires an explicit background. `EncodeSamplesContext` writes native samples;
 `SampleEncodedSizeContext` measures the same encoded output before writing.
 Encoded input/output is bounded to 64 MiB and rasters to 16 Mi pixels;
 native sample arrays and preview/working buffers can together exceed 64 MiB.
-The standard PicSetGo import returns an sRGB preview for PFM using bottom-up
+The standard PicSetGo import returns an sRGB preview for PFM and PHM using bottom-up
 rows and Reinhard tone mapping. Use the package APIs for native float samples
 and sample-preserving exports.
 

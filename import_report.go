@@ -145,7 +145,7 @@ func AnalyzeImport(img *Image, src ImportSource) ImportReport {
 func matchesImportFormat(format, native string) bool {
 	switch native {
 	case "netpbm":
-		return format == "netpbm" || format == "pbm" || format == "pgm" || format == "ppm" || format == "pam" || format == "pfm"
+		return format == "netpbm" || format == "pbm" || format == "pgm" || format == "ppm" || format == "pam" || format == "pfm" || format == "phm"
 	case "iff":
 		return format == "iff" || format == "ilbm" || format == "pbm" || format == "acbm" || format == "anim"
 	}
@@ -221,6 +221,8 @@ func (r *ImportReport) checkDecoder(img *Image) {
 		if n, _ := img.Meta["semiTransparentPixels"].(int); n > 0 {
 			r.add("opaque_stp", "TIM pixels with the STP flag appear opaque. Blending depends on GPU state.")
 		}
+	case "phm":
+		s.SampleType, s.SampleBits = metadata.SampleHalfFloat, 16
 	case "pfm":
 		s.SampleType, s.SampleBits = metadata.SampleFloat, 32
 	case "pbm", "pgm", "ppm", "pam":

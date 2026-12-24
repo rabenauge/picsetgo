@@ -44,6 +44,8 @@ and HEIF can provide `maxCLL`, `maxFALL` and `masteringDisplay`. Luminance
 uses cd/m². A zero content light level is unknown. The mastering display
 has its own RGB primaries and white point, separate from `color`.
 
+PFM and PHM store the positive sample multiplier in `hdr.scaleFactor` and
+the byte order in `technical.byteOrder`.
 Radiance `exposure` and `colorCorrection` accumulate repeated factors.
 OpenEXR can supply `whiteLuminance`. `toneMapping` names a reported method.
 For `decoded.FromImage` this can describe the decoder's preview. Nondefault

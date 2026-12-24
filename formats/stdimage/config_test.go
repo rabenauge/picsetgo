@@ -202,3 +202,16 @@ func TestStdImageNetPBMPFM(t *testing.T) {
 		})
 	}
 }
+
+func TestStdImageNetPBMPHM(t *testing.T) {
+	for _, data := range []string{"PH\n1 1\n-1\n\x00\x3c\x00\x00\x00\x00", "Ph\n1 1\n1\n\x3c\x00"} {
+		cfg, format, err := image.DecodeConfig(bytes.NewBufferString(data))
+		if err != nil || format != "netpbm" || cfg.Width != 1 || cfg.Height != 1 || cfg.ColorModel != color.NRGBAModel {
+			t.Fatalf("config %+v %q %v", cfg, format, err)
+		}
+		img, format, err := image.Decode(bytes.NewBufferString(data))
+		if err != nil || format != "netpbm" || img.Bounds().Size() != image.Pt(1, 1) {
+			t.Fatalf("decode %v %q %v", img, format, err)
+		}
+	}
+}

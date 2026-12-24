@@ -36,7 +36,6 @@ type sampleScanner struct {
 	comments      []string
 	collect       bool
 	metadataBytes int64
-	pfm           bool
 }
 
 func sampleSpace(b byte) bool {
@@ -88,7 +87,7 @@ func (s *sampleScanner) token() (string, error) {
 			s.offset++
 			continue
 		}
-		if b != '#' || s.pfm {
+		if b != '#' {
 			break
 		}
 		s.offset++
@@ -99,7 +98,7 @@ func (s *sampleScanner) token() (string, error) {
 		s.comment(start, s.offset)
 	}
 	start := s.offset
-	for s.offset < len(s.data) && !sampleSpace(s.data[s.offset]) && (s.pfm || s.data[s.offset] != '#') {
+	for s.offset < len(s.data) && !sampleSpace(s.data[s.offset]) && s.data[s.offset] != '#' {
 		b := s.data[s.offset]
 		if b < 0x21 || b > 0x7e {
 			return "", invalidSample("header contains a non-ASCII token")
@@ -127,8 +126,8 @@ func unsignedSample(token string, zero bool) (int, error) {
 	}
 	return int(n), nil
 }
-func (s *sampleScanner) rawStart(expected int) (int, error) {
-	if s.offset >= len(s.data) || (!sampleSpace(s.data[s.offset]) && s.data[s.offset] != '#') {
+func (s *sampleScanner) rawStart(expected int, floating bool) (int, error) {
+	if s.offset >= len(s.data) || (!sampleSpace(s.data[s.offset]) && (floating || s.data[s.offset] != '#')) {
 		return 0, invalidSample("missing raster separator")
 	}
 	if sampleSpace(s.data[s.offset]) {
@@ -137,7 +136,9 @@ func (s *sampleScanner) rawStart(expected int) (int, error) {
 		if first == '\r' && s.offset < len(s.data) && s.data[s.offset] == '\n' {
 			s.offset++
 		}
-		if s.pfm || len(s.data)-s.offset == expected || first == '\n' || first == '\r' {
+		// A float map has exactly one separator (or CRLF). A following
+		// whitespace or '#' byte is part of the first sample.
+		if floating || len(s.data)-s.offset == expected || first == '\n' || first == '\r' {
 			return s.offset, nil
 		}
 		for s.offset < len(s.data) && s.data[s.offset] != '\n' && s.data[s.offset] != '\r' && sampleSpace(s.data[s.offset]) {
@@ -174,10 +175,30 @@ func (h SampleHeader) rawBytes() int {
 	}
 	return h.Width * h.Height * h.Channels * h.sampleSize()
 }
-func sampledMagic(b []byte) bool {
-	return len(b) >= 2 && b[0] == 'P' && ((b[1] >= '1' && b[1] <= '7') || b[1] == 'F' || b[1] == 'f')
+
+func floatMagic(kind byte) bool {
+	return kind == 'F' || kind == 'f' || kind == 'H' || kind == 'h'
 }
-func sampledEnd(data []byte, end int, pfm bool) error {
+
+func (h SampleHeader) floating() bool {
+	return h.SampleType == "float32" || h.SampleType == "float16"
+}
+
+func (h SampleHeader) floatName() string {
+	if h.SampleType == "float16" {
+		return "PHM"
+	}
+	return "PFM"
+}
+
+// Magic returns the original two-byte format identifier.
+func (h SampleHeader) Magic() string { return h.magic }
+
+func sampledMagic(b []byte) bool {
+	return len(b) >= 2 && b[0] == 'P' && ((b[1] >= '1' && b[1] <= '7') || floatMagic(b[1]))
+}
+
+func sampledEnd(data []byte, end int, floating bool) error {
 	if end > len(data) {
 		return invalidSample("truncated raster")
 	}
@@ -188,7 +209,7 @@ func sampledEnd(data []byte, end int, pfm bool) error {
 	for i < len(data) && sampleSpace(data[i]) {
 		i++
 	}
-	if !pfm && sampledMagic(data[i:]) {
+	if !floating && sampledMagic(data[i:]) {
 		return sampleError("UNSUPPORTED_SEQUENCE", "image sequences are not supported")
 	}
 	return invalidSample("unexpected data after raster")
@@ -200,12 +221,29 @@ func InspectSamples(data []byte) (SampleHeader, error) { return inspectSamples(d
 func inspectSamples(data []byte, collect bool) (SampleHeader, error) {
 	h := SampleHeader{}
 	if len(data) < 2 || len(data) > maxSampleInput || !sampledMagic(data) {
-		return h, invalidSample("not a bounded Netpbm/PFM image")
+		return h, invalidSample("not a bounded Netpbm image")
 	}
 	if data[1] == '7' {
 		return inspectSamplePAM(data, collect)
 	}
-	s := sampleScanner{data: data, collect: collect, pfm: data[1] == 'F' || data[1] == 'f'}
+	if floatMagic(data[1]) {
+		comments := headerComments{collect: collect}
+		h, _, err := readImportHeader(bytes.NewReader(data), true, &comments)
+		if err != nil {
+			if _, ok := err.(*SampleError); !ok {
+				err = invalidSample(err.Error())
+			}
+			return h, err
+		}
+		s := sampleScanner{data: data, offset: h.offset}
+		h.offset, err = s.rawStart(h.rawBytes(), true)
+		if err != nil {
+			return h, err
+		}
+		h.comments = comments.values
+		return h, sampledEnd(data, h.offset+h.rawBytes(), true)
+	}
+	s := sampleScanner{data: data, collect: collect}
 	magic, err := s.token()
 	if err != nil {
 		return h, err
@@ -220,12 +258,12 @@ func inspectSamples(data []byte, collect bool) (SampleHeader, error) {
 	if e = sampleGeometry(h); e != nil {
 		return h, e
 	}
-	if s.pfm || h.ModeID == "raw" {
-		h.offset, e = s.rawStart(h.rawBytes())
+	if h.ModeID == "raw" {
+		h.offset, e = s.rawStart(h.rawBytes(), false)
 		if e != nil {
 			return h, e
 		}
-		if e = sampledEnd(data, h.offset+h.rawBytes(), s.pfm); e != nil {
+		if e = sampledEnd(data, h.offset+h.rawBytes(), false); e != nil {
 			return h, e
 		}
 	} else {

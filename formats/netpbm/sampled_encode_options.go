@@ -12,6 +12,7 @@ import (
 
 // SampleEncodeOptions chooses a compatible sample layout, not a color conversion.
 // Empty FormatID/ModeID and nil PFM options inherit the decoded source settings.
+// For PHM input, explicitly select netpbm.pfm to export the float samples.
 // The caller must keep source arrays/options immutable for the synchronous call.
 type SampleEncodeOptions struct {
 	FormatID string
@@ -128,7 +129,7 @@ func prepareSampleEncoding(ctx context.Context, s *SampledImage, o SampleEncodeO
 	}
 	count := h.Width * h.Height * channels
 	if floating {
-		if h.SampleType != "float32" || len(s.Floats) != count || h.ScaleFactor <= 0 || math.IsNaN(h.ScaleFactor) || math.IsInf(h.ScaleFactor, 0) {
+		if !h.floating() || len(s.Floats) != count || h.ScaleFactor <= 0 || math.IsNaN(h.ScaleFactor) || math.IsInf(h.ScaleFactor, 0) {
 			return p, sampleValidation("invalid Float32 source")
 		}
 		for i, v := range s.Floats {

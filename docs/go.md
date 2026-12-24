@@ -177,7 +177,7 @@ config, format, err := image.DecodeConfig(headerReader)
 
 `formats/stdimage` also enables all bundled decoders in PicSetGo's own
 registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DCX, DDS, Farbfeld, GIM, GVR, ICNS,
-JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7 and PFM), OpenEXR, PKM, PVR,
+JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, PKM, PVR,
 Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
 IFF ILBM/PBM/ACBM/ANIM. The existing
 `formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
@@ -191,7 +191,7 @@ image as the existing API; callers can type-assert the wrapper to inspect
 `Frames`, `Meta` or `Warnings`. For GIF, TIFF and WebP, use
 `picsetgo.DecodeReader` when those PicSetGo fields or compatibility handling are
 needed. The standard format name for NetPBM is `netpbm`; the wrapper's `Format`
-identifies the decoded variant as `pbm`, `pgm`, `ppm`, `pam` or `pfm`.
+identifies the decoded variant as `pbm`, `pgm`, `ppm`, `pam`, `pfm` or `phm`.
 
 Configuration callbacks inspect headers and required palettes without decoding
 or allocating image pixels. IFF may skip raster chunks on a sequential reader

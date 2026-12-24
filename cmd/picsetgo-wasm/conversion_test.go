@@ -152,7 +152,7 @@ func TestOneShotPlaybackComparison(t *testing.T) {
 
 func TestConversionUnavailableSource(t *testing.T) {
 	registerFunctions()
-	input := jsBytes([]byte("P3\n1 1\n255\n255 0 0\n"))
+	input := jsBytes([]byte("farbfeld\x00\x00\x00\x01\x00\x00\x00\x01\xff\xff\x00\x00\x00\x00\xff\xff"))
 	g := js.Global()
 	got := g.Call("picsetgoConvert", input, "png", js.Undefined(), map[string]any{"policy": "preserve"})
 	binaryResult(t, got)
@@ -162,5 +162,16 @@ func TestConversionUnavailableSource(t *testing.T) {
 	bad := g.Call("picsetgoConvert", input, "png", js.Undefined(), map[string]any{"policy": "strict"})
 	if !strings.Contains(bad.Get("error").String(), "unavailable") || !bad.Get("bytes").IsUndefined() {
 		t.Fatal("strict conversion needs a metadata reader")
+	}
+}
+
+func TestPHMConversion(t *testing.T) {
+	registerFunctions()
+	input := jsBytes([]byte("Ph\n# Coast\n1 1\n-2\n\x00\x38"))
+	got := js.Global().Call("picsetgoConvert", input, "png", map[string]any{"policy": "strict"})
+	binaryResult(t, got)
+	m := got.Get("metadata")
+	if m.Get("format").String() != "phm" || m.Get("hdr").Get("sampleType").String() != "Half Float" || m.Get("hdr").Get("scaleFactor").Float() != 2 || got.Get("importReport").Get("source").Get("sampleBits").Int() != 16 || got.Get("outputMetadata").Get("fields").Get("comments").Index(0).String() != "Coast" {
+		t.Fatal("missing PHM metadata or transfer", got)
 	}
 }

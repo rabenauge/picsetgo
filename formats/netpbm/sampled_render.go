@@ -6,7 +6,7 @@ import (
 	"math"
 )
 
-// RenderSamplesContext creates a new preview from a decoded SampledImage. PFM row
+// RenderSamplesContext creates a new preview from a decoded SampledImage. PFM/PHM row
 // interpretation may change without reordering or copying the native Float32
 // samples. The caller must keep samples immutable for the synchronous call.
 func RenderSamplesContext(ctx context.Context, source *SampledImage, options PreviewOptions) (*image.NRGBA, error) {
@@ -36,7 +36,7 @@ func RenderSamplesContext(ctx context.Context, source *SampledImage, options Pre
 		return nil, invalidSample("invalid sample channel count")
 	}
 	count := h.Width * h.Height * h.Channels
-	if h.SampleType == "float32" {
+	if h.floating() {
 		validModel := (h.Channels == 1 && h.ChannelModel == "grayscale") || (h.Channels == 3 && h.ChannelModel == "rgb")
 		if !validModel || len(source.Floats) != count || h.ScaleFactor <= 0 || math.IsNaN(h.ScaleFactor) || math.IsInf(h.ScaleFactor, 0) || (source.RowOrder != "bottom-up" && source.RowOrder != "top-down") {
 			return nil, invalidSample("invalid Float32 source")

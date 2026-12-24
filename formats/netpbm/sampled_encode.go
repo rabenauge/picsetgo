@@ -62,7 +62,7 @@ func EncodeSamplesContext(ctx context.Context, w io.Writer, source *SampledImage
 		return e
 	}
 	h := source.Header
-	if h.SampleType == "float32" {
+	if h.floating() {
 		var word [4]byte
 		rowSamples := h.Width * h.Channels
 		for row := 0; row < h.Height; row++ {

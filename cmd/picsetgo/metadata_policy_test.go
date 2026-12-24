@@ -137,7 +137,10 @@ func TestCLIConversionJPEGToWebP(t *testing.T) {
 }
 
 func TestCLIConversionFallbackWithoutAdapter(t *testing.T) {
-	src := ppmInput(t)
+	src := filepath.Join(t.TempDir(), "sample.ff")
+	if err := os.WriteFile(src, []byte("farbfeld\x00\x00\x00\x01\x00\x00\x00\x01\xff\xff\x00\x00\x00\x00\xff\xff"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(t.TempDir(), "target.png")
 	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-o", path, src); code != 1 {
 		t.Fatalf("strict exit %d: %s", code, msg)
@@ -307,5 +310,19 @@ func TestCLIPrivacyKeepsMatchingDensity(t *testing.T) {
 		if dpi := m.Technical.DPI; dpi == nil || dpi.X != 300 || dpi.Y != 150 || m.Fields[metadata.CameraSerial] != nil {
 			t.Errorf("%s: dpi=%v fields=%v", name, dpi, m.Fields)
 		}
+	}
+}
+
+func TestCLIPHMCommentTransfer(t *testing.T) {
+	dir := t.TempDir()
+	input, output := filepath.Join(dir, "input.phm"), filepath.Join(dir, "output.png")
+	if err := os.WriteFile(input, []byte("Ph\n# Küste\n# Licht\n1 1\n1\n\x3c\x00"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg, code := runCLI(t, "-metadata-policy", "strict", "-o", output, input); code != 0 {
+		t.Fatalf("exit %d: %s", code, msg)
+	}
+	if got := cliMetadata(t, output).Fields[metadata.Comments]; !reflect.DeepEqual(got, []string{"Küste", "Licht"}) {
+		t.Fatalf("comments: %q", got)
 	}
 }

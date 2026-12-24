@@ -33,10 +33,12 @@ type ToneMappingParameters struct {
 
 // HDRMetadata describes declared dynamic range and sample representation.
 // IsHDR is nil when unknown. Luminance and light levels use cd/m².
+// ScaleFactor is the positive PFM or PHM sample multiplier.
 // Exposure and ColorCorrection are cumulative Radiance multipliers.
 type HDRMetadata struct {
 	IsHDR                 *bool                  `json:"isHDR,omitempty"`
 	SampleType            SampleType             `json:"sampleType,omitempty"`
+	ScaleFactor           *float64               `json:"scaleFactor,omitempty"`
 	Exposure              *float64               `json:"exposure,omitempty"`
 	ColorCorrection       *[3]float64            `json:"colorCorrection,omitempty"`
 	WhiteLuminance        *float64               `json:"whiteLuminance,omitempty"`

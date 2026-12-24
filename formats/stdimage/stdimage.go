@@ -117,7 +117,7 @@ func init() {
 	for _, magic := range []string{"II\xbc\x01", "II\xbc\x00"} {
 		image.RegisterFormat("jpegxr", magic, jpegxr.Decode, jpegxr.DecodeConfig)
 	}
-	for _, magic := range []string{"P1", "P2", "P3", "P4", "P5", "P6", "P7", "PF", "Pf"} {
+	for _, magic := range []string{"P1", "P2", "P3", "P4", "P5", "P6", "P7", "PF", "Pf", "PH", "Ph"} {
 		image.RegisterFormat("netpbm", magic, netpbm.Decode, netpbm.DecodeConfig)
 	}
 	for _, format := range []struct{ name, kind string }{
