@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import MPO stereo pairs and other indexed JPEG views. Inspect the MPF record and JPEG metadata of each view.
 - Import Ultra HDR JPEGs, read XMP and ISO 21496-1 gain map metadata, and open the gain map as a separate collection entry.
 - Import IFF RGB8, RGBN, DEEP and MacPaint. Read their metadata and edit IFF text and pixel aspect ratio without re-encoding the image.
 - Import grayscale and RGB PHM images, inspect NetPBM headers and transfer header comments when converting images.

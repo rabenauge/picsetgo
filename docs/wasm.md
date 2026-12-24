@@ -214,6 +214,11 @@ For GIF timing, a patch such as
 `[{"op":"set","field":"frameDuration","values":["120"]}]` sets the selected
 step to 120 milliseconds. Unsupported edits fail without changing other entries.
 
+[MPO](formats/mpo.md) exposes one page per JPEG view. After opening the
+collection, `picsetgoEntryMetadata(1).metadata.mpf` describes the second
+view. Use `picsetgoSelectEntry(1, {autoOrient: true})` to display it with
+its own EXIF orientation.
+
 ### Edit a DCX page
 
 The [DCX reader](formats/dcx.md) opens the first PCX page by default.

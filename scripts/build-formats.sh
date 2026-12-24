@@ -112,6 +112,15 @@ case "$command" in
         {
             printf '{"Replace":{"formats/all/all.go":"%s/all.go"' "$overlay_dir"
             printf ',"metadata/all/adapters.go":"%s/adapters.go"' "$overlay_dir"
+            # MPO uses the JPEG codec without registering standalone JPEG.
+            case ",$selection," in
+                *,jpeg,*) ;;
+                *,mpo,*) printf ',"formats/jpeg/register.go":""' ;;
+            esac
+            case ",$selection," in
+                *,mpo,*) ;;
+                *) printf ',"metadata/all/mpo.go":""' ;;
+            esac
             # DCX uses the PCX decoder without registering standalone PCX.
             case ",$selection," in
                 *,pcx,*) ;;

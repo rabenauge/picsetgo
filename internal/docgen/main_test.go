@@ -89,7 +89,7 @@ func TestReadmeCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != before+"The default build supports **12 import formats** and **3 export formats**."+after {
+	if got != before+"The default build supports **12 format keys for import** and **3 for export**."+after {
 		t.Fatalf("unexpected README: %s", got)
 	}
 	for _, invalid := range []string{"", before, after, after + before, original + original} {

@@ -9,10 +9,10 @@ import (
 	"github.com/rabenauge/picsetgo/internal/exiforient"
 )
 
-// AutoOrient returns a display view of a stored JPEG, TIFF, PNG or WebP
+// AutoOrient returns a display view of a stored JPEG, MPO, TIFF, PNG or WebP
 // image using the primary EXIF tag in the original file. It shares pixels
 // with the source, preserving sample precision and straight alpha. Missing
-// or invalid tags leave the image unchanged. For TIFF pages use
+// or invalid tags leave the image unchanged. For TIFF pages and individual MPO views use
 // [Collection.DecodeOriented]. Do not copy the original orientation to an export.
 func (i *Image) AutoOrient(data []byte) *Image {
 	if i == nil {

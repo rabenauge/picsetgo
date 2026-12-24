@@ -10,6 +10,8 @@
 | Output | JPEG (`.jpg`, `.jpeg`) with adjustable quality |
 | Image collections | The primary photograph comes first, followed by readable JPEG thumbnails from EXIF and the Ultra HDR gain map when present. See [entry selection](../collections.md). |
 
+For indexed stereo pairs and multi-angle photographs, see [MPO](mpo.md).
+
 ## Ultra HDR
 
 [Ultra HDR JPEG](https://developer.android.com/media/platform/hdr-image-format)

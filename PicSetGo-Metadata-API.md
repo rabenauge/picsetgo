@@ -10,7 +10,7 @@ Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen
 
 Die Markierung einer Überschrift gilt für alle darunter aufgeführten Punkte, soweit kein Einzelstatus angegeben ist. Bei Feldern gilt sie für Formate, die diese Angabe unterstützen. Maßgeblich ist die eigenständige [Metadaten-API](metadata/doc.go). Einige Decoder liefern darüber hinaus eigene Informationen.
 
-Die vollständige Version liest Metadaten für **46 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
+Die vollständige Version liest Metadaten für **47 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
 
 Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. MacPaint hat mit `macpaint` einen eigenen, nur lesbaren Adapter.
 
@@ -131,7 +131,8 @@ Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne 
 
 ## 6. Dokumente und mehrseitige Bilder 🟡
 
-- ✅ `PageCount` und `PageIndex` für DCX, TIFF, JPEG XR und die Teile von OpenEXR.
+- ✅ `PageCount` und `PageIndex` für DCX, MPO, TIFF, JPEG XR und die Teile von OpenEXR.
+- ✅ [MPO](docs/formats/mpo.md) liest jede JPEG-Ansicht einzeln. `Metadata.MPF` enthält den Dateioffset, die Länge, den Bildtyp und die Angaben zum repräsentativen Bild und zu Abhängigkeiten. Je nach Aufnahme sind auch Bildnummer, Bezugsansicht, Konvergenzwinkel, Kameraabstand und vertikale Abweichung verfügbar. `PageIndex` beginnt bei 0. EXIF, XMP, IPTC, Kommentare und ICC-Profil stammen aus der ausgewählten Ansicht.
 - ✅ [DCX](docs/formats/dcx.md) importieren und die Auflösung jeder PCX-Seite einzeln lesen, setzen oder entfernen. Die kodierten Bilddaten bleiben erhalten. Ein Bildexport nach DCX ist derzeit nicht verfügbar.
 - ⬜ `PageNames` als gemeinsame Liste von Seitennamen.
 - ⬜ `LayerCount`, `LayerNames` und `LayerGroups` für Ebenen und Gruppen.
@@ -516,6 +517,7 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | JPEG einschließlich Ultra HDR | ✅ | ✅ Einzelbilder · ⬜ Ultra HDR | P1 |
 | WebP einschließlich Animationen | ✅ | ✅ | P1 |
 | TIFF | ✅ | ✅ | P1 |
+| MPO | ✅ pro Ansicht | ⬜ | – |
 | DCX | ✅ | ✅ Auflösung pro Seite | – |
 | PSD/PSB | ✅ | ✅ | P2 |
 | TGA | ✅ | ✅ | P2 |
@@ -541,7 +543,7 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | RGFX, IMAG und Maya IFF | ⬜ | ⬜ | P3 |
 | Sonstige Bildformate | ⬜ Je nach Format | ⬜ Je nach Format | P3 |
 
-APNG verwendet den Schlüssel `png`, animiertes WebP den Schlüssel `webp`. ANI und DCX sind zusätzlich zum ursprünglichen Plan umgesetzt. „Weitere Gaming-Formate“ umfasst die übrigen zwölf nur lesbaren Texturformate aus Abschnitt 7.
+APNG verwendet den Schlüssel `png`, animiertes WebP den Schlüssel `webp`. ANI, DCX und MPO sind zusätzlich zum ursprünglichen Plan umgesetzt. „Weitere Gaming-Formate“ umfasst die übrigen zwölf nur lesbaren Texturformate aus Abschnitt 7.
 
 Bei Amiga Workbench Icons bezieht sich „offen“ auf die eigenständige Metadaten-API. Bereits vorhandene Bilddecoder bleiben davon unberührt. Schreibunterstützung ist nur bei geeigneten nativen Strukturen vorgesehen. Formate ohne eigene Textmetadaten wie QOI sollen keine proprietären Erweiterungen erhalten. XMP-Sidecars sind eine spätere Option.
 

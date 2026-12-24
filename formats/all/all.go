@@ -44,6 +44,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/ktx1"
 	_ "github.com/rabenauge/picsetgo/formats/ktx2"
 	_ "github.com/rabenauge/picsetgo/formats/macpaint"
+	_ "github.com/rabenauge/picsetgo/formats/mpo"
 	_ "github.com/rabenauge/picsetgo/formats/neochrome"
 	_ "github.com/rabenauge/picsetgo/formats/netpbm"
 	_ "github.com/rabenauge/picsetgo/formats/openexr"

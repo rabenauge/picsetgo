@@ -39,6 +39,16 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "mpo":
+		if index, ok := fields["pageIndex"].(int); ok {
+			if count, _ := fields["pageCount"].(int); index >= 0 && index < count {
+				m.PageIndex, m.PageCount = &index, count
+			}
+		}
+		m.Variant, _ = fields["variant"].(string)
+		if mp, ok := fields["mpf"].(metadata.MPImage); ok {
+			m.MPF = &mp
+		}
 	case "jpeg":
 		if g, ok := fields["gainMap"].(metadata.GainMapMetadata); ok {
 			m.Variant = "Ultra HDR"

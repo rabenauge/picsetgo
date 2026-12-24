@@ -114,7 +114,7 @@ func (c formatCounts) updateReadme(readme string) (string, error) {
 	if !ok {
 		return "", errors.New("README.md format-counts markers are out of order")
 	}
-	line := fmt.Sprintf("The default build supports **%d import formats** and **%d export formats**.", c.imports, c.exports)
+	line := fmt.Sprintf("The default build supports **%d format keys for import** and **%d for export**.", c.imports, c.exports)
 	return before + start + "\n" + line + "\n" + end + after, nil
 }
 
@@ -135,6 +135,7 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 - **Read tags** and **Write tags** refer to metadata adapters. Writing means at least one field supports Set.
   Some keys identify only an adapter. Several codecs can share one adapter.
 - **Yes** applies to at least one supported variant. **-** means the registry does not advertise the operation.
+  Each key counts once per column. For example, [Ultra HDR JPEG](jpeg.md#ultra-hdr) shares the JPEG key and supports import only.
 
 | Format key | Decode | Encode | Collection | Read tags | Write tags |
 | --- | :---: | :---: | :---: | :---: | :---: |

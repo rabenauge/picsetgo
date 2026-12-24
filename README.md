@@ -15,8 +15,10 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-The default build supports **72 import formats** and **28 export formats**.
+The default build supports **73 format keys for import** and **28 for export**.
 <!-- /format-counts -->
+Each key counts once, even when it covers several variants. For example,
+`jpeg` imports both standard JPEG and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr).
 
 [Try it in your browser](https://rabenauge.github.io/picsetgo/) ·
 [Documentation](docs/README.md) ·
@@ -47,7 +49,7 @@ and PixelEdith, a pixel art tool.
 
 | Family | Examples |
 | --- | --- |
-| Photography and web | [JPEG](docs/formats/jpeg.md) and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr), [PNG and APNG](docs/formats/png.md), [GIF](docs/formats/gif.md), [WebP](docs/formats/webp.md), [AVIF](docs/formats/avif.md), [camera RAW previews](docs/formats/camera-raw.md) |
+| Photography and web | [JPEG](docs/formats/jpeg.md) and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr), [MPO stereo pairs](docs/formats/mpo.md), [PNG and APNG](docs/formats/png.md), [GIF](docs/formats/gif.md), [WebP](docs/formats/webp.md), [AVIF](docs/formats/avif.md), [camera RAW previews](docs/formats/camera-raw.md) |
 | Documents and HDR | [TIFF](docs/formats/tiff.md), [DCX](docs/formats/dcx.md), [Photoshop](docs/formats/photoshop.md), [OpenRaster](docs/formats/openraster.md), [OpenEXR](docs/formats/openexr.md), [Radiance](docs/formats/radiance.md), [PHM](docs/formats/netpbm.md#phm-import) |
 | Icons and cursors | [ICO, CUR and ANI](docs/formats/windows-icons.md), [ICNS](docs/formats/apple-icons.md), [Amiga Workbench](docs/formats/retro/amiga-icons.md) |
 | Games and textures | [DDS](docs/formats/textures/dds.md), [KTX2](docs/formats/textures/ktx2.md), [Basis Universal](docs/formats/textures/basis.md), [PlayStation TIM](docs/formats/textures/playstation.md), [Nintendo TPL](docs/formats/textures/tpl.md) |

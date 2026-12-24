@@ -19,6 +19,7 @@ import (
 // Use the same view for both sides of the comparison. Never serialize
 // native packets, embedded profiles or per-frame pixel data.
 type normalizedMetadata struct {
+	MPF              *metadata.MPImage    `json:"mpf,omitempty"`
 	PageIndex        *int                 `json:"pageIndex,omitempty"`
 	PageCount        int                  `json:"pageCount,omitempty"`
 	Fields           metadata.Fields      `json:"fields"`
@@ -37,7 +38,7 @@ type normalizedMetadata struct {
 }
 
 func normalized(m *metadata.Metadata) *normalizedMetadata {
-	n := &normalizedMetadata{PageIndex: m.PageIndex, PageCount: m.PageCount, Fields: m.Fields, FrameFields: m.FrameFields, PreviewCount: len(m.Previews)}
+	n := &normalizedMetadata{MPF: m.MPF, PageIndex: m.PageIndex, PageCount: m.PageCount, Fields: m.Fields, FrameFields: m.FrameFields, PreviewCount: len(m.Previews)}
 	if n.Fields == nil {
 		n.Fields = metadata.Fields{}
 	}

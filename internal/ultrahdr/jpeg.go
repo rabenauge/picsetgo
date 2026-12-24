@@ -151,58 +151,19 @@ func extent(ctx context.Context, data []byte) (int, []location) {
 		}
 		pos = next + n
 		if id == 0xe2 && locations == nil && bytes.HasPrefix(data[next+2:pos], []byte("MPF\x00")) {
-			locations = mpEntries(data[next+6:pos], next+6)
+			entries, _ := jpegstream.MPIndex(data[next+6:pos], int64(next+6))
+			// Ignore the primary record. Skip overlapping or out-of-range candidates.
+			var last int64
+			for i, e := range entries {
+				if i == 0 || e.Offset < last || e.Size == 0 || e.Offset+e.Size > int64(len(data)) {
+					continue
+				}
+				locations = append(locations, location{int(e.Offset), int(e.Size)})
+				last = e.Offset + e.Size
+			}
 		}
 		scan = id == 0xda
 		seenScan = seenScan || scan
 	}
 	return 0, nil
-}
-
-// MP Entry offsets are relative to the TIFF byte-order field in APP2.
-func mpEntries(b []byte, base int) []location {
-	if len(b) < 8 {
-		return nil
-	}
-	var order binary.ByteOrder
-	switch string(b[:4]) {
-	case "MM\x00*":
-		order = binary.BigEndian
-	case "II*\x00":
-		order = binary.LittleEndian
-	default:
-		return nil
-	}
-	off := order.Uint32(b[4:])
-	if off > uint32(len(b)-2) {
-		return nil
-	}
-	rows := b[off+2:]
-	for range order.Uint16(b[off:]) {
-		if len(rows) < 12 {
-			return nil
-		}
-		row := rows[:12]
-		rows = rows[12:]
-		if order.Uint16(row) != 0xb002 || order.Uint16(row[2:]) != 7 {
-			continue
-		}
-		count, start := order.Uint32(row[4:]), order.Uint32(row[8:])
-		if count < 32 || count%16 != 0 || uint64(start)+uint64(count) > uint64(len(b)) {
-			return nil
-		}
-		var result []location
-		last := uint64(0)
-		for i := start + 16; i < start+count; i += 16 {
-			n := uint64(order.Uint32(b[i+4:]))
-			pos := uint64(base) + uint64(order.Uint32(b[i+8:]))
-			if pos < last || n == 0 || pos+n > math.MaxInt {
-				continue
-			}
-			result = append(result, location{int(pos), int(n)})
-			last = pos + n
-		}
-		return result
-	}
-	return nil
 }

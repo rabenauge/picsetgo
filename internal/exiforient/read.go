@@ -93,7 +93,7 @@ func Read(format string, data []byte) int {
 	switch format {
 	case "tiff":
 		return TIFF(data)
-	case "jpeg":
+	case "jpeg", "mpo":
 		return JPEG(data)
 	case "png":
 		if !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {

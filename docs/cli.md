@@ -24,6 +24,8 @@ Use zero-based indices from `-collection`. Listing and entry inspection read
 headers without rendering pixels. Use a separate output for entry edits.
 
 ```sh
+picsetgo -collection stereo.mpo
+picsetgo -entry 1 -o view.png stereo.mpo
 picsetgo -collection scan.tiff
 picsetgo -entry 1 -info-json scan.tiff
 picsetgo -entry 1 -metadata-json scan.tiff

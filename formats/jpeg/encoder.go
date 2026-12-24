@@ -16,12 +16,6 @@ import (
 // Encoder writes an 8-bit JPEG. It composites transparency over white.
 type Encoder struct{}
 
-func init() {
-	if err := picsetgo.RegisterEncoder(Encoder{}); err != nil {
-		panic(err)
-	}
-}
-
 func (Encoder) FormatInfo() picsetgo.ExportFormatInfo {
 	return picsetgo.ExportFormatInfo{
 		FormatInfo:  (Decoder{}).FormatInfo(),

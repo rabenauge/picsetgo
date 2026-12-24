@@ -171,6 +171,7 @@ type TextureMetadata struct {
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
+	MPF            *MPImage             `json:"mpf,omitempty"`
 	Format         string               `json:"format,omitempty"`
 	Variant        string               `json:"variant,omitempty"`
 	Width          int                  `json:"width,omitempty"`
@@ -199,4 +200,23 @@ type Metadata struct {
 	DecoderFields  json.RawMessage      `json:"decoderFields,omitempty"`
 	Hardware       *HardwareMetadata    `json:"hardware,omitempty"`
 	Warnings       []string             `json:"warnings,omitempty"`
+}
+
+// MPImage describes the selected MPO record. Offset and Size identify its
+// JPEG in the original file. Type holds the low 24 MP attribute bits.
+// Dependent image numbers are one-based, with zero meaning no reference.
+type MPImage struct {
+	IndividualImageNumber *uint32  `json:"individualImageNumber,omitempty"`
+	BaseViewpointNumber   *uint32  `json:"baseViewpointNumber,omitempty"`
+	ConvergenceAngle      *float64 `json:"convergenceAngle,omitempty"`
+	BaselineLength        *float64 `json:"baselineLength,omitempty"`
+	VerticalDivergence    *float64 `json:"verticalDivergence,omitempty"`
+	Offset                int64    `json:"offset"`
+	Size                  int64    `json:"size"`
+	Type                  uint32   `json:"type"`
+	Representative        bool     `json:"representative"`
+	DependentParent       bool     `json:"dependentParent,omitempty"`
+	DependentChild        bool     `json:"dependentChild,omitempty"`
+	DependentImage1       uint16   `json:"dependentImage1,omitempty"`
+	DependentImage2       uint16   `json:"dependentImage2,omitempty"`
 }

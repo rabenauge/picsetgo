@@ -74,7 +74,7 @@ before cancellation can take effect.
 ## EXIF display orientation
 
 Set `PreviewOptions.AutoOrient` to apply all eight EXIF orientations,
-including mirrored images, for JPEG, TIFF, PNG and WebP in `DecodePreview` and `DecodePreviewBytes`.
+including mirrored images, for JPEG, MPO, TIFF, PNG and WebP in `DecodePreview` and `DecodePreviewBytes`.
 The JPEG decoder reads the primary TIFF directory in the first EXIF APP1
 segment before the scans. It accepts both byte orders and ignores thumbnail
 orientation. Missing or unusable orientation data leaves the pixels in

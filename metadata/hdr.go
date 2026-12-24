@@ -66,7 +66,7 @@ func (m *Metadata) hdrDetails() {
 	}
 	if h.SampleType == "" {
 		switch m.Format {
-		case "png", "jpeg", "webp", "gif", "avif", "heic", "heif", "jp2", "j2k":
+		case "png", "jpeg", "mpo", "webp", "gif", "avif", "heic", "heif", "jp2", "j2k":
 			h.SampleType = SampleInteger
 		case "psd", "psb":
 			if m.Technical != nil {

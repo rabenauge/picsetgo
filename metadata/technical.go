@@ -83,7 +83,7 @@ var mimeTypes = map[string]string{
 	"gvr": "image/x-sega-gvr", "xvr": "image/x-sega-xvr",
 	"avif": "image/avif", "heic": "image/heic", "heif": "image/heif", "dds": "image/vnd.ms-dds",
 	"ani": "application/x-navi-animation", "gif": "image/gif", "iff": "image/x-ilbm", "j2k": "image/j2c", "jp2": "image/jp2",
-	"jpeg": "image/jpeg", "jpegxl": "image/jxl", "jpegxr": "image/jxr",
+	"jpeg": "image/jpeg", "mpo": "image/mpo", "jpegxl": "image/jxl", "jpegxr": "image/jxr",
 	"ktx1": "image/ktx", "ktx2": "image/ktx2", "openexr": "image/x-exr",
 	"png": "image/png", "psd": "image/vnd.adobe.photoshop", "psb": "image/vnd.adobe.photoshop", "radiance": "image/vnd.radiance",
 	"tga": "image/x-tga", "tiff": "image/tiff", "webp": "image/webp",

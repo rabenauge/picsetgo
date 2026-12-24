@@ -12,6 +12,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 - **Read tags** and **Write tags** refer to metadata adapters. Writing means at least one field supports Set.
   Some keys identify only an adapter. Several codecs can share one adapter.
 - **Yes** applies to at least one supported variant. **-** means the registry does not advertise the operation.
+  Each key counts once per column. For example, [Ultra HDR JPEG](jpeg.md#ultra-hdr) shares the JPEG key and supports import only.
 
 | Format key | Decode | Encode | Collection | Read tags | Write tags |
 | --- | :---: | :---: | :---: | :---: | :---: |
@@ -56,6 +57,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [ktx1](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | Yes |
 | [ktx2](textures/ktx2.md) | Yes | Yes | Yes | Yes | Yes |
 | [macpaint](retro/macpaint.md) | Yes | - | - | Yes | - |
+| [mpo](mpo.md) | Yes | - | Yes | Yes | - |
 | [neochrome](retro/atari.md) | Yes | - | - | Yes | - |
 | [netpbm](netpbm.md) | Yes | - | - | Yes | - |
 | [openexr](openexr.md) | Yes | Yes | Yes | Yes | Yes |

@@ -18,6 +18,9 @@ import (
 // Selected builds only need the RAW probe for camera RAW and TIFF.
 var identifyRAW metadata.Detector
 
+// An MPO build probes the MPF directory before falling back to JPEG.
+var identifyMPO metadata.Detector
+
 // NewRegistry registers the default adapters and enables Detect for file operations.
 func NewRegistry() (*metadata.Registry, error) {
 	r := metadata.NewRegistry(Detect)
@@ -46,6 +49,9 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 		}
 	}
 	h := string(b)
+	if identifyMPO != nil && strings.HasPrefix(h, "\xff\xd8\xff") {
+		return identifyMPO(ctx, src, size)
+	}
 	if identifyRAW != nil && (strings.HasPrefix(h, "II") || strings.HasPrefix(h, "MM") || strings.HasPrefix(h, "FUJI") || len(h) >= 8 && h[4:8] == "ftyp") {
 		family, err := identifyRAW(ctx, src, size)
 		if err != nil {

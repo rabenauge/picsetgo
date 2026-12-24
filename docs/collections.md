@@ -27,6 +27,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | --- | --- |
 | Ordinary stills | One `image` |
 | Classic TIFF and JPEG XR | One `page` per main directory |
+| [MPO](formats/mpo.md) | One `page` per JPEG view in MPF index order |
 | [DCX](formats/dcx.md) | One `page` per embedded PCX image |
 | ICO, CUR and ICNS | Individual `icon` renditions, with CUR hotspots |
 | GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |
@@ -52,7 +53,7 @@ func exportPage(path string, index int, dst io.Writer) error {
   Invalid indices wrap `ErrEntryIndex`. Closing releases the input and index.
 - `DecodeOriented(i)` applies [EXIF display orientation](previews.md#exif-display-orientation)
   to the full entry. For a fitted preview set `PreviewOptions.AutoOrient`.
-  Each TIFF page uses its own orientation. Dimensions in `Info(i)` stay in
+  Each TIFF page and MPO view uses its own orientation. Dimensions in `Info(i)` stay in
   stored order.
 - `GlobalMetadata()` reads the default native metadata, including the first
   directory for paged formats. `Metadata(i)` includes the descriptor,

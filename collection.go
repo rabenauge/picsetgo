@@ -42,7 +42,7 @@ type EntryInfo struct {
 	Format      string    `json:"format"`
 	Width       int       `json:"width"`
 	Height      int       `json:"height"`
-	Orientation int       `json:"orientation,omitempty"` // EXIF orientation of a TIFF page, when present.
+	Orientation int       `json:"orientation,omitempty"` // EXIF orientation of a TIFF page or MPO view, when present.
 	SourceIndex int       `json:"sourceIndex"`
 	Name        string    `json:"name,omitempty"`
 	Level       int       `json:"level,omitempty"`

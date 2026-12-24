@@ -24,7 +24,8 @@ import (
 
 type Decoder struct{}
 
-func init() { picsetgo.Register(Decoder{}) }
+// AllowsSpecialization lets an indexed MPO file take precedence over JPEG.
+func (Decoder) AllowsSpecialization() bool { return true }
 
 func (Decoder) Format() string { return "jpeg" }
 
