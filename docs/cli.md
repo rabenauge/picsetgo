@@ -10,6 +10,8 @@ Build the [CLI](getting-started.md) and run `picsetgo -help` for the flags inclu
 picsetgo -info photo.jpg
 picsetgo -o preview.png photo.jpg
 picsetgo -tga-rle -o texture.tga texture.png
+picsetgo -o texture.dds texture.png
+picsetgo -dds-compression bc7 -dds-mipmaps 3 -o material.dds material.ktx2
 picsetgo -gnf-compression bc5 -gnf-mipmaps 3 -o normals.gnf normals.png
 picsetgo -gnf-compression bc7 -o albedo.gnf albedo.png
 picsetgo -bntx-name terrain -bntx-mipmaps 3 -o terrain.bntx terrain.png

@@ -42,7 +42,7 @@ var timEncodeOptions func(string) (any, error)
 var webpOptions func(int) any
 
 var tgaRLEOptions func() any
-var gnfEncodeOptions func(mipmaps int, linear bool, compression string) any
+var ddsEncodeOptions, gnfEncodeOptions func(mipmaps int, linear bool, compression string) any
 var matchGNFTexture func([]byte) bool
 var decodeGNFTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
 var bntxEncodeOptions func(name string, mipmaps int, linear bool) any
@@ -89,16 +89,16 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, DDS, GNF, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
 	}
-	var tgaRLE, gnfLinear bool
-	var gnfMipmaps int
-	var gnfCompression string
+	var tgaRLE bool
+	var ddsFlags, gnfFlags textureFlags
 	if tgaRLEOptions != nil {
 		flags.BoolVar(&tgaRLE, "tga-rle", false, "compress TGA output with run-length encoding")
 	}
+	if ddsEncodeOptions != nil {
+		ddsFlags.register(flags, "dds")
+	}
 	if gnfEncodeOptions != nil {
-		flags.StringVar(&gnfCompression, "gnf-compression", "", "GNF output storage: rgba8 (default), bc1, bc2, bc3, bc4, bc5, bc6h, bc6h-sf16 or bc7")
-		flags.IntVar(&gnfMipmaps, "gnf-mipmaps", 0, "number of additional mip levels to generate on GNF export")
-		flags.BoolVar(&gnfLinear, "gnf-linear", false, "interpret the input samples as linear data for GNF export")
+		gnfFlags.register(flags, "gnf")
 	}
 	var bntxName string
 	var bntxMipmaps int
@@ -312,7 +312,11 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "error: -tga-rle requires TGA output")
 		return 2
 	}
-	if (gnfMipmaps != 0 || gnfLinear || gnfCompression != "") && format != "gnf" {
+	if ddsFlags.used() && format != "dds" {
+		fmt.Fprintln(stderr, "error: DDS encoder options require DDS output")
+		return 2
+	}
+	if gnfFlags.used() && format != "gnf" {
 		fmt.Fprintln(stderr, "error: GNF encoder options require GNF output")
 		return 2
 	}
@@ -368,9 +372,13 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			if tgaRLE {
 				options.FormatOptions = tgaRLEOptions()
 			}
+		case "dds":
+			if ddsEncodeOptions != nil {
+				options.FormatOptions = ddsEncodeOptions(ddsFlags.mipmaps, ddsFlags.linear, ddsFlags.compression)
+			}
 		case "gnf":
 			if gnfEncodeOptions != nil {
-				options.FormatOptions = gnfEncodeOptions(gnfMipmaps, gnfLinear, gnfCompression)
+				options.FormatOptions = gnfEncodeOptions(gnfFlags.mipmaps, gnfFlags.linear, gnfFlags.compression)
 			}
 		case "bntx":
 			if bntxEncodeOptions != nil {
@@ -633,9 +641,23 @@ func sameFile(out, input string) bool {
 	return err == nil && os.SameFile(dest, src)
 }
 
+type textureFlags struct {
+	mipmaps     int
+	linear      bool
+	compression string
+}
+
+func (t *textureFlags) register(flags *flag.FlagSet, key string) {
+	name := strings.ToUpper(key)
+	flags.StringVar(&t.compression, key+"-compression", "", name+" output storage: rgba8 (default), bc1, bc2, bc3, bc4, bc5, bc6h, bc6h-sf16 or bc7")
+	flags.IntVar(&t.mipmaps, key+"-mipmaps", 0, "number of additional mip levels to generate on "+name+" export")
+	flags.BoolVar(&t.linear, key+"-linear", false, "interpret the input samples as linear data for "+name+" export")
+}
+func (t textureFlags) used() bool { return t.mipmaps != 0 || t.linear || t.compression != "" }
+
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "bntx", "farbfeld", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
+	case "amigaicon", "anim", "bmp", "bntx", "dds", "farbfeld", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false

@@ -20,8 +20,8 @@ formats, constraints and usage.
 | Retain editable raster layers | [OpenRaster](formats/openraster.md) |
 | Keep animation playback | [GIF](formats/gif.md) or [Amiga ANIM](formats/retro/amiga.md#amiga-anim-export) for compatible indexed frames |
 | Write a truecolor image with optional RLE | [TGA](formats/tga.md#export) |
-| Compress a PS4 texture as BC1–BC7 | [PS4 GNF](formats/textures/gnf.md#export) |
-| Write an RGBA8 texture with mipmaps | [PS4 GNF](formats/textures/gnf.md#export), [Nintendo Switch BNTX](formats/textures/bntx.md#export-a-texture) or [KTX2](formats/textures/ktx2.md) |
+| Compress a texture as BC1–BC7 | [DDS](formats/textures/dds.md#export) or [PS4 GNF](formats/textures/gnf.md#export) |
+| Write an RGBA8 texture with mipmaps | [DDS](formats/textures/dds.md#export), [PS4 GNF](formats/textures/gnf.md#export), [Nintendo Switch BNTX](formats/textures/bntx.md#export-a-texture) or [KTX2](formats/textures/ktx2.md) |
 | Set photographic compression quality | [JPEG](formats/jpeg.md#writing) or [WebP](formats/webp.md#writing) |
 
 Use [pixel loss reports](pixel-reports.md) to compare the actual export with the source or require identical pixels.

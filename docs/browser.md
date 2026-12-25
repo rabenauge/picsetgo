@@ -39,9 +39,11 @@ For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), choose the `gainMap` entry
 to inspect or save the auxiliary image separately.
 
 For [TGA](formats/tga.md#export), choose **None** or **RLE** under
-**TGA compression**. For [PS4 GNF](formats/textures/gnf.md), select a
-texture, face and mip level under **Image entry**. Set **GNF compression**
-to **None (RGBA8)** or a BC format, then choose **Additional mip levels**.
+**TGA compression**. For [DDS](formats/textures/dds.md#export) or
+[PS4 GNF](formats/textures/gnf.md#export), choose a mip level under
+**Image entry**. GNF also offers textures and faces. Set **DDS compression**
+or **GNF compression** to **None (RGBA8)** or a BC format, then choose
+**Additional mip levels**.
 BC7 supports alpha. BC4 and BC5 keep one or two data channels. BC6H stores
 HDR RGB without alpha.
 

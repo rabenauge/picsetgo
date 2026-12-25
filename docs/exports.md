@@ -3,8 +3,9 @@
 [PicSetGo](../README.md) · [Documentation](README.md)
 
 Use [TGA](formats/tga.md#export) for truecolor output with optional RLE
-and [PS4 GNF](formats/textures/gnf.md#export) for tiled RGBA8 or BC1–BC7 with optional
-mipmaps. Choose RGBA8, BC2, BC3 or BC7 for partial alpha in GNF.
+and [DDS](formats/textures/dds.md#export) or [PS4 GNF](formats/textures/gnf.md#export)
+for RGBA8 or BC1–BC7 with optional mipmaps. Choose RGBA8, BC2, BC3 or BC7
+for partial alpha in either texture format.
 
 For [Nintendo Switch BNTX export](formats/textures/bntx.md#export-a-texture),
 use `bntx.Encode` or supply `*bntx.EncodeOptions` through the registry to

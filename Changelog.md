@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export a 2D DDS texture with a DX10 header in Go, the CLI and WebAssembly. Choose RGBA8 or BC1–BC7, generate mipmaps and retain native HDR input with BC6H.
+
 - Export TGA 2.0 truecolor images with optional RLE and straight alpha in Go, the CLI and WebAssembly.
 - Import PlayStation 4 GNF v2 textures, including BC1–BC7, cubemap faces and mip levels. Read per-texture metadata and export a single RGBA8 or BC1–BC7 texture with optional mipmaps in Go, the CLI and WebAssembly.
 

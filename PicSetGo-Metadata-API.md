@@ -362,7 +362,7 @@ Bei `privacy` bleibt die genaue Auflösung erhalten, wenn die gerundeten Werte b
 
 Beispiele sind IFF → PNG, JPEG → WebP, TIFF → AVIF und PSD → PNG.
 
-Das Beispiel KTX2 → DDS setzt noch einen DDS-Bildexport voraus. Der vorhandene DDS-Metadateneditor ändert nur bestehende Dateien.
+KTX2 → DDS ist mit `picsetgo -dds-compression bc7 -o material.dds material.ktx2` möglich. Der [DDS-Bildexport](docs/formats/textures/dds.md#export) schreibt eine 2D-Textur als RGBA8 oder BC1–BC7 mit optionalen Mip-Stufen. Der DX10-Header enthält das DXGI-Format und den Alpha-Modus. Für Änderungen an bestehenden Dateien kann der [DDS-Metadateneditor](docs/metadata/textures.md#dds) die unterstützten Deklarationen ohne neue Bildkodierung anpassen.
 
 ## 16. Datenschutzfunktionen ✅
 

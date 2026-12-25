@@ -71,8 +71,8 @@ template.innerHTML = `
             <label data-format="tga" hidden>TGA compression
                 <select name="tgaRLE"><option value="0">None</option><option value="1">RLE</option></select>
             </label>
-            <label data-format="gnf" hidden>GNF compression
-                <select name="gnfCompression">
+            ${['dds', 'gnf'].map(format => `<label data-format="${format}" hidden>${format.toUpperCase()} compression
+                <select name="${format}Compression">
                     <option value="rgba8">None (RGBA8)</option>
                     <option value="bc1">BC1 (binary alpha)</option>
                     <option value="bc2">BC2 (4-bit alpha)</option>
@@ -84,9 +84,9 @@ template.innerHTML = `
                     <option value="bc7">BC7 (RGBA)</option>
                 </select>
             </label>
-            <label data-format="gnf" hidden>Additional mip levels
-                <input name="gnfMipmaps" type="number" min="0" max="14" step="1" value="0">
-            </label>
+            <label data-format="${format}" hidden>Additional mip levels
+                <input name="${format}Mipmaps" type="number" min="0" max="14" step="1" value="0">
+            </label>`).join('')}
             <label data-format="bntx" hidden>Additional mip levels
                 <input name="bntxMipmaps" type="number" min="0" max="14" step="1" value="0">
             </label>
@@ -527,9 +527,11 @@ export class PicsetgoConverter extends HTMLElement {
             if (format === 'webp') {
                 const { webpMode, webpQuality } = this.form.elements;
                 setting = webpMode.value === 'lossy' ? webpQuality.valueAsNumber : 0;
-            } else if (format === 'gnf') {
-                const { gnfMipmaps, gnfCompression } = this.form.elements;
-                setting = { compression: gnfCompression.value, mipmaps: gnfMipmaps.valueAsNumber };
+            } else if (format === 'dds' || format === 'gnf') {
+                setting = {
+                    compression: this.form.elements[format + 'Compression'].value,
+                    mipmaps: this.form.elements[format + 'Mipmaps'].valueAsNumber,
+                };
             } else {
                 const control = this.settings.find(label => label.dataset.format === format)?.control;
                 if (control) setting = Number(control.value);

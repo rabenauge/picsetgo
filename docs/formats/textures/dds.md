@@ -7,7 +7,61 @@
 | Operation | Support |
 | --- | --- |
 | Input | DDS textures with BC1–BC7, DX10 color formats, legacy RGB, luminance, alpha and selectable mipmaps (`.dds`) |
+| Output | Single 2D texture with a DX10 header, RGBA8 or BC1–BC7 and optional mipmaps |
 | Image collections | The base texture is followed by the available mip levels. See [entry selection](../../collections.md). |
+
+## Export
+
+```sh
+picsetgo -o albedo.dds albedo.png
+picsetgo -dds-compression bc7 -dds-mipmaps 3 -o albedo.dds albedo.png
+picsetgo -dds-compression bc5 -o normals.dds normals.png
+picsetgo -dds-compression bc6h-sf16 -o lighting.dds lighting.exr
+```
+
+Import `github.com/rabenauge/picsetgo/formats/dds` and call
+`dds.Encode(w, img)` for a single RGBA8 level. To choose compression or
+generate smaller images, use the shared [Go export API](../../go.md#shared-export-api).
+
+```go
+err := picsetgo.Encode(w, img, "dds", &picsetgo.EncodeOptions{
+    FormatOptions: &dds.EncodeOptions{Compression: "bc7", Mipmaps: 3},
+})
+```
+
+| `-dds-compression` or `Compression` | Stored channels | Bytes per 4×4 block |
+| --- | --- | ---: |
+| `rgba8` (default) | Uncompressed RGB and straight alpha, four bytes per pixel | — |
+| `bc1` | RGB with binary alpha. Alpha below 128 becomes transparent black | 8 |
+| `bc2` | RGB with 4-bit alpha | 16 |
+| `bc3` | RGB with interpolated alpha | 16 |
+| `bc4` | Linear red (UNORM), displayed as grayscale on import | 8 |
+| `bc5` | Linear red and green (UNORM) | 16 |
+| `bc6h` or `bc6h-uf16` | Unsigned linear HDR RGB. Negative values clamp to zero | 16 |
+| `bc6h-sf16` | Signed linear HDR RGB | 16 |
+| `bc7` | RGB and alpha | 16 |
+
+All BC modes are lossy. BC4, BC5 and BC6H discard alpha. BC6H reads native
+floating-point input, including OpenEXR and decoded BC6H, and converts
+sRGB integer samples to linear light. Other modes use the SDR preview of
+HDR input. To compare the decoded result, use [pixel reports](../../pixel-reports.md).
+
+RGBA8, BC1–BC3 and BC7 preserve the DDS, GNF or BNTX transfer declaration
+and recognize linear KTX2 input. Other images and tone-mapped previews
+default to sRGB. Use `-dds-linear` or `SRGB: new(false)` for linear input.
+BC4 and BC5 always treat samples as linear data and reject explicit sRGB.
+
+`Mipmaps` counts additional levels, from zero through
+floor(log2(max(width, height))). Color filtering uses linear light and
+premultiplied alpha. Each level is compressed separately. A partial block
+repeats the last visible row or column. The dimensions can be at most
+16384 pixels each, subject to the library's pixel and byte limits.
+
+Export writes the selected image, without arrays, cubemaps or volumes.
+The 148-byte header uses typed DXGI formats and declares straight or
+opaque alpha. Readers must support [DDS DX10 headers](https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header-dxt10)
+and the selected DXGI format. For header-only edits, use the
+[DDS metadata adapter](../../metadata/textures.md#dds).
 
 ## Reading
 

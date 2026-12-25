@@ -83,6 +83,11 @@ rewrites limit the metadata sections to 16 MiB.
 
 ## DDS
 
+[DDS image export](../formats/textures/dds.md#export) writes a fresh DX10
+header containing the selected DXGI format, alpha mode and mip level count.
+BC4, BC5 and BC6H declare opaque alpha. RGBA8 and BC1–BC3 and BC7 declare
+straight alpha. The sRGB flag is part of the DXGI format code.
+
 DDS inspection reads 128 bytes for a legacy file or 148 bytes when the DX10
 header is present. It reports the declared mipmap geometry and stores the
 original header blocks in `Native`. `Texture.DXGIFormat` retains the on-disk

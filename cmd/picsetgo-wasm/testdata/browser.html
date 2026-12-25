@@ -269,6 +269,13 @@ try {
     ui.querySelector("[name=tgaRLE]").value = "1";
     const tgaOutput = await save("tga");
     assert(new Uint8Array(await tgaOutput.blob.arrayBuffer())[2] === 10, "Wrong TGA compression");
+    selectFormat("dds");
+    ui.querySelector("[name=ddsMipmaps]").value = "1";
+    ui.querySelector("[name=ddsCompression]").value = "bc3";
+    const ddsOutput = await save("dds");
+    const ddsHeader = new DataView(await ddsOutput.blob.arrayBuffer());
+    assert(ddsOutput.filename.endsWith(".dds") && ddsHeader.getUint32(28, true) === 2 &&
+        ddsHeader.getUint32(128, true) === 78, "Wrong DDS mip count or compression");
     selectFormat("gnf");
     ui.querySelector("[name=gnfMipmaps]").value = "1";
     ui.querySelector("[name=gnfCompression]").value = "bc7";

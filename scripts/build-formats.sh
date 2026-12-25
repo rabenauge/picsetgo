@@ -145,7 +145,7 @@ case "$command" in
             esac
             case ",$selection," in
                 *,dds,*) ;;
-                *) printf ',"cmd/picsetgo/dds.go":""' ;;
+                *) printf ',"cmd/picsetgo/dds.go":"","cmd/picsetgo-wasm/dds.go":""' ;;
             esac
             case ",$selection," in
                 *,ktx2,*) ;;

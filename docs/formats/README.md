@@ -32,7 +32,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [cameraraw](camera-raw.md) | Yes | - | Yes | Yes | - |
 | [cur](windows-icons.md) | Yes | - | Yes | - | - |
 | [dcx](dcx.md) | Yes | - | Yes | Yes | Yes |
-| [dds](textures/dds.md) | Yes | - | Yes | Yes | Yes |
+| [dds](textures/dds.md) | Yes | Yes | Yes | Yes | Yes |
 | [deep](retro/amiga.md) | Yes | - | - | Yes | Yes |
 | [degas](retro/atari.md) | Yes | - | - | Yes | - |
 | [doodle](retro/c64.md) | Yes | Yes | - | Yes | - |

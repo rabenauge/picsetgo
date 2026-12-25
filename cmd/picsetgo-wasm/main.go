@@ -224,7 +224,7 @@ func openImage(this js.Value, args []js.Value) any {
 
 // Optional packages supply typed encoder options in selected builds.
 var timOptions, tgaOptions, bntxOptions, ktx2Options, webpOptions func(int) any
-var gnfOptions func(js.Value) (any, error)
+var ddsOptions, gnfOptions func(int, string) any
 
 func exportOpened(this js.Value, args []js.Value) any {
 	if opened == nil || opened.img == nil {
@@ -236,15 +236,20 @@ func exportOpened(this js.Value, args []js.Value) any {
 	format := strings.ToLower(strings.TrimSpace(args[0].String()))
 	v, transfer := exportArgs(args[1:])
 	var opts *picsetgo.EncodeOptions
-	// A GNF settings object can precede a separate metadata transfer object.
-	if format == "gnf" && len(args) == 2 && transfer.Type() == js.TypeObject && (!transfer.Get("compression").IsUndefined() || !transfer.Get("mipmaps").IsUndefined()) {
+	// A DDS or GNF settings object can precede a separate metadata transfer object.
+	texture := format == "dds" || format == "gnf"
+	if texture && len(args) == 2 && transfer.Type() == js.TypeObject && (!transfer.Get("compression").IsUndefined() || !transfer.Get("mipmaps").IsUndefined()) {
 		v, transfer = transfer, js.Undefined()
 	}
-	if format == "gnf" && !v.IsUndefined() {
-		if gnfOptions == nil {
-			return failure("GNF encoder unavailable")
+	if texture && !v.IsUndefined() {
+		build := gnfOptions
+		if format == "dds" {
+			build = ddsOptions
 		}
-		settings, err := gnfOptions(v)
+		if build == nil {
+			return failure(strings.ToUpper(format) + " encoder unavailable")
+		}
+		settings, err := parseTextureOptions(v, build)
 		if err != nil {
 			return failure(err.Error())
 		}

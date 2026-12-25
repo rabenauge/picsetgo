@@ -70,9 +70,10 @@ url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
 ```
 
 For [TGA](formats/tga.md#export), pass `&tga.EncodeOptions{RLE: true}` as
-`FormatOptions` to compress scanlines. [PS4 GNF](formats/textures/gnf.md#export)
-accepts `*gnf.EncodeOptions` for BC compression, additional mip levels and
-the sRGB flag. Use `Compression: "bc7"` for RGBA or `"bc6h"` for HDR RGB.
+`FormatOptions` to compress scanlines. [DDS](formats/textures/dds.md#export)
+and [PS4 GNF](formats/textures/gnf.md#export) accept `*dds.EncodeOptions`
+and `*gnf.EncodeOptions` respectively for BC compression, additional mip
+levels and the sRGB flag. Use `Compression: "bc7"` for RGBA or `"bc6h"` for HDR RGB.
 
 To write a single [BNTX texture](formats/textures/bntx.md#export-a-texture),
 use the `bntx` key with optional `*bntx.EncodeOptions` for the texture name,

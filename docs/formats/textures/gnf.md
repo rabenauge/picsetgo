@@ -78,7 +78,7 @@ additional levels is floor(log2(max(width, height))). Each level is
 filtered before compression, using linear light and premultiplied alpha
 for color textures.
 
-- RGBA8, BC1–BC3 and BC7 preserve a GNF or BNTX transfer declaration and
+- RGBA8, BC1–BC3 and BC7 preserve a DDS, GNF or BNTX transfer declaration and
   recognize linear KTX2 input. Other images and tone-mapped BC6H previews
   default to sRGB. Set `SRGB` to a boolean pointer to override the declaration
   or use `-gnf-linear` for linear input.

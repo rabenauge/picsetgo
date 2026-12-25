@@ -369,16 +369,17 @@ Pass the lowercase `format` key when using an encoder setting. Only the followin
 | `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
 | `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
 | [`tga`](formats/tga.md#export) | `0` or `1` | Raw truecolor (default) or RLE. |
-| [`gnf`](formats/textures/gnf.md#export) | Integer or `{compression, mipmaps}` | An integer adds mip levels to RGBA8. The object also selects BC1–BC7 compression. |
+| [`dds`](formats/textures/dds.md#export), [`gnf`](formats/textures/gnf.md#export) | Integer or `{compression, mipmaps}` | An integer adds mip levels to RGBA8. The object also selects BC1–BC7 compression. |
 | [`bntx`](formats/textures/bntx.md#export-a-texture) | `0` through `floor(log2(max(width, height)))` | Additional mip levels for a single RGBA8 texture. The default is zero. |
 | `ktx2` | `0`, `2`, `4` | Uncompressed RGBA8 or lossy PVRTC2 at 2 or 4 bits per pixel |
 | `tim` | `4`, `8`, `16`, `24` | Indexed or direct color depth. The default is 16. Indexed widths must be multiples of 4 or 2 respectively. |
 
-For GNF, use `picsetgoExport("gnf", {compression: "bc7", mipmaps: 3})`.
+For DDS or GNF, use `picsetgoExport("dds", {compression: "bc7", mipmaps: 3})`
+or `picsetgoExport("gnf", {compression: "bc7", mipmaps: 3})`.
 The worker accepts the same object as `setting`. Both fields are optional.
 The defaults are `"rgba8"` and zero additional levels. Pass metadata transfer
-options as a separate third argument. The [GNF export table](formats/textures/gnf.md#export)
-lists the supported compression names and channel limits.
+options as a separate third argument. The [DDS](formats/textures/dds.md#export)
+and [GNF](formats/textures/gnf.md#export) export tables list the supported compression names and channel limits.
 
 For instance, `picsetgoExport("jpeg", 85)` uses the open source. Use the open/export pair to control quality.
 

@@ -116,7 +116,7 @@
 //
 // # Gaming and console textures
 //
-//   - DirectDraw Surface (DDS)
+//   - DirectDraw Surface (DDS), including RGBA8 and BC1–BC7 export
 //   - Khronos KTX1 and KTX2
 //   - Basis Universal (.basis)
 //   - Standalone PKM 1.0 and 2.0 (.pkm) and ASTC (.astc)
@@ -245,6 +245,10 @@
 //
 // TGA export writes 24-bit BGR or 32-bit BGRA with straight alpha.
 // Enable RLE with [github.com/rabenauge/picsetgo/formats/tga.EncodeOptions].
+// DDS export writes one DX10 texture in RGBA8 by default. Use
+// [github.com/rabenauge/picsetgo/formats/dds.EncodeOptions] to select BC1–BC7,
+// request mip levels or declare linear input. BC6H supports signed HDR RGB.
+//
 // GNF export writes one tiled texture. Use
 // [github.com/rabenauge/picsetgo/formats/gnf.EncodeOptions] to request
 // mipmaps, choose BC compression or declare linear input. The default is
