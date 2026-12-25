@@ -184,7 +184,7 @@ and omits optional source metadata.
 | Direct call | Effect |
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
-| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. For [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
+| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. For [FITS](formats/fits.md), `metadata.fits` includes the HDU number, sample scaling and header keywords. For [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
 | `picsetgoSelectEntry(i, options?)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
 | `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
 | `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |

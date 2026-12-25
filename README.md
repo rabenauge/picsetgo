@@ -15,7 +15,7 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-The default build supports **75 format keys for import** and **32 for export**.
+The default build supports **76 format keys for import** and **32 for export**.
 <!-- /format-counts -->
 Each key counts once, even when it covers several variants. For example,
 `jpeg` imports both standard JPEG and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr).
@@ -53,6 +53,7 @@ and PixelEdith, a pixel art tool.
 | Family | Examples |
 | --- | --- |
 | Photography and web | [JPEG](docs/formats/jpeg.md) and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr), [MPO stereo pairs](docs/formats/mpo.md), [PNG and APNG](docs/formats/png.md), [GIF](docs/formats/gif.md), [WebP](docs/formats/webp.md), [AVIF](docs/formats/avif.md), [camera RAW previews](docs/formats/camera-raw.md) |
+| Astronomy | [FITS](docs/formats/fits.md) images, data cubes and observation headers |
 | Documents and HDR | [TIFF](docs/formats/tiff.md), [DCX](docs/formats/dcx.md), [Photoshop](docs/formats/photoshop.md), [OpenRaster](docs/formats/openraster.md), [OpenEXR](docs/formats/openexr.md), [Radiance](docs/formats/radiance.md), [PHM](docs/formats/netpbm.md#phm-import) |
 | Icons and cursors | [ICO, CUR and ANI](docs/formats/windows-icons.md), [ICNS](docs/formats/apple-icons.md), [Amiga Workbench](docs/formats/retro/amiga-icons.md) |
 | Games and textures | [TGA](docs/formats/tga.md), [DDS](docs/formats/textures/dds.md) and [PS4 GNF](docs/formats/textures/gnf.md) (RGBA8 and BC1–BC7 import and export), [KTX2](docs/formats/textures/ktx2.md), [Basis Universal](docs/formats/textures/basis.md), [PlayStation TIM](docs/formats/textures/playstation.md), [Nintendo TPL](docs/formats/textures/tpl.md), [Switch BNTX](docs/formats/textures/bntx.md) |

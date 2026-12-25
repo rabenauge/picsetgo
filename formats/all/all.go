@@ -28,6 +28,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/doodle"
 	_ "github.com/rabenauge/picsetgo/formats/eps"
 	_ "github.com/rabenauge/picsetgo/formats/farbfeld"
+	_ "github.com/rabenauge/picsetgo/formats/fits"
 	_ "github.com/rabenauge/picsetgo/formats/gemimg"
 	_ "github.com/rabenauge/picsetgo/formats/gif"
 	_ "github.com/rabenauge/picsetgo/formats/gim"

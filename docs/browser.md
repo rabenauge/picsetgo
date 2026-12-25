@@ -38,6 +38,11 @@ For [MPO](formats/mpo.md), choose a JPEG view under **Image entry**.
 For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), choose the `gainMap` entry
 to inspect or save the auxiliary image separately.
 
+For [FITS](formats/fits.md), use **Image entry** to choose an image or
+cube plane. The summary shows its native HDU number and BITPIX value.
+The metadata table includes the observation headers. Saving uses the
+display preview, so keep the original file for measurements.
+
 For [TGA](formats/tga.md#export), choose **None** or **RLE** under
 **TGA compression**. For [DDS](formats/textures/dds.md#export) or
 [PS4 GNF](formats/textures/gnf.md#export), choose a mip level under

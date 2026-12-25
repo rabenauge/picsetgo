@@ -38,6 +38,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | [JPEG](formats/jpeg.md#ultra-hdr) | Primary `image`, EXIF `preview` entries, then the Ultra HDR `gainMap` if present |
 | PSD/PSB | Primary `image` and supported embedded `preview` entries |
 | Camera RAW | Embedded `preview` images in decoder preference order |
+| [FITS](formats/fits.md) | One `part` per image or cube plane. `SourceIndex` counts all HDUs, including skipped tables. `Layer` counts planes from zero. |
 | Multipart OpenEXR | Named `part` entries. The pixel decoder supports flat parts |
 
 - `OpenCollectionReader` buffers a bounded stream and leaves it open.
@@ -46,7 +47,7 @@ func exportPage(path string, index int, dst io.Writer) error {
   file after buffering. The index holds up to 65,535 entries.
 - `Len()`, `Entries()` and `Info(i)` expose descriptors without pixel decoding.
   Zero dimensions mean unknown. Select by `Index`. `SourceIndex` identifies
-  the native page, texture or playback step. `Level` counts from zero.
+  the native page, HDU, texture or playback step. `Level` counts from zero.
   In GNF and BNTX, `Layer` identifies the array layer or cube face, starting at zero.
   `Delay` is in centiseconds. `Ticks / TimeBase` gives the original duration
   in seconds when available.

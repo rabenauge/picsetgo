@@ -38,6 +38,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [doodle](retro/c64.md) | Yes | Yes | - | Yes | - |
 | [eps](eps.md) | Yes | - | - | - | - |
 | [farbfeld](farbfeld.md) | Yes | Yes | - | - | - |
+| [fits](fits.md) | Yes | - | Yes | Yes | - |
 | [gemimg](retro/atari.md) | Yes | - | - | - | - |
 | [gif](gif.md) | Yes | Yes | Yes | Yes | Yes |
 | [gim](textures/gim-pvr.md) | Yes | - | - | Yes | - |

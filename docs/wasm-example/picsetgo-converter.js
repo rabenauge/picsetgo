@@ -801,6 +801,10 @@ export class PicsetgoConverter extends HTMLElement {
             info.push(`Page ${pageIndex + 1} of ${pageCount}`);
         }
         if (width && height) info.push(`${width} × ${height} px`);
+        if (sourceFormat === 'fits' && this.original?.fits) {
+            const { hdu, bitpix } = this.original.fits;
+            info.push(`HDU ${hdu}`, `BITPIX ${bitpix}`);
+        }
         if (sourceFormat === 'dcx') {
             if (dpi) info.push(dpi.x === dpi.y ? `${dpi.x} dpi` : `${dpi.x} × ${dpi.y} dpi`);
             if (meta.mode) info.push(meta.mode);

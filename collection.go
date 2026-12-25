@@ -46,7 +46,7 @@ type EntryInfo struct {
 	SourceIndex int       `json:"sourceIndex"`
 	Name        string    `json:"name,omitempty"`
 	Level       int       `json:"level,omitempty"`
-	Layer       int       `json:"layer,omitempty"` // Zero-based texture layer or cube face.
+	Layer       int       `json:"layer,omitempty"` // Zero-based texture layer, cube face or FITS plane.
 	Delay       int       `json:"delay,omitempty"`
 	Ticks       uint32    `json:"ticks,omitempty"`
 	TimeBase    uint32    `json:"timeBase,omitempty"`

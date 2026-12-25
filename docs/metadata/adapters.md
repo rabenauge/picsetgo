@@ -18,6 +18,7 @@
 | `tga` | Author name, comments, software ID and version, gamma and pixel aspect ratio in the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `ani` | Windows RIFF ACON cursor steps, icon indices, hotspots and timing tables. | Edit the default or per-step rate while preserving embedded ICO and CUR images. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
+| [`fits`](../formats/fits.md) | Selected HDU and primary headers, axes, scaling, object, instrument, exposure, authors and comments. | Read-only. |
 | `openexr` | Per-part comments, image owner and raw attributes in scanline, tiled, multipart and deep OpenEXR files. | Set or remove one UTF-8 string per field. Rewrites update chunk offsets and copy all pixel chunks verbatim. |
 | `netpbm` | [NetPBM](../formats/netpbm.md) variant, channel layout, precision and header comments. PFM and PHM also provide HDR sample type, byte order and scale. | Read-only. |
 | `radiance` | Comments, dimensions and raw header lines in Radiance RGBE and XYZE pictures. | Set, append or remove explicit `#` comment lines. Rewrites preserve technical declarations, command history and stored scanlines. |

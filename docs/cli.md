@@ -34,6 +34,9 @@ picsetgo -collection materials.bntx
 picsetgo -texture-index 1 -mip-level 2 -o mip.png materials.bntx
 picsetgo -collection stereo.mpo
 picsetgo -entry 1 -o view.png stereo.mpo
+picsetgo -collection sky.fits
+picsetgo -entry 0 -metadata-json sky.fits
+picsetgo -entry 0 -o sky.png sky.fits
 picsetgo -collection scan.tiff
 picsetgo -entry 1 -info-json scan.tiff
 picsetgo -entry 1 -metadata-json scan.tiff
@@ -43,6 +46,10 @@ picsetgo -entry 1 -set-metadata dpi=300:150 -o edited.dcx scan.dcx
 picsetgo -entry 2 -set-metadata frameDuration=120 -o edited.gif clip.gif
 picsetgo -export-all -format png -o icons.zip app.ico
 ```
+
+For [FITS](formats/fits.md), `-entry` counts images and planes. The
+`fits.hdu` field also counts skipped tables and empty units. PNG export
+uses the 16-bit display range described in the FITS guide.
 
 The ZIP contains numbered files starting at `00000`. It uses the chosen
 encoder's options and omits optional source metadata. Use a single entry

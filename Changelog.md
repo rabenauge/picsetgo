@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import uncompressed FITS images and data cubes in Go, the CLI and WebAssembly. Select image extensions and planes, inspect observation headers and access the original integer or floating-point samples in Go.
+
 - Require Go 1.27.5 or newer and rebuild the bundled Linux CLI and WebAssembly converter with Go 1.27.5.
 - Update the GitHub Actions used for checkout, Go and Node.js setup, and GitHub Pages publishing.
 

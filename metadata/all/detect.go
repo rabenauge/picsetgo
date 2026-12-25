@@ -163,7 +163,7 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 }
 
 var signatures = []struct{ magic, format string }{
-	{pcxfile.DCXMagic, "dcx"},
+	{pcxfile.DCXMagic, "dcx"}, {"SIMPLE  = ", "fits"},
 	{"\x89PNG\r\n\x1a\n", "png"}, {"\xff\xd8\xff", "jpeg"},
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},

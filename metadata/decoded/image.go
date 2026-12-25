@@ -10,7 +10,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/fits"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/internal/fitsinfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/netpbminfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/pcxinfo"
 )
@@ -39,6 +41,10 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "fits":
+		if h, ok := fields["fits"].(fits.Info); ok && len(h.Axes) >= 2 {
+			fitsinfo.Apply(m, h.Clone())
+		}
 	case "mpo":
 		if index, ok := fields["pageIndex"].(int); ok {
 			if count, _ := fields["pageCount"].(int); index >= 0 && index < count {

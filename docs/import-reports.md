@@ -12,6 +12,11 @@ The import report then says `limited` and the export report says `identical`.
 Use the [NetPBM sample API](exports.md#netpbm-and-pfm-sample-apis) to access
 the original PFM values.
 
+For [FITS](formats/fits.md#access-original-samples-in-go), the report
+compares source precision with the 16-bit display raster. A finding such
+as `float_to_integer` describes that preview. The Go decoder also keeps
+the selected image's original samples in `fits.Image.Pix`.
+
 ## Command line
 
 ```sh

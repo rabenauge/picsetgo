@@ -6,6 +6,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/cameraraw"
 	"github.com/rabenauge/picsetgo/metadata/dcx"
 	"github.com/rabenauge/picsetgo/metadata/dds"
+	"github.com/rabenauge/picsetgo/metadata/fits"
 	"github.com/rabenauge/picsetgo/metadata/gif"
 	"github.com/rabenauge/picsetgo/metadata/heif"
 	"github.com/rabenauge/picsetgo/metadata/iff"
@@ -30,7 +31,7 @@ import (
 var adapters = []metadata.CapabilityProvider{
 	iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, mpo.Adapter{}, webp.Adapter{}, tiff.Adapter{},
 	psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, ani.Adapter{}, openexr.Adapter{}, radiance.Adapter{}, netpbm.Adapter{},
-	cameraraw.Adapter{}, dcx.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
+	cameraraw.Adapter{}, dcx.Adapter{}, fits.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
 	heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},
 	jpegxl.Adapter{}, jpeg2000.Adapter{}, jpeg2000.CodestreamAdapter{}, jpegxr.Adapter{},
 	retro.Adapter{Format: "artstudio"},

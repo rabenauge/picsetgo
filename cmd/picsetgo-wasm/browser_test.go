@@ -46,6 +46,9 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 		}
 		http.ServeFile(w, r, filepath.Join("../../docs/wasm-example", file))
 	})
+	mux.HandleFunc("GET /sample.fits", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(testfixture.FITS())
+	})
 	mux.HandleFunc("GET /sample.bntx", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(testfixture.BNTX())
 	})

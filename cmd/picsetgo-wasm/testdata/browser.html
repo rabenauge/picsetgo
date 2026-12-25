@@ -258,6 +258,12 @@ try {
     const secondPage = await createImageBitmap((await save("png")).blob);
     assert(secondPage.width === 4 && secondPage.height === 1, "Wrong DCX page export");
     secondPage.close();
+    choose(await (await fetch("/sample.fits")).blob(), "sample.fits");
+    await until(() => !pages.disabled && pages.options.length === 3 && ui.querySelector(".summary").textContent.includes("HDU 2"), "Missing FITS images");
+    assert(pages.options[2].text.includes("RGB") && ui.querySelector("tbody").textContent.includes("TELESCOP"), "Missing FITS header or extension label");
+    pages.value = "1";
+    pages.dispatchEvent(new Event("change"));
+    await until(() => !pages.disabled && ui.querySelector("img").naturalWidth === 1 && ui.querySelector(".summary").textContent.includes("HDU 3"), "Wrong FITS image selection");
     choose(await (await fetch("/sample.bntx")).blob(), "sample.bntx");
     await until(() => !pages.disabled && pages.options.length === 6, "Missing BNTX surfaces");
     assert(pages.options[5].text.includes("clouds · layer 1 · level 1"), "Wrong BNTX layer label");

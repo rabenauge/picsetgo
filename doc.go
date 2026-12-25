@@ -45,7 +45,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 49 format keys. Several variants
+// for file detection. The full registry has 50 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //
@@ -91,6 +91,7 @@
 //   - Encapsulated PostScript (EPS) with a TIFF or EPSI preview
 //   - Krita KRA
 //   - OpenRaster ORA
+//   - FITS astronomical images, image extensions and cube planes with native samples
 //   - OpenEXR
 //   - Radiance HDR (RGBE and XYZE)
 //   - Softimage PIC
