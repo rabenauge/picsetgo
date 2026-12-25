@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Require Go 1.27.5 or newer and rebuild the bundled Linux CLI and WebAssembly converter with Go 1.27.5.
+- Update the GitHub Actions used for checkout, Go and Node.js setup, and GitHub Pages publishing.
+
 - Export a 2D DDS texture with a DX10 header in Go, the CLI and WebAssembly. Choose RGBA8 or BC1–BC7, generate mipmaps and retain native HDR input with BC6H.
 
 - Export TGA 2.0 truecolor images with optional RLE and straight alpha in Go, the CLI and WebAssembly.

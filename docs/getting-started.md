@@ -2,7 +2,7 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
-From the repository root, use Go 1.27.4 or newer. Choose an input file for one
+From the repository root, use Go 1.27.5 or newer. Choose an input file for one
 of the examples below; the decoder detects the format from the file contents.
 Run `-formats-json` for the complete list of registered formats and extensions.
 

@@ -76,7 +76,7 @@ or use its worker from your own interface.
 
 ### On the command line
 
-With Go 1.27.4 or newer, run these commands from a checkout of this repository.
+With Go 1.27.5 or newer, run these commands from a checkout of this repository.
 The examples use a four-frame GIF included in the test images.
 
 ```sh
