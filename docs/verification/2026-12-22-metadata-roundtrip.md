@@ -12,9 +12,9 @@ Check the transfer plan for skipped fields and playback or preview warnings.
 
 ## What was measured
 
-The [matrix](2026-12-22-metadata-roundtrip.tsv) records 179 forward
+The [matrix](2026-12-22-metadata-roundtrip.tsv) records 181 forward
 conversions after the ICC, playback and DPI changes with Go 1.27.4 on Linux/amd64, using the
-default build. Of these, 153 yielded outputs with readable metadata,
+default build. Of these, 155 yielded outputs with readable metadata,
 17 were rejected by strict validation with no output bytes, and nine wrote
 formats without a registered metadata reader. Another 72 conversions
 returned photo outputs to their source format.
@@ -76,7 +76,7 @@ pixels per meter. Both `privacy` and `technical` now retain the precise
 resolution when both axes agree with the rounded PNG density. Only the
 three equivalent exposure-time representations above differ from the patch.
 
-## Coverage of all 29 export keys
+## Coverage of all 31 export keys
 
 The `exports` sample used seven ASCII text keys and a density of
 6000 × 3000 pixels per meter. Each conversion used `preserve`.
@@ -88,7 +88,8 @@ The `exports` sample used seven ASCII text keys and a density of
 | ILBM, ANIM | Title, author, copyright and comment. Absolute density became a 1:2 pixel aspect ratio and the plan reported the loss of scale. |
 | GIF, OpenEXR, Radiance, XYZE | Comment only |
 | KTX2 | Software only, plus an encoder orientation declaration |
-| BNTX, J2K, TIM, TPL | None of the eight source keys |
+| TGA | Author, comment and software |
+| BNTX, GNF, J2K, TIM, TPL | None of the eight source keys |
 | Art Studio, Doodle, Koala | Read-only screen metadata. All eight source keys were skipped. |
 | AmigaIcon, BMP, Farbfeld, ICNS, ICO, OpenRaster, QOI, Sixel, XBM | No metadata reader. All eight keys were skipped with an empty patch. The output bytes were not independently inspected for tags. |
 

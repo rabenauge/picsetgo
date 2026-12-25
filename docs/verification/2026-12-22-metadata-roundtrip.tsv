@@ -8,6 +8,7 @@ exports	png	bntx	preserve	read	8	0	authors,comments,copyright,description,keywor
 exports	png	doodle	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	farbfeld	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
 exports	png	gif	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
+exports	png	gnf	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	icns	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
 exports	png	ico	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
 exports	png	ilbm	preserve	read	8	4	description,keywords,pixelsPerMeter,software		pixelAspectRatio	description,keywords,pixelsPerMeter,software			-	-	-	152.4:76.2->none	-
@@ -22,6 +23,7 @@ exports	png	png	preserve	read	8	8							-	-	-	152.4:76.2->152.4:76.2	-
 exports	png	qoi	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
 exports	png	radiance	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	sixel	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	tga	preserve	read	8	3	copyright,description,keywords,pixelsPerMeter,title			copyright,description,keywords,pixelsPerMeter,title			-	-	-	152.4:76.2->none	-
 exports	png	tiff	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
 exports	png	tim	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	tpl	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-

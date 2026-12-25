@@ -41,6 +41,10 @@ var timEncodeOptions func(string) (any, error)
 // The WebP CLI file supplies the quality option in builds including WebP.
 var webpOptions func(int) any
 
+var tgaRLEOptions func() any
+var gnfEncodeOptions func(mipmaps int, linear bool, compression string) any
+var matchGNFTexture func([]byte) bool
+var decodeGNFTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
 var bntxEncodeOptions func(name string, mipmaps int, linear bool) any
 var matchBNTXTexture func([]byte) bool
 var decodeBNTXTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
@@ -81,9 +85,20 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	var mipLevel, textureIndex, tplMipmaps, ktx2Mipmaps, pvrtc2BPP int
 	var tplPixel, tplPalette, textureUsage string
-	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeKTX2Mipmap != nil {
-		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, DDS, KTX2, or TPL mip level (0 is the largest image)")
+	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
+		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, DDS, GNF, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
+	}
+	var tgaRLE, gnfLinear bool
+	var gnfMipmaps int
+	var gnfCompression string
+	if tgaRLEOptions != nil {
+		flags.BoolVar(&tgaRLE, "tga-rle", false, "compress TGA output with run-length encoding")
+	}
+	if gnfEncodeOptions != nil {
+		flags.StringVar(&gnfCompression, "gnf-compression", "", "GNF output storage: rgba8 (default), bc1, bc2, bc3, bc4, bc5, bc6h, bc6h-sf16 or bc7")
+		flags.IntVar(&gnfMipmaps, "gnf-mipmaps", 0, "number of additional mip levels to generate on GNF export")
+		flags.BoolVar(&gnfLinear, "gnf-linear", false, "interpret the input samples as linear data for GNF export")
 	}
 	var bntxName string
 	var bntxMipmaps int
@@ -103,8 +118,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		flags.StringVar(&palettePath, "palette", "", "companion PLT0, GVP or PVP palette for indexed TEX0, GVR or Dreamcast PVR input")
 		textureUsage += " [-palette file]"
 	}
-	if decodeTPLTexture != nil || decodeBNTXTexture != nil {
-		flags.IntVar(&textureIndex, "texture-index", 0, "zero-based index of the input BNTX or TPL texture")
+	if decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil {
+		flags.IntVar(&textureIndex, "texture-index", 0, "zero-based index of the input BNTX, GNF or TPL texture")
 		textureUsage += " [-texture-index index]"
 	}
 	if decodeTPLTexture != nil {
@@ -293,6 +308,14 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if format == "" {
 		format = "png"
 	}
+	if tgaRLE && format != "tga" {
+		fmt.Fprintln(stderr, "error: -tga-rle requires TGA output")
+		return 2
+	}
+	if (gnfMipmaps != 0 || gnfLinear || gnfCompression != "") && format != "gnf" {
+		fmt.Fprintln(stderr, "error: GNF encoder options require GNF output")
+		return 2
+	}
 	if (bntxName != "" || bntxMipmaps != 0 || bntxLinear) && format != "bntx" {
 		fmt.Fprintln(stderr, "error: BNTX encoder options require BNTX output")
 		return 2
@@ -341,6 +364,14 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 				return 2
 			}
 			options.FormatOptions = &jpeg.Options{Quality: jpegQuality}
+		case "tga":
+			if tgaRLE {
+				options.FormatOptions = tgaRLEOptions()
+			}
+		case "gnf":
+			if gnfEncodeOptions != nil {
+				options.FormatOptions = gnfEncodeOptions(gnfMipmaps, gnfLinear, gnfCompression)
+			}
 		case "bntx":
 			if bntxEncodeOptions != nil {
 				options.FormatOptions = bntxEncodeOptions(bntxName, bntxMipmaps, bntxLinear)
@@ -604,7 +635,7 @@ func sameFile(out, input string) bool {
 
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "bntx", "farbfeld", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
+	case "amigaicon", "anim", "bmp", "bntx", "farbfeld", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false
@@ -619,7 +650,7 @@ func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, err
 	defer f.Close()
 	var input io.Reader = f
 	var signature []byte
-	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeKTX2Mipmap != nil {
+	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
 		var header [12]byte
 		prefix, reader, err := inputWithPrefix(f, header[:])
 		if err != nil {
@@ -648,6 +679,9 @@ func textureImportReport(img *picsetgo.Image, data []byte, index, level int) pic
 }
 
 func decodeTexture(input io.Reader, signature []byte, index, level int) (*picsetgo.Image, error) {
+	if matchGNFTexture != nil && matchGNFTexture(signature) {
+		return decodeGNFTexture(input, index, level)
+	}
 	if matchBNTXTexture != nil && matchBNTXTexture(signature) {
 		return decodeBNTXTexture(input, index, level)
 	}
@@ -655,7 +689,7 @@ func decodeTexture(input io.Reader, signature []byte, index, level int) (*picset
 		return decodeTPLTexture(input, index, level)
 	}
 	if index != 0 {
-		return nil, errors.New("-texture-index requires a BNTX or TPL input")
+		return nil, errors.New("-texture-index requires a BNTX, GNF or TPL input")
 	}
 	if matchBasisTexture != nil && matchBasisTexture(signature) {
 		return decodeBasisMipmap(input, level)
@@ -667,7 +701,7 @@ func decodeTexture(input io.Reader, signature []byte, index, level int) (*picset
 		return decodeKTX2Mipmap(input, level)
 	}
 	if decodeDDSMipmap == nil {
-		return nil, errors.New("-mip-level requires a Basis, BLP, BNTX, DDS, KTX2, or TPL input supported by this build")
+		return nil, errors.New("-mip-level requires a Basis, BLP, BNTX, DDS, GNF, KTX2, or TPL input supported by this build")
 	}
 	return decodeDDSMipmap(input, level)
 }

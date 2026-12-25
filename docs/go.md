@@ -50,6 +50,7 @@ entries. The meaning of an entry depends on the container.
 | --- | --- |
 | [MPO](formats/mpo.md) | Each JPEG view is a `page`. Call `c.DecodeOriented(i)` for that view's display orientation and `c.Metadata(i)` for its MPF record. |
 | [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr) | The base photograph and gain map use the `jpeg` key. Look for `picsetgo.EntryGainMap` in `c.Entries()` to extract the map. |
+| [PS4 GNF](formats/textures/gnf.md) | Select a texture, cube face and mip level with `gnf.DecodeFace(r, index, face, level)` or match `SourceIndex`, `Layer` and `Level`. |
 | [Switch BNTX](formats/textures/bntx.md) | Match `SourceIndex`, `Layer` and `Level`, then pass the entry's `Index` to `c.Decode`. Use `bntx.DecodeLayer` for direct access to one surface on a seekable input. |
 
 ## Shared export API
@@ -67,6 +68,11 @@ err := picsetgo.Encode(writer, img, "png", nil)
 data, err := picsetgo.EncodeBytes(img, "gif", nil)
 url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
 ```
+
+For [TGA](formats/tga.md#export), pass `&tga.EncodeOptions{RLE: true}` as
+`FormatOptions` to compress scanlines. [PS4 GNF](formats/textures/gnf.md#export)
+accepts `*gnf.EncodeOptions` for BC compression, additional mip levels and
+the sRGB flag. Use `Compression: "bc7"` for RGBA or `"bc6h"` for HDR RGB.
 
 To write a single [BNTX texture](formats/textures/bntx.md#export-a-texture),
 use the `bntx` key with optional `*bntx.EncodeOptions` for the texture name,

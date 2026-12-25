@@ -9,6 +9,9 @@ Build the [CLI](getting-started.md) and run `picsetgo -help` for the flags inclu
 ```sh
 picsetgo -info photo.jpg
 picsetgo -o preview.png photo.jpg
+picsetgo -tga-rle -o texture.tga texture.png
+picsetgo -gnf-compression bc5 -gnf-mipmaps 3 -o normals.gnf normals.png
+picsetgo -gnf-compression bc7 -o albedo.gnf albedo.png
 picsetgo -bntx-name terrain -bntx-mipmaps 3 -o terrain.bntx terrain.png
 picsetgo -jpeg-quality 90 -o photo.jpg source.png
 ```
@@ -41,10 +44,10 @@ picsetgo -export-all -format png -o icons.zip app.ico
 
 The ZIP contains numbered files starting at `00000`. It uses the chosen
 encoder's options and omits optional source metadata. Use a single entry
-with `-metadata-policy` to transfer metadata during conversion. For [BNTX](formats/textures/bntx.md)
+with `-metadata-policy` to transfer metadata during conversion. For [GNF](formats/textures/gnf.md), [BNTX](formats/textures/bntx.md)
 and [TPL](formats/textures/tpl.md), you can also select a texture and level
 with `-texture-index` and `-mip-level`. Use `-entry` for a specific BNTX array
-layer or cube face.
+layer or a cube face in BNTX or GNF.
 
 ## Terminal preview
 

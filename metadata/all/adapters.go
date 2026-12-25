@@ -42,7 +42,7 @@ var adapters = []metadata.CapabilityProvider{
 	retro.Adapter{Format: "neochrome"},
 	retro.Adapter{Format: "zxspectrum-scr"},
 	texture.Adapter{Format: "astc"}, texture.Adapter{Format: "basis"},
-	texture.Adapter{Format: "blp"}, texture.BNTXAdapter{}, texture.Adapter{Format: "bti"},
+	texture.Adapter{Format: "blp"}, texture.BNTXAdapter{}, texture.GNFAdapter{}, texture.Adapter{Format: "bti"},
 	texture.Adapter{Format: "gim"}, texture.Adapter{Format: "gvr"},
 	texture.Adapter{Format: "pkm"}, texture.Adapter{Format: "pvr"},
 	texture.Adapter{Format: "tex0"}, texture.Adapter{Format: "tim"},

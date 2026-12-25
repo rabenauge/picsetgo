@@ -7,12 +7,34 @@
 | Operation | Support |
 | --- | --- |
 | Input | TGA/TARGA decoder for color-mapped, truecolor, and grayscale images |
+| Output | TGA 2.0 truecolor, raw or RLE |
 
-## CLI example
+## CLI examples
 
 ```sh
 picsetgo -o texture.png texture.tga
+picsetgo -o texture.tga texture.png
+picsetgo -tga-rle -o compressed.tga texture.png
 ```
+
+## Export
+
+Use `tga.Encode(w, img)` for uncompressed output. The writer uses 24-bit
+BGR when the source reports that it is opaque and 32-bit BGRA with straight
+alpha otherwise. Rows start at the top left. The TGA 2.0 footer allows
+metadata detection even without a filename. Each dimension must fit in
+16 bits. Palette, grayscale and high-precision inputs become 8-bit truecolor.
+
+```go
+err := picsetgo.Encode(w, img, "tga", &picsetgo.EncodeOptions{
+    FormatOptions: &tga.EncodeOptions{RLE: true},
+})
+```
+
+Import `github.com/rabenauge/picsetgo/formats/tga` for the typed options.
+RLE packets contain up to 128 pixels and stay within a scanline.
+Use [metadata transfer](../metadata/README.md) to carry supported fields
+such as author, comments and software into the extension area.
 
 ## Limitations
 

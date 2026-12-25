@@ -20,7 +20,7 @@ type Adapter struct{ Format string }
 
 var readers = map[string]func(*document) error{
 	"astc": (*document).astc, "pkm": (*document).pkm, "basis": (*document).basis,
-	"bntx": (*document).bntx, "blp": (*document).blp, "vtf": (*document).vtf, "pvr": (*document).pvr,
+	"gnf": (*document).gnf, "bntx": (*document).bntx, "blp": (*document).blp, "vtf": (*document).vtf, "pvr": (*document).pvr,
 	"tim": (*document).tim, "tim2": (*document).tim2, "gim": (*document).gim,
 	"tpl": (*document).tpl, "bti": (*document).bti, "tex0": (*document).tex0,
 	"gvr": (*document).sega, "xvr": (*document).sega,

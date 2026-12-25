@@ -31,6 +31,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/gemimg"
 	_ "github.com/rabenauge/picsetgo/formats/gif"
 	_ "github.com/rabenauge/picsetgo/formats/gim"
+	_ "github.com/rabenauge/picsetgo/formats/gnf"
 	_ "github.com/rabenauge/picsetgo/formats/gvr"
 	_ "github.com/rabenauge/picsetgo/formats/heic"
 	_ "github.com/rabenauge/picsetgo/formats/icns"

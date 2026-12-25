@@ -16,7 +16,7 @@ an optional Exiv2 comparison for JPEG tag paths and independent inputs.
 ## Metadata round trips
 
 The [round-trip audit](verification/2026-12-22-metadata-roundtrip.md)
-checks metadata transfer across all 29 export keys and converts six photo
+checks metadata transfer across all 31 export keys and converts six photo
 formats back to their original formats. Run the
 [audit script](../scripts/metadata-roundtrip.go) from the module root and
 compare the output with the recorded results.

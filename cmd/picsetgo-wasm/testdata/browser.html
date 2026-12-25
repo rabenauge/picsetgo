@@ -265,6 +265,16 @@ try {
     pages.dispatchEvent(new Event("change"));
     await until(() => !pages.disabled && ui.querySelector("img").naturalWidth === 3, "Wrong BNTX mip preview");
     assert(ui.querySelector("tbody").textContent.includes("ASTC_6x6"), "Missing selected BNTX format");
+    selectFormat("tga");
+    ui.querySelector("[name=tgaRLE]").value = "1";
+    const tgaOutput = await save("tga");
+    assert(new Uint8Array(await tgaOutput.blob.arrayBuffer())[2] === 10, "Wrong TGA compression");
+    selectFormat("gnf");
+    ui.querySelector("[name=gnfMipmaps]").value = "1";
+    ui.querySelector("[name=gnfCompression]").value = "bc7";
+    const gnfOutput = await save("gnf");
+    const gnfBytes = new Uint8Array(await gnfOutput.blob.arrayBuffer());
+    assert(gnfOutput.filename.endsWith(".gnf") && gnfBytes[30] === 0xd1 && (new DataView(gnfBytes.buffer).getUint32(20, true) >>> 20 & 63) === 41, "Wrong GNF mip count or compression");
     selectFormat("bntx");
     ui.querySelector("[name=bntxMipmaps]").value = "1";
     const bntx = await save("bntx");

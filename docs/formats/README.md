@@ -41,6 +41,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [gemimg](retro/atari.md) | Yes | - | - | - | - |
 | [gif](gif.md) | Yes | Yes | Yes | Yes | Yes |
 | [gim](textures/gim-pvr.md) | Yes | - | - | Yes | - |
+| [gnf](textures/gnf.md) | Yes | Yes | Yes | Yes | - |
 | [gvr](textures/tex0-gvr-xvr.md) | Yes | - | - | Yes | - |
 | [heic](heic.md) | Optional | - | - | Yes | Yes |
 | [heif](heic.md) | - | - | - | Yes | Yes |
@@ -79,7 +80,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [softimagepic](softimage.md) | Yes | - | - | - | - |
 | [sunras](workstation.md) | Yes | - | - | - | - |
 | [tex0](textures/tex0-gvr-xvr.md) | Yes | - | - | Yes | - |
-| [tga](tga.md) | Yes | - | - | Yes | Yes |
+| [tga](tga.md) | Yes | Yes | - | Yes | Yes |
 | [tiff](tiff.md) | Yes | Yes | Yes | Yes | Yes |
 | [tim](textures/playstation.md) | Yes | Yes | - | Yes | - |
 | [tim2](textures/playstation.md) | Yes | - | - | Yes | - |

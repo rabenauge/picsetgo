@@ -45,7 +45,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 48 format keys. Several variants
+// for file detection. The full registry has 49 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //
@@ -127,6 +127,7 @@
 //   - Sony GIM
 //   - Dreamcast PVR
 //   - PowerVR PVR v2 and v3
+//   - PlayStation 4 GNF v2, including RGBA8 and BC1–BC7 import and export
 //   - Nintendo Switch BNTX, including RGBA8 export with optional mipmaps
 //   - GameCube and Wii BTI and TPL
 //   - Wii TEX0
@@ -241,6 +242,13 @@
 // entry. JPEG export saves the base image without the gain map. MPO import
 // uses the "mpo" key and exposes each view as a page. Export individual
 // views to another format.
+//
+// TGA export writes 24-bit BGR or 32-bit BGRA with straight alpha.
+// Enable RLE with [github.com/rabenauge/picsetgo/formats/tga.EncodeOptions].
+// GNF export writes one tiled texture. Use
+// [github.com/rabenauge/picsetgo/formats/gnf.EncodeOptions] to request
+// mipmaps, choose BC compression or declare linear input. The default is
+// uncompressed RGBA8. BC6H export reads native linear HDR samples.
 //
 // BNTX export writes one uncompressed RGBA8 texture. Use
 // [github.com/rabenauge/picsetgo/formats/bntx.EncodeOptions] to set its name,

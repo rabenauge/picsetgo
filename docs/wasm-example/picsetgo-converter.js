@@ -68,6 +68,25 @@ template.innerHTML = `
                 <select name="compression"><option value="0">Default</option><option value="-2">Fast</option>
                     <option value="-3">Maximum</option><option value="-1">None</option></select>
             </label>
+            <label data-format="tga" hidden>TGA compression
+                <select name="tgaRLE"><option value="0">None</option><option value="1">RLE</option></select>
+            </label>
+            <label data-format="gnf" hidden>GNF compression
+                <select name="gnfCompression">
+                    <option value="rgba8">None (RGBA8)</option>
+                    <option value="bc1">BC1 (binary alpha)</option>
+                    <option value="bc2">BC2 (4-bit alpha)</option>
+                    <option value="bc3">BC3 (interpolated alpha)</option>
+                    <option value="bc4">BC4 (red only)</option>
+                    <option value="bc5">BC5 (red and green)</option>
+                    <option value="bc6h">BC6H (unsigned HDR RGB)</option>
+                    <option value="bc6h-sf16">BC6H (signed HDR RGB)</option>
+                    <option value="bc7">BC7 (RGBA)</option>
+                </select>
+            </label>
+            <label data-format="gnf" hidden>Additional mip levels
+                <input name="gnfMipmaps" type="number" min="0" max="14" step="1" value="0">
+            </label>
             <label data-format="bntx" hidden>Additional mip levels
                 <input name="bntxMipmaps" type="number" min="0" max="14" step="1" value="0">
             </label>
@@ -508,6 +527,9 @@ export class PicsetgoConverter extends HTMLElement {
             if (format === 'webp') {
                 const { webpMode, webpQuality } = this.form.elements;
                 setting = webpMode.value === 'lossy' ? webpQuality.valueAsNumber : 0;
+            } else if (format === 'gnf') {
+                const { gnfMipmaps, gnfCompression } = this.form.elements;
+                setting = { compression: gnfCompression.value, mipmaps: gnfMipmaps.valueAsNumber };
             } else {
                 const control = this.settings.find(label => label.dataset.format === format)?.control;
                 if (control) setting = Number(control.value);
@@ -729,7 +751,8 @@ export class PicsetgoConverter extends HTMLElement {
             for (const item of entries) {
                 const label = item.kind === 'page' ? `Page ${item.index + 1}` : `${item.index} · ${item.kind}`;
                 const layer = item.format === 'bntx' ? 'layer ' + (item.layer ?? 0) : '';
-                const details = [label, item.name, layer, item.level ? 'level ' + item.level : '',
+                const surface = item.format === 'gnf' ? 'texture ' + (item.sourceIndex ?? 0) + ' · face ' + (item.layer ?? 0) : layer;
+                const details = [label, item.name, surface, item.level ? 'level ' + item.level : '',
                     item.width ? item.width + ' × ' + item.height : ''].filter(Boolean).join(' · ');
                 choices.append(new Option(details, String(item.index)));
             }

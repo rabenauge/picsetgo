@@ -20,3 +20,16 @@ Image editing is a low priority. Previews and necessary color conversions
 are useful when they support loading or saving images. Filters, effects,
 retouching and extensive color correction fall outside the project's
 main focus.
+
+## Documentation
+
+Whenever you add, extend, change or remove a format, format variant or
+feature, update the affected documentation in the same change.
+
+- Keep `README.md`, `Changelog.md`, the format guides and the Go, CLI,
+  WebAssembly and metadata documentation consistent with the implementation.
+  Include `doc.go` and `PicSetGo-Metadata-API.md` where applicable.
+- Update examples, supported operations and known limitations to reflect
+  the new behavior.
+- Run `make docs` to refresh the format table and generated counts, then
+  run `make docs-check` to verify the documentation.

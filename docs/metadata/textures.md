@@ -36,6 +36,18 @@ Format references include the [Basis file header](https://github.com/BinomialLLC
 [Arm ASTC block sizes](https://github.com/ARM-software/astc-encoder/blob/main/Source/astcenc_percentile_tables.cpp)
 and [Valve texture flags](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h).
 
+## PlayStation 4 GNF
+
+Use `Collection.Metadata(i)` for a [GNF](../formats/textures/gnf.md)
+entry or `registry.ForEntry("gnf", textureIndex)` for a texture descriptor.
+The read-only adapter reports dimensions, format, sRGB, swizzle, BC storage,
+face count, mip levels and texture count. `NativeFlags` includes the index,
+version, alignment in bytes, format and number codes, resource type, tile mode
+and pitch in pixels. Face and level indices belong to the collection entry.
+Export writes a new descriptor for one RGBA8 or BC1–BC7 texture.
+For BC output, `GPUCompression` identifies the family and `TextureFormat`
+distinguishes signed and unsigned BC6H.
+
 ## Nintendo Switch BNTX
 
 By default, the adapter reads the first texture. Use `Collection.Metadata(i)`

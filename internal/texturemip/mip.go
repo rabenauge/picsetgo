@@ -122,22 +122,24 @@ func Pixel(pixel color.RGBA64, linear bool) color.NRGBA {
 	}
 }
 
-var srgbToLinear16, linear16ToSRGB = func() ([256]uint16, [65536]uint8) {
-	linear := func(srgb float64) float64 {
-		if srgb <= 0.04045 {
-			return srgb / 12.92
-		}
-		return math.Pow((srgb+0.055)/1.055, 2.4)
+// Linear converts a normalized sRGB channel to linear light.
+func Linear(srgb float64) float64 {
+	if srgb <= 0.04045 {
+		return srgb / 12.92
 	}
+	return math.Pow((srgb+0.055)/1.055, 2.4)
+}
+
+var srgbToLinear16, linear16ToSRGB = func() ([256]uint16, [65536]uint8) {
 	var forward [256]uint16
 	var backward [65536]uint8
 	var lower int
 	for i := range forward {
-		forward[i] = uint16(math.Round(linear(float64(i)/255) * 65535))
+		forward[i] = uint16(math.Round(Linear(float64(i)/255) * 65535))
 		upper := len(backward)
 		if i < 255 {
 			// The encoded midpoint is where rounding selects the next byte.
-			upper = int(math.Ceil(linear((float64(i)+0.5)/255) * 65535))
+			upper = int(math.Ceil(Linear((float64(i)+0.5)/255) * 65535))
 		}
 		for j := lower; j < upper; j++ {
 			backward[j] = uint8(i)
@@ -146,3 +148,31 @@ var srgbToLinear16, linear16ToSRGB = func() ([256]uint16, [65536]uint8) {
 	}
 	return forward, backward
 }()
+
+// ReduceRGB builds the next level of a linear HDR RGB texture without
+// tone mapping. Only the new level is retained by the returned sampler.
+func ReduceRGB(width, height int, at func(int, int) [3]float32) func(int, int) [3]float32 {
+	w, h := max(1, width/2), max(1, height/2)
+	pixels := make([][3]float32, w*h)
+	for y := range h {
+		vertical := mipWeights(height, y)
+		for x := range w {
+			var sum [3]float64
+			var total float64
+			for dx, wx := range mipWeights(width, x) {
+				for dy, wy := range vertical {
+					weight := float64(wx * wy)
+					p := at(2*x+dx, 2*y+dy)
+					for j, v := range p {
+						sum[j] += weight * float64(v)
+					}
+					total += weight
+				}
+			}
+			for j, v := range sum {
+				pixels[y*w+x][j] = float32(v / total)
+			}
+		}
+	}
+	return func(x, y int) [3]float32 { return pixels[y*w+x] }
+}

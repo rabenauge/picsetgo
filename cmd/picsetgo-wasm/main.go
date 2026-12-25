@@ -223,7 +223,8 @@ func openImage(this js.Value, args []js.Value) any {
 }
 
 // Optional packages supply typed encoder options in selected builds.
-var timOptions, bntxOptions, ktx2Options, webpOptions func(int) any
+var timOptions, tgaOptions, bntxOptions, ktx2Options, webpOptions func(int) any
+var gnfOptions func(js.Value) (any, error)
 
 func exportOpened(this js.Value, args []js.Value) any {
 	if opened == nil || opened.img == nil {
@@ -235,6 +236,20 @@ func exportOpened(this js.Value, args []js.Value) any {
 	format := strings.ToLower(strings.TrimSpace(args[0].String()))
 	v, transfer := exportArgs(args[1:])
 	var opts *picsetgo.EncodeOptions
+	// A GNF settings object can precede a separate metadata transfer object.
+	if format == "gnf" && len(args) == 2 && transfer.Type() == js.TypeObject && (!transfer.Get("compression").IsUndefined() || !transfer.Get("mipmaps").IsUndefined()) {
+		v, transfer = transfer, js.Undefined()
+	}
+	if format == "gnf" && !v.IsUndefined() {
+		if gnfOptions == nil {
+			return failure("GNF encoder unavailable")
+		}
+		settings, err := gnfOptions(v)
+		if err != nil {
+			return failure(err.Error())
+		}
+		return opened.export(format, &picsetgo.EncodeOptions{FormatOptions: settings}, transfer)
+	}
 	if !v.IsUndefined() {
 		if v.Type() != js.TypeNumber || v.Float() != float64(v.Int()) {
 			return map[string]any{"error": "expected an integer encoder setting"}
@@ -250,6 +265,11 @@ func exportOpened(this js.Value, args []js.Value) any {
 			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
 		case "png":
 			opts.FormatOptions = &picsetgo.PNGOptions{CompressionLevel: png.CompressionLevel(v.Int())}
+		case "tga":
+			if tgaOptions == nil || v.Int() < 0 || v.Int() > 1 {
+				return failure("TGA requires an available encoder and setting 0 or 1")
+			}
+			opts.FormatOptions = tgaOptions(v.Int())
 		case "bntx":
 			if bntxOptions == nil {
 				return failure("BNTX encoder unavailable")

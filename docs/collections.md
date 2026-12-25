@@ -31,6 +31,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | [DCX](formats/dcx.md) | One `page` per embedded PCX image |
 | ICO, CUR and ICNS | Individual `icon` renditions, with CUR hotspots |
 | GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |
+| [GNF](formats/textures/gnf.md) | Textures in directory order, then each cube face and its mip levels |
 | [BNTX](formats/textures/bntx.md) | Named textures in directory order, then each layer or cube face and its mip levels |
 | TPL, DDS, KTX2, Basis and BLP | Base `texture` and available `mipLevel` entries per supported texture |
 | OpenRaster | Composite `image` followed by PNG-backed `layer` entries |
@@ -46,7 +47,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 - `Len()`, `Entries()` and `Info(i)` expose descriptors without pixel decoding.
   Zero dimensions mean unknown. Select by `Index`. `SourceIndex` identifies
   the native page, texture or playback step. `Level` counts from zero.
-  In BNTX, `Layer` identifies the array layer or cube face, starting at zero.
+  In GNF and BNTX, `Layer` identifies the array layer or cube face, starting at zero.
   `Delay` is in centiseconds. `Ticks / TimeBase` gives the original duration
   in seconds when available.
 - `Decode(i)`, `DecodeWithLimits(i, limits)` and `Preview(i, opts)` work
@@ -59,7 +60,7 @@ func exportPage(path string, index int, dst io.Writer) error {
   stored order.
 - `GlobalMetadata()` reads the default native metadata, including the first
   directory for paged formats. `Metadata(i)` includes the descriptor,
-  selected page, part or BNTX texture fields and the individual playback step when present.
+  selected page, part, GNF or BNTX texture fields and the individual playback step when present.
   `UpdateMetadata(i, dst, patch)` writes a complete edited copy for supported
   entries. Use `UpdateGlobalMetadata(dst, patch)` for container fields.
   Unsupported edits return an error. The source remains unchanged.

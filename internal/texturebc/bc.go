@@ -1,4 +1,4 @@
-// Package texturebc decodes block-compressed texture samples.
+// Package texturebc encodes and decodes block-compressed texture samples.
 package texturebc
 
 import (
@@ -55,6 +55,15 @@ func decodeDXT5(block []byte, texels *[16][4]byte) {
 func decodeDXTColors(block []byte, forceFourColors bool, texels *[16][4]byte) {
 	color0 := binary.LittleEndian.Uint16(block[:2])
 	color1 := binary.LittleEndian.Uint16(block[2:4])
+	palette := dxtPalette(color0, color1, forceFourColors)
+	bits := binary.LittleEndian.Uint32(block[4:8])
+	for i := range texels {
+		texels[i] = palette[bits&3]
+		bits >>= 2
+	}
+}
+
+func dxtPalette(color0, color1 uint16, forceFourColors bool) [4][4]byte {
 	first, second := decodeRGB565(color0), decodeRGB565(color1)
 	palette := [4][4]byte{first, second}
 	// BC2/BC3 always use four colors, even with equal/reversed endpoints.
@@ -71,11 +80,7 @@ func decodeDXTColors(block []byte, forceFourColors bool, texels *[16][4]byte) {
 		}
 		palette[2][3] = 255
 	}
-	bits := binary.LittleEndian.Uint32(block[4:8])
-	for i := range texels {
-		texels[i] = palette[bits&3]
-		bits >>= 2
-	}
+	return palette
 }
 
 func decodeRGB565(value uint16) [4]byte {

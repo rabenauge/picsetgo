@@ -103,7 +103,7 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 			}
 			m.Fields[metadata.PixelAspectRatio] = []string{fmt.Sprintf("%d:%d", x, y)}
 		}
-	case "astc", "basis", "blp", "bntx", "bti", "dds", "gim", "gvr", "ktx1", "ktx2", "pkm", "pvr", "tex0", "tim", "tim2", "tpl", "vtf", "xvr":
+	case "astc", "basis", "blp", "bntx", "bti", "dds", "gim", "gnf", "gvr", "ktx1", "ktx2", "pkm", "pvr", "tex0", "tim", "tim2", "tpl", "vtf", "xvr":
 		readTexture(m, fields)
 	case "openexr", "radiance", "jpegxr", "jpegxl":
 		readSampleInfo(m, fields)

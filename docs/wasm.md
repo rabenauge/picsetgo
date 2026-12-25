@@ -143,7 +143,7 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | `{ type: "entryMetadata", id, index }` | Returns the descriptor and normalized metadata without changing the selection. |
 | `{ type: "updateEntryMetadata", id, index, patch }` | Takes an array of metadata changes and returns an edited copy in the source format. |
 | `{ type: "exportAll", id, format }` | Returns one ZIP containing the entries in the requested format. |
-| `{ type: "export", id, format }` with optional integer `setting` and `transfer` object | `{ type: "export", id, result }` with encoded bytes and, when requested, the transfer report and output inspection |
+| `{ type: "export", id, format }` with optional [encoder setting](#export-settings) in `setting` and `transfer` object | `{ type: "export", id, result }` with encoded bytes and, when requested, the transfer report and output inspection |
 | `{ type: "icc", id, action }` with `buffer` for `"set"` | `{ type: "icc", id, action, result }` with a profile or source-format copy |
 | `{ type: "close" }` | No reply. Releases the current source and keeps the worker running. |
 
@@ -184,7 +184,7 @@ and omits optional source metadata.
 | Direct call | Effect |
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
-| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. For [BNTX](formats/textures/bntx.md), `metadata.texture` describes the selected texture. |
+| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. For [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
 | `picsetgoSelectEntry(i, options?)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
 | `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
 | `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |
@@ -361,16 +361,24 @@ To download a [QOI still image](formats/qoi.md#writing), select **QOI** under **
 
 Use `picsetgoExportFormats()` in the direct API or `ready.formats` in the worker. Each entry has `format`, `extensions`, `mimeTypes`, `supportsAnimation`, `supportsTransparency` and `supportsPartialAlpha`. It may also include `description` and `maxBitDepth` in bits per channel. This list describes output encoders. Input detection and metadata support are separate.
 
-Pass the lowercase `format` key when using an integer setting. Only the following encoders accept a setting through this bridge.
+Pass the lowercase `format` key when using an encoder setting. Only the following encoders accept a setting through this bridge.
 
 | Format | Setting | Effect |
 | --- | --- | --- |
 | `png` | `0`, `-1`, `-2`, `-3` | Default, no compression, fastest compression, strongest compression |
 | `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
 | `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
+| [`tga`](formats/tga.md#export) | `0` or `1` | Raw truecolor (default) or RLE. |
+| [`gnf`](formats/textures/gnf.md#export) | Integer or `{compression, mipmaps}` | An integer adds mip levels to RGBA8. The object also selects BC1–BC7 compression. |
 | [`bntx`](formats/textures/bntx.md#export-a-texture) | `0` through `floor(log2(max(width, height)))` | Additional mip levels for a single RGBA8 texture. The default is zero. |
 | `ktx2` | `0`, `2`, `4` | Uncompressed RGBA8 or lossy PVRTC2 at 2 or 4 bits per pixel |
 | `tim` | `4`, `8`, `16`, `24` | Indexed or direct color depth. The default is 16. Indexed widths must be multiples of 4 or 2 respectively. |
+
+For GNF, use `picsetgoExport("gnf", {compression: "bc7", mipmaps: 3})`.
+The worker accepts the same object as `setting`. Both fields are optional.
+The defaults are `"rgba8"` and zero additional levels. Pass metadata transfer
+options as a separate third argument. The [GNF export table](formats/textures/gnf.md#export)
+lists the supported compression names and channel limits.
 
 For instance, `picsetgoExport("jpeg", 85)` uses the open source. Use the open/export pair to control quality.
 
