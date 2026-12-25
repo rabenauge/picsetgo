@@ -45,7 +45,9 @@ for a [BNTX](../formats/textures/bntx.md) entry or
 descriptor gives the selected level's width, height and layer. `Swizzle`
 lists the four output channel sources using `rgba` and constants `0` and
 `1`. `NativeFlags` includes the numeric format ID, texture index, tile mode,
-layout, alignment and file version. BNTX is read-only.
+layout, alignment and file version. The metadata adapter reads existing files.
+The [BNTX encoder](../formats/textures/bntx.md#export-a-texture) writes the
+name, color declaration and mip layout of a new texture.
 
 ## KTX
 

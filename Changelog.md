@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export a Nintendo Switch BNTX texture as block-linear RGBA8 with straight alpha and optional mipmaps in Go, the CLI and WebAssembly.
 - Import Nintendo Switch BNTX textures in Go, the CLI and WebAssembly. Select textures, array layers, cube faces and mip levels, inspect their metadata and retain BC6H HDR samples.
 
 - Import MPO stereo pairs and other indexed JPEG views. Inspect the MPF record and JPEG metadata of each view.
@@ -10,7 +11,7 @@
 - Import grayscale and RGB PHM images, inspect NetPBM headers and transfer header comments when converting images.
 - Import multipage DCX documents and inspect, edit or remove the resolution of individual PCX pages without re-encoding them.
 - Compare exported pixels in Go, the CLI and WebAssembly. Optionally require a verified match before saving.
-- Apply EXIF orientation to JPEG, TIFF, PNG and WebP previews and single exports in Go, the CLI and WebAssembly. TIFF pages use their own orientation.
+- Apply EXIF orientation to JPEG, MPO, TIFF, PNG and WebP previews and single exports in Go, the CLI and WebAssembly. Each MPO view and TIFF page uses its own orientation.
 - Read Atari, Commodore 64 and ZX Spectrum screen metadata, including ST palette registers and C64 load addresses.
 - List, inspect and decode individual collection entries in Go, the CLI and WebAssembly.
 - Select animation frames, pages, icons, layers, previews, OpenEXR parts and texture mipmaps.

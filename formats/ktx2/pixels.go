@@ -15,6 +15,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 	"github.com/rabenauge/picsetgo/internal/texturebc"
+	"github.com/rabenauge/picsetgo/internal/texturemip"
 	"github.com/rabenauge/picsetgo/internal/texturemobile"
 	"github.com/rabenauge/picsetgo/internal/texturemobile/astcblock"
 )
@@ -221,10 +222,10 @@ func (m displayMetadata) sampleTransform() func([4]byte) [4]byte {
 		// sRGB-encoded, and keep output alpha linear.
 		dst[3] = channels[swizzle[3]]
 		if alphaFromColor {
-			dst[3] = byte((uint32(srgbToLinear16[dst[3]]) + 128) / 257)
+			dst[3] = byte((uint32(texturemip.Linear16(dst[3])) + 128) / 257)
 		}
 		if colorFromAlpha {
-			channels[3] = linear16ToSRGB[uint16(sample[3])*257]
+			channels[3] = texturemip.SRGB8(uint16(sample[3]) * 257)
 		}
 		for c, source := range swizzle[:3] {
 			dst[c] = channels[source]

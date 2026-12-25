@@ -2,6 +2,10 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
+For [Nintendo Switch BNTX export](formats/textures/bntx.md#export-a-texture),
+use `bntx.Encode` or supply `*bntx.EncodeOptions` through the registry to
+set the texture name, transfer function and number of additional mip levels.
+
 For AVIF still-image export with quality, speed and alpha settings, see
 [AVIF export](formats/avif.md#writing). Import `formats/avif` or `formats/all`
 to enable it in the shared export API and CLI.

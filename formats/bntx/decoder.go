@@ -1,4 +1,4 @@
-// Package bntx imports Nintendo Switch BNTX texture containers.
+// Package bntx reads and writes Nintendo Switch BNTX texture containers.
 package bntx
 
 import (

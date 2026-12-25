@@ -41,6 +41,17 @@ For GIF output, including animated GIF when a decoder exposes frames:
 gifBytes, err := picsetgo.EncodeGIF(img)
 ```
 
+## Select an image from a container
+
+Use [image collections](collections.md) to inspect and decode individual
+entries. The meaning of an entry depends on the container.
+
+| Input | Selection |
+| --- | --- |
+| [MPO](formats/mpo.md) | Each JPEG view is a `page`. Call `c.DecodeOriented(i)` for that view's display orientation and `c.Metadata(i)` for its MPF record. |
+| [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr) | The base photograph and gain map use the `jpeg` key. Look for `picsetgo.EntryGainMap` in `c.Entries()` to extract the map. |
+| [Switch BNTX](formats/textures/bntx.md) | Match `SourceIndex`, `Layer` and `Level`, then pass the entry's `Index` to `c.Decode`. Use `bntx.DecodeLayer` for direct access to one surface on a seekable input. |
+
 ## Shared export API
 
 Drawing applications can export a newly created canvas without loading a file
@@ -56,6 +67,10 @@ err := picsetgo.Encode(writer, img, "png", nil)
 data, err := picsetgo.EncodeBytes(img, "gif", nil)
 url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
 ```
+
+To write a single [BNTX texture](formats/textures/bntx.md#export-a-texture),
+use the `bntx` key with optional `*bntx.EncodeOptions` for the texture name,
+sRGB declaration and additional mip levels.
 
 Use [`CompareEncodedPixels`](pixel-reports.md#go) to check a buffered export before saving.
 

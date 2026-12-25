@@ -68,6 +68,9 @@ template.innerHTML = `
                 <select name="compression"><option value="0">Default</option><option value="-2">Fast</option>
                     <option value="-3">Maximum</option><option value="-1">None</option></select>
             </label>
+            <label data-format="bntx" hidden>Additional mip levels
+                <input name="bntxMipmaps" type="number" min="0" max="14" step="1" value="0">
+            </label>
             <label data-format="ktx2" hidden>Texture compression
                 <select name="ktx2Compression"><option value="0">Uncompressed RGBA8</option>
                     <option value="2">PVRTC2 · 2 bpp</option><option value="4">PVRTC2 · 4 bpp</option></select>

@@ -14,7 +14,7 @@ Read and edit metadata in the original container, or choose what to carry over w
 | Inspect or replace an ICC profile and read HDR data | [Color management](color-management.md) |
 | Change timing or loop counts | [Animation metadata](animation.md) |
 | Inspect texture layouts and declarations | [Texture metadata](textures.md) |
-| Work with one page, part or playback step | [Image collections](../collections.md) |
+| Work with one page, view, part, texture or playback step | [Image collections](../collections.md) |
 | Use the Go registry | [Metadata API](api.md) |
 | Check format restrictions | [Adapter reference](adapters.md) · [Query capabilities](../capabilities.md#query-metadata-capabilities) |
 

@@ -1,4 +1,4 @@
-// Command docgen builds the format index and README counts from the full registries.
+// Command docgen builds the format index and documented counts from the full registries.
 // Run it from the repository root.
 package main
 
@@ -68,6 +68,9 @@ func generate(root string, check bool) error {
 	if err != nil {
 		return err
 	}
+	if err := metadataCounts(root, len(r.Formats()), check); err != nil {
+		return err
+	}
 	home := filepath.Join(root, "README.md")
 	readme, err := os.ReadFile(home)
 	if err != nil {
@@ -95,6 +98,39 @@ func generate(root string, check bool) error {
 	}
 	if string(stored) != content {
 		return fmt.Errorf("%s is stale. Run make docs", file)
+	}
+	return nil
+}
+
+// Count registry keys directly. The format table also lists codec aliases
+// that share an adapter, such as the IFF variants.
+func metadataCounts(root string, total int, check bool) error {
+	for _, field := range []struct{ file, prefix, suffix string }{
+		{"doc.go", "The full registry has ", " format keys."},
+		{"PicSetGo-Metadata-API.md", "Die vollständige Version liest Metadaten für **", " Formatschlüssel**"},
+	} {
+		path := filepath.Join(root, field.file)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		pattern := regexp.MustCompile(regexp.QuoteMeta(field.prefix) + "[0-9]+" + regexp.QuoteMeta(field.suffix))
+		matches := pattern.FindAllIndex(data, 2)
+		if len(matches) != 1 {
+			return fmt.Errorf("%s must contain one metadata registry count", path)
+		}
+		start, end := matches[0][0], matches[0][1]
+		want := fmt.Sprintf("%s%d%s", field.prefix, total, field.suffix)
+		if string(data[start:end]) == want {
+			continue
+		}
+		if check {
+			return fmt.Errorf("%s metadata count is stale. Run make docs", path)
+		}
+		updated := string(data[:start]) + want + string(data[end:])
+		if err := os.WriteFile(path, []byte(updated), 0644); err != nil {
+			return err
+		}
 	}
 	return nil
 }

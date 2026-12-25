@@ -41,6 +41,7 @@ var timEncodeOptions func(string) (any, error)
 // The WebP CLI file supplies the quality option in builds including WebP.
 var webpOptions func(int) any
 
+var bntxEncodeOptions func(name string, mipmaps int, linear bool) any
 var matchBNTXTexture func([]byte) bool
 var decodeBNTXTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
 
@@ -83,6 +84,14 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeKTX2Mipmap != nil {
 		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, DDS, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
+	}
+	var bntxName string
+	var bntxMipmaps int
+	var bntxLinear bool
+	if bntxEncodeOptions != nil {
+		flags.StringVar(&bntxName, "bntx-name", "", "name of the exported BNTX texture")
+		flags.IntVar(&bntxMipmaps, "bntx-mipmaps", 0, "number of additional mip levels to generate on BNTX export")
+		flags.BoolVar(&bntxLinear, "bntx-linear", false, "interpret the input samples as linear RGBA8 for BNTX export")
 	}
 	if ktx2EncodeOptions != nil {
 		flags.IntVar(&pvrtc2BPP, "ktx2-pvrtc2-bpp", 0, "KTX2 PVRTC2 compression in bits per pixel (2 or 4; 0 writes RGBA8)")
@@ -284,6 +293,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if format == "" {
 		format = "png"
 	}
+	if (bntxName != "" || bntxMipmaps != 0 || bntxLinear) && format != "bntx" {
+		fmt.Fprintln(stderr, "error: BNTX encoder options require BNTX output")
+		return 2
+	}
 	if pvrtc2BPP != 0 && (format != "ktx2" || (pvrtc2BPP != 2 && pvrtc2BPP != 4)) {
 		fmt.Fprintln(stderr, "error: -ktx2-pvrtc2-bpp requires KTX2 output and a bitrate of 2 or 4")
 		return 2
@@ -328,6 +341,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 				return 2
 			}
 			options.FormatOptions = &jpeg.Options{Quality: jpegQuality}
+		case "bntx":
+			if bntxEncodeOptions != nil {
+				options.FormatOptions = bntxEncodeOptions(bntxName, bntxMipmaps, bntxLinear)
+			}
 		case "ktx2":
 			if ktx2EncodeOptions != nil {
 				options.FormatOptions = ktx2EncodeOptions(ktx2Mipmaps, pvrtc2BPP)
@@ -587,7 +604,7 @@ func sameFile(out, input string) bool {
 
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "farbfeld", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
+	case "amigaicon", "anim", "bmp", "bntx", "farbfeld", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false

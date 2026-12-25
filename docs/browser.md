@@ -33,6 +33,16 @@ fields** to select individual tags. Compare the original with the encoded
 file, check warnings and click **Download**. Changing the settings clears
 the previous download.
 
+For [MPO](formats/mpo.md), choose a JPEG view under **Image entry**.
+**Apply EXIF orientation** uses the selected view's orientation.
+For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), choose the `gainMap` entry
+to inspect or save the auxiliary image separately.
+
+For [Nintendo Switch BNTX](formats/textures/bntx.md), **Image entry** lists
+textures by name, layer and mip level. Choose **BNTX** under **Save as** to
+write one RGBA8 texture. **Additional mip levels** generates smaller images
+from the selected raster. Set it to zero to export just that raster.
+
 For a multipage [DCX document](formats/dcx.md), **Default view** opens
 the first page. Choose another page under **Image entry**. The preview
 shows the page number, dimensions, color mode and available DPI. Expand
@@ -62,8 +72,7 @@ WebP compression and quality, JPEG quality, PNG compression, KTX2 texture compre
 format menu lists the registered encoders, including JP2 and J2K. Native
 retro formats have the same palette and dimension requirements as the CLI.
 The browser also opens PSD and PSB composites, including HDR documents.
-Select a
-texture and its companion palette together when importing indexed TEX0,
+Select a texture and its companion palette together when importing indexed TEX0,
 external-palette GVR or indexed Dreamcast PVR. The selection can total up to 64 MiB. HEIC metadata
 and ICC operations work in the browser. HEIC previews and conversion
 require the optional native libheif build.

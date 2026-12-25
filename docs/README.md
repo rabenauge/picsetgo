@@ -16,7 +16,7 @@
 ## Loading and saving
 
 - [Identification and bounded previews](previews.md) covers detection, memory limits, orientation and external palettes.
-- [Image collections](collections.md) covers individual pages, frames, layers, icons, previews, parts and texture levels.
+- [Image collections](collections.md) covers individual pages, frames, layers, icons, previews, gain maps, parts and texture levels.
 - [Choosing an output format](saving.md) explains the shared encoder registry and links to the [Go export API](go.md#shared-export-api).
 - [Import reports](import-reports.md) identify limitations of the decoded image.
 - [Pixel loss reports](pixel-reports.md) compare the exported image with its source.
@@ -40,10 +40,10 @@ reports the features and field operations available in your build.
 The [complete format index](formats/README.md) links each registry key to its guide.
 Related keys share a guide when they use the same container or hardware layout.
 
-- [Photographs](formats/jpeg.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
+- [JPEG](formats/jpeg.md) · [Ultra HDR](formats/jpeg.md#ultra-hdr) · [MPO views](formats/mpo.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
 - [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)
 - [Animation](formats/gif.md) · [Windows icons and cursors](formats/windows-icons.md) · [Apple icons](formats/apple-icons.md)
-- [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)
+- [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [MacPaint](formats/retro/macpaint.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)
 - [DDS](formats/textures/dds.md) · [KTX2](formats/textures/ktx2.md) · [Basis Universal](formats/textures/basis.md) · [TPL](formats/textures/tpl.md) · [BNTX](formats/textures/bntx.md)
 - [Specifications, codec sources and license notices](references.md)
 

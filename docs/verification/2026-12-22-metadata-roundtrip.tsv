@@ -4,6 +4,7 @@ exports	png	anim	preserve	read	8	4	description,keywords,pixelsPerMeter,software	
 exports	png	artstudio	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	avif	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
 exports	png	bmp	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	bntx	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	doodle	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	farbfeld	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
 exports	png	gif	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-

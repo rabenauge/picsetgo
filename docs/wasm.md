@@ -176,7 +176,7 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 ### Image collections
 
 The converter shows **Image entry** for multi-entry files. Choose a page,
-frame, icon, layer, preview, texture or mip level to preview it and export it
+frame, icon, layer, preview, gain map, texture or mip level to preview it and export it
 with **Save as**. **Default view** reopens the original, including animation
 playback where supported. **Save all as PNGs in ZIP** uses default PNG settings
 and omits optional source metadata.
@@ -213,6 +213,11 @@ and edited collection copies have a 64 MiB browser output limit.
 For GIF timing, a patch such as
 `[{"op":"set","field":"frameDuration","values":["120"]}]` sets the selected
 step to 120 milliseconds. Unsupported edits fail without changing other entries.
+
+For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), `picsetgoOpen(bytes)` returns
+gain map parameters in `metadata.hdr.gainMap` when available. Look for an
+entry with `kind === "gainMap"` and pass its index to `picsetgoSelectEntry`
+to open the auxiliary JPEG. Embedded thumbnails can precede the gain map.
 
 [MPO](formats/mpo.md) exposes one page per JPEG view. After opening the
 collection, `picsetgoEntryMetadata(1).metadata.mpf` describes the second
@@ -363,6 +368,7 @@ Pass the lowercase `format` key when using an integer setting. Only the followin
 | `png` | `0`, `-1`, `-2`, `-3` | Default, no compression, fastest compression, strongest compression |
 | `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
 | `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
+| [`bntx`](formats/textures/bntx.md#export-a-texture) | `0` through `floor(log2(max(width, height)))` | Additional mip levels for a single RGBA8 texture. The default is zero. |
 | `ktx2` | `0`, `2`, `4` | Uncompressed RGBA8 or lossy PVRTC2 at 2 or 4 bits per pixel |
 | `tim` | `4`, `8`, `16`, `24` | Indexed or direct color depth. The default is 16. Indexed widths must be multiples of 4 or 2 respectively. |
 
@@ -438,7 +444,7 @@ The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For 
 | `meta` | Decoder and hardware fields. Names vary by input. A metadata-only result may include just the container variant. |
 | `normalized` | Optional inspection with `fields` (arrays of strings), `frameFields`, zero-based `pageIndex` and `pageCount` when available, DPI, texture layout in `texture` (excluding key/value packets), embedded preview count, animation timing, loop count, color declarations and ICC name, space and byte count. |
 | `color` | Optional primaries, white point, transfer function, gamma, CICP and profile details. |
-| `hdr` | Optional sample type, `isHDR`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
+| `hdr` | Optional sample type, `isHDR`, Ultra HDR `gainMap`, mastering display, light levels in cd/m² and tone mapping information. An absent `isHDR` means unknown. |
 | `retro` | Optional [retro graphics summary](metadata/reading.md#retro-graphics) with platform, geometry, display mode, hotspot, palette, cycles and component counts when available. |
 | `iccProfileSize`, `canWriteICC` | Embedded profile size in bytes and whether the adapter supports profile edits. |
 

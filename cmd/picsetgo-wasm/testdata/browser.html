@@ -265,6 +265,12 @@ try {
     pages.dispatchEvent(new Event("change"));
     await until(() => !pages.disabled && ui.querySelector("img").naturalWidth === 3, "Wrong BNTX mip preview");
     assert(ui.querySelector("tbody").textContent.includes("ASTC_6x6"), "Missing selected BNTX format");
+    selectFormat("bntx");
+    ui.querySelector("[name=bntxMipmaps]").value = "1";
+    const bntx = await save("bntx");
+    const archive = new DataView(await bntx.blob.arrayBuffer());
+    const descriptor = archive.getUint32(archive.getUint32(40, true), true);
+    assert(bntx.filename.endsWith(".bntx") && archive.getUint16(descriptor + 22, true) === 2, "Wrong BNTX export");
     for (const [file, codec, width, height] of [
         ["sample.basis", "ETC1S", 13, 9], ["sample.ktx2", "UASTC", 12, 8]
     ]) {

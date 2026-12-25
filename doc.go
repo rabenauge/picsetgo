@@ -9,8 +9,9 @@
 // you need. Use [Decode] for a byte slice or [DecodeReader] for a stream.
 // Use [Identify] to inspect a header, [DecodeWithLimits] to constrain a full
 // raster and [DecodePreview] or [DecodePreviewBytes] for a fitted still.
-// Set [PreviewOptions.AutoOrient] to display JPEG, TIFF, PNG and WebP previews with EXIF
-// rotation and mirroring. Use [Image.AutoOrient] after decoding for exports.
+// Set [PreviewOptions.AutoOrient] to apply EXIF rotation and mirroring to
+// JPEG, MPO, TIFF, PNG and WebP previews. Use [Image.AutoOrient] after
+// decoding for exports.
 // Both full decoders return an [Image] with pixel data and, when available, metadata,
 // animation frames and decoding warnings. [RegisteredFormatInfos] lists
 // the decoders linked into your program.
@@ -27,6 +28,15 @@
 // input and output support. Use [github.com/rabenauge/picsetgo/capabilities]
 // to include the adapters in your metadata registry.
 //
+// # Image collections
+//
+// Use [OpenCollection], [OpenCollectionReader] or [OpenCollectionBytes]
+// to list entries without decoding the pixels. Close the collection after use.
+// [Collection.Entries] returns the available pages, frames, layers, previews,
+// gain maps, textures and mip levels. Pass an entry's Index to [Collection.Decode]
+// or [Collection.Metadata]. For individual MPO views and TIFF pages,
+// [Collection.DecodeOriented] applies the selected image's EXIF orientation.
+//
 // # Metadata
 //
 // [Image] carries decoder-specific information in Meta, Hardware and Warnings.
@@ -35,7 +45,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 44 format keys. Several variants
+// for file detection. The full registry has 48 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //
@@ -51,9 +61,10 @@
 //
 // The result groups descriptive text, rights, camera settings, GPS coordinates
 // and technical properties. Optional groups include Color and HDR for color
-// declarations and sample types, Animation for frame timing, Texture for GPU
-// layouts and Retro for IFF display modes, palettes and color cycling. Check
-// these pointers before use. Native blocks can contain personal information.
+// declarations, sample types and Ultra HDR gain maps, MPF for indexed MPO
+// views, Animation for frame timing, Texture for GPU layouts and Retro for
+// historical graphics. Check these pointers before use. Native blocks can
+// contain personal information.
 //
 // Use RewriteFile for a separate output, UpdateFile for an in-place edit,
 // MapToFormat for a copy plan and SanitizeFile for privacy cleanup. Profile
@@ -67,7 +78,9 @@
 //
 // # Standard and modern graphics
 //
-//   - JPEG, PNG, GIF, BMP, TIFF, WebP
+//   - JPEG, including Ultra HDR JPEG with a gain map
+//   - Multi-Picture Object (MPO) stereo pairs and other indexed JPEG views
+//   - PNG, GIF, BMP, TIFF, WebP
 //   - AVIF, HEIC/HEIF (with libheif), JPEG 2000 (JP2 and J2K), JPEG XL, JPEG XR
 //   - TGA, PCX, DCX, QOI, Farbfeld
 //   - NetPBM (PBM, PGM, PPM, PAM, PFM, PHM)
@@ -114,6 +127,7 @@
 //   - Sony GIM
 //   - Dreamcast PVR
 //   - PowerVR PVR v2 and v3
+//   - Nintendo Switch BNTX, including RGBA8 export with optional mipmaps
 //   - GameCube and Wii BTI and TPL
 //   - Wii TEX0
 //   - Sega GVR and XVR
@@ -222,6 +236,16 @@
 //
 // Photoshop import reads the saved composite image and embedded thumbnails.
 // A document needs a saved composite for full-resolution decoding.
+//
+// Ultra HDR JPEG uses the "jpeg" key. Its gain map is a separate collection
+// entry. JPEG export saves the base image without the gain map. MPO import
+// uses the "mpo" key and exposes each view as a page. Export individual
+// views to another format.
+//
+// BNTX export writes one uncompressed RGBA8 texture. Use
+// [github.com/rabenauge/picsetgo/formats/bntx.EncodeOptions] to set its name,
+// sRGB declaration and number of additional mip levels. ASTC and BC blocks
+// are decoded on import. BC6H export to BNTX uses the tone-mapped preview.
 //
 // Individual codecs may support different format variants,
 // compression methods, metadata and export capabilities.

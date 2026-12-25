@@ -27,7 +27,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [basis](textures/basis.md) | Yes | - | Yes | Yes | - |
 | [blp](textures/blp.md) | Yes | - | Yes | Yes | - |
 | [bmp](bmp.md) | Yes | Yes | - | - | - |
-| [bntx](textures/bntx.md) | Yes | - | Yes | Yes | - |
+| [bntx](textures/bntx.md) | Yes | Yes | Yes | Yes | - |
 | [bti](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | - |
 | [cameraraw](camera-raw.md) | Yes | - | Yes | Yes | - |
 | [cur](windows-icons.md) | Yes | - | Yes | - | - |

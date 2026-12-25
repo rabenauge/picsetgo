@@ -223,7 +223,7 @@ func openImage(this js.Value, args []js.Value) any {
 }
 
 // Optional packages supply typed encoder options in selected builds.
-var timOptions, ktx2Options, webpOptions func(int) any
+var timOptions, bntxOptions, ktx2Options, webpOptions func(int) any
 
 func exportOpened(this js.Value, args []js.Value) any {
 	if opened == nil || opened.img == nil {
@@ -250,6 +250,11 @@ func exportOpened(this js.Value, args []js.Value) any {
 			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
 		case "png":
 			opts.FormatOptions = &picsetgo.PNGOptions{CompressionLevel: png.CompressionLevel(v.Int())}
+		case "bntx":
+			if bntxOptions == nil {
+				return failure("BNTX encoder unavailable")
+			}
+			opts.FormatOptions = bntxOptions(v.Int())
 		case "ktx2":
 			if ktx2Options == nil {
 				return map[string]any{"error": "KTX2 encoder unavailable"}

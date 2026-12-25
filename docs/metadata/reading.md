@@ -14,7 +14,14 @@ picsetgo -metadata-json picture.iff
 picsetgo -entry 1 -metadata-json scan.tiff
 ```
 
-See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md) for supported fields. Use [entry metadata](../collections.md) to inspect a page, part or frame.
+See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md) for supported fields. Use [entry metadata](../collections.md) to inspect a page, part, texture or frame.
+
+- [MPO](../formats/mpo.md) reports the selected JPEG view in `mpf`, with
+  zero-based `pageIndex` and the total `pageCount`.
+- [Ultra HDR JPEG](../formats/jpeg.md#ultra-hdr) uses `jpeg` and reports
+  gain map parameters in `hdr.gainMap`.
+- [BNTX](textures.md#nintendo-switch-bntx) reports the selected texture in
+  `texture`. The entry descriptor identifies its layer and mip level.
 
 ## Metadata sources and conflicts
 

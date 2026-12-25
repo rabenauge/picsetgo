@@ -199,7 +199,7 @@ type PreviewOptions struct {
 	// thumbnail with a warning in [Image.Warnings].
 	FullSize bool
 
-	// AutoOrient applies JPEG, TIFF, PNG and WebP EXIF rotation and mirroring for display.
+	// AutoOrient applies JPEG, MPO, TIFF, PNG and WebP EXIF rotation and mirroring for display.
 	// MaxWidth and MaxHeight describe the displayed image.
 	AutoOrient bool
 

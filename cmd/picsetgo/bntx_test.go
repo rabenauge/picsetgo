@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"image"
 	"image/color"
 	"image/png"
 	"os"
@@ -54,5 +55,29 @@ func TestBNTXImportReportUsesSelectedTexture(t *testing.T) {
 	var report picsetgo.ImportReport
 	if code != 0 || json.Unmarshal([]byte(out), &report) != nil || report.Source.SampleType != "Half Float" {
 		t.Fatal(out, stderr)
+	}
+}
+
+func TestCLIExportBNTX(t *testing.T) {
+	dir := t.TempDir()
+	input, output := filepath.Join(dir, "input.png"), filepath.Join(dir, "out.bntx")
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewNRGBA(image.Rect(0, 0, 9, 5))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(input, b.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, stderr, code := runCLI(t, "-bntx-name", "logo", "-bntx-mipmaps", "2", "-bntx-linear", "-o", output, input); code != 0 {
+		t.Fatal(out, stderr)
+	}
+	c, err := picsetgo.OpenCollection(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	m, err := c.Metadata(2)
+	if err != nil || c.Len() != 3 || m.Texture.SRGB || m.Texture.Name != "logo" || m.Entry.Width != 2 || m.Entry.Height != 1 {
+		t.Fatal(m, err)
 	}
 }

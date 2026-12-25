@@ -152,3 +152,35 @@ func TestGuideMustBeReachableFromProjectHome(t *testing.T) {
 		t.Fatalf("expected only the disconnected guides, got %v", err)
 	}
 }
+
+func TestMetadataCounts(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"doc.go":                   "// The full registry has 44 format keys. Several variants share a key.\n",
+		"PicSetGo-Metadata-API.md": "Die vollständige Version liest Metadaten für **44 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder bearbeiten.\n",
+	}
+	for path, body := range files {
+		if err := os.WriteFile(filepath.Join(root, path), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := metadataCounts(root, 48, true); err == nil {
+		t.Fatal("stale metadata counts passed verification")
+	}
+	for path, body := range files {
+		if b, err := os.ReadFile(filepath.Join(root, path)); err != nil || string(b) != body {
+			t.Fatalf("check modified %s", path)
+		}
+	}
+	if err := metadataCounts(root, 48, false); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range files {
+		if b, err := os.ReadFile(filepath.Join(root, path)); err != nil || string(b) != strings.Replace(body, "44", "48", 1) {
+			t.Fatalf("unexpected %s: %s", path, b)
+		}
+	}
+	if err := metadataCounts(root, 48, true); err != nil {
+		t.Fatal(err)
+	}
+}

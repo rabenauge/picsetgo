@@ -2,6 +2,7 @@
 package nativeexport
 
 import (
+	"image"
 	"image/color"
 	"io"
 	"reflect"
@@ -64,4 +65,17 @@ func Color8(c color.Color) (color.NRGBA, bool) {
 		return color.NRGBA{}, false
 	}
 	return color.NRGBA{uint8(r / 257), uint8(g / 257), uint8(b / 257), 255}, true
+}
+
+// NilImage reports whether an image is nil or holds a typed nil.
+func NilImage(img image.Image) bool {
+	if img == nil {
+		return true
+	}
+	value := reflect.ValueOf(img)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return value.IsNil()
+	}
+	return false
 }

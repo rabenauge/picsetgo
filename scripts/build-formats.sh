@@ -156,7 +156,7 @@ case "$command" in
             esac
             case ",$selection," in
                 *,bntx,*) ;;
-                *) printf ',"cmd/picsetgo/bntx.go":""' ;;
+                *) printf ',"cmd/picsetgo/bntx.go":"","cmd/picsetgo-wasm/bntx.go":""' ;;
             esac
             case ",$selection," in
                 *,tpl,*) ;;

@@ -8,7 +8,9 @@ effects, or link just the formats your application accepts.
 - `MatchSignature(header)` returns a format name and a boolean from at most
   128 bytes. It ignores length-only matches and does not validate the file.
   A negative result leaves room for formats that need a directory or a complete
-  header. A short TIFF prefix can also belong to a RAW container.
+  header. A short TIFF prefix can also belong to a RAW container. A JPEG
+  signature can belong to an [MPO file](formats/mpo.md). Use `Identify`
+  with the complete file to check for indexed views.
 - `Identify(data)` uses the full decoder precedence and returns `ImageInfo`
   with `Format`, `MimeType`, `Width` and `Height`. It reads headers without
   reconstructing pixels. A decoder can report zero dimensions when a header
@@ -95,9 +97,9 @@ the original bytes are unchanged. TIFF uses the first directory, PNG uses
 To export displayed pixels, call `img.AutoOrient(data)` on the stored image
 returned by `picsetgo.Decode(data)`, then pass the result to the encoder.
 This view shares the original pixels and preserves sample precision. Do not
-copy the original orientation tag onto the output. For individual TIFF pages,
+copy the original orientation tag onto the output. For individual TIFF pages and MPO views,
 `collection.Preview(i, picsetgo.PreviewOptions{FullSize: true, AutoOrient: true})`
-uses each page's own directory. The CLI accepts `-auto-orient` for single
+uses the selected entry's orientation. The CLI accepts `-auto-orient` for single
 exports, including `-entry`. ZIP export keeps the stored orientation.
 
 ## Optional native JPEG and PNG reduction

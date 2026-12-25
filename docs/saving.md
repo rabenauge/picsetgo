@@ -19,6 +19,7 @@ formats, constraints and usage.
 | Save linear floating-point HDR samples | [OpenEXR](formats/openexr.md#writing) |
 | Retain editable raster layers | [OpenRaster](formats/openraster.md) |
 | Keep animation playback | [GIF](formats/gif.md) or [Amiga ANIM](formats/retro/amiga.md#amiga-anim-export) for compatible indexed frames |
+| Write an RGBA8 texture with mipmaps | [Nintendo Switch BNTX](formats/textures/bntx.md#export-a-texture) or [KTX2](formats/textures/ktx2.md) |
 | Set photographic compression quality | [JPEG](formats/jpeg.md#writing) or [WebP](formats/webp.md#writing) |
 
 Use [pixel loss reports](pixel-reports.md) to compare the actual export with the source or require identical pixels.

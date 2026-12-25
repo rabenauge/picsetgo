@@ -4,7 +4,7 @@
 
 Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen, Entfernen und Übertragen von Metadaten moderner, professioneller, historischer und hardwarespezifischer Grafikformate. Metadatenänderungen sollen möglichst ohne Pixeldekodierung und grundsätzlich ohne stillschweigende Neukompression erfolgen.
 
-**Umsetzungsstand vom 24.12.2026**
+**Umsetzungsstand vom 25.12.2026**
 
 ✅ Umgesetzt · 🟡 Teilweise umgesetzt · ⬜ Offen
 
@@ -12,7 +12,7 @@ Die Markierung einer Überschrift gilt für alle darunter aufgeführten Punkte, 
 
 Die vollständige Version liest Metadaten für **48 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
 
-Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. MacPaint hat mit `macpaint` einen eigenen, nur lesbaren Adapter.
+Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. Für MacPaint, MPO und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `macpaint`, `mpo` und `bntx`.
 
 ✅ **Retro-Grafik** – Die Phasen 1 bis 3 sind abgeschlossen. Das gemeinsame Datenmodell und der IFF-Leser liefern die Daten für `-metadata`, `-metadata-json` und die WASM-Demo. Die Checklisten in den Abschnitten 8 und 9 zeigen den Stand je Phase und IFF-Chunk.
 
@@ -166,7 +166,7 @@ Relevant für PSD, PSB, Krita, OpenRaster, TIFF und OpenEXR. Ebenenbearbeitung v
 `Metadata.Texture` deckt alle 18 Formatschlüssel ab. Geometrie und Array-Eigenschaft stehen in `Type` und `IsArray`. Standardmäßig beziehen sich die Detailangaben auf die erste Textur. Die Leser melden verlässliche Headerangaben auch für Varianten, deren Pixel der Decoder nicht unterstützt.
 
 - ✅ DDS, KTX1 und KTX2 unterstützen zusätzlich ausgewählte Änderungen.
-- ✅ [Nintendo Switch BNTX](docs/formats/textures/bntx.md) liefert pro Textur Name, Format, sRGB-Kennzeichnung, Kanalzuordnung, Mip-Stufen und Angaben zu Arrays und Cubemaps. `Collection.Metadata(i)` liest die Textur des ausgewählten Eintrags. `NativeFlags` enthält unter anderem Format-ID, Speicherlayout und Ausrichtung. Nur Lesezugriff.
+- ✅ [Nintendo Switch BNTX](docs/formats/textures/bntx.md) liefert pro Textur Name, Format, sRGB-Kennzeichnung, Kanalzuordnung, Mip-Stufen und Angaben zu Arrays und Cubemaps. `Collection.Metadata(i)` liest die Textur des ausgewählten Eintrags. `NativeFlags` enthält unter anderem Format-ID, Speicherlayout und Ausrichtung. Der Metadatenadapter bietet nur Lesezugriff. Beim [Bildexport](docs/formats/textures/bntx.md#export-a-texture) schreibt PicSetGo eine neue RGBA8-Textur mit Name, sRGB-Kennzeichnung und optionalen Mip-Stufen.
 - ✅ Basis Universal, VTF, BLP, PVR, TIM, TIM2, GIM, TPL, BTI, TEX0, GVR, XVR, ASTC und PKM sind lesbar. Mögliche Schreibfunktionen stehen gesondert in Abschnitt 21.
 
 ## 8. Retrocomputing-Metadaten 🟡

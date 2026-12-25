@@ -15,7 +15,7 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-The default build supports **74 format keys for import** and **28 for export**.
+The default build supports **74 format keys for import** and **29 for export**.
 <!-- /format-counts -->
 Each key counts once, even when it covers several variants. For example,
 `jpeg` imports both standard JPEG and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr).

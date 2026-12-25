@@ -98,6 +98,29 @@ is true, apply `registry.SetICCProfile` with `src.Color.ICCProfile` after
 the field patch, even when the patch is empty. The writer validates the
 profile against the encoded file. `decoded.EncodeBytes` handles both steps.
 
+## Select a native entry
+
+`registry.ForEntry(key, index)` returns a separate registry for a zero-based
+page in DCX, TIFF or JPEG XR, a JPEG view in [MPO](../formats/mpo.md), a part
+in OpenEXR or a texture in [BNTX](textures.md#nintendo-switch-bntx). Use the
+native index, such as a BNTX texture's `SourceIndex`. A single texture can
+have several entries for its layers and mip levels.
+
+```go
+view, err := registry.ForEntry("mpo", 1)
+if err != nil {
+    return err
+}
+m, err := view.ReadFile(ctx, "mpo", "stereo.mpo")
+if err != nil {
+    return err
+}
+fmt.Println(m.PageCount, m.MPF)
+```
+
+If you already have a [collection](../collections.md), use `c.Metadata(i)`
+with the collection entry index. It selects the native record for you.
+
 ## More operations
 
 See [adapter behavior](adapters.md), [patch validation](editing.md#validate-a-patch-in-go), [decoded snapshots](reading.md#inspect-an-already-decoded-image) and [field definitions](fields.md).

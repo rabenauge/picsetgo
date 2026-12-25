@@ -43,9 +43,11 @@ The [architecture overview](architecture.md) follows an image from detection to 
 Keep user guides in English. Put a format's examples, variants and limitations in its guide under `docs/formats/`. The guide declares the registry keys it covers in a single HTML comment such as `<!-- formats: ico cur ani -->`. Each key belongs to one guide. Related formats can share a page.
 
 Run `make docs` after changing a codec, adapter or guide assignment. It updates
-the [format table](../formats/README.md) and the `format-counts` block in the
-[project README](../../README.md) from the same registries. Commit both files
-when they change.
+the [format table](../formats/README.md), the `format-counts` block in the
+[project README](../../README.md) and the metadata registry count in
+[the Go package documentation](../../doc.go) and the
+[German metadata overview](../../PicSetGo-Metadata-API.md). Commit the
+updated files together.
 
 The totals count each format key marked **Yes** once per column. XYZE counts
 as an import through Radiance. Optional HEIC decoding and metadata-only keys
