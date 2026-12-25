@@ -2,26 +2,20 @@
 
 ## Unreleased
 
+- Update `github.com/pierrec/lz4/v4` from v4.1.34 to v4.2.0 for XISF decompression.
 - Import JPEG-LS grayscale and RGB images at 2–16 bits per channel, including near-lossless scans, and read JPEG-LS comments.
 - Import Scitex CT grayscale, RGB and CMYK images and read image titles and technical metadata. Both decoders are available in Go, the CLI and WebAssembly.
-
 - Import Pixar Raster (`.pxr`) in Go, the CLI and WebAssembly. Read 8-bit and 12-bit tiles, run-length packets, alpha, image labels and technical metadata.
-
 - Export one FITS image in Go, the CLI and WebAssembly with selectable integer or floating-point samples. Transfer observation metadata and edit selected fields in uncompressed FITS headers without changing pixel bytes.
 - Import PixInsight XISF images and SER astronomy video frames. Inspect image properties, FITS keywords, recording details and frame timestamps.
 - Import FITS images and data cubes in Go, the CLI and WebAssembly, including gzip streams and Rice or GZIP tiled images. Select image extensions and planes, inspect observation headers and access the original integer or floating-point samples in Go.
-
 - Require Go 1.27.5 or newer and rebuild the bundled Linux CLI and WebAssembly converter with Go 1.27.5.
 - Update the GitHub Actions used for checkout, Go and Node.js setup, and GitHub Pages publishing.
-
 - Export a 2D DDS texture with a DX10 header in Go, the CLI and WebAssembly. Choose RGBA8 or BC1–BC7, generate mipmaps and retain native HDR input with BC6H.
-
 - Export TGA 2.0 truecolor images with optional RLE and straight alpha in Go, the CLI and WebAssembly.
 - Import PlayStation 4 GNF v2 textures, including BC1–BC7, cubemap faces and mip levels. Read per-texture metadata and export a single RGBA8 or BC1–BC7 texture with optional mipmaps in Go, the CLI and WebAssembly.
-
 - Export a Nintendo Switch BNTX texture as block-linear RGBA8 with straight alpha and optional mipmaps in Go, the CLI and WebAssembly.
 - Import Nintendo Switch BNTX textures in Go, the CLI and WebAssembly. Select textures, array layers, cube faces and mip levels, inspect their metadata and retain BC6H HDR samples.
-
 - Import MPO stereo pairs and other indexed JPEG views. Inspect the MPF record and JPEG metadata of each view.
 - Import Ultra HDR JPEGs, read XMP and ISO 21496-1 gain map metadata, and open the gain map as a separate collection entry.
 - Import IFF RGB8, RGBN, DEEP and MacPaint. Read their metadata and edit IFF text and pixel aspect ratio without re-encoding the image.
