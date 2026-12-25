@@ -12,6 +12,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/heif"
 	"github.com/rabenauge/picsetgo/internal/pcxfile"
+	"github.com/rabenauge/picsetgo/internal/pxrfile"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/retro"
 )
@@ -167,7 +168,7 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 }
 
 var signatures = []struct{ magic, format string }{
-	{pcxfile.DCXMagic, "dcx"}, {fits.Magic, "fits"}, {"XISF0100", "xisf"}, {"LUCAM-RECORDER", "ser"},
+	{pcxfile.DCXMagic, "dcx"}, {pxrfile.Magic, "pxr"}, {fits.Magic, "fits"}, {"XISF0100", "xisf"}, {"LUCAM-RECORDER", "ser"},
 	{"\x89PNG\r\n\x1a\n", "png"}, {"\xff\xd8\xff", "jpeg"},
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},

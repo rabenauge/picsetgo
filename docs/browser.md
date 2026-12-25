@@ -38,6 +38,10 @@ For [MPO](formats/mpo.md), choose a JPEG view under **Image entry**.
 For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), choose the `gainMap` entry
 to inspect or save the auxiliary image separately.
 
+For [Pixar Raster](formats/pxr.md), the summary shows the sample depth and
+compression. The metadata table includes the header and its inline label.
+The preview maps 12-bit fixed-point samples to the display range.
+
 For [FITS](formats/fits.md), use **Image entry** to choose an image or
 cube plane. The summary shows its native HDU number and BITPIX value.
 The metadata table includes observation headers. Gzip and tiled FITS

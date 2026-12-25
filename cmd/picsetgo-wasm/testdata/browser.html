@@ -258,6 +258,10 @@ try {
     const secondPage = await createImageBitmap((await save("png")).blob);
     assert(secondPage.width === 4 && secondPage.height === 1, "Wrong DCX page export");
     secondPage.close();
+    choose(await (await fetch("/sample.pxr")).blob(), "sample.pxr");
+    await until(() => ui.querySelector(".summary").textContent.includes("Pixar Raster") &&
+        ui.querySelector("img").naturalWidth === 2, "Missing PXR preview");
+    assert(ui.querySelector("tbody").textContent.includes("Studio test"), "Missing PXR label");
     choose(await (await fetch("/sample.fits")).blob(), "sample.fits");
     await until(() => !pages.disabled && pages.options.length === 3 && ui.querySelector(".summary").textContent.includes("HDU 2"), "Missing FITS images");
     assert(pages.options[2].text.includes("RGB") && ui.querySelector("tbody").textContent.includes("TELESCOP"), "Missing FITS header or extension label");

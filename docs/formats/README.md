@@ -72,6 +72,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [png](png.md) | Yes | Yes | Yes | Yes | Yes |
 | [psd](photoshop.md) | Yes | - | Yes | Yes | Yes |
 | [pvr](textures/gim-pvr.md) | Yes | - | - | Yes | - |
+| [pxr](pxr.md) | Yes | - | - | Yes | - |
 | [qoi](qoi.md) | Yes | Yes | - | - | - |
 | [radiance](radiance.md) | Yes | Yes | - | Yes | Yes |
 | [rgb8](retro/amiga.md) | Yes | - | - | Yes | Yes |

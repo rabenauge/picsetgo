@@ -77,6 +77,7 @@ func (t *TechnicalMetadata) SetChannels(count, depth int) {
 }
 
 var mimeTypes = map[string]string{
+	"pxr":  "image/x-pxr",
 	"ser":  "video/x-ser",
 	"xisf": "image/x-xisf",
 	"fits": "image/fits",

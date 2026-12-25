@@ -172,6 +172,7 @@ type TextureMetadata struct {
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
+	PXR            *PXRMetadata         `json:"pxr,omitempty"`
 	SER            *SERMetadata         `json:"ser,omitempty"`
 	XISF           *XISFMetadata        `json:"xisf,omitempty"`
 	FITS           *FITSMetadata        `json:"fits,omitempty"`

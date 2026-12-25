@@ -254,7 +254,7 @@ func printMetadata(w io.Writer, m *metadata.Metadata) error {
 	}{
 		{"fieldSources", m.FieldSources}, {"conflicts", m.Conflicts},
 		{"frameSources", m.FrameSources}, {"frameConflicts", m.FrameConflicts},
-		{"ser", m.SER}, {"xisf", m.XISF}, {"fits", m.FITS}, {"mpf", m.MPF}, {"color", color}, {"hdr", m.HDR}, {"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture},
+		{"pxr", m.PXR}, {"ser", m.SER}, {"xisf", m.XISF}, {"fits", m.FITS}, {"mpf", m.MPF}, {"color", color}, {"hdr", m.HDR}, {"animation", m.Animation}, {"camera", m.Camera}, {"gps", m.GPS}, {"location", m.Location}, {"technical", m.Technical}, {"rights", m.Rights}, {"previews", m.Previews}, {"texture", m.Texture},
 		{"retro", retroinfo.ForCLI(m)}, {"decoderFields", m.DecoderFields}, {"hardware", m.Hardware},
 	} {
 		data, err := json.Marshal(item.value)

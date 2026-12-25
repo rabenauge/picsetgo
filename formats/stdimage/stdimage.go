@@ -5,7 +5,7 @@
 //
 // The additional registrations cover ANI, ASTC, Basis Universal, BLP, BMP,
 // DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM/RGB8/RGBN/DEEP, JPEG XL, JPEG XR,
-// KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, QOI, Radiance HDR, SER, SGI, Softimage
+// KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, Pixar Raster, QOI, Radiance HDR, SER, SGI, Softimage
 // PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF, XISF and XVR.
 //
 // AVIF, GIF, JPEG, JPEG 2000, PNG, TIFF and WebP retain upstream Go
@@ -40,6 +40,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/openexr"
 	"github.com/rabenauge/picsetgo/formats/pkm"
 	"github.com/rabenauge/picsetgo/formats/pvr"
+	"github.com/rabenauge/picsetgo/formats/pxr"
 	"github.com/rabenauge/picsetgo/formats/qoi"
 	"github.com/rabenauge/picsetgo/formats/radiance"
 	"github.com/rabenauge/picsetgo/formats/ser"
@@ -72,6 +73,7 @@ func init() {
 	image.RegisterFormat("dcx", pcxfile.DCXMagic, dcx.Decode, dcx.DecodeConfig)
 	image.RegisterFormat("dds", "DDS ", dds.Decode, dds.DecodeConfig)
 	image.RegisterFormat("farbfeld", "farbfeld", farbfeld.Decode, farbfeld.DecodeConfig)
+	image.RegisterFormat("pxr", pxr.Magic, pxr.Decode, pxr.DecodeConfig)
 	image.RegisterFormat("ser", ser.Magic, ser.Decode, ser.DecodeConfig)
 	image.RegisterFormat("xisf", xisf.Magic, xisf.Decode, xisf.DecodeConfig)
 	image.RegisterFormat("fits", fits.Magic, fits.Decode, fits.DecodeConfig)

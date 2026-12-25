@@ -41,6 +41,10 @@ For GIF output, including animated GIF when a decoder exposes frames:
 gifBytes, err := picsetgo.EncodeGIF(img)
 ```
 
+For [Pixar Raster](formats/pxr.md), `img.Meta["pxr"].(pxr.Header)` describes
+the source tiles. On 12-bit images, use `img.Image.(*pxr.Image12).Pix`
+to access the original fixed-point codes.
+
 ## Select an image from a container
 
 Use [image collections](collections.md) to inspect and decode individual
@@ -205,7 +209,7 @@ config, format, err := image.DecodeConfig(headerReader)
 
 `formats/stdimage` also enables all bundled decoders in PicSetGo's own
 registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS,
-JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, PKM, PVR,
+JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, Pixar Raster, PKM, PVR,
 Radiance HDR, SER, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XISF, XVR and
 IFF ILBM/PBM/ACBM/RGB8/RGBN/DEEP/ANIM. The existing
 `formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and

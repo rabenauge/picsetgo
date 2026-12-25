@@ -809,6 +809,11 @@ export class PicsetgoConverter extends HTMLElement {
             info.push(`Page ${pageIndex + 1} of ${pageCount}`);
         }
         if (width && height) info.push(`${width} × ${height} px`);
+        if (sourceFormat === 'pxr' && this.original?.pxr) {
+            const { storage, tileWidth, tileHeight } = this.original.pxr;
+            info.push('Pixar Raster', `${meta.bitsPerChannel}-bit`, storage < 2 ? 'RLE' : 'Raw');
+            if (tileWidth < width || tileHeight < height) info.push(`${tileWidth} × ${tileHeight} tiles`);
+        }
         if (sourceFormat === 'fits' && this.original?.fits) {
             const { hdu, bitpix } = this.original.fits;
             info.push(`HDU ${hdu}`, `BITPIX ${bitpix}`);

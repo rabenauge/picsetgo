@@ -2,6 +2,7 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
+- [Pixar Image Computer User's Manual, The Format of Stored Pictures](https://bitsavers.org/pdf/pixar/Pixar_Image_Computer_Users_Manual_v1.2_Dec1986.pdf#page=194) and [Pillow's Pixar Raster decoder](https://pillow.readthedocs.io/en/latest/_modules/PIL/PixarImagePlugin.html).
 - [FITS 4.0, including tiled compression](https://fits.gsfc.nasa.gov/standard40/fits_standard40aa.pdf) and [CFITSIO](https://heasarc.gsfc.nasa.gov/fitsio/).
 - [SER v3](https://grischa-hahn.hier-im-netz.de/astro/ser/SER%20Doc%20V3b.pdf) and [Siril byte order conventions](https://siril.readthedocs.io/en/latest/file-formats/SER.html).
 - [PixInsight XISF 1.0](https://pixinsight.com/doc/docs/XISF-1.0-spec/XISF-1.0-spec.html) and the [LZ4 decoder license](licenses/lz4-LICENSE).

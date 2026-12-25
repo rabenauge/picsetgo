@@ -9,6 +9,7 @@ Build the [CLI](getting-started.md) and run `picsetgo -help` for the flags inclu
 ```sh
 picsetgo -info photo.jpg
 picsetgo -o preview.png photo.jpg
+picsetgo -metadata-policy preserve -o render.png render.pxr
 picsetgo -tga-rle -o texture.tga texture.png
 picsetgo -o texture.dds texture.png
 picsetgo -dds-compression bc7 -dds-mipmaps 3 -o material.dds material.ktx2
@@ -19,6 +20,9 @@ picsetgo -jpeg-quality 90 -o photo.jpg source.png
 ```
 
 PicSetGo detects input by content. The output extension selects an encoder unless you set `-format`. Use a separate output path to keep the original file. See [format support](formats/README.md) for codec options and limitations.
+
+For [Pixar Raster](formats/pxr.md), `-metadata-json` reports the file header
+and image label. PNG export uses the display range for 12-bit pictures.
 
 Run `picsetgo -import-report source.png` to [check for import losses](import-reports.md) without writing an image.
 Run `picsetgo -pixel-report -o photo.jpg source.png` to check the output.

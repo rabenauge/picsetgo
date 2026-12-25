@@ -45,7 +45,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 52 format keys. Several variants
+// for file detection. The full registry has 53 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //
@@ -96,6 +96,7 @@
 //   - SER astronomy video frames, mosaics and timestamps
 //   - OpenEXR
 //   - Radiance HDR (RGBE and XYZE)
+//   - Pixar Raster (PXR), including tiled, run-length and 12-bit fixed-point images
 //   - Softimage PIC
 //   - SGI RGB
 //   - Sun Raster

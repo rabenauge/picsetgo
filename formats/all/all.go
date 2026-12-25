@@ -57,6 +57,7 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/png"
 	_ "github.com/rabenauge/picsetgo/formats/psd"
 	_ "github.com/rabenauge/picsetgo/formats/pvr"
+	_ "github.com/rabenauge/picsetgo/formats/pxr"
 	_ "github.com/rabenauge/picsetgo/formats/qoi"
 	_ "github.com/rabenauge/picsetgo/formats/radiance"
 	_ "github.com/rabenauge/picsetgo/formats/ser"

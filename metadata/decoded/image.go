@@ -15,6 +15,7 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/fitsinfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/netpbminfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/pcxinfo"
+	"github.com/rabenauge/picsetgo/metadata/pxr"
 	"github.com/rabenauge/picsetgo/metadata/ser"
 	"github.com/rabenauge/picsetgo/metadata/xisf"
 )
@@ -43,6 +44,10 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "pxr":
+		if v, ok := fields["pxr"].(metadata.PXRMetadata); ok {
+			pxr.Apply(m, v)
+		}
 	case "ser":
 		if v, ok := fields["ser"].(metadata.SERMetadata); ok {
 			ser.Apply(m, v)

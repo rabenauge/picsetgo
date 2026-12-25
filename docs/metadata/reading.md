@@ -16,6 +16,7 @@ picsetgo -entry 1 -metadata-json scan.tiff
 
 See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md) for supported fields. Use [entry metadata](../collections.md) to inspect a page, part, texture or frame.
 
+- [Pixar Raster](../formats/pxr.md) exposes the fixed header in `pxr` and the inline label in `fields.description`.
 - [MPO](../formats/mpo.md) reports the selected JPEG view in `mpf`, with
   zero-based `pageIndex` and the total `pageCount`.
 - [Ultra HDR JPEG](../formats/jpeg.md#ultra-hdr) uses `jpeg` and reports

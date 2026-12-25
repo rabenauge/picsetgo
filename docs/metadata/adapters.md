@@ -18,6 +18,7 @@
 | `tga` | Author name, comments, software ID and version, gamma and pixel aspect ratio in the TGA 2.0 Extension Area. Image ID and extension bytes are available in `Native`. | Set or remove an author or software ID of up to 40 printable ASCII characters. Set, append or remove comments, up to four lines of 80 characters each. |
 | `ani` | Windows RIFF ACON cursor steps, icon indices, hotspots and timing tables. | Edit the default or per-step rate while preserving embedded ICO and CUR images. |
 | `gif` | Document-level comments in GIF87a and GIF89a. Each text comment supplies one value in file order. | Set, append or remove text comments. New text accepts printable ASCII, tab, CR and LF. Opaque comments remain in `Native` and survive text edits. |
+| [`pxr`](../formats/pxr.md) | Pixar Raster label as `description`, channel mask, bit depth, storage, tiles, alpha mode, canvas offsets and native header. | Read-only. |
 | [`fits`](../formats/fits.md) | Selected HDU and primary headers, axes, scaling, object, instrument, exposure, authors and comments. | Set or remove title, authors, comments, camera model and exposure time. Append authors or comments. Requires an uncompressed image header without a checksum. |
 | [`ser`](../formats/ser.md) | Camera, observer, telescope, color layout and frame timestamps. | Read-only. |
 | [`xisf`](../formats/xisf.md) | XML, image and file properties, FITS keywords, channels and numeric storage. | Read-only. |
