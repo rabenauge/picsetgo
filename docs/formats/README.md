@@ -38,7 +38,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [doodle](retro/c64.md) | Yes | Yes | - | Yes | - |
 | [eps](eps.md) | Yes | - | - | - | - |
 | [farbfeld](farbfeld.md) | Yes | Yes | - | - | - |
-| [fits](fits.md) | Yes | - | Yes | Yes | - |
+| [fits](fits.md) | Yes | Yes | Yes | Yes | Yes |
 | [gemimg](retro/atari.md) | Yes | - | - | - | - |
 | [gif](gif.md) | Yes | Yes | Yes | Yes | Yes |
 | [gim](textures/gim-pvr.md) | Yes | - | - | Yes | - |
@@ -76,6 +76,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [radiance](radiance.md) | Yes | Yes | - | Yes | Yes |
 | [rgb8](retro/amiga.md) | Yes | - | - | Yes | Yes |
 | [rgbn](retro/amiga.md) | Yes | - | - | Yes | Yes |
+| [ser](ser.md) | Yes | - | Yes | Yes | - |
 | [sgi](workstation.md) | Yes | - | - | - | - |
 | [sixel](sixel.md) | Yes | Yes | - | - | - |
 | [softimagepic](softimage.md) | Yes | - | - | - | - |
@@ -90,6 +91,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [wbmp](wbmp.md) | Yes | - | - | - | - |
 | [webp](webp.md) | Yes | Yes | Yes | Yes | Yes |
 | [xbm](x11.md) | Yes | Yes | - | - | - |
+| [xisf](xisf.md) | Yes | - | Yes | Yes | - |
 | [xpm](x11.md) | Yes | - | - | - | - |
 | [xvr](textures/tex0-gvr-xvr.md) | Yes | - | - | Yes | - |
 | [xwd](x11.md) | Yes | - | - | - | - |

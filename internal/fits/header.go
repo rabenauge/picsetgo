@@ -22,6 +22,7 @@ const (
 // Info describes a selected image HDU. Keyword values are strings to retain
 // decimal precision and repeated COMMENT and HISTORY cards.
 type Info struct {
+	Compression     string              `json:"compression,omitempty"`
 	HDU             int                 `json:"hdu"`
 	Bitpix          int                 `json:"bitpix"`
 	Axes            []int               `json:"axes"`
@@ -56,6 +57,7 @@ func (h Info) Clone() Info {
 
 type Header struct {
 	Info
+	tiles                       *tiles
 	Offset, Size, Planes, Bytes int
 	Raw, PrimaryRaw             []byte
 }
@@ -165,6 +167,9 @@ func (h *Header) parse() error {
 		return imagelimit.ErrInputTooLarge
 	}
 	h.Size = (elements + p) * g * h.Bytes
+	if h.HDU > 0 && ext == "BINTABLE" && h.Value("ZIMAGE") == "T" {
+		return h.parseTiles()
+	}
 	if h.HDU > 0 && ext != "IMAGE" || n < 2 || elements == 0 {
 		return nil
 	}

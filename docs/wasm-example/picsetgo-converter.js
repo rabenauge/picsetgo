@@ -68,6 +68,14 @@ template.innerHTML = `
                 <select name="compression"><option value="0">Default</option><option value="-2">Fast</option>
                     <option value="-3">Maximum</option><option value="-1">None</option></select>
             </label>
+            <label data-format="fits" hidden>FITS sample type
+                <select name="fitsBitpix">
+                    <option value="0">Auto (native FITS/XISF or 16-bit)</option>
+                    <option value="8">8-bit integer</option><option value="16">16-bit integer</option>
+                    <option value="32">32-bit integer</option><option value="64">64-bit integer</option>
+                    <option value="-32">32-bit float</option><option value="-64">64-bit float</option>
+                </select>
+            </label>
             <label data-format="tga" hidden>TGA compression
                 <select name="tgaRLE"><option value="0">None</option><option value="1">RLE</option></select>
             </label>
@@ -804,6 +812,16 @@ export class PicsetgoConverter extends HTMLElement {
         if (sourceFormat === 'fits' && this.original?.fits) {
             const { hdu, bitpix } = this.original.fits;
             info.push(`HDU ${hdu}`, `BITPIX ${bitpix}`);
+        }
+        if (sourceFormat === 'xisf' && this.original?.xisf) {
+            const { id, sampleFormat, colorSpace } = this.original.xisf;
+            if (id) info.push(id);
+            info.push(sampleFormat, colorSpace);
+        }
+        if (sourceFormat === 'ser' && this.original?.ser) {
+            const { frame, frames, layout, depth, timestampUTC } = this.original.ser;
+            info.push(`Frame ${frame + 1} of ${frames}`, layout, `${depth}-bit`);
+            if (timestampUTC) info.push(timestampUTC);
         }
         if (sourceFormat === 'dcx') {
             if (dpi) info.push(dpi.x === dpi.y ? `${dpi.x} dpi` : `${dpi.x} × ${dpi.y} dpi`);

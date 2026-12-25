@@ -40,8 +40,14 @@ to inspect or save the auxiliary image separately.
 
 For [FITS](formats/fits.md), use **Image entry** to choose an image or
 cube plane. The summary shows its native HDU number and BITPIX value.
-The metadata table includes the observation headers. Saving uses the
-display preview, so keep the original file for measurements.
+The metadata table includes observation headers. Gzip and tiled FITS
+are supported on input. Choose **FITS sample type** for uncompressed
+output. Auto keeps native FITS and XISF samples. PNG uses the preview.
+
+For [XISF](formats/xisf.md), the entry selector lists the images and
+the summary reports sample type and color space. For [SER](formats/ser.md),
+choose a frame to inspect its layout and available UTC timestamp. Save a
+single frame or use ZIP export for the sequence.
 
 For [TGA](formats/tga.md#export), choose **None** or **RLE** under
 **TGA compression**. For [DDS](formats/textures/dds.md#export) or

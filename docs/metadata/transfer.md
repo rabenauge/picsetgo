@@ -12,6 +12,10 @@ picsetgo -metadata-policy privacy -o public.webp photo.jpg
 picsetgo -metadata-policy custom -metadata-fields title,authors -metadata-strict -o credits.png input.iff
 ```
 
+[FITS output](../formats/fits.md#export) under `preserve` or unrestricted
+`strict` can also carry telescope, observer, observation time, filter,
+origin and history. These values may identify people or locations.
+
 | Policy | Source metadata selected |
 |---|---|
 | `preserve` | The embedded ICC profile and all compatible normalized fields, including GPS coordinates, serial numbers and matching animation frames. |

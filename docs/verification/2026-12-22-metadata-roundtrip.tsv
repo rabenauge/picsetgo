@@ -8,6 +8,7 @@ exports	png	bntx	preserve	read	8	0	authors,comments,copyright,description,keywor
 exports	png	dds	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		alphaMode,sRGB	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	doodle	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	farbfeld	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
+exports	png	fits	preserve	read	8	3	copyright,description,keywords,pixelsPerMeter,software			copyright,description,keywords,pixelsPerMeter,software			-	-	-	152.4:76.2->none	-
 exports	png	gif	preserve	read	8	1	authors,copyright,description,keywords,pixelsPerMeter,software,title			authors,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	gnf	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	icns	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-

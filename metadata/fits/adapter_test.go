@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/rabenauge/picsetgo/internal/testfixture"
+	"github.com/rabenauge/picsetgo/metadata"
 )
 
 func TestHeaderOnly(t *testing.T) {
@@ -36,5 +38,34 @@ func TestMultipleHeaderBlocks(t *testing.T) {
 	k := m.FITS.Keywords
 	if len(k["HISTORY"]) != 36 || k["OBJECT"][0] != "IC 434" || k["COMMENT"][0] != "= observation / edited" || !bytes.Equal(m.Native[0].Data, b) {
 		t.Fatal(k)
+	}
+}
+
+func TestRewrite(t *testing.T) {
+	b := testfixture.FITS()
+	var out bytes.Buffer
+	a := Adapter{}
+	patch := metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{"Barnard's Loop"}}, {Op: metadata.Add, Field: metadata.Comments, Values: []string{"three"}}}
+	if err := a.Rewrite(t.Context(), bytes.NewReader(b), &out, patch); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(b[4*2880:], out.Bytes()[4*2880:]) || !bytes.Equal(b[:3*2880], out.Bytes()[:3*2880]) {
+		t.Fatal("unrelated data changed")
+	}
+	m, err := a.Read(t.Context(), &out)
+	if err != nil || m.Fields[metadata.Title][0] != "Barnard's Loop" || len(m.Fields[metadata.Comments]) != 3 {
+		t.Fatal(m, err)
+	}
+}
+
+func TestCardLimits(t *testing.T) {
+	a := Adapter{}
+	if a.Capabilities().FieldConstraints[metadata.Title].MaxBytes != 68 {
+		t.Error("missing card limit")
+	}
+	for _, v := range []string{"a\nb", "München", strings.Repeat("'", 35)} {
+		if err := a.ValidatePatch(metadata.Patch{{Op: metadata.Set, Field: metadata.Title, Values: []string{v}}}); !errors.Is(err, metadata.ErrInvalidPatch) {
+			t.Fatal(v, err)
+		}
 	}
 }

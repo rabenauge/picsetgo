@@ -50,6 +50,8 @@ entries. The meaning of an entry depends on the container.
 | --- | --- |
 | [MPO](formats/mpo.md) | Each JPEG view is a `page`. Call `c.DecodeOriented(i)` for that view's display orientation and `c.Metadata(i)` for its MPF record. |
 | [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr) | The base photograph and gain map use the `jpeg` key. Look for `picsetgo.EntryGainMap` in `c.Entries()` to extract the map. |
+| [SER](formats/ser.md) | Call `ser.DecodeFrame(r, i)` to read one frame from a seekable recording. |
+| [XISF](formats/xisf.md) | Call `xisf.DecodeImage(r, i)` to access the selected image and its original samples. |
 | [FITS](formats/fits.md) | Use `fits.DecodeHDU(r, hdu, plane)` or match `SourceIndex` and `Layer`. Read physical samples with `img.Image.(*fits.Image).PhysicalAt(x, y, channel)`. |
 | [PS4 GNF](formats/textures/gnf.md) | Select a texture, cube face and mip level with `gnf.DecodeFace(r, index, face, level)` or match `SourceIndex`, `Layer` and `Level`. |
 | [Switch BNTX](formats/textures/bntx.md) | Match `SourceIndex`, `Layer` and `Level`, then pass the entry's `Index` to `c.Decode`. Use `bntx.DecodeLayer` for direct access to one surface on a seekable input. |
@@ -69,6 +71,9 @@ err := picsetgo.Encode(writer, img, "png", nil)
 data, err := picsetgo.EncodeBytes(img, "gif", nil)
 url, err := picsetgo.EncodeDataURLAs(img, "png", nil)
 ```
+
+For [FITS export](formats/fits.md#export), use `&fits.EncodeOptions{Bitpix: -64}`
+as `FormatOptions` for 64-bit floats. The default retains FITS and XISF precision.
 
 For [TGA](formats/tga.md#export), pass `&tga.EncodeOptions{RLE: true}` as
 `FormatOptions` to compress scanlines. [DDS](formats/textures/dds.md#export)
@@ -201,7 +206,7 @@ config, format, err := image.DecodeConfig(headerReader)
 `formats/stdimage` also enables all bundled decoders in PicSetGo's own
 registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS,
 JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, PKM, PVR,
-Radiance HDR, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XVR and
+Radiance HDR, SER, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XISF, XVR and
 IFF ILBM/PBM/ACBM/RGB8/RGBN/DEEP/ANIM. The existing
 `formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
 WebP keep their Go decoders and their PicSetGo adapters; the bridge does not

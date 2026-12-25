@@ -10,9 +10,9 @@ Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen
 
 Die Markierung einer Überschrift gilt für alle darunter aufgeführten Punkte, soweit kein Einzelstatus angegeben ist. Bei Feldern gilt sie für Formate, die diese Angabe unterstützen. Maßgeblich ist die eigenständige [Metadaten-API](metadata/doc.go). Einige Decoder liefern darüber hinaus eigene Informationen.
 
-Die vollständige Version liest Metadaten für **50 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
+Die vollständige Version liest Metadaten für **52 Formatschlüssel**. Bei **22** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
 
-Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. Für FITS, MacPaint, MPO, GNF und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `fits`, `macpaint`, `mpo`, `gnf` und `bntx`.
+Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. Für SER, XISF, MacPaint, MPO, GNF und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `ser`, `xisf`, `macpaint`, `mpo`, `gnf` und `bntx`.
 
 ✅ **Retro-Grafik** – Die Phasen 1 bis 3 sind abgeschlossen. Das gemeinsame Datenmodell und der IFF-Leser liefern die Daten für `-metadata`, `-metadata-json` und die WASM-Demo. Die Checklisten in den Abschnitten 8 und 9 zeigen den Stand je Phase und IFF-Chunk.
 
@@ -131,6 +131,9 @@ Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne 
 
 ## 6. Dokumente und mehrseitige Bilder 🟡
 
+- ✅ [SER](docs/formats/ser.md) meldet unter `Metadata.SER` unter anderem Beobachter, Teleskop, Instrument, Farbmuster, Bittiefe und den UTC-Zeitstempel des ausgewählten Frames. Die Abstände aufeinanderfolgender Zeitstempel stehen in `Animation.FrameMetadata`.
+- ✅ [XISF](docs/formats/xisf.md) liefert unter `Metadata.XISF` Bildeigenschaften, Dateieigenschaften und FITS-Schlüssel. Der Adapter liest den XML-Header ohne Dekompression der Bilder.
+- ✅ Der FITS-Adapter liest auch `.fits.gz` und gekachelte Rice- und GZIP-Bilddaten. Bei unkomprimierten Bild-HDU ohne Prüfsumme lassen sich Titel, Autoren, Kommentare, Kameramodell und Belichtungszeit ohne Änderung der Bilddaten bearbeiten. Der [FITS-Export](docs/formats/fits.md#export) übernimmt mit `preserve` zusätzlich ausgewählte Beobachtungsdaten einschließlich Teleskop und Filter.
 - ✅ [FITS](docs/formats/fits.md#metadata) liefert in `Metadata.FITS` die Nummer der gewählten Header/Data Unit (HDU), Achsen, Kanäle, `BITPIX`, `BSCALE`, `BZERO` und gegebenenfalls `BLANK`. `Collection.Metadata(i)` verwendet den Bildeintrag. Der direkte Adapter zählt bei der HDU-Auswahl auch leere Einheiten und Tabellen mit.
 - ✅ `Keywords` enthält die Werte der gewählten HDU einschließlich wiederholter `COMMENT`- und `HISTORY`-Karten. Bei Erweiterungen steht der primäre Header separat in `PrimaryKeywords`. Der Adapter liefert die ursprünglichen Headerblöcke in `Native`. Aus `OBJECT`, `AUTHOR`, `COMMENT`, `INSTRUME` und `EXPTIME` übernimmt er Titel, Autoren, Kommentare, Kameramodell und Belichtungszeit in die gemeinsamen Felder.
 - ✅ `PageCount` und `PageIndex` für DCX, MPO, TIFF, JPEG XR und die Teile von OpenEXR.
@@ -528,7 +531,9 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | TGA | ✅ | ✅ | P2 |
 | GIF | ✅ | ✅ | P2 |
 | ANI | ✅ | ✅ Bilddauer | – |
-| FITS | ✅ pro Bild-HDU | Nur lesen | – |
+| FITS | ✅ pro Bild-HDU | ✅ ausgewählte Felder in unkomprimierten Headern ohne Prüfsumme | – |
+| XISF | ✅ pro Bild | Nur lesen | – |
+| SER | ✅ pro Frame | Nur lesen | – |
 | OpenEXR | ✅ | ✅ | P2 |
 | Radiance HDR | ✅ | ✅ | P2 |
 | Camera RAW | ✅ | ⬜ Für später vorgesehen | P2 |

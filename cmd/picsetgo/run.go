@@ -42,6 +42,7 @@ var timEncodeOptions func(string) (any, error)
 var webpOptions func(int) any
 
 var tgaRLEOptions func() any
+var fitsOptions func(int) any
 var ddsEncodeOptions, gnfEncodeOptions func(mipmaps int, linear bool, compression string) any
 var matchGNFTexture func([]byte) bool
 var decodeGNFTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
@@ -88,6 +89,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
 		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, DDS, GNF, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
+	}
+	var fitsBitpix int
+	if fitsOptions != nil {
+		flags.IntVar(&fitsBitpix, "fits-bitpix", 0, "FITS sample type: 0 (auto), 8, 16, 32, 64, -32 or -64 (floating point)")
 	}
 	var tgaRLE bool
 	var ddsFlags, gnfFlags textureFlags
@@ -308,6 +313,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	if format == "" {
 		format = "png"
 	}
+	if fitsBitpix != 0 && format != "fits" {
+		fmt.Fprintln(stderr, "error: -fits-bitpix requires FITS output")
+		return 2
+	}
 	if tgaRLE && format != "tga" {
 		fmt.Fprintln(stderr, "error: -tga-rle requires TGA output")
 		return 2
@@ -371,6 +380,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		case "tga":
 			if tgaRLE {
 				options.FormatOptions = tgaRLEOptions()
+			}
+		case "fits":
+			if fitsOptions != nil {
+				options.FormatOptions = fitsOptions(fitsBitpix)
 			}
 		case "dds":
 			if ddsEncodeOptions != nil {
@@ -657,7 +670,7 @@ func (t textureFlags) used() bool { return t.mipmaps != 0 || t.linear || t.compr
 
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "bntx", "dds", "farbfeld", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
+	case "amigaicon", "anim", "bmp", "bntx", "dds", "farbfeld", "fits", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false

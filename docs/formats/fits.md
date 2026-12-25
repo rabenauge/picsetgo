@@ -4,16 +4,16 @@
 
 <!-- formats: fits -->
 
-PicSetGo reads uncompressed Flexible Image Transport System files
-(`.fits`, `.fit`, `.fts`) under the key `fits`. It recognizes a primary
-header by its `SIMPLE` card. Both image import and metadata access are
-read-only. There is no FITS encoder.
+PicSetGo reads and writes Flexible Image Transport System images
+(`.fits`, `.fit`, `.fts`) under the key `fits`. It also reads gzip-wrapped
+files and tiled FITS images. Output is one uncompressed primary HDU.
 
 ## Find an image
 
 A header/data unit (HDU) can contain an image, a table or no data. The
 default decoder opens the first nonempty primary or `IMAGE` array with
-at least two axes. It skips tables and one-dimensional arrays.
+at least two axes, including supported tiled images in binary tables.
+It skips ordinary tables and one-dimensional arrays.
 
 ```sh
 picsetgo -collection sky.fits
@@ -61,7 +61,8 @@ fmt.Println(header.HDU, header.Keywords["OBJECT"], value, valid)
 - `At` exposes a 16-bit grayscale or RGB preview. Unscaled bytes and
   signed 16-bit samples use their full range. The unsigned 16-bit
   convention (`BSCALE=1`, `BZERO=32768`) preserves values from 0 to 65535.
-  Floating-point data wholly within 0 to 1 uses that range. Other images
+  The corresponding 32- and 64-bit unsigned offsets also use their
+  full ranges. Floating-point data wholly within 0 to 1 uses that range. Other images
   use a linear stretch across the finite physical values of the selected
   image, shared by all channels. For constant data the range includes
   zero. `img.Meta` reports `displayMin`, `displayMax`, `plane` and `planeCount`.
@@ -89,15 +90,77 @@ padded header blocks in Go's `Native`, including card comments and spacing.
 | `INSTRUME` | `cameraModel` |
 | `EXPTIME` | `exposureTime` in seconds |
 
-Metadata transfer copies supported normalized fields to the target.
-FITS-specific header cards stay in the source.
+Use `-set-title`, `-set-author` or the metadata API to change fields in
+an uncompressed image header. The adapter can set or remove all five
+fields and append authors or comments. Each value must fit one printable
+ASCII card. Strings have 68 bytes after escaping apostrophes, comments
+have 72. Avoid leading or trailing whitespace. Other cards, adjacent HDUs
+and encoded samples stay intact. Checksummed, tiled and gzip-wrapped
+inputs are read-only. There is no privacy cleanup of arbitrary FITS cards.
+
+## Compressed input
+
+```sh
+picsetgo -metadata-json sky.fits.gz
+picsetgo -collection mosaic.fits.fz
+picsetgo -entry 0 -metadata-policy preserve -o image.fits mosaic.fits.fz
+```
+
+- Gzip input (`.fits.gz`, `.fit.gz`, `.fts.gz`) must contain a FITS
+  signature. The full decoder checks the gzip stream and buffers the
+  expanded file within the input limit. Header reads stop earlier.
+- Tiled input (`.fz`, `.fits.fz`) uses the FITS `ZIMAGE` convention.
+  PicSetGo reads Rice (`RICE_1`, 8-, 16- and 32-bit integers), `GZIP_1`
+  and byte-shuffled `GZIP_2`. It supports fallback gzip tiles and
+  quantized floating-point tiles with no dithering or either subtractive
+  dither mode. Quantization in the source can already have discarded
+  precision. The `fits` object shows logical image axes and sample type,
+  the compression name and the original table keywords.
+
+## Export
+
+```sh
+picsetgo -o image.fits image.png
+picsetgo -fits-bitpix -64 -metadata-policy preserve -o science.fit stack.xisf
+picsetgo -entry 1 -fits-bitpix 16 -o frame.fts recording.ser
+```
+
+Choose `-fits-bitpix`, the browser's **FITS sample type** or the Go
+option `Bitpix`. Supported values are 8, 16, 32, 64 for integers and
+-32 or -64 for floating point. The default 0 keeps the native FITS or
+XISF type and otherwise selects unsigned 16-bit samples.
+
+```go
+opts := &picsetgo.EncodeOptions{FormatOptions: &fits.EncodeOptions{
+    Bitpix: -32,
+    Keywords: map[string][]string{"OBJECT": {"M 42"}, "FILTER": {"H-alpha"}},
+}}
+err := picsetgo.Encode(w, img, "fits", opts)
+```
+
+At matching precision FITS export copies native samples, scaling and
+`BLANK`. XISF samples retain their bits with the appropriate byte order
+and unsigned integer offset. When changing to floating point, FITS and
+XISF supply physical values. Ordinary images supply normalized channels
+from 0 to 1. Integer conversion uses the display raster scaled to the
+unsigned output range, using `BZERO` above 8 bits. RGB uses three planes.
+FITS export omits alpha, other collection entries and additional cube planes.
+
+`-metadata-policy preserve` transfers compatible normalized fields and
+the observation text cards `TELESCOP`, `OBSERVER`, `DATE-OBS`, `FILTER`,
+`ORIGIN` and `HISTORY` when available. Full strict transfer uses the same
+selection. The selected FITS header takes precedence over the primary
+header. SER contributes its telescope, observer and selected UTC timestamp.
+These extra cards are excluded from privacy and custom policies.
+Go's `Keywords` also accepts `OBJECT`, `AUTHOR`, `COMMENT`, `INSTRUME` and
+`BUNIT`. Keep the original file for full WCS and calibration information.
 
 ## Limits
 
-The importer skips binary tables, including tile-compressed images.
-It does not decompress gzip files, interpret random groups, apply WCS
-transformations or verify checksums. The scanner accepts up to 8 MiB of
-headers in total. The usual PicSetGo input and raster limits also apply.
+HCOMPRESS, PLIO, tiles spanning axes above the third, random groups,
+WCS transformations and FITS checksum verification are unsupported.
+The scanner accepts up to 8 MiB of headers in total. The usual PicSetGo
+input and raster limits also apply.
 
-See NASA's [FITS standard](https://fits.gsfc.nasa.gov/fits_standard.html)
+See NASA's [FITS standard](https://fits.gsfc.nasa.gov/standard40/fits_standard40aa.pdf)
 and the [Astropy guide to image scaling](https://docs.astropy.org/en/stable/io/fits/usage/image.html).

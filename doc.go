@@ -45,7 +45,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 50 format keys. Several variants
+// for file detection. The full registry has 52 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //
@@ -91,7 +91,9 @@
 //   - Encapsulated PostScript (EPS) with a TIFF or EPSI preview
 //   - Krita KRA
 //   - OpenRaster ORA
-//   - FITS astronomical images, image extensions and cube planes with native samples
+//   - FITS images, cube planes, gzip streams and Rice or GZIP tiles
+//   - PixInsight XISF images with native samples and observation properties
+//   - SER astronomy video frames, mosaics and timestamps
 //   - OpenEXR
 //   - Radiance HDR (RGBE and XYZE)
 //   - Softimage PIC
@@ -243,6 +245,12 @@
 // entry. JPEG export saves the base image without the gain map. MPO import
 // uses the "mpo" key and exposes each view as a page. Export individual
 // views to another format.
+//
+// FITS export writes one grayscale or planar RGB image. By default it
+// retains FITS and XISF sample precision. For explicit integer or float
+// storage use [github.com/rabenauge/picsetgo/formats/fits.EncodeOptions].
+// [github.com/rabenauge/picsetgo/formats/xisf.DecodeImage] selects one image.
+// [github.com/rabenauge/picsetgo/formats/ser.DecodeFrame] selects one frame.
 //
 // TGA export writes 24-bit BGR or 32-bit BGRA with straight alpha.
 // Enable RLE with [github.com/rabenauge/picsetgo/formats/tga.EncodeOptions].

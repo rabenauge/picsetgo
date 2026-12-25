@@ -66,6 +66,9 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 			clean.Meta[key] = v
 		}
 	}
+	if target == "fits" && (policy == metadata.PolicyPreserve || policy == metadata.PolicyStrict && len(opts.Transfer.Fields) == 0) {
+		clean.Meta["fitsObservation"] = observation(opts.Source)
+	}
 	if target == "anim" {
 		// Retained HAM FORMs may include arbitrary original chunks. Use the
 		// frame encoder so the policy controls which metadata is written.
@@ -147,4 +150,31 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 		}
 	}
 	return data, plan, nil
+}
+
+// Carry observation text only for full preservation. Structural cards,
+// WCS and calibration parameters may no longer describe the chosen plane.
+func observation(src *metadata.Metadata) map[string][]string {
+	fields := map[string][]string{}
+	var keys, primary map[string][]string
+	switch {
+	case src.FITS != nil:
+		keys, primary = src.FITS.Keywords, src.FITS.PrimaryKeywords
+	case src.XISF != nil:
+		keys = src.XISF.Keywords
+	case src.SER != nil:
+		for key, v := range map[string]string{"TELESCOP": src.SER.Telescope, "OBSERVER": src.SER.Observer, "DATE-OBS": src.SER.TimestampUTC} {
+			if v != "" {
+				fields[key] = []string{v}
+			}
+		}
+	}
+	for _, k := range []string{"TELESCOP", "OBSERVER", "DATE-OBS", "FILTER", "ORIGIN", "HISTORY"} {
+		if v := keys[k]; len(v) > 0 {
+			fields[k] = v
+		} else if v := primary[k]; len(v) > 0 {
+			fields[k] = v
+		}
+	}
+	return fields
 }

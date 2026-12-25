@@ -223,7 +223,7 @@ func openImage(this js.Value, args []js.Value) any {
 }
 
 // Optional packages supply typed encoder options in selected builds.
-var timOptions, tgaOptions, bntxOptions, ktx2Options, webpOptions func(int) any
+var fitsOptions, timOptions, tgaOptions, bntxOptions, ktx2Options, webpOptions func(int) any
 var ddsOptions, gnfOptions func(int, string) any
 
 func exportOpened(this js.Value, args []js.Value) any {
@@ -270,6 +270,11 @@ func exportOpened(this js.Value, args []js.Value) any {
 			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
 		case "png":
 			opts.FormatOptions = &picsetgo.PNGOptions{CompressionLevel: png.CompressionLevel(v.Int())}
+		case "fits":
+			if fitsOptions == nil {
+				return failure("FITS encoder unavailable")
+			}
+			opts.FormatOptions = fitsOptions(v.Int())
 		case "tga":
 			if tgaOptions == nil || v.Int() < 0 || v.Int() > 1 {
 				return failure("TGA requires an available encoder and setting 0 or 1")

@@ -12,6 +12,10 @@ Check the transfer plan for skipped fields and playback or preview warnings.
 
 ## What was measured
 
+The reference table also includes the later PNG-to-FITS export check.
+That row retains title, authors and comments. The counts below describe
+the original run.
+
 The [matrix](2026-12-22-metadata-roundtrip.tsv) records 182 forward
 conversions after the ICC, playback and DPI changes with Go 1.27.4 on Linux/amd64, using the
 default build. Of these, 156 yielded outputs with readable metadata,

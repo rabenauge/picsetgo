@@ -71,6 +71,9 @@ func (im *Image) displayRange() {
 		case im.bitpix == 8 && im.zero == 0:
 			im.high = 255
 			return
+		case (im.bitpix == 32 || im.bitpix == 64) && im.zero == math.Exp2(float64(im.bitpix-1)):
+			im.high = 2*im.zero - 1
+			return
 		case im.bitpix == 16 && (im.zero == 0 || im.zero == 32768):
 			im.low, im.high = im.zero-32768, im.zero+32767
 			return

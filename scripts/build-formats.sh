@@ -144,6 +144,10 @@ case "$command" in
                 *) printf ',"cmd/picsetgo/blp.go":""' ;;
             esac
             case ",$selection," in
+                *,fits,*) ;;
+                *) printf ',"cmd/picsetgo/fits.go":"","cmd/picsetgo-wasm/fits.go":""' ;;
+            esac
+            case ",$selection," in
                 *,dds,*) ;;
                 *) printf ',"cmd/picsetgo/dds.go":"","cmd/picsetgo-wasm/dds.go":""' ;;
             esac

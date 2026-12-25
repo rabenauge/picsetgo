@@ -5,8 +5,8 @@
 //
 // The additional registrations cover ANI, ASTC, Basis Universal, BLP, BMP,
 // DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM/RGB8/RGBN/DEEP, JPEG XL, JPEG XR,
-// KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, QOI, Radiance HDR, SGI, Softimage
-// PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF and XVR.
+// KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, QOI, Radiance HDR, SER, SGI, Softimage
+// PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF, XISF and XVR.
 //
 // AVIF, GIF, JPEG, JPEG 2000, PNG, TIFF and WebP retain upstream Go
 // registrations. The PSD/PSB package registers its composite decoder directly.
@@ -42,6 +42,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/pvr"
 	"github.com/rabenauge/picsetgo/formats/qoi"
 	"github.com/rabenauge/picsetgo/formats/radiance"
+	"github.com/rabenauge/picsetgo/formats/ser"
 	"github.com/rabenauge/picsetgo/formats/sgi"
 	"github.com/rabenauge/picsetgo/formats/softimagepic"
 	"github.com/rabenauge/picsetgo/formats/sunras"
@@ -50,6 +51,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/tim2"
 	"github.com/rabenauge/picsetgo/formats/tpl"
 	"github.com/rabenauge/picsetgo/formats/vtf"
+	"github.com/rabenauge/picsetgo/formats/xisf"
 	"github.com/rabenauge/picsetgo/formats/xvr"
 	"github.com/rabenauge/picsetgo/internal/pcxfile"
 )
@@ -70,6 +72,8 @@ func init() {
 	image.RegisterFormat("dcx", pcxfile.DCXMagic, dcx.Decode, dcx.DecodeConfig)
 	image.RegisterFormat("dds", "DDS ", dds.Decode, dds.DecodeConfig)
 	image.RegisterFormat("farbfeld", "farbfeld", farbfeld.Decode, farbfeld.DecodeConfig)
+	image.RegisterFormat("ser", ser.Magic, ser.Decode, ser.DecodeConfig)
+	image.RegisterFormat("xisf", xisf.Magic, xisf.Decode, xisf.DecodeConfig)
 	image.RegisterFormat("fits", fits.Magic, fits.Decode, fits.DecodeConfig)
 	image.RegisterFormat("icns", "icns", icns.Decode, icns.DecodeConfig)
 	image.RegisterFormat("ktx1", ktx1.Magic, ktx1.Decode, ktx1.DecodeConfig)

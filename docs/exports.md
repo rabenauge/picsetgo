@@ -2,6 +2,10 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
+For [FITS](formats/fits.md#export), use `fits.Encode` or set
+`*fits.EncodeOptions` to choose sample precision and observation keywords.
+The output contains the selected grayscale or RGB image.
+
 Use [TGA](formats/tga.md#export) for truecolor output with optional RLE
 and [DDS](formats/textures/dds.md#export) or [PS4 GNF](formats/textures/gnf.md#export)
 for RGBA8 or BC1–BC7 with optional mipmaps. Choose RGBA8, BC2, BC3 or BC7

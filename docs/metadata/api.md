@@ -102,7 +102,7 @@ profile against the encoded file. `decoded.EncodeBytes` handles both steps.
 
 `registry.ForEntry(key, index)` returns a separate registry for a zero-based
 page in DCX, TIFF or JPEG XR, a JPEG view in [MPO](../formats/mpo.md), a part
-in OpenEXR, an image HDU in [FITS](../formats/fits.md#metadata), or a texture in [GNF](textures.md#playstation-4-gnf) or [BNTX](textures.md#nintendo-switch-bntx). Use the
+in OpenEXR, an image in [XISF](../formats/xisf.md), a frame in [SER](../formats/ser.md), an image HDU in [FITS](../formats/fits.md#metadata), or a texture in [GNF](textures.md#playstation-4-gnf) or [BNTX](textures.md#nintendo-switch-bntx). Use the
 native index, such as a BNTX texture's `SourceIndex`. A single texture can
 have several entries for its layers and mip levels.
 

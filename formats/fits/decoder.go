@@ -27,7 +27,7 @@ func (Decoder) Format() string { return "fits" }
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format: "fits", Description: "Flexible Image Transport System astronomical images",
-		Extensions: []string{".fits", ".fit", ".fts"},
+		Extensions: []string{".fits", ".fit", ".fts", ".fits.gz", ".fit.gz", ".fts.gz", ".fz"},
 		MimeTypes:  []string{"image/fits", "application/fits"},
 	}
 }
@@ -42,8 +42,10 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 		SupportsEmbeddedPreview: new(false),
 	}
 }
-func (d Decoder) Match(b []byte) bool        { return d.MatchSignature(b) }
-func (Decoder) MatchSignature(b []byte) bool { return bytes.HasPrefix(b, []byte(native.Magic)) }
+func (d Decoder) Match(b []byte) bool { return d.MatchSignature(b) }
+func (Decoder) MatchSignature(b []byte) bool {
+	return bytes.HasPrefix(b, []byte(native.Magic)) || native.IsGzip(b) && native.MatchGzip(bytes.NewReader(b))
+}
 func (Decoder) MatchReaderAtPrefix(b []byte) bool {
 	return bytes.HasPrefix(b, []byte(native.Magic[:4]))
 }
@@ -71,7 +73,7 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 
 // DecodeConfig reads through the header of the first image.
 func DecodeConfig(r io.Reader) (image.Config, error) {
-	h, err := native.Select(r, -1)
+	h, err := native.SelectHeader(r, -1)
 	if err != nil {
 		return image.Config{}, err
 	}
@@ -118,6 +120,15 @@ func decode(r io.Reader, index, plane int, l picsetgo.DecodeLimits) (*picsetgo.I
 	if l.MaxInputBytes > 0 && s.Size() > l.MaxInputBytes {
 		return nil, picsetgo.ErrDecodeLimit
 	}
+	var prefix [3]byte
+	s.ReadAt(prefix[:], 0)
+	if native.IsGzip(prefix[:]) {
+		data, err := native.Expand(s)
+		if err != nil {
+			return nil, err
+		}
+		s = io.NewSectionReader(bytes.NewReader(data), 0, int64(len(data)))
+	}
 	h, err := native.Select(s, index)
 	if err != nil {
 		return nil, err
@@ -133,9 +144,9 @@ func readPlane(s *io.SectionReader, h native.Header, plane int, l picsetgo.Decod
 	if err := l.CheckRaster(w, height, h.Bytes*h.Channels); err != nil {
 		return nil, err
 	}
-	size := h.Size / h.Planes
+	size := w * height * h.Bytes * h.Channels
 	start := int64(h.Offset + plane*size)
-	if start+int64(size) > s.Size() {
+	if h.Compression == "" && start+int64(size) > s.Size() || h.Compression != "" && int64(h.Offset+h.Size) > s.Size() {
 		return nil, io.ErrUnexpectedEOF
 	}
 	im := &Image{
@@ -143,7 +154,11 @@ func readPlane(s *io.SectionReader, h native.Header, plane int, l picsetgo.Decod
 		bitpix: h.Bitpix, channels: h.Channels,
 		scale: h.BScale, zero: h.BZero, blank: h.Blank,
 	}
-	if _, err := s.ReadAt(im.Pix, start); err != nil {
+	if h.Compression != "" {
+		if err := h.ReadTiles(s, plane, im.Pix); err != nil {
+			return nil, err
+		}
+	} else if _, err := s.ReadAt(im.Pix, start); err != nil {
 		return nil, err
 	}
 	im.displayRange()
@@ -158,6 +173,13 @@ func readPlane(s *io.SectionReader, h native.Header, plane int, l picsetgo.Decod
 func (Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
+	}
+	if native.IsGzip(data) {
+		var err error
+		data, err = native.Expand(bytes.NewReader(data))
+		if err != nil {
+			return nil, err
+		}
 	}
 	s := io.NewSectionReader(bytes.NewReader(data), 0, int64(len(data)))
 	scan := native.Scanner{R: s}

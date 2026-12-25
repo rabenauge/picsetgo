@@ -15,6 +15,8 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/fitsinfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/netpbminfo"
 	"github.com/rabenauge/picsetgo/metadata/internal/pcxinfo"
+	"github.com/rabenauge/picsetgo/metadata/ser"
+	"github.com/rabenauge/picsetgo/metadata/xisf"
 )
 
 // FromImage snapshots the public metadata of an already decoded image.
@@ -41,6 +43,14 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 
 	fields := img.Meta
 	switch img.Format {
+	case "ser":
+		if v, ok := fields["ser"].(metadata.SERMetadata); ok {
+			ser.Apply(m, v)
+		}
+	case "xisf":
+		if v, ok := fields["xisf"].(metadata.XISFMetadata); ok {
+			xisf.Apply(m, v)
+		}
 	case "fits":
 		if h, ok := fields["fits"].(fits.Info); ok && len(h.Axes) >= 2 {
 			fitsinfo.Apply(m, h.Clone())

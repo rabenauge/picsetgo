@@ -38,6 +38,8 @@ func exportPage(path string, index int, dst io.Writer) error {
 | [JPEG](formats/jpeg.md#ultra-hdr) | Primary `image`, EXIF `preview` entries, then the Ultra HDR `gainMap` if present |
 | PSD/PSB | Primary `image` and supported embedded `preview` entries |
 | Camera RAW | Embedded `preview` images in decoder preference order |
+| [XISF](formats/xisf.md) | One `part` per top-level image, named by its optional ID |
+| [SER](formats/ser.md) | One `frame` per exposure. Timestamp differences give the interval to the next frame |
 | [FITS](formats/fits.md) | One `part` per image or cube plane. `SourceIndex` counts all HDUs, including skipped tables. `Layer` counts planes from zero. |
 | Multipart OpenEXR | Named `part` entries. The pixel decoder supports flat parts |
 

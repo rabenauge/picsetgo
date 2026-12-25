@@ -41,7 +41,7 @@ The [complete format index](formats/README.md) links each registry key to its gu
 Related keys share a guide when they use the same container or hardware layout.
 
 - [JPEG](formats/jpeg.md) · [Ultra HDR](formats/jpeg.md#ultra-hdr) · [MPO views](formats/mpo.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
-- [FITS images, data cubes and observation headers](formats/fits.md)
+- [FITS images and data cubes](formats/fits.md) · [PixInsight XISF](formats/xisf.md) · [SER video frames](formats/ser.md)
 - [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)
 - [Animation](formats/gif.md) · [Windows icons and cursors](formats/windows-icons.md) · [Apple icons](formats/apple-icons.md)
 - [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [MacPaint](formats/retro/macpaint.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)

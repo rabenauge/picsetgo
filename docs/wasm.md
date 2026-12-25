@@ -184,7 +184,7 @@ and omits optional source metadata.
 | Direct call | Effect |
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
-| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. For [FITS](formats/fits.md), `metadata.fits` includes the HDU number, sample scaling and header keywords. For [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
+| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. Inspect `metadata.ser` for [recording timestamps](formats/ser.md) or `metadata.xisf` for [image properties](formats/xisf.md). For [FITS](formats/fits.md), `metadata.fits` includes the HDU number, sample scaling and header keywords. For [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
 | `picsetgoSelectEntry(i, options?)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
 | `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
 | `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |
@@ -369,6 +369,7 @@ Pass the lowercase `format` key when using an encoder setting. Only the followin
 | `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
 | `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
 | [`tga`](formats/tga.md#export) | `0` or `1` | Raw truecolor (default) or RLE. |
+| [`fits`](formats/fits.md#export) | Integer | 0 keeps FITS or XISF precision and otherwise uses 16 bits. Use 8, 16, 32, 64 for integers or -32, -64 for floats. |
 | [`dds`](formats/textures/dds.md#export), [`gnf`](formats/textures/gnf.md#export) | Integer or `{compression, mipmaps}` | An integer adds mip levels to RGBA8. The object also selects BC1–BC7 compression. |
 | [`bntx`](formats/textures/bntx.md#export-a-texture) | `0` through `floor(log2(max(width, height)))` | Additional mip levels for a single RGBA8 texture. The default is zero. |
 | `ktx2` | `0`, `2`, `4` | Uncompressed RGBA8 or lossy PVRTC2 at 2 or 4 bits per pixel |

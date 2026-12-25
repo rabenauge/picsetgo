@@ -16,7 +16,7 @@ import (
 )
 
 func TestAllRegistersBundledFormatsAndMetadata(t *testing.T) {
-	want := []string{"amigaicon", "ani", "astc", "basis", "pkm", "cameraraw", "cur", "softimagepic", "artstudio", "atari8-scr", "avif", "blp", "bmp", "bntx", "bti", "dcx", "dds", "degas", "doodle", "eps", "farbfeld", "fits", "gemimg", "gif", "gim", "gnf", "pvr", "sgi", "sunras", "gvr", "heic", "icns", "ico", "ilbm", "pbm", "acbm", "anim", "rgb8", "rgbn", "deep", "macpaint", "mpo", "jpeg", "jp2", "j2k", "jpegxl", "jpegxr", "koala", "krita", "ktx1", "ktx2", "neochrome", "netpbm", "phm", "openexr", "openraster", "pcx", "png", "psd", "qoi", "radiance", "sixel", "tex0", "tga", "tiff", "tim", "tim2", "tpl", "vtf", "wbmp", "webp", "xbm", "xpm", "xvr", "xwd", "zxspectrum-scr"}
+	want := []string{"amigaicon", "ani", "astc", "basis", "pkm", "cameraraw", "cur", "softimagepic", "artstudio", "atari8-scr", "avif", "blp", "bmp", "bntx", "bti", "dcx", "dds", "degas", "doodle", "eps", "farbfeld", "ser", "xisf", "fits", "gemimg", "gif", "gim", "gnf", "pvr", "sgi", "sunras", "gvr", "heic", "icns", "ico", "ilbm", "pbm", "acbm", "anim", "rgb8", "rgbn", "deep", "macpaint", "mpo", "jpeg", "jp2", "j2k", "jpegxl", "jpegxr", "koala", "krita", "ktx1", "ktx2", "neochrome", "netpbm", "phm", "openexr", "openraster", "pcx", "png", "psd", "qoi", "radiance", "sixel", "tex0", "tga", "tiff", "tim", "tim2", "tpl", "vtf", "wbmp", "webp", "xbm", "xpm", "xvr", "xwd", "zxspectrum-scr"}
 	got := picsetgo.RegisteredFormats()
 	slices.Sort(got)
 	slices.Sort(want)

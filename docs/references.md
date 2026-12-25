@@ -2,6 +2,9 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
+- [FITS 4.0, including tiled compression](https://fits.gsfc.nasa.gov/standard40/fits_standard40aa.pdf) and [CFITSIO](https://heasarc.gsfc.nasa.gov/fitsio/).
+- [SER v3](https://grischa-hahn.hier-im-netz.de/astro/ser/SER%20Doc%20V3b.pdf) and [Siril byte order conventions](https://siril.readthedocs.io/en/latest/file-formats/SER.html).
+- [PixInsight XISF 1.0](https://pixinsight.com/doc/docs/XISF-1.0-spec/XISF-1.0-spec.html) and the [LZ4 decoder license](licenses/lz4-LICENSE).
 - Atari 8-bit GR0/ASC/SCR (Mad Studio Graphics 0): https://recoil.sourceforge.net/formats.html
 - Atari 8-bit character patterns and internal screen codes: https://www.atariarchives.org/c3ba/appendixa.php
 - Amiga IFF/ILBM, HAM, EHB, masks, ByteRun1: https://wiki.amigaos.net/wiki/ILBM_IFF_Interleaved_Bitmap

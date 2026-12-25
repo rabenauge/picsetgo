@@ -20,6 +20,8 @@ See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md)
   zero-based `pageIndex` and the total `pageCount`.
 - [Ultra HDR JPEG](../formats/jpeg.md#ultra-hdr) uses `jpeg` and reports
   gain map parameters in `hdr.gainMap`.
+- [SER](../formats/ser.md#metadata) exposes frame timestamps in `ser.timestampUTC`.
+- [XISF](../formats/xisf.md#metadata) exposes `xisf.properties`, `xisf.fileProperties` and `xisf.keywords`.
 - [FITS](../formats/fits.md#metadata) exposes observation data in `fits.keywords`.
   Look in `fits.primaryKeywords` for the primary header of an image extension.
 - [GNF](textures.md#playstation-4-gnf) and [BNTX](textures.md#nintendo-switch-bntx) report the selected texture in

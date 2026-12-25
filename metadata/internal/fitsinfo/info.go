@@ -19,6 +19,13 @@ func Apply(m *metadata.Metadata, info fits.Info) {
 	}
 	m.Width, m.Height = f.Axes[0], f.Axes[1]
 	t := &metadata.TechnicalMetadata{ByteOrder: "big", ColorModel: "Grayscale", Compression: "None", HasAlpha: new(false), Lossless: new(true)}
+	if f.Compression != "" {
+		m.Variant = "Tiled"
+		t.Compression = f.Compression
+		if len(f.Keywords["ZQUANTIZ"]) != 0 {
+			t.Lossless = nil
+		}
+	}
 	if f.Channels == 3 {
 		t.ColorModel = "RGB"
 	}

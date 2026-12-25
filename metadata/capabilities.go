@@ -74,6 +74,18 @@ func constraint(format string, f Field) FieldConstraints {
 	}
 	v := FieldConstraints{Type: "text", Encoding: "UTF-8"}
 	switch format {
+	case "fits":
+		if f == ExposureTime {
+			return FieldConstraints{Type: "decimal", Unit: "seconds", Syntax: "non-negative seconds"}
+		}
+		v.Encoding = "printable ASCII"
+		v.MaxBytes = 68
+		v.Syntax = "one card, apostrophes count twice"
+		if f == Comments {
+			v.MaxBytes = 72
+			v.Syntax = "one card"
+		}
+		return v
 	case "tga":
 		switch f {
 		case PixelAspectRatio:

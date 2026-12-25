@@ -17,13 +17,13 @@ type Adapter struct{ HDU *int }
 
 func (Adapter) ForEntry(index int) metadata.CapabilityProvider { return Adapter{HDU: &index} }
 func (Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: "fits", CanRead: true, SupportsRawMetadata: true, SupportedStandards: []string{"FITS"},
+	return metadata.Capabilities{Format: "fits", CanRead: true, CanRewriteLosslessly: true, SupportsRawMetadata: true, SupportedStandards: []string{"FITS"},
 		Fields: map[metadata.Field]metadata.FieldCapabilities{
-			metadata.Title:        {Read: true},
-			metadata.Authors:      {Read: true, Multiple: true},
-			metadata.Comments:     {Read: true, Multiple: true},
-			metadata.CameraModel:  {Read: true},
-			metadata.ExposureTime: {Read: true},
+			metadata.Title:        {Read: true, Set: true, Remove: true},
+			metadata.Authors:      {Read: true, Set: true, Add: true, Remove: true, Multiple: true},
+			metadata.Comments:     {Read: true, Set: true, Add: true, Remove: true, Multiple: true},
+			metadata.CameraModel:  {Read: true, Set: true, Remove: true},
+			metadata.ExposureTime: {Read: true, Set: true, Remove: true},
 		}}.Describe()
 }
 
@@ -48,7 +48,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			io.Seeker
 		}{r, seek}
 	}
-	h, err := native.Select(r, index)
+	h, err := native.SelectHeader(r, index)
 	if err != nil {
 		return nil, err
 	}
