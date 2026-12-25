@@ -11,8 +11,10 @@ import (
 	"github.com/rabenauge/picsetgo/internal/fits"
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/heif"
+	"github.com/rabenauge/picsetgo/internal/jlsfile"
 	"github.com/rabenauge/picsetgo/internal/pcxfile"
 	"github.com/rabenauge/picsetgo/internal/pxrfile"
+	"github.com/rabenauge/picsetgo/internal/sctfile"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/retro"
 )
@@ -54,6 +56,9 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 		return "fits", nil
 	}
 	h := string(b)
+	if strings.HasPrefix(h, "\xff\xd8\xff") && jlsfile.Probe(io.NewSectionReader(src, 0, size)) {
+		return "jpegls", nil
+	}
 	if identifyMPO != nil && strings.HasPrefix(h, "\xff\xd8\xff") {
 		return identifyMPO(ctx, src, size)
 	}
@@ -100,6 +105,15 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 	for _, sig := range signatures {
 		if strings.HasPrefix(h, sig.magic) {
 			return sig.format, nil
+		}
+	}
+	if size >= 82 {
+		var head [82]byte
+		if _, err := src.ReadAt(head[:], 0); err != nil {
+			return "", err
+		}
+		if sctfile.Match(head[:]) {
+			return "sct", nil
 		}
 	}
 	if len(b) >= 10 {

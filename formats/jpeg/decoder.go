@@ -24,7 +24,7 @@ import (
 
 type Decoder struct{}
 
-// AllowsSpecialization lets an indexed MPO file take precedence over JPEG.
+// AllowsSpecialization lets an indexed MPO file or a JPEG-LS stream take precedence over JPEG.
 func (Decoder) AllowsSpecialization() bool { return true }
 
 func (Decoder) Format() string { return "jpeg" }

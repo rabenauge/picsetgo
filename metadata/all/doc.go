@@ -15,6 +15,7 @@
 // png, psd, tiff and webp.
 //
 // The ani, dcx, dds and fits adapters support field edits without privacy cleanup.
+// JPEG-LS (jpegls), Scitex CT (sct),
 // Pixar Raster (pxr), SER (ser), XISF (xisf), MPO (mpo), Camera RAW (cameraraw), raw JPEG 2000 codestreams (j2k), NetPBM (netpbm)
 // and the texture keys astc, basis, blp, bntx, bti, gim, gnf, gvr, pkm, pvr, tex0, tim,
 // tim2, tpl, vtf and xvr are read-only. The screen adapters artstudio, atari8-scr,

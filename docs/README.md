@@ -40,9 +40,9 @@ reports the features and field operations available in your build.
 The [complete format index](formats/README.md) links each registry key to its guide.
 Related keys share a guide when they use the same container or hardware layout.
 
-- [JPEG](formats/jpeg.md) · [Ultra HDR](formats/jpeg.md#ultra-hdr) · [MPO views](formats/mpo.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
+- [JPEG](formats/jpeg.md) · [Ultra HDR](formats/jpeg.md#ultra-hdr) · [JPEG-LS](formats/jpegls.md) · [MPO views](formats/mpo.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
 - [FITS images and data cubes](formats/fits.md) · [PixInsight XISF](formats/xisf.md) · [SER video frames](formats/ser.md)
-- [Pixar Raster](formats/pxr.md) · [Softimage PIC](formats/softimage.md) · [SGI RGB and Sun Raster](formats/workstation.md)
+- [Scitex CT](formats/scitex.md) · [Pixar Raster](formats/pxr.md) · [Softimage PIC](formats/softimage.md) · [SGI RGB and Sun Raster](formats/workstation.md)
 - [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)
 - [Animation](formats/gif.md) · [Windows icons and cursors](formats/windows-icons.md) · [Apple icons](formats/apple-icons.md)
 - [Amiga](formats/retro/amiga.md) · [Atari](formats/retro/atari.md) · [Commodore 64](formats/retro/c64.md) · [MacPaint](formats/retro/macpaint.md) · [ZX Spectrum](formats/retro/zx-spectrum.md)

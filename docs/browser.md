@@ -38,6 +38,10 @@ For [MPO](formats/mpo.md), choose a JPEG view under **Image entry**.
 For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), choose the `gainMap` entry
 to inspect or save the auxiliary image separately.
 
+[JPEG-LS](formats/jpegls.md) previews show the source precision and
+whether the image is lossless. For [Scitex CT](formats/scitex.md), the
+summary reports the source color model. CMYK previews use RGB conversion.
+
 For [Pixar Raster](formats/pxr.md), the summary shows the sample depth and
 compression. The metadata table includes the header and its inline label.
 The preview maps 12-bit fixed-point samples to the display range.

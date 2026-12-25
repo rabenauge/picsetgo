@@ -41,6 +41,12 @@ For GIF output, including animated GIF when a decoder exposes frames:
 gifBytes, err := picsetgo.EncodeGIF(img)
 ```
 
+[JPEG-LS](formats/jpegls.md) exposes the coding precision and NEAR in
+`img.Meta["jpegls"].(jpegls.Header)`. [Scitex CT](formats/scitex.md)
+keeps four-channel data as `*image.CMYK` and exposes the separation mask
+in `img.Meta["sct"].(sct.Header)`. Use the PicSetGo registry or the
+format packages directly for these two formats.
+
 For [Pixar Raster](formats/pxr.md), `img.Meta["pxr"].(pxr.Header)` describes
 the source tiles. On 12-bit images, use `img.Image.(*pxr.Image12).Pix`
 to access the original fixed-point codes.

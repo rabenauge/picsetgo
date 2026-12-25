@@ -52,6 +52,12 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 	mux.HandleFunc("GET /sample.xisf", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(testfixture.XISF())
 	})
+	mux.HandleFunc("GET /sample.jls", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(testfixture.JPEGLS())
+	})
+	mux.HandleFunc("GET /sample.sct", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(testfixture.ScitexCT())
+	})
 	mux.HandleFunc("GET /sample.pxr", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(testfixture.PXR())
 	})

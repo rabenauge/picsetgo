@@ -10,9 +10,9 @@ Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen
 
 Die Markierung einer Überschrift gilt für alle darunter aufgeführten Punkte, soweit kein Einzelstatus angegeben ist. Bei Feldern gilt sie für Formate, die diese Angabe unterstützen. Maßgeblich ist die eigenständige [Metadaten-API](metadata/doc.go). Einige Decoder liefern darüber hinaus eigene Informationen.
 
-Die vollständige Version liest Metadaten für **53 Formatschlüssel**. Bei **22** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
+Die vollständige Version liest Metadaten für **55 Formatschlüssel**. Bei **22** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
 
-Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. Für Pixar Raster, SER, XISF, MacPaint, MPO, GNF und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `pxr`, `ser`, `xisf`, `macpaint`, `mpo`, `gnf` und `bntx`.
+Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. JPEG-LS verwendet `jpegls` und Scitex CT verwendet `sct`. Für Pixar Raster, SER, XISF, MacPaint, MPO, GNF und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `pxr`, `ser`, `xisf`, `macpaint`, `mpo`, `gnf` und `bntx`.
 
 ✅ **Retro-Grafik** – Die Phasen 1 bis 3 sind abgeschlossen. Das gemeinsame Datenmodell und der IFF-Leser liefern die Daten für `-metadata`, `-metadata-json` und die WASM-Demo. Die Checklisten in den Abschnitten 8 und 9 zeigen den Stand je Phase und IFF-Chunk.
 
@@ -131,6 +131,8 @@ Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne 
 
 ## 6. Dokumente und mehrseitige Bilder 🟡
 
+- ✅ [JPEG-LS](docs/formats/jpegls.md) liefert die Kommentare vor dem ersten Scan, die Bittiefe, die Kanalzahl und den NEAR-Wert in `Technical.Compression`.
+- ✅ [Scitex CT](docs/formats/scitex.md) übernimmt den Bildnamen als Titel und liefert das Farbmodell, die Bildmaße und den nativen Header.
 - ✅ [Pixar Raster](docs/formats/pxr.md) liefert in `Metadata.PXR` Version, Kanalmaske, Speicherverfahren, Blockgröße, Kachelmaße, Alphamodus und Versatz. Der Adapter übernimmt die Bildbezeichnung aus dem festen Header als `description` und bewahrt die 512 Originalbytes in `Native` auf. Fortsetzungsblöcke der Bezeichnung bleiben unberücksichtigt.
 - ✅ [SER](docs/formats/ser.md) meldet unter `Metadata.SER` unter anderem Beobachter, Teleskop, Instrument, Farbmuster, Bittiefe und den UTC-Zeitstempel des ausgewählten Frames. Die Abstände aufeinanderfolgender Zeitstempel stehen in `Animation.FrameMetadata`.
 - ✅ [XISF](docs/formats/xisf.md) liefert unter `Metadata.XISF` Bildeigenschaften, Dateieigenschaften und FITS-Schlüssel. Der Adapter liest den XML-Header ohne Dekompression der Bilder.
@@ -532,6 +534,8 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | TGA | ✅ | ✅ | P2 |
 | GIF | ✅ | ✅ | P2 |
 | ANI | ✅ | ✅ Bilddauer | – |
+| JPEG-LS | ✅ | Nur lesen | – |
+| Scitex CT | ✅ | Nur lesen | – |
 | Pixar Raster (PXR) | ✅ | Nur lesen | – |
 | FITS | ✅ pro Bild-HDU | ✅ ausgewählte Felder in unkomprimierten Headern ohne Prüfsumme | – |
 | XISF | ✅ pro Bild | Nur lesen | – |

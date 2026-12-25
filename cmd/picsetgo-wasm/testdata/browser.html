@@ -258,6 +258,14 @@ try {
     const secondPage = await createImageBitmap((await save("png")).blob);
     assert(secondPage.width === 4 && secondPage.height === 1, "Wrong DCX page export");
     secondPage.close();
+    for (const [ext, label] of [["jls", "JPEG-LS"], ["sct", "Scitex CT"]]) {
+        choose(await (await fetch("/sample." + ext)).blob(), "sample." + ext);
+        await until(() => ui.querySelector(".summary").textContent.includes(label) &&
+            ui.querySelector("img").naturalWidth === 3, "Missing " + label + " preview");
+        const exported = await createImageBitmap((await save("png")).blob);
+        assert(exported.width === 3 && exported.height === 2, "Wrong " + label + " export");
+        exported.close();
+    }
     choose(await (await fetch("/sample.pxr")).blob(), "sample.pxr");
     await until(() => ui.querySelector(".summary").textContent.includes("Pixar Raster") &&
         ui.querySelector("img").naturalWidth === 2, "Missing PXR preview");

@@ -809,6 +809,14 @@ export class PicsetgoConverter extends HTMLElement {
             info.push(`Page ${pageIndex + 1} of ${pageCount}`);
         }
         if (width && height) info.push(`${width} × ${height} px`);
+        if (sourceFormat === 'jpegls') {
+            info.push('JPEG-LS', `${meta.bitsPerChannel}-bit`, meta.channels === 1 ? 'Grayscale' : 'RGB');
+            const near = meta.jpegls?.Near;
+            if (near != null) info.push(near === 0 ? 'Lossless' : `NEAR=${near}`);
+        }
+        if (sourceFormat === 'sct') {
+            info.push('Scitex CT', '8-bit', { 1: 'Grayscale', 3: 'RGB', 4: 'CMYK' }[meta.channels]);
+        }
         if (sourceFormat === 'pxr' && this.original?.pxr) {
             const { storage, tileWidth, tileHeight } = this.original.pxr;
             info.push('Pixar Raster', `${meta.bitsPerChannel}-bit`, storage < 2 ? 'RLE' : 'Raw');

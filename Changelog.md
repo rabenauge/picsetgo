@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Import JPEG-LS grayscale and RGB images at 2–16 bits per channel, including near-lossless scans, and read JPEG-LS comments.
+- Import Scitex CT grayscale, RGB and CMYK images and read image titles and technical metadata. Both decoders are available in Go, the CLI and WebAssembly.
+
 - Import Pixar Raster (`.pxr`) in Go, the CLI and WebAssembly. Read 8-bit and 12-bit tiles, run-length packets, alpha, image labels and technical metadata.
 
 - Export one FITS image in Go, the CLI and WebAssembly with selectable integer or floating-point samples. Transfer observation metadata and edit selected fields in uncompressed FITS headers without changing pixel bytes.

@@ -9,6 +9,8 @@ Build the [CLI](getting-started.md) and run `picsetgo -help` for the flags inclu
 ```sh
 picsetgo -info photo.jpg
 picsetgo -o preview.png photo.jpg
+picsetgo -o scan.png scan.jls
+picsetgo -metadata-json proof.sct
 picsetgo -metadata-policy preserve -o render.png render.pxr
 picsetgo -tga-rle -o texture.tga texture.png
 picsetgo -o texture.dds texture.png
@@ -20,6 +22,10 @@ picsetgo -jpeg-quality 90 -o photo.jpg source.png
 ```
 
 PicSetGo detects input by content. The output extension selects an encoder unless you set `-format`. Use a separate output path to keep the original file. See [format support](formats/README.md) for codec options and limitations.
+
+Use `-metadata-json` for [JPEG-LS](formats/jpegls.md) comments and the
+NEAR parameter or the title of a [Scitex CT](formats/scitex.md) print.
+PNG conversion maps CMYK to RGB. Both input formats are read-only.
 
 For [Pixar Raster](formats/pxr.md), `-metadata-json` reports the file header
 and image label. PNG export uses the display range for 12-bit pictures.

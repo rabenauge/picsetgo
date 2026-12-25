@@ -181,6 +181,11 @@ with **Save as**. **Default view** reopens the original, including animation
 playback where supported. **Save all as PNGs in ZIP** uses default PNG settings
 and omits optional source metadata.
 
+The full build imports [JPEG-LS](formats/jpegls.md) as `jpegls` and
+[Scitex CT](formats/scitex.md) as `sct`. Normalized metadata includes
+JPEG-LS comments in `fields.comments` and Scitex names in `fields.title`
+when present. Both formats support preview and conversion.
+
 | Direct call | Effect |
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |

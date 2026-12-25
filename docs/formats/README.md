@@ -53,6 +53,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [j2k](jpeg2000.md) | Yes | Yes | - | Yes | - |
 | [jp2](jpeg2000.md) | Yes | Yes | - | Yes | Yes |
 | [jpeg](jpeg.md) | Yes | Yes | Yes | Yes | Yes |
+| [jpegls](jpegls.md) | Yes | - | - | Yes | - |
 | [jpegxl](jpegxl.md) | Yes | - | - | Yes | Yes |
 | [jpegxr](jpegxr.md) | Yes | - | Yes | Yes | Yes |
 | [koala](retro/c64.md) | Yes | Yes | - | Yes | - |
@@ -77,6 +78,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [radiance](radiance.md) | Yes | Yes | - | Yes | Yes |
 | [rgb8](retro/amiga.md) | Yes | - | - | Yes | Yes |
 | [rgbn](retro/amiga.md) | Yes | - | - | Yes | Yes |
+| [sct](scitex.md) | Yes | - | - | Yes | - |
 | [ser](ser.md) | Yes | - | Yes | Yes | - |
 | [sgi](workstation.md) | Yes | - | - | - | - |
 | [sixel](sixel.md) | Yes | Yes | - | - | - |

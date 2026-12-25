@@ -2,6 +2,8 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
+- [JPEG-LS overview](https://jpeg.org/jpegls/index.html) and [ITU-T T.87](https://www.itu.int/rec/T-REC-T.87/en), especially Annexes A and C.
+- [Scitex CT format](https://reference.wolfram.com/language/ref/format/SCT.html) and [ImageMagick SCT reader](https://github.com/ImageMagick/ImageMagick/blob/main/coders/sct.c).
 - [Pixar Image Computer User's Manual, The Format of Stored Pictures](https://bitsavers.org/pdf/pixar/Pixar_Image_Computer_Users_Manual_v1.2_Dec1986.pdf#page=194) and [Pillow's Pixar Raster decoder](https://pillow.readthedocs.io/en/latest/_modules/PIL/PixarImagePlugin.html).
 - [FITS 4.0, including tiled compression](https://fits.gsfc.nasa.gov/standard40/fits_standard40aa.pdf) and [CFITSIO](https://heasarc.gsfc.nasa.gov/fitsio/).
 - [SER v3](https://grischa-hahn.hier-im-netz.de/astro/ser/SER%20Doc%20V3b.pdf) and [Siril byte order conventions](https://siril.readthedocs.io/en/latest/file-formats/SER.html).
