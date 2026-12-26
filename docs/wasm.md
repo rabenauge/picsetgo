@@ -181,6 +181,12 @@ with **Save as**. **Default view** reopens the original, including animation
 playback where supported. **Save all as PNGs in ZIP** uses default PNG settings
 and omits optional source metadata.
 
+[TIFF and BigTIFF](formats/tiff.md) share the format key `tiff`.
+For a selected BigTIFF page, `picsetgoSelectEntry(i).metadata.meta.variant`
+is `BigTIFF`. Use `picsetgoEntryMetadata(i).metadata` to read `pageIndex`,
+`pageCount` and `fields` without rendering the page. The 64 MiB input
+limit applies to the whole file.
+
 The full build imports [JPEG-LS](formats/jpegls.md) as `jpegls` and
 [Scitex CT](formats/scitex.md) as `sct`. Normalized metadata includes
 JPEG-LS comments in `fields.comments` and Scitex names in `fields.title`

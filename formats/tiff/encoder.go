@@ -30,8 +30,11 @@ func init() {
 }
 
 func (Encoder) FormatInfo() picsetgo.ExportFormatInfo {
+	info := (Decoder{}).FormatInfo()
+	info.Description = "Classic TIFF image"
+	info.Extensions = []string{".tif", ".tiff"}
 	return picsetgo.ExportFormatInfo{
-		FormatInfo:           (Decoder{}).FormatInfo(),
+		FormatInfo:           info,
 		SupportsTransparency: true, SupportsPartialAlpha: true, MaxBitDepth: 16,
 	}
 }

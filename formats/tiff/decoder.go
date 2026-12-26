@@ -1,4 +1,4 @@
-// Package tiff registers a decoder and an encoder for classic TIFF images.
+// Package tiff registers a TIFF and BigTIFF decoder and a classic TIFF encoder.
 // [Encoder] writes the primary image with lossless Deflate compression by
 // default. Use [github.com/rabenauge/picsetgo/metadata/tiff] to inspect or
 // edit an existing TIFF or BigTIFF page without decoding pixels.
@@ -14,6 +14,7 @@ import (
 	"sort"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bigtiff"
 	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/tiffcodec"
 	stdtiff "golang.org/x/image/tiff"
@@ -42,14 +43,14 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format:      "tiff",
-		Description: "TIFF image (first page)",
-		Extensions:  []string{".tif", ".tiff"},
+		Description: "TIFF or BigTIFF image (first page)",
+		Extensions:  []string{".tif", ".tiff", ".btf", ".tf8", ".btiff"},
 		MimeTypes:   []string{"image/tiff"},
 	}
 }
 
 func (Decoder) Match(data []byte) bool {
-	return len(data) >= 4 && (string(data[:4]) == "II\x2a\x00" || string(data[:4]) == "MM\x00\x2a")
+	return bigtiff.Match(data) || len(data) >= 4 && (string(data[:4]) == "II\x2a\x00" || string(data[:4]) == "MM\x00\x2a")
 }
 
 func (d Decoder) MatchSignature(data []byte) bool { return d.Match(data) }
@@ -58,8 +59,11 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errNotTIFF
 	}
+	if bigtiff.Match(data) {
+		return d.decodeBigTIFF(bytes.NewReader(data), int64(len(data)))
+	}
 	data, warnings := repairTIFFDirectory(data)
-	img, err := d.decodeImage(bytes.NewReader(data))
+	img, err := d.decodeImage(bytes.NewReader(data), picsetgo.DecodeLimits{})
 	if err == nil {
 		img.Warnings = warnings
 	}
@@ -69,9 +73,12 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 func (d Decoder) decodeImage(r interface {
 	io.Reader
 	io.ReaderAt
-}) (*picsetgo.Image, error) {
+}, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	config, err := tiffcodec.Config(r)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := l.RasterBytes(config); err != nil {
 		return nil, err
 	}
 	img, err := stdtiff.Decode(r)
@@ -241,6 +248,9 @@ func missingRawStripByteCount(fileSize uint64, order binary.ByteOrder, tags map[
 }
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if bigtiff.Match(data) {
+		return bigConfig(bytes.NewReader(data), int64(len(data)))
+	}
 	data, _ = repairTIFFDirectory(data)
 	return tiffcodec.Config(bytes.NewReader(data))
 }
@@ -248,6 +258,9 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
 	if len(data) < 8 {
 		return nil, io.ErrUnexpectedEOF
+	}
+	if bigtiff.Match(data) {
+		return d.bigPages(data)
 	}
 	order, _ := firstTIFFDirectory(data)
 	pages, err := collectionindex.Pages(data, order)

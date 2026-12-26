@@ -33,6 +33,10 @@ fields** to select individual tags. Compare the original with the encoded
 file, check warnings and click **Download**. Changing the settings clears
 the previous download.
 
+For [TIFF and BigTIFF](formats/tiff.md), choose a page under **Image entry**
+to preview its pixels and inspect its metadata. **Apply EXIF orientation**
+uses that page’s orientation. Saving as TIFF produces a single classic TIFF image.
+
 For [MPO](formats/mpo.md), choose a JPEG view under **Image entry**.
 **Apply EXIF orientation** uses the selected view's orientation.
 For [Ultra HDR JPEG](formats/jpeg.md#ultra-hdr), choose the `gainMap` entry

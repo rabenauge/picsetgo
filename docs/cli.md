@@ -61,6 +61,10 @@ picsetgo -entry 2 -set-metadata frameDuration=120 -o edited.gif clip.gif
 picsetgo -export-all -format png -o icons.zip app.ico
 ```
 
+For [TIFF and BigTIFF](formats/tiff.md), each main directory is a page.
+Use `-entry 1 -metadata-json` for the second page. Metadata edits preserve
+the source variant. Encoding a new TIFF writes classic TIFF.
+
 For [FITS](formats/fits.md), `-entry` counts images and planes. The
 `fits.hdu` field also counts skipped tables and empty units. PNG export
 uses the 16-bit display range described in the FITS guide.

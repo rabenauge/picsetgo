@@ -139,7 +139,8 @@ Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne 
 - ✅ Der FITS-Adapter liest auch `.fits.gz` und gekachelte Rice- und GZIP-Bilddaten. Bei unkomprimierten Bild-HDU ohne Prüfsumme lassen sich Titel, Autoren, Kommentare, Kameramodell und Belichtungszeit ohne Änderung der Bilddaten bearbeiten. Der [FITS-Export](docs/formats/fits.md#export) übernimmt mit `preserve` zusätzlich ausgewählte Beobachtungsdaten einschließlich Teleskop und Filter.
 - ✅ [FITS](docs/formats/fits.md#metadata) liefert in `Metadata.FITS` die Nummer der gewählten Header/Data Unit (HDU), Achsen, Kanäle, `BITPIX`, `BSCALE`, `BZERO` und gegebenenfalls `BLANK`. `Collection.Metadata(i)` verwendet den Bildeintrag. Der direkte Adapter zählt bei der HDU-Auswahl auch leere Einheiten und Tabellen mit.
 - ✅ `Keywords` enthält die Werte der gewählten HDU einschließlich wiederholter `COMMENT`- und `HISTORY`-Karten. Bei Erweiterungen steht der primäre Header separat in `PrimaryKeywords`. Der Adapter liefert die ursprünglichen Headerblöcke in `Native`. Aus `OBJECT`, `AUTHOR`, `COMMENT`, `INSTRUME` und `EXPTIME` übernimmt er Titel, Autoren, Kommentare, Kameramodell und Belichtungszeit in die gemeinsamen Felder.
-- ✅ `PageCount` und `PageIndex` für DCX, MPO, TIFF, JPEG XR und die Teile von OpenEXR.
+- ✅ `PageCount` und `PageIndex` für DCX, MPO, TIFF, BigTIFF, JPEG XR und die Teile von OpenEXR.
+- ✅ BigTIFF verwendet den Formatschlüssel `tiff`, die Variante `BigTIFF` und die Formatversion `43`. Über `Collection.Metadata(i)` und `Collection.Decode(i)` lassen sich Metadaten und Bilddaten derselben Seite lesen. Metadatenänderungen erhalten die ursprünglichen Streifen und Kacheln.
 - ✅ [MPO](docs/formats/mpo.md) liest jede JPEG-Ansicht einzeln. `Metadata.MPF` enthält den Dateioffset, die Länge, den Bildtyp und die Angaben zum repräsentativen Bild und zu Abhängigkeiten. Je nach Aufnahme sind auch Bildnummer, Bezugsansicht, Konvergenzwinkel, Kameraabstand und vertikale Abweichung verfügbar. `PageIndex` beginnt bei 0. EXIF, XMP, IPTC, Kommentare und ICC-Profil stammen aus der ausgewählten Ansicht.
 - ✅ [DCX](docs/formats/dcx.md) importieren und die Auflösung jeder PCX-Seite einzeln lesen, setzen oder entfernen. Die kodierten Bilddaten bleiben erhalten. Ein Bildexport nach DCX ist derzeit nicht verfügbar.
 - ⬜ `PageNames` als gemeinsame Liste von Seitennamen.
@@ -527,7 +528,7 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | PNG einschließlich APNG | ✅ | ✅ | P1 |
 | JPEG einschließlich Ultra HDR | ✅ | ✅ Einzelbilder · ⬜ Ultra HDR | P1 |
 | WebP einschließlich Animationen | ✅ | ✅ | P1 |
-| TIFF | ✅ | ✅ | P1 |
+| TIFF und BigTIFF | ✅ | ✅ | P1 |
 | MPO | ✅ pro Ansicht | ⬜ | – |
 | DCX | ✅ | ✅ Auflösung pro Seite | – |
 | PSD/PSB | ✅ | ✅ | P2 |

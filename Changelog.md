@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Import BigTIFF strips and tiles in either byte order in Go, the CLI and WebAssembly. Select and orient individual pages, inspect their metadata and transfer supported fields during conversion. TIFF export writes classic TIFF.
 - Update `github.com/pierrec/lz4/v4` from v4.1.34 to v4.2.0 for XISF decompression.
 - Import JPEG-LS grayscale and RGB images at 2–16 bits per channel, including near-lossless scans, and read JPEG-LS comments.
 - Import Scitex CT grayscale, RGB and CMYK images and read image titles and technical metadata. Both decoders are available in Go, the CLI and WebAssembly.

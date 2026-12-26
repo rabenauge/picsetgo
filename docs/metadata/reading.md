@@ -16,6 +16,9 @@ picsetgo -entry 1 -metadata-json scan.tiff
 
 See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md) for supported fields. Use [entry metadata](../collections.md) to inspect a page, part, texture or frame.
 
+- [TIFF and BigTIFF](../formats/tiff.md#metadata) share the `tiff` key.
+  BigTIFF reports `variant` as `BigTIFF` and `technical.formatVersion` as
+  `43`. Use `pageIndex` and `pageCount` to identify the selected page.
 - [JPEG-LS](../formats/jpegls.md) reads comments before the first scan into `fields.comments` and reports NEAR in `technical.compression`.
 - [Scitex CT](../formats/scitex.md) maps the image name to `fields.title` and keeps the original header as a native block.
 - [Pixar Raster](../formats/pxr.md) exposes the fixed header in `pxr` and the inline label in `fields.description`.

@@ -3,12 +3,12 @@
 //
 //	import _ "github.com/rabenauge/picsetgo/formats/stdimage"
 //
-// The additional registrations cover ANI, ASTC, Basis Universal, BLP, BMP,
+// The additional registrations cover ANI, ASTC, Basis Universal, BigTIFF, BLP, BMP,
 // DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS, IFF ILBM/PBM/ACBM/ANIM/RGB8/RGBN/DEEP, JPEG XL, JPEG XR,
 // KTX1, KTX2, NetPBM, OpenEXR, PKM, PVR, Pixar Raster, QOI, Radiance HDR, SER, SGI, Softimage
 // PIC, Sun Raster, TEX0, TIM, TIM2, TPL, VTF, XISF and XVR.
 //
-// AVIF, GIF, JPEG, JPEG 2000, PNG, TIFF and WebP retain upstream Go
+// AVIF, GIF, JPEG, JPEG 2000, PNG, classic TIFF and WebP retain upstream Go
 // registrations. The PSD/PSB package registers its composite decoder directly.
 // Use the PicSetGo registry or format-specific functions for other formats.
 // No catch-all signature is registered.
@@ -48,6 +48,7 @@ import (
 	"github.com/rabenauge/picsetgo/formats/softimagepic"
 	"github.com/rabenauge/picsetgo/formats/sunras"
 	"github.com/rabenauge/picsetgo/formats/tex0"
+	"github.com/rabenauge/picsetgo/formats/tiff"
 	"github.com/rabenauge/picsetgo/formats/tim"
 	"github.com/rabenauge/picsetgo/formats/tim2"
 	"github.com/rabenauge/picsetgo/formats/tpl"
@@ -58,6 +59,9 @@ import (
 )
 
 func init() {
+	for _, magic := range []string{"II+\x00", "MM\x00+"} {
+		image.RegisterFormat("tiff", magic, tiff.Decode, tiff.DecodeConfig)
+	}
 	image.RegisterFormat("basis", basis.Magic, basis.Decode, basis.DecodeConfig)
 	image.RegisterFormat("astc", astc.Magic, astc.Decode, astc.DecodeConfig)
 	for _, magic := range []string{"PKM 10", "PKM 20"} {

@@ -1,4 +1,4 @@
-# TIFF
+# TIFF and BigTIFF
 
 [Documentation](../README.md) · [Format support](README.md)
 
@@ -6,9 +6,9 @@
 
 | Operation | Support |
 | --- | --- |
-| Input | TIFF decoder for `.tif`/`.tiff` images, by [`golang.org/x/image/tiff`](https://pkg.go.dev/golang.org/x/image/tiff), preserving 8/16-bit channels and alpha |
-| Output | TIFF (`.tif`, `.tiff`), with lossless compression and 16-bit channels |
-| Image collections | Each main directory in a classic TIFF is a page. Use `picsetgo -entry 1 -o page.png scan.tiff` for the second page. See [entry selection](../collections.md). |
+| Input | TIFF and BigTIFF in either byte order (`.tif`, `.tiff`, `.btf`, `.tf8`, `.btiff`) |
+| Output | Classic TIFF (`.tif`, `.tiff`), with lossless compression and 16-bit channels |
+| Image collections | One page per main image directory in both variants. See [entry selection](../collections.md). |
 
 ## Writing
 
@@ -16,25 +16,41 @@
 picsetgo -o archive.tiff source.png
 ```
 
-TIFF writes one image with lossless Deflate compression, supporting 8- or
-16-bit channels and alpha. Pass `*tiff.EncodeOptions` with `Uncompressed: true`
-to write an uncompressed TIFF from Go.
+The encoder writes one classic TIFF image with lossless Deflate compression,
+supporting 8- or 16-bit channels and alpha. Pass `*tiff.EncodeOptions` with
+`Uncompressed: true` to write an uncompressed TIFF from Go.
 
 ## Reading and limitations
 
-The TIFF decoder uses `golang.org/x/image/tiff` for classic little- and
-big-endian TIFF files. Supported color models and compression methods follow
-that library. The first directory is normalized when older scanners store
-its tags out of order. For a single uncompressed strip with no byte-count tag,
-the decoder derives the exact raster length only when the required layout fields
-are present and the bytes fit in the file. `picsetgo.Decode` returns the first page.
-Use [the collection API](../collections.md) to select other pages.
-BigTIFF supports [metadata operations](#metadata) only. The pixel decoder
-leaves orientation unchanged by default. See [EXIF display orientation](../previews.md#exif-display-orientation) for previews and exports. PNG export preserves decoded 16-bit channels and alpha.
+PicSetGo detects both variants by content under the key `tiff`.
+`picsetgo.Decode` reads the first page. Use [the collection API](../collections.md)
+or the CLI to select another page. These commands inspect the second page
+and convert it to PNG with compatible metadata.
 
-For seekable TIFF files, the standard decoder uses random access to read the directories
-and raster data needed for the first page. Forward-only inputs and files
-requiring the legacy directory repairs use buffered decoding.
+```sh
+picsetgo -collection scan.btf
+picsetgo -entry 1 -metadata-json scan.btf
+picsetgo -entry 1 -metadata-policy preserve -o page.png scan.btf
+```
+
+BigTIFF uses 64-bit directory offsets and counts. PicSetGo validates the
+selected page's strip or tile ranges and presents its raster tags to
+[`golang.org/x/image/tiff`](https://pkg.go.dev/golang.org/x/image/tiff).
+Both variants use that library's color models and compression methods.
+BigTIFF supports up to 1,048,576 strips or tiles per page. Separate color
+planes, sparse blocks and JPEG-compressed tiles or strips are unsupported.
+The decoder keeps the stored orientation by default. See
+[EXIF display orientation](../previews.md#exif-display-orientation) for
+previews and exports. PNG export preserves decoded 16-bit channels and alpha.
+
+The input limit is **512 MiB** in Go and the CLI and **64 MiB** in the
+browser, including all pages. The limit also applies to seekable files.
+For a seekable input, first-page decoding reads only the required directory,
+tag values and raster data. Forward-only inputs use buffered decoding.
+
+For classic TIFF from older scanners, the decoder sorts out-of-order tags
+and can infer a missing byte count for a single uncompressed strip when
+the layout is known and the bytes fit in the file. Repairs use buffered input.
 
 Image dimensions are checked before raster decoding. In addition to the shared
 pixel limit, a conservative eight bytes per pixel must fit the 512 MiB buffer
@@ -42,7 +58,11 @@ limit, including when the source uses fewer bytes per pixel.
 
 ## Metadata
 
-TIFF defaults to the first page. Register `tiff.Adapter{Page: 1}` to read or edit
+The metadata adapter reads both variants independently of pixel decoding.
+BigTIFF reports `Variant: "BigTIFF"` and `Technical.FormatVersion: "43"`.
+Metadata edits keep the original variant and byte order.
+
+The adapter defaults to the first page. Register `tiff.Adapter{Page: 1}` to read or edit
 the second page. The result includes its zero-based `PageIndex`, the total
 `PageCount` in the main directory chain and the selected page's dimensions.
 DocumentName, PageName, ICC, IPTC and Photoshop resource tags are available

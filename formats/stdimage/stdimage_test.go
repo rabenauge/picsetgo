@@ -20,12 +20,13 @@ import (
 	stdtiff "golang.org/x/image/tiff"
 )
 
-func TestStandardANIAndSoftimagePIC(t *testing.T) {
+func TestStandardFileRegistrations(t *testing.T) {
 	for _, tc := range []struct {
 		name, path    string
 		width, height int
 	}{
 		{"ani", "../../testimgs/cursors/pointer.ani", 3, 3},
+		{"tiff", "../../metadata/tiff/testdata/big-be.tif", 19, 7},
 		{"softimagepic", "../softimagepic/testdata/qt-rgba.pic", 3, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

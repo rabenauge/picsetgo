@@ -26,7 +26,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | Input | Entries in the collection |
 | --- | --- |
 | Ordinary stills | One `image` |
-| Classic TIFF and JPEG XR | One `page` per main directory |
+| [TIFF and BigTIFF](formats/tiff.md), JPEG XR | One `page` per main directory |
 | [MPO](formats/mpo.md) | One `page` per JPEG view in MPF index order |
 | [DCX](formats/dcx.md) | One `page` per embedded PCX image |
 | ICO, CUR and ICNS | Individual `icon` renditions, with CUR hotspots |

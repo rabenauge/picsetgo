@@ -5,8 +5,10 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo"
+	"github.com/rabenauge/picsetgo/internal/bigtiff"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
+	"github.com/rabenauge/picsetgo/internal/previewcodec/tiffcodec"
 )
 
 // Decode reads the first TIFF page as a *picsetgo.Image. Seekable sources
@@ -30,10 +32,50 @@ func Decode(r io.Reader) (image.Image, error) {
 	return img, nil
 }
 
-// MatchReaderAtPrefix recognizes the byte-order signatures of classic TIFF.
+// DecodeConfig reads the first page's dimensions and color model without
+// decoding pixels. Forward-only sources are buffered for directory access.
+func DecodeConfig(r io.Reader) (image.Config, error) {
+	section, err := imagelimit.InputSection(r)
+	if err != nil {
+		return image.Config{}, err
+	}
+	if section != nil {
+		var sig [4]byte
+		if _, err := section.ReadAt(sig[:], 0); err != nil {
+			return image.Config{}, err
+		}
+		if bigtiff.Match(sig[:]) {
+			return bigConfig(section, section.Size())
+		}
+		cfg, err := tiffcodec.Config(section)
+		if err == nil || !hasTIFFDirectoryRepair(section) {
+			return cfg, err
+		}
+		r = section
+	}
+	data, err := imagelimit.ReadInput(r)
+	if err != nil {
+		return image.Config{}, err
+	}
+	return (Decoder{}).ImageConfig(data)
+}
+
+func bigConfig(src io.ReaderAt, size int64) (image.Config, error) {
+	page, err := bigtiff.FirstDirectory(src, size)
+	if err != nil {
+		return image.Config{}, err
+	}
+	r, err := classicView(page, false)
+	if err != nil {
+		return image.Config{}, err
+	}
+	return tiffcodec.Config(r)
+}
+
+// MatchReaderAtPrefix recognizes the byte-order signatures of TIFF and BigTIFF.
 func (d Decoder) MatchReaderAtPrefix(data []byte) bool { return d.Match(data) }
 
-// DecodeReaderAt decodes the first page of a classic TIFF. It buffers input
+// DecodeReaderAt decodes the first page of a TIFF or BigTIFF. It buffers input
 // for the legacy directory repairs when direct decoding fails.
 func (d Decoder) DecodeReaderAt(r io.ReaderAt, size int64) (*picsetgo.Image, bool, error) {
 	section := io.NewSectionReader(r, 0, size)
@@ -48,7 +90,11 @@ func (d Decoder) DecodeReaderAt(r io.ReaderAt, size int64) (*picsetgo.Image, boo
 	if size > imagelimit.MaxBytes {
 		return nil, true, imagelimit.ErrInputTooLarge
 	}
-	img, err := d.decodeImage(section)
+	if bigtiff.Match(signature[:]) {
+		img, err := d.decodeBigTIFF(r, size)
+		return img, true, err
+	}
+	img, err := d.decodeImage(section, picsetgo.DecodeLimits{})
 	if err == nil || !hasTIFFDirectoryRepair(section) {
 		return img, true, err
 	}

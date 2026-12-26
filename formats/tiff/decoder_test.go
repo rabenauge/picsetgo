@@ -276,7 +276,7 @@ func TestTIFFSignature(t *testing.T) {
 	}{
 		{"II\x2a\x00", true}, {"MM\x00\x2a", true},
 		{"", false}, {"II\x2a", false}, {"MM\x2a\x00", false},
-		{"II\x2b\x00", false}, {"MM\x00\x2b", false}, {"BM\x2a\x00", false},
+		{"II\x2b\x00", true}, {"MM\x00\x2b", true}, {"BM\x2a\x00", false},
 	} {
 		if got := (Decoder{}).Match([]byte(tc.data)); got != tc.want {
 			t.Errorf("Match(%q)=%v, want %v", tc.data, got, tc.want)

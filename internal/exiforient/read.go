@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"iter"
+
+	"github.com/rabenauge/picsetgo/internal/bigtiff"
 )
 
 // JPEG reads APP1 segments before the first scan. The pixel decoder
@@ -92,6 +94,13 @@ func TIFF(data []byte) int {
 func Read(format string, data []byte) int {
 	switch format {
 	case "tiff":
+		if bigtiff.Match(data) {
+			d, err := bigtiff.FirstDirectory(bytes.NewReader(data), int64(len(data)))
+			if err != nil {
+				return 1
+			}
+			return max(1, d.Orientation())
+		}
 		return TIFF(data)
 	case "jpeg", "mpo":
 		return JPEG(data)

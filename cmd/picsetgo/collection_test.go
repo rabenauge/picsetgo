@@ -73,3 +73,18 @@ func TestCollectionCLI(t *testing.T) {
 		t.Fatal(g, err)
 	}
 }
+
+func TestBigTIFFCLI(t *testing.T) {
+	const input = "../../metadata/tiff/testdata/big-be.tif"
+	out, stderr, code := runCLI(t, "-entry", "1", "-metadata-json", input)
+	if code != 0 || !strings.Contains(out, "BigTIFF") || !strings.Contains(out, "caption 1") {
+		t.Fatal(out, stderr)
+	}
+	dst := filepath.Join(t.TempDir(), "second.png")
+	if out, stderr, code := runCLI(t, "-entry", "1", "-metadata-policy", "preserve", "-o", dst, input); code != 0 {
+		t.Fatal(out, stderr)
+	}
+	if out, stderr, code := runCLI(t, "-metadata-json", dst); code != 0 || !strings.Contains(out, "caption 1") {
+		t.Fatal(out, stderr)
+	}
+}

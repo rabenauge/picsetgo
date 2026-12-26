@@ -33,7 +33,7 @@ func TestAllRegistersBundledFormatsAndMetadata(t *testing.T) {
 			t.Errorf("missing/duplicate metadata: %+v", info)
 		}
 		seen[info.Format] = true
-		if info.Format == "tiff" && (!slices.Equal(info.Extensions, []string{".tif", ".tiff"}) || !slices.Equal(info.MimeTypes, []string{"image/tiff"})) {
+		if info.Format == "tiff" && (!slices.Equal(info.Extensions, []string{".tif", ".tiff", ".btf", ".tf8", ".btiff"}) || !slices.Equal(info.MimeTypes, []string{"image/tiff"})) {
 			t.Errorf("TIFF metadata=%+v", info)
 		}
 		if info.Format == "heic" && (!slices.Equal(info.Extensions, []string{".heic", ".heif"}) || !slices.Equal(info.MimeTypes, []string{"image/heic", "image/heif"})) {

@@ -34,7 +34,7 @@
 // to list entries without decoding the pixels. Close the collection after use.
 // [Collection.Entries] returns the available pages, frames, layers, previews,
 // gain maps, textures and mip levels. Pass an entry's Index to [Collection.Decode]
-// or [Collection.Metadata]. For individual MPO views and TIFF pages,
+// or [Collection.Metadata]. For individual MPO views and pages in TIFF or BigTIFF,
 // [Collection.DecodeOriented] applies the selected image's EXIF orientation.
 //
 // # Metadata
@@ -81,7 +81,7 @@
 //   - JPEG, including Ultra HDR JPEG with a gain map
 //   - JPEG-LS (lossless and near-lossless grayscale and RGB, 2–16 bits)
 //   - Multi-Picture Object (MPO) stereo pairs and other indexed JPEG views
-//   - PNG, GIF, BMP, TIFF, WebP
+//   - PNG, GIF, BMP, TIFF (including BigTIFF import), WebP
 //   - AVIF, HEIC/HEIF (with libheif), JPEG 2000 (JP2 and J2K), JPEG XL, JPEG XR
 //   - TGA, PCX, DCX, QOI, Farbfeld
 //   - NetPBM (PBM, PGM, PPM, PAM, PFM, PHM)

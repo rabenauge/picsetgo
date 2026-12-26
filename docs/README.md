@@ -1,5 +1,10 @@
 # PicSetGo documentation
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/rabenauge/picsetgo.svg)](https://pkg.go.dev/github.com/rabenauge/picsetgo)
+[![CLI guide](https://img.shields.io/badge/CLI-guide-475569)](cli.md)
+[![Metadata API](https://img.shields.io/badge/metadata-API-0F766E)](metadata/api.md)
+[![WebAssembly guide](https://img.shields.io/badge/WebAssembly-guide-654FF0)](wasm.md)
+
 [Project home](../README.md) · [Format support](formats/README.md) · [Browser converter](https://rabenauge.github.io/picsetgo/)
 
 ## Start here
@@ -40,7 +45,7 @@ reports the features and field operations available in your build.
 The [complete format index](formats/README.md) links each registry key to its guide.
 Related keys share a guide when they use the same container or hardware layout.
 
-- [JPEG](formats/jpeg.md) · [Ultra HDR](formats/jpeg.md#ultra-hdr) · [JPEG-LS](formats/jpegls.md) · [MPO views](formats/mpo.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
+- [JPEG](formats/jpeg.md) · [Ultra HDR](formats/jpeg.md#ultra-hdr) · [JPEG-LS](formats/jpegls.md) · [MPO views](formats/mpo.md) · [Camera RAW previews](formats/camera-raw.md) · [TIFF and BigTIFF pages](formats/tiff.md) · [DCX pages](formats/dcx.md)
 - [FITS images and data cubes](formats/fits.md) · [PixInsight XISF](formats/xisf.md) · [SER video frames](formats/ser.md)
 - [Scitex CT](formats/scitex.md) · [Pixar Raster](formats/pxr.md) · [Softimage PIC](formats/softimage.md) · [SGI RGB and Sun Raster](formats/workstation.md)
 - [Photoshop composites](formats/photoshop.md) · [OpenRaster layers](formats/openraster.md) · [OpenEXR parts](formats/openexr.md)

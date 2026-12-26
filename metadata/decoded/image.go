@@ -70,14 +70,18 @@ func FromImage(img *picsetgo.Image) (*metadata.Metadata, error) {
 		if h, ok := fields["fits"].(fits.Info); ok && len(h.Axes) >= 2 {
 			fitsinfo.Apply(m, h.Clone())
 		}
-	case "mpo":
+	case "mpo", "tiff":
 		if index, ok := fields["pageIndex"].(int); ok {
 			if count, _ := fields["pageCount"].(int); index >= 0 && index < count {
 				m.PageIndex, m.PageCount = &index, count
 			}
 		}
 		m.Variant, _ = fields["variant"].(string)
-		if mp, ok := fields["mpf"].(metadata.MPImage); ok {
+		if img.Format == "tiff" && m.Variant == "BigTIFF" {
+			order, _ := fields["byteOrder"].(string)
+			m.Technical = &metadata.TechnicalMetadata{FormatVersion: "43", ByteOrder: order}
+		}
+		if mp, ok := fields["mpf"].(metadata.MPImage); img.Format == "mpo" && ok {
 			m.MPF = &mp
 		}
 	case "jpeg":

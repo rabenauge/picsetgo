@@ -1,11 +1,15 @@
 # PicSetGo
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/rabenauge/picsetgo.svg)](https://pkg.go.dev/github.com/rabenauge/picsetgo)
-[![Documentation checks](https://img.shields.io/github/actions/workflow/status/rabenauge/picsetgo/docs.yml?branch=main&label=docs)](docs/README.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![WebAssembly demo](https://img.shields.io/badge/WebAssembly-demo-654FF0)](https://rabenauge.github.io/picsetgo/)
 [![Latest tagged release](https://img.shields.io/github/v/tag/rabenauge/picsetgo?sort=semver&label=release)](https://github.com/rabenauge/picsetgo/tags)
+[![Minimum Go version](https://img.shields.io/github/go-mod/go-version/rabenauge/picsetgo)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Go tests](https://github.com/rabenauge/picsetgo/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/rabenauge/picsetgo/actions/workflows/tests.yml)
+[![Documentation checks](https://img.shields.io/github/actions/workflow/status/rabenauge/picsetgo/docs.yml?branch=main&label=docs)](https://github.com/rabenauge/picsetgo/actions/workflows/docs.yml)
+
+[![Go Reference](https://pkg.go.dev/badge/github.com/rabenauge/picsetgo.svg)](https://pkg.go.dev/github.com/rabenauge/picsetgo)
+[![CLI guide](https://img.shields.io/badge/CLI-guide-475569)](docs/cli.md)
+[![Metadata API](https://img.shields.io/badge/metadata-API-0F766E)](docs/metadata/api.md)
+[![WebAssembly demo](https://img.shields.io/badge/WebAssembly-demo-654FF0)](https://rabenauge.github.io/picsetgo/)
 
 **Read the past. Preserve the present. Convert for the future.**
 
@@ -15,9 +19,12 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-The default build supports **81 format keys for import** and **33 for export**.
+[![Import: 81 format keys](https://img.shields.io/badge/import-81%20keys-0369A1)](docs/formats/README.md)
+[![Export: 33 format keys](https://img.shields.io/badge/export-33%20keys-0F766E)](docs/formats/README.md)
 <!-- /format-counts -->
-Each key counts once, even when it covers several variants. For example,
+
+These counts cover the default build. Each format key counts once, even
+when it covers several variants. For example,
 `jpeg` imports both standard JPEG and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr).
 The import count includes [`xyze`](docs/formats/radiance.md) through the
 Radiance decoder and excludes [HEIC](docs/formats/heic.md), which requires
@@ -54,7 +61,7 @@ and PixelEdith, a pixel art tool.
 | --- | --- |
 | Photography and web | [JPEG](docs/formats/jpeg.md) and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr), [JPEG-LS](docs/formats/jpegls.md), [MPO stereo pairs](docs/formats/mpo.md), [PNG and APNG](docs/formats/png.md), [GIF](docs/formats/gif.md), [WebP](docs/formats/webp.md), [AVIF](docs/formats/avif.md), [camera RAW previews](docs/formats/camera-raw.md) |
 | Astronomy | [FITS](docs/formats/fits.md) import and export, gzip and tiled FITS input, [PixInsight XISF](docs/formats/xisf.md) images and [SER](docs/formats/ser.md) video frames |
-| Documents and HDR | [TIFF](docs/formats/tiff.md), [DCX](docs/formats/dcx.md), [Scitex CT](docs/formats/scitex.md), [Pixar Raster](docs/formats/pxr.md), [Photoshop](docs/formats/photoshop.md), [OpenRaster](docs/formats/openraster.md), [OpenEXR](docs/formats/openexr.md), [Radiance](docs/formats/radiance.md), [PHM](docs/formats/netpbm.md#phm-import) |
+| Documents and HDR | [TIFF and BigTIFF](docs/formats/tiff.md), [DCX](docs/formats/dcx.md), [Scitex CT](docs/formats/scitex.md), [Pixar Raster](docs/formats/pxr.md), [Photoshop](docs/formats/photoshop.md), [OpenRaster](docs/formats/openraster.md), [OpenEXR](docs/formats/openexr.md), [Radiance](docs/formats/radiance.md), [PHM](docs/formats/netpbm.md#phm-import) |
 | Icons and cursors | [ICO, CUR and ANI](docs/formats/windows-icons.md), [ICNS](docs/formats/apple-icons.md), [Amiga Workbench](docs/formats/retro/amiga-icons.md) |
 | Games and textures | [TGA](docs/formats/tga.md), [DDS](docs/formats/textures/dds.md) and [PS4 GNF](docs/formats/textures/gnf.md) (RGBA8 and BC1–BC7 import and export), [KTX2](docs/formats/textures/ktx2.md), [Basis Universal](docs/formats/textures/basis.md), [PlayStation TIM](docs/formats/textures/playstation.md), [Nintendo TPL](docs/formats/textures/tpl.md), [Switch BNTX](docs/formats/textures/bntx.md) |
 | Retro graphics | [Amiga IFF](docs/formats/retro/amiga.md) (ILBM, ACBM, PBM, ANIM, [RGB8, RGBN and DEEP](docs/formats/retro/amiga.md#rgb8-rgbn-and-deep)), [MacPaint](docs/formats/retro/macpaint.md), [Atari](docs/formats/retro/atari.md), [Commodore 64](docs/formats/retro/c64.md), [ZX Spectrum](docs/formats/retro/zx-spectrum.md) |

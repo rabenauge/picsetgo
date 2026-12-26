@@ -1,5 +1,10 @@
 # Development
 
+[![Minimum Go version](https://img.shields.io/github/go-mod/go-version/rabenauge/picsetgo)](../../go.mod)
+[![Go tests](https://github.com/rabenauge/picsetgo/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/rabenauge/picsetgo/actions/workflows/tests.yml)
+[![Documentation checks](https://img.shields.io/github/actions/workflow/status/rabenauge/picsetgo/docs.yml?branch=main&label=docs)](https://github.com/rabenauge/picsetgo/actions/workflows/docs.yml)
+[![Browser converter deployment](https://img.shields.io/github/actions/workflow/status/rabenauge/picsetgo/pages.yml?branch=main&label=demo)](https://github.com/rabenauge/picsetgo/actions/workflows/pages.yml)
+
 [PicSetGo](../../README.md) · [Documentation](../README.md)
 
 ## Contributing
@@ -43,8 +48,8 @@ The [architecture overview](architecture.md) follows an image from detection to 
 Keep user guides in English. Put a format's examples, variants and limitations in its guide under `docs/formats/`. The guide declares the registry keys it covers in a single HTML comment such as `<!-- formats: ico cur ani -->`. Each key belongs to one guide. Related formats can share a page.
 
 Run `make docs` after changing a codec, adapter or guide assignment. It updates
-the [format table](../formats/README.md), the `format-counts` block in the
-[project README](../../README.md) and the metadata registry count in
+the [format table](../formats/README.md), the import and export badges there
+and in the [project README](../../README.md), and the metadata registry count in
 [the Go package documentation](../../doc.go) and the
 [German metadata overview](../../PicSetGo-Metadata-API.md). Commit the
 updated files together.

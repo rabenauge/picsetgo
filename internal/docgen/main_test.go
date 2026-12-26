@@ -89,8 +89,13 @@ func TestReadmeCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != before+"The default build supports **12 format keys for import** and **3 for export**."+after {
+	if !strings.HasPrefix(got, before) || !strings.HasSuffix(got, after) ||
+		!strings.Contains(got, "import-12%20keys-") || !strings.Contains(got, "export-3%20keys-") ||
+		strings.Count(got, "](docs/formats/README.md)") != 2 {
 		t.Fatalf("unexpected README: %s", got)
+	}
+	if updated, err := counts.updateReadme(got); err != nil || updated != got {
+		t.Fatalf("regenerating badges changed the README: %s, %v", updated, err)
 	}
 	for _, invalid := range []string{"", before, after, after + before, original + original} {
 		if _, err := counts.updateReadme(invalid); err == nil {

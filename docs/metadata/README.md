@@ -1,5 +1,9 @@
 # Metadata
 
+[![Go Reference for metadata](https://pkg.go.dev/badge/github.com/rabenauge/picsetgo/metadata.svg)](https://pkg.go.dev/github.com/rabenauge/picsetgo/metadata)
+[![Supported metadata fields](https://img.shields.io/badge/metadata-fields-0F766E)](fields.md)
+[![Privacy cleanup](https://img.shields.io/badge/privacy-cleanup-475569)](privacy.md)
+
 [PicSetGo](../../README.md) · [Documentation](../README.md)
 
 Read and edit metadata in the original container, or choose what to carry over when converting to another format. An ordinary metadata rewrite preserves the encoded image data. Removing an active field can leave old bytes in the file. Use [privacy cleanup](privacy.md) when those bytes matter.

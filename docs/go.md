@@ -194,6 +194,11 @@ functions accept up to 512 MiB of encoded input. A forward-only stream may be
 read one byte past the limit to detect overflow and return
 `picsetgo.ErrInputTooLarge`.
 
+[BigTIFF](formats/tiff.md) shares the `tiff` registry key. Check
+`img.Meta["variant"] == "BigTIFF"` after decoding. Use `OpenCollection`
+and call `Metadata(i)` and `Decode(i)` for the same zero-based page.
+The default decoder reads the first page.
+
 To enable the additional formats for Go's `image.Decode` and
 `image.DecodeConfig`, replace the `formats/all` side-effect import with:
 
@@ -214,11 +219,11 @@ config, format, err := image.DecodeConfig(headerReader)
 ```
 
 `formats/stdimage` also enables all bundled decoders in PicSetGo's own
-registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BLP, BMP, DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS,
+registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BigTIFF, BLP, BMP, DCX, DDS, Farbfeld, FITS, GIM, GVR, ICNS,
 JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, Pixar Raster, PKM, PVR,
 Radiance HDR, SER, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XISF, XVR and
 IFF ILBM/PBM/ACBM/RGB8/RGBN/DEEP/ANIM. The existing
-`formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, TIFF and
+`formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, classic TIFF and
 WebP keep their Go decoders and their PicSetGo adapters; the bridge does not
 register competing implementations for them. As with any Go image codec,
 an already registered matching decoder takes precedence.
@@ -226,7 +231,7 @@ an already registered matching decoder takes precedence.
 For the additional PicSetGo codecs, `image.Decode` returns `*picsetgo.Image`
 through the `image.Image` interface. Its image methods expose the same primary
 image as the existing API; callers can type-assert the wrapper to inspect
-`Frames`, `Meta` or `Warnings`. For GIF, TIFF and WebP, use
+`Frames`, `Meta` or `Warnings`. For GIF, classic TIFF and WebP, use
 `picsetgo.DecodeReader` when those PicSetGo fields or compatibility handling are
 needed. The standard format name for NetPBM is `netpbm`; the wrapper's `Format`
 identifies the decoded variant as `pbm`, `pgm`, `ppm`, `pam`, `pfm` or `phm`.
