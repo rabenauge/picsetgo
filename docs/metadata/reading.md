@@ -30,7 +30,7 @@ See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md)
 - [XISF](../formats/xisf.md#metadata) exposes `xisf.properties`, `xisf.fileProperties` and `xisf.keywords`.
 - [FITS](../formats/fits.md#metadata) exposes observation data in `fits.keywords`.
   Look in `fits.primaryKeywords` for the primary header of an image extension.
-- [GNF](textures.md#playstation-4-gnf) and [BNTX](textures.md#nintendo-switch-bntx) report the selected texture in
+- [GXT](textures.md#playstation-vita-gxt), [CTPK](textures.md#nintendo-3ds-bclim-and-ctpk), [GNF](textures.md#playstation-4-gnf) and [BNTX](textures.md#nintendo-switch-bntx) report the selected texture in
   `texture`. The entry descriptor identifies its layer and mip level.
 
 ## Metadata sources and conflicts

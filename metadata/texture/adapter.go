@@ -19,6 +19,7 @@ import (
 type Adapter struct{ Format string }
 
 var readers = map[string]func(*document) error{
+	"bclim": (*document).ctr, "ctpk": (*document).ctr, "gxt": (*document).gxt,
 	"astc": (*document).astc, "pkm": (*document).pkm, "basis": (*document).basis,
 	"gnf": (*document).gnf, "bntx": (*document).bntx, "blp": (*document).blp, "vtf": (*document).vtf, "pvr": (*document).pvr,
 	"tim": (*document).tim, "tim2": (*document).tim2, "gim": (*document).gim,

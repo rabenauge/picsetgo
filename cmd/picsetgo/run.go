@@ -44,6 +44,10 @@ var webpOptions func(int) any
 var tgaRLEOptions func() any
 var fitsOptions func(int) any
 var ddsEncodeOptions, gnfEncodeOptions func(mipmaps int, linear bool, compression string) any
+var matchGXTTexture func([]byte) bool
+var decodeGXTTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
+var matchCTPKTexture func([]byte) bool
+var decodeCTPKTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
 var matchGNFTexture func([]byte) bool
 var decodeGNFTexture func(r io.Reader, index, level int) (*picsetgo.Image, error)
 var bntxEncodeOptions func(name string, mipmaps int, linear bool) any
@@ -86,8 +90,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	var mipLevel, textureIndex, tplMipmaps, ktx2Mipmaps, pvrtc2BPP int
 	var tplPixel, tplPalette, textureUsage string
-	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
-		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, DDS, GNF, KTX2, or TPL mip level (0 is the largest image)")
+	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeDDSMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeCTPKTexture != nil || decodeGXTTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
+		flags.IntVar(&mipLevel, "mip-level", 0, "Basis, BLP, BNTX, CTPK, DDS, GNF, GXT, KTX2, or TPL mip level (0 is the largest image)")
 		textureUsage = " [-mip-level level]"
 	}
 	var fitsBitpix int
@@ -123,8 +127,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		flags.StringVar(&palettePath, "palette", "", "companion PLT0, GVP or PVP palette for indexed TEX0, GVR or Dreamcast PVR input")
 		textureUsage += " [-palette file]"
 	}
-	if decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil {
-		flags.IntVar(&textureIndex, "texture-index", 0, "zero-based index of the input BNTX, GNF or TPL texture")
+	if decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeCTPKTexture != nil || decodeGXTTexture != nil || decodeGNFTexture != nil {
+		flags.IntVar(&textureIndex, "texture-index", 0, "zero-based index of the input BNTX, CTPK, GNF, GXT or TPL texture")
 		textureUsage += " [-texture-index index]"
 	}
 	if decodeTPLTexture != nil {
@@ -685,7 +689,7 @@ func decodeTextureSelection(path string, index, level int) (*picsetgo.Image, err
 	defer f.Close()
 	var input io.Reader = f
 	var signature []byte
-	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
+	if decodeBasisMipmap != nil || decodeBLPMipmap != nil || decodeTPLTexture != nil || decodeBNTXTexture != nil || decodeCTPKTexture != nil || decodeGXTTexture != nil || decodeGNFTexture != nil || decodeKTX2Mipmap != nil {
 		var header [12]byte
 		prefix, reader, err := inputWithPrefix(f, header[:])
 		if err != nil {
@@ -714,6 +718,12 @@ func textureImportReport(img *picsetgo.Image, data []byte, index, level int) pic
 }
 
 func decodeTexture(input io.Reader, signature []byte, index, level int) (*picsetgo.Image, error) {
+	if matchGXTTexture != nil && matchGXTTexture(signature) {
+		return decodeGXTTexture(input, index, level)
+	}
+	if matchCTPKTexture != nil && matchCTPKTexture(signature) {
+		return decodeCTPKTexture(input, index, level)
+	}
 	if matchGNFTexture != nil && matchGNFTexture(signature) {
 		return decodeGNFTexture(input, index, level)
 	}
@@ -724,7 +734,7 @@ func decodeTexture(input io.Reader, signature []byte, index, level int) (*picset
 		return decodeTPLTexture(input, index, level)
 	}
 	if index != 0 {
-		return nil, errors.New("-texture-index requires a BNTX, GNF or TPL input")
+		return nil, errors.New("-texture-index requires a BNTX, CTPK, GNF, GXT or TPL input")
 	}
 	if matchBasisTexture != nil && matchBasisTexture(signature) {
 		return decodeBasisMipmap(input, level)
@@ -736,7 +746,7 @@ func decodeTexture(input io.Reader, signature []byte, index, level int) (*picset
 		return decodeKTX2Mipmap(input, level)
 	}
 	if decodeDDSMipmap == nil {
-		return nil, errors.New("-mip-level requires a Basis, BLP, BNTX, DDS, GNF, KTX2, or TPL input supported by this build")
+		return nil, errors.New("-mip-level requires a Basis, BLP, BNTX, CTPK, DDS, GNF, GXT, KTX2, or TPL input supported by this build")
 	}
 	return decodeDDSMipmap(input, level)
 }

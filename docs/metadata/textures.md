@@ -36,6 +36,17 @@ Format references include the [Basis file header](https://github.com/BinomialLLC
 [Arm ASTC block sizes](https://github.com/ARM-software/astc-encoder/blob/main/Source/astcenc_percentile_tables.cpp)
 and [Valve texture flags](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h).
 
+## PlayStation Vita GXT
+
+Use `Collection.Metadata(i)` for a [GXT](../formats/textures/gxt.md)
+entry or `registry.ForEntry("gxt", textureIndex)` for the native texture
+index. Both read the texture descriptor without loading pixels or palette
+colors. The adapter reports the GXM format, channel selectors, compression
+and mip geometry. `NativeFlags` includes the format ID, storage type,
+version, flags and texture index. For P4 and P8, `paletteIndex` selects
+a palette within the matching bank. `PaletteCount` and `PaletteEntries`
+describe that bank. The adapter is read-only.
+
 ## PlayStation 4 GNF
 
 Use `Collection.Metadata(i)` for a [GNF](../formats/textures/gnf.md)
@@ -47,6 +58,19 @@ and pitch in pixels. Face and level indices belong to the collection entry.
 Export writes a new descriptor for one RGBA8 or BC1–BC7 texture.
 For BC output, `GPUCompression` identifies the family and `TextureFormat`
 distinguishes signed and unsigned BC6H.
+
+## Nintendo 3DS BCLIM and CTPK
+
+The [3DS adapters](../formats/textures/3ds.md) report dimensions, pixel
+format, bit depth per pixel, tile order and ETC block details. BCLIM
+adds alignment and orientation. Reading its footer on a forward-only
+stream scans the input with a fixed-size buffer.
+
+For CTPK, use `Collection.Metadata(i)` for a collection entry or
+`registry.ForEntry("ctpk", textureIndex)` for a directory index. Each
+texture has its own name, mip levels, type and raw timestamp. The
+adapter reads the directory without decompressing pixels. Both adapters
+are read-only.
 
 ## Nintendo Switch BNTX
 

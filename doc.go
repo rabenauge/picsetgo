@@ -45,7 +45,7 @@
 // another image. The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 55 format keys. Several variants
+// for file detection. The full registry has 58 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //
@@ -133,7 +133,9 @@
 //   - Sony GIM
 //   - Dreamcast PVR
 //   - PowerVR PVR v2 and v3
+//   - PlayStation Vita GXT v3, including P4 and P8 palettes, textures and mip levels
 //   - PlayStation 4 GNF v2, including RGBA8 and BC1–BC7 import and export
+//   - Nintendo 3DS BCLIM and CTPK, including texture and mip level selection in CTPK
 //   - Nintendo Switch BNTX, including RGBA8 export with optional mipmaps
 //   - GameCube and Wii BTI and TPL
 //   - Wii TEX0
@@ -144,7 +146,7 @@
 //   - DXT1 through DXT5
 //   - BC1 through BC7, including BC6H HDR
 //   - PVRTC1 and PVRTC2
-//   - ETC1, ETC2, EAC and ASTC 2D LDR
+//   - ETC1, ETC1A4, ETC2, EAC and ASTC 2D LDR
 //   - ETC1S and UASTC LDR 4×4 in single 2D textures (.basis and .ktx2), including mipmaps
 //   - Nintendo GX texture formats, including CMPR
 //   - LATC and 3Dc

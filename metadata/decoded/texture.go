@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/ddsfile"
+	"github.com/rabenauge/picsetgo/internal/gxt"
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/ktxformat"
 	"github.com/rabenauge/picsetgo/internal/texturemobile"
@@ -45,6 +46,25 @@ func readTexture(m *metadata.Metadata, fields map[string]any) {
 		t.NativeFlags = map[string]uint32{"flags": number("flags")}
 	}
 	switch m.Format {
+	case "bclim", "ctpk":
+		t.Name, t.Platform, t.ByteOrder = text("textureName"), "Nintendo 3DS", "little"
+		t.NativeFlags = map[string]uint32{}
+		for _, k := range []string{"version", "formatID", "textureIndex", "textureType", "timestamp", "alignment", "orientation"} {
+			if fields[k] != nil {
+				t.NativeFlags[k] = number(k)
+			}
+		}
+		if t.TextureFormat == "ETC1A4" {
+			textureinfo.Block(t, "ETC1A4", 4, 4, 16)
+		}
+	case "gxt":
+		t.NativeFlags = map[string]uint32{}
+		for _, k := range []string{"version", "textureIndex", "textureType", "formatID", "flags", "paletteIndex"} {
+			if fields[k] != nil {
+				t.NativeFlags[k] = number(k)
+			}
+		}
+		textureinfo.GXT(t, gxt.PixelFormat(number("formatID")))
 	case "gnf":
 		t.Platform, t.ByteOrder = "PlayStation 4", "little"
 		t.NativeFlags = map[string]uint32{}

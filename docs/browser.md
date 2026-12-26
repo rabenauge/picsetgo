@@ -70,6 +70,14 @@ or **GNF compression** to **None (RGBA8)** or a BC format, then choose
 BC7 supports alpha. BC4 and BC5 keep one or two data channels. BC6H stores
 HDR RGB without alpha.
 
+For [PlayStation Vita GXT](formats/textures/gxt.md), **Image entry**
+lists the textures and mip levels. The preview and PNG export use the
+embedded palette selected by each indexed texture.
+
+Open a [Nintendo 3DS BCLIM or CTPK](formats/textures/3ds.md) file to
+preview it. For CTPK, use **Image entry** to choose a texture and mip
+level. Save the selected image as PNG to retain its alpha channel.
+
 For [Nintendo Switch BNTX](formats/textures/bntx.md), **Image entry** lists
 textures by name, layer and mip level. Choose **BNTX** under **Save as** to
 write one RGBA8 texture. **Additional mip levels** generates smaller images

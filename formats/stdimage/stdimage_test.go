@@ -17,6 +17,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	_ "github.com/rabenauge/picsetgo/formats/stdimage"
+	"github.com/rabenauge/picsetgo/internal/testfixture"
 	stdtiff "golang.org/x/image/tiff"
 )
 
@@ -251,5 +252,30 @@ func TestStandardDCX(t *testing.T) {
 	img, name, err := image.Decode(bytes.NewReader(append(data, 0x80, 0)))
 	if err != nil || name != "dcx" || !reflect.DeepEqual(cfg.ColorModel, img.ColorModel()) || color.GrayModel.Convert(img.At(0, 0)) != (color.Gray{Y: 255}) {
 		t.Fatalf("Decode = %+v, %q, %v", img, name, err)
+	}
+}
+
+func TestCTPKRegistration(t *testing.T) {
+	b := testfixture.CTPK()
+	// The package header and first descriptor suffice even on a pipe.
+	cfg, key, err := image.DecodeConfig(bytes.NewBuffer(b[:64]))
+	if err != nil || key != "ctpk" || cfg.Width != 8 || cfg.Height != 8 {
+		t.Fatal(cfg, key, err)
+	}
+	img, key, err := image.Decode(bytes.NewBuffer(b))
+	if err != nil || key != "ctpk" || img.At(0, 0) != (color.NRGBA{255, 0, 0, 255}) {
+		t.Fatal(img, key, err)
+	}
+}
+
+func TestGXTRegistration(t *testing.T) {
+	b := testfixture.GXT()
+	cfg, key, err := image.DecodeConfig(bytes.NewBuffer(b[:64]))
+	if err != nil || key != "gxt" || cfg.Width != 4 || cfg.Height != 4 {
+		t.Fatal(cfg, key, err)
+	}
+	img, key, err := image.Decode(bytes.NewBuffer(b))
+	if err != nil || key != "gxt" || img.At(0, 1) != (color.NRGBA{4, 5, 6, 127}) {
+		t.Fatal(img, key, err)
 	}
 }

@@ -55,9 +55,11 @@ metadata_adapters() {
                     *) key=$name ;;
                 esac
                 pkg=retro; entry="retro.Adapter{Format:\"$key\"}" ;;
+            gxt) pkg=texture; entry='texture.GXTAdapter{}' ;;
+            ctpk) pkg=texture; entry='texture.CTPKAdapter{}' ;;
             gnf) pkg=texture; entry='texture.GNFAdapter{}' ;;
             bntx) pkg=texture; entry='texture.BNTXAdapter{}' ;;
-            astc|basis|blp|bti|gim|gvr|pkm|pvr|tex0|tim|tim2|tpl|vtf|xvr)
+            astc|basis|bclim|blp|bti|gim|gvr|pkm|pvr|tex0|tim|tim2|tpl|vtf|xvr)
                 pkg=texture; entry="texture.Adapter{Format:\"$name\"}" ;;
             avif) pkg=heif; entry='heif.Adapter{}' ;;
             heic) pkg=heif; entry='heif.Adapter{Format:"heic"}, heif.Adapter{Format:"heif"}' ;;
@@ -158,6 +160,14 @@ case "$command" in
             case ",$selection," in
                 *,tim,*) ;;
                 *) printf ',"cmd/picsetgo/tim.go":"","cmd/picsetgo-wasm/tim.go":""' ;;
+            esac
+            case ",$selection," in
+                *,gxt,*) ;;
+                *) printf ',"cmd/picsetgo/gxt.go":""' ;;
+            esac
+            case ",$selection," in
+                *,ctpk,*) ;;
+                *) printf ',"cmd/picsetgo/ctpk.go":""' ;;
             esac
             case ",$selection," in
                 *,gnf,*) ;;

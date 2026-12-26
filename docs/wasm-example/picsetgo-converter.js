@@ -761,7 +761,9 @@ export class PicsetgoConverter extends HTMLElement {
             for (const item of entries) {
                 const label = item.kind === 'page' ? `Page ${item.index + 1}` : `${item.index} · ${item.kind}`;
                 const layer = item.format === 'bntx' ? 'layer ' + (item.layer ?? 0) : '';
-                const surface = item.format === 'gnf' ? 'texture ' + (item.sourceIndex ?? 0) + ' · face ' + (item.layer ?? 0) : layer;
+                const texture = 'texture ' + (item.sourceIndex ?? 0);
+                const surface = item.format === 'gnf' ? texture + ' · face ' + (item.layer ?? 0)
+                    : (item.format === 'ctpk' || item.format === 'gxt') ? texture : layer;
                 const details = [label, item.name, surface, item.level ? 'level ' + item.level : '',
                     item.width ? item.width + ' × ' + item.height : ''].filter(Boolean).join(' · ');
                 choices.append(new Option(details, String(item.index)));

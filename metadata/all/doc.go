@@ -17,7 +17,7 @@
 // The ani, dcx, dds and fits adapters support field edits without privacy cleanup.
 // JPEG-LS (jpegls), Scitex CT (sct),
 // Pixar Raster (pxr), SER (ser), XISF (xisf), MPO (mpo), Camera RAW (cameraraw), raw JPEG 2000 codestreams (j2k), NetPBM (netpbm)
-// and the texture keys astc, basis, blp, bntx, bti, gim, gnf, gvr, pkm, pvr, tex0, tim,
+// and the texture keys astc, basis, bclim, blp, bntx, bti, ctpk, gim, gnf, gvr, gxt, pkm, pvr, tex0, tim,
 // tim2, tpl, vtf and xvr are read-only. The screen adapters artstudio, atari8-scr,
 // degas, doodle, koala, macpaint, neochrome and zxspectrum-scr also read only.
 // Some raw screen layouts are recognizable by length alone.
@@ -42,5 +42,5 @@
 //   - [github.com/rabenauge/picsetgo/metadata/retro] requires Format
 //     for each of the read-only screen keys.
 //   - [github.com/rabenauge/picsetgo/metadata/texture] requires Format
-//     for each of the read-only texture keys. Use BNTXAdapter for texture selection.
+//     for each of the read-only texture keys. Use BNTXAdapter, CTPKAdapter, GXTAdapter or GNFAdapter for texture selection.
 package all

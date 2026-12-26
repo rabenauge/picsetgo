@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/rabenauge/picsetgo/internal/bmff"
+	"github.com/rabenauge/picsetgo/internal/ctrtexture"
 	"github.com/rabenauge/picsetgo/internal/fits"
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/heif"
@@ -44,6 +45,17 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 	}
 	if src == nil || size < 0 {
 		return "", fmt.Errorf("metadata: invalid detection input")
+	}
+	// Every complete PICA tile occupies a multiple of 32 bytes. Check
+	// the footer before interpreting arbitrary pixel bytes as file magic.
+	if size >= ctrtexture.FooterSize+32 && (size-ctrtexture.FooterSize)%32 == 0 {
+		var tail [ctrtexture.FooterSize]byte
+		if _, err := src.ReadAt(tail[:], size-ctrtexture.FooterSize); err != nil {
+			return "", err
+		}
+		if ctrtexture.MatchFooter(tail[:]) {
+			return "bclim", nil
+		}
 	}
 	var header [16]byte
 	b := header[:min(size, 16)]
@@ -187,7 +199,7 @@ var signatures = []struct{ magic, format string }{
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},
 	{"\x76\x2f\x31\x01", "openexr"}, {"#?RADIANCE", "radiance"}, {"#?RGBE", "radiance"}, {"#?AUTOPANO", "radiance"},
-	{"GNF ", "gnf"}, {"BNTX", "bntx"}, {"\x13\xab\xa1\x5c", "astc"}, {"sB\x13\x00\x4d\x00", "basis"},
+	{"GXT\x00", "gxt"}, {"CTPK", "ctpk"}, {"GNF ", "gnf"}, {"BNTX", "bntx"}, {"\x13\xab\xa1\x5c", "astc"}, {"sB\x13\x00\x4d\x00", "basis"},
 	{"BLP1", "blp"}, {"BLP2", "blp"}, {"MIG.00.1", "gim"}, {".GIM1.00", "gim"},
 	{"GVRT", "gvr"}, {"XVRT", "xvr"}, {"PKM 10", "pkm"}, {"PKM 20", "pkm"},
 	{"PVR\x03", "pvr"}, {"\x03RVP", "pvr"}, {"TEX0", "tex0"}, {"TIM2", "tim2"},

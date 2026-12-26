@@ -4,15 +4,15 @@
 
 Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen, Entfernen und Übertragen von Metadaten moderner, professioneller, historischer und hardwarespezifischer Grafikformate. Metadatenänderungen sollen möglichst ohne Pixeldekodierung und grundsätzlich ohne stillschweigende Neukompression erfolgen.
 
-**Umsetzungsstand vom 25.12.2026**
+**Umsetzungsstand vom 26.12.2026**
 
 ✅ Umgesetzt · 🟡 Teilweise umgesetzt · ⬜ Offen
 
 Die Markierung einer Überschrift gilt für alle darunter aufgeführten Punkte, soweit kein Einzelstatus angegeben ist. Bei Feldern gilt sie für Formate, die diese Angabe unterstützen. Maßgeblich ist die eigenständige [Metadaten-API](metadata/doc.go). Einige Decoder liefern darüber hinaus eigene Informationen.
 
-Die vollständige Version liest Metadaten für **55 Formatschlüssel**. Bei **22** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
+Die vollständige Version liest Metadaten für **58 Formatschlüssel**. Bei **22** Schlüsseln lassen sich Felder ohne Neukompression bearbeiten, bei **18** ist eine Datenschutzbereinigung möglich und bei **9** lassen sich ICC-Profile bearbeiten. Die [Adapterübersicht](docs/metadata/adapters.md) beschreibt die Einschränkungen. Den Umfang des eigenen Builds zeigt `picsetgo -metadata-capabilities all`.
 
-Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. JPEG-LS verwendet `jpegls` und Scitex CT verwendet `sct`. Für Pixar Raster, SER, XISF, MacPaint, MPO, GNF und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `pxr`, `ser`, `xisf`, `macpaint`, `mpo`, `gnf` und `bntx`.
+Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So verwenden RGB8, RGBN und DEEP den Schlüssel `iff`, PHM verwendet `netpbm`. Ultra HDR JPEG verwendet `jpeg`. JPEG-LS verwendet `jpegls` und Scitex CT verwendet `sct`. Für Pixar Raster, SER, XISF, MacPaint, MPO, GXT, GNF, BCLIM, CTPK und BNTX gibt es eigene, nur lesbare Adapter mit den Schlüsseln `pxr`, `ser`, `xisf`, `macpaint`, `mpo`, `gxt`, `gnf`, `bclim`, `ctpk` und `bntx`.
 
 ✅ **Retro-Grafik** – Die Phasen 1 bis 3 sind abgeschlossen. Das gemeinsame Datenmodell und der IFF-Leser liefern die Daten für `-metadata`, `-metadata-json` und die WASM-Demo. Die Checklisten in den Abschnitten 8 und 9 zeigen den Stand je Phase und IFF-Chunk.
 
@@ -157,7 +157,7 @@ Relevant für PSD, PSB, Krita, OpenRaster, TIFF und OpenEXR. Ebenenbearbeitung v
 | Feld | Beschreibung | Stand |
 |---|---|---|
 | Type | 1D, 2D, 3D, Cubemap, Array | ✅ |
-| Name | Name der ausgewählten BNTX-Textur | ✅ |
+| Name | Name der ausgewählten CTPK- oder BNTX-Textur | ✅ |
 | TextureFormat | Native Formatbezeichnung | ✅ |
 | GPUCompression | BC1–BC7, ETC, ASTC, PVRTC usw. | ✅ |
 | MipmapCount, MipmapLevels | Anzahl und Abmessungen der Mipmaps | ✅ |
@@ -175,7 +175,9 @@ Relevant für PSD, PSB, Krita, OpenRaster, TIFF und OpenEXR. Ebenenbearbeitung v
 `Metadata.Texture` deckt alle 19 Formatschlüssel ab. Geometrie und Array-Eigenschaft stehen in `Type` und `IsArray`. Standardmäßig beziehen sich die Detailangaben auf die erste Textur. Die Leser melden verlässliche Headerangaben auch für Varianten, deren Pixel der Decoder nicht unterstützt.
 
 - ✅ DDS, KTX1 und KTX2 unterstützen zusätzlich ausgewählte Änderungen.
+- ✅ [PlayStation Vita GXT](docs/formats/textures/gxt.md) liefert pro Textur Pixelformat, Kanalreihenfolge, Kompression und Mip-Stufen. Bei P4 und P8 beziehen sich die Palettenangaben auf die jeweilige Gruppe mit 16 oder 256 Farben pro Palette. `NativeFlags` enthält den Palettenindex. `Collection.Metadata(i)` liest den Deskriptor der ausgewählten Textur. Der Adapter bietet nur Lesezugriff.
 - ✅ [PlayStation 4 GNF](docs/formats/textures/gnf.md) liefert pro Textur Format, sRGB-Kennzeichnung, Kanalzuordnung, Anzahl der Würfelseiten und Mip-Stufen. `NativeFlags` enthält unter anderem Kachelmodus und Zeilenbreite in Pixeln. `Collection.Metadata(i)` wählt den passenden Deskriptor. Der Adapter liest Metadaten. Der [Bildexport](docs/formats/textures/gnf.md#export) erzeugt eine RGBA8- oder BC1–BC7-Textur mit optionalen Mip-Stufen. `GPUCompression` nennt die BC-Familie und `TextureFormat` unterscheidet bei BC6H vorzeichenlose und vorzeichenbehaftete Werte.
+- ✅ [Nintendo 3DS BCLIM und CTPK](docs/formats/textures/3ds.md) liefern Pixelformat, Kachelanordnung und ETC-Blockdaten. BCLIM meldet zusätzlich Speicherausrichtung und Orientierung. Bei CTPK liest `Collection.Metadata(i)` den Namen, die Mip-Stufen und den Zeitstempel der ausgewählten Textur. Beide Adapter bieten nur Lesezugriff.
 - ✅ [Nintendo Switch BNTX](docs/formats/textures/bntx.md) liefert pro Textur Name, Format, sRGB-Kennzeichnung, Kanalzuordnung, Mip-Stufen und Angaben zu Arrays und Cubemaps. `Collection.Metadata(i)` liest die Textur des ausgewählten Eintrags. `NativeFlags` enthält unter anderem Format-ID, Speicherlayout und Ausrichtung. Der Metadatenadapter bietet nur Lesezugriff. Beim [Bildexport](docs/formats/textures/bntx.md#export-a-texture) schreibt PicSetGo eine neue RGBA8-Textur mit Name, sRGB-Kennzeichnung und optionalen Mip-Stufen.
 - ✅ Basis Universal, VTF, BLP, PVR, TIM, TIM2, GIM, TPL, BTI, TEX0, GVR, XVR, ASTC und PKM sind lesbar. Mögliche Schreibfunktionen stehen gesondert in Abschnitt 21.
 

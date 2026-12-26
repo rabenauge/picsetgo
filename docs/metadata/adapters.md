@@ -31,7 +31,9 @@
 | `astc`, `basis`, `pkm`, `pvr` | Block geometry, compression and declared color space. Includes 3D ASTC, Basis collections, PowerVR v2/v3 and Dreamcast PVRT. | Read-only. |
 | `vtf`, `blp` | Source texture flags, faces and frame counts, BLP encoding and populated mip levels. | Read-only. |
 | `tim`, `tim2`, `gim` | PlayStation image formats and palettes, TIM video memory coordinates and picture counts. | Read-only. |
+| [`gxt`](../formats/textures/gxt.md) | PlayStation Vita texture descriptors, P4 and P8 palette banks, channel order, compression and mipmaps. | Read-only. |
 | [`gnf`](../formats/textures/gnf.md) | PS4 texture formats, channel selectors, cube faces, mipmaps, tile mode and pitch. | Read-only. |
+| [`bclim`, `ctpk`](../formats/textures/3ds.md) | Nintendo 3DS pixel format, tiling, compression, BCLIM orientation and alignment, CTPK names and mipmaps. | Read-only. |
 | [`bntx`](../formats/textures/bntx.md) | Nintendo Switch texture names, pixel formats, arrays, cube faces, mipmaps, channel selectors and layout flags. | Read-only. |
 | `tpl`, `bti`, `tex0`, `gvr`, `xvr` | GameCube, Wii and Xbox formats, embedded palette details and available sampler settings. | Read-only. |
 | `ktx1`, `ktx2` | Texture geometry, native format IDs, mipmaps and original key/value data, including texture formats outside the pixel decoders' coverage. | Set or remove orientation and configured vendor text fields. KTX2 also supports swizzle and writer identification. Use `RewriteKeys` for opaque vendor values. |
