@@ -33,6 +33,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |
 | [GXT](formats/textures/gxt.md) | Vita textures in directory order, each followed by its smaller mip levels. Indexed images use the palette specified by their texture. |
 | [GNF](formats/textures/gnf.md) | Textures in directory order, then each cube face and its mip levels |
+| [GTX, XTX and TXTR](formats/textures/nintendo.md) | Each texture in file order followed by its mip levels. TXTR has one texture. |
 | [CTPK](formats/textures/3ds.md) | Named 3DS textures in directory order, each followed by its mip levels |
 | [BNTX](formats/textures/bntx.md) | Named textures in directory order, then each layer or cube face and its mip levels |
 | TPL, DDS, KTX2, Basis and BLP | Base `texture` and available `mipLevel` entries per supported texture |
@@ -65,7 +66,7 @@ func exportPage(path string, index int, dst io.Writer) error {
   stored order.
 - `GlobalMetadata()` reads the default native metadata, including the first
   directory for paged formats. `Metadata(i)` includes the descriptor,
-  selected page, part, CTPK, GXT, GNF or BNTX texture fields and the individual playback step when present.
+  selected page, part or texture fields (CTPK, GTX, GXT, GNF, XTX and BNTX) and the individual playback step when present.
   `UpdateMetadata(i, dst, patch)` writes a complete edited copy for supported
   entries. Use `UpdateGlobalMetadata(dst, patch)` for container fields.
   Unsupported edits return an error. The source remains unchanged.

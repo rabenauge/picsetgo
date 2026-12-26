@@ -13,6 +13,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/gxtexture"
 	"github.com/rabenauge/picsetgo/internal/heif"
 	"github.com/rabenauge/picsetgo/internal/jlsfile"
+	"github.com/rabenauge/picsetgo/internal/nintex"
 	"github.com/rabenauge/picsetgo/internal/pcxfile"
 	"github.com/rabenauge/picsetgo/internal/pxrfile"
 	"github.com/rabenauge/picsetgo/internal/sctfile"
@@ -46,14 +47,16 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 	if src == nil || size < 0 {
 		return "", fmt.Errorf("metadata: invalid detection input")
 	}
-	// Every complete PICA tile occupies a multiple of 32 bytes. Check
-	// the footer before interpreting arbitrary pixel bytes as file magic.
-	if size >= ctrtexture.FooterSize+32 && (size-ctrtexture.FooterSize)%32 == 0 {
+	// Check layout footers before interpreting arbitrary pixel bytes as file magic.
+	if size > ctrtexture.FooterSize {
 		var tail [ctrtexture.FooterSize]byte
 		if _, err := src.ReadAt(tail[:], size-ctrtexture.FooterSize); err != nil {
 			return "", err
 		}
-		if ctrtexture.MatchFooter(tail[:]) {
+		if nintex.MatchBFLIM(tail[:]) {
+			return "bflim", nil
+		}
+		if (size-ctrtexture.FooterSize)%32 == 0 && ctrtexture.MatchFooter(tail[:]) {
 			return "bclim", nil
 		}
 	}
@@ -177,6 +180,15 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 			return "tga", nil
 		}
 	}
+	if size >= 44 && binary.BigEndian.Uint32(b) <= 10 {
+		var head [20]byte
+		if _, err := src.ReadAt(head[:], 0); err != nil {
+			return "", err
+		}
+		if nintex.MatchTXTR(head[:], size) {
+			return "txtr", nil
+		}
+	}
 	if size >= 64 && b[0] <= 14 {
 		var header [gxtexture.BTIHeaderSize]byte
 		if _, err := src.ReadAt(header[:], 0); err != nil {
@@ -199,6 +211,7 @@ var signatures = []struct{ magic, format string }{
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},
 	{"\x76\x2f\x31\x01", "openexr"}, {"#?RADIANCE", "radiance"}, {"#?RGBE", "radiance"}, {"#?AUTOPANO", "radiance"},
+	{nintex.GTXMagic, "gtx"}, {nintex.XTXMagic, "xtx"},
 	{"GXT\x00", "gxt"}, {"CTPK", "ctpk"}, {"GNF ", "gnf"}, {"BNTX", "bntx"}, {"\x13\xab\xa1\x5c", "astc"}, {"sB\x13\x00\x4d\x00", "basis"},
 	{"BLP1", "blp"}, {"BLP2", "blp"}, {"MIG.00.1", "gim"}, {".GIM1.00", "gim"},
 	{"GVRT", "gvr"}, {"XVRT", "xvr"}, {"PKM 10", "pkm"}, {"PKM 20", "pkm"},

@@ -87,3 +87,35 @@ func readInput(r io.Reader, limit int) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// ReadTail retains only the last nbytes of a bounded forward-only stream.
+func ReadTail(r io.Reader, nbytes int) ([]byte, int64, error) {
+	if nbytes < 1 || nbytes > MaxBytes {
+		return nil, 0, errors.New("invalid footer size")
+	}
+	if r == nil {
+		return nil, 0, errors.New("missing input")
+	}
+	buf := make([]byte, 32<<10)
+	tail := make([]byte, nbytes)
+	var size int64
+	for {
+		n, err := io.ReadFull(r, buf)
+		size += int64(n)
+		if size > MaxBytes {
+			return nil, 0, ErrInputTooLarge
+		}
+		if n >= nbytes {
+			copy(tail, buf[n-nbytes:n])
+		} else {
+			copy(tail, tail[n:])
+			copy(tail[nbytes-n:], buf[:n])
+		}
+		if err == io.EOF || err == io.ErrUnexpectedEOF {
+			return tail, size, nil
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+	}
+}

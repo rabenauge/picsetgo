@@ -33,5 +33,5 @@ func ExampleNewRegistry() {
 		}
 	}
 	fmt.Println(read, "readable,", write, "editable,", sanitize, "with cleanup,", profiles, "with ICC editing")
-	// Output: 58 readable, 22 editable, 18 with cleanup, 9 with ICC editing
+	// Output: 62 readable, 22 editable, 18 with cleanup, 9 with ICC editing
 }

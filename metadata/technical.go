@@ -84,6 +84,7 @@ var mimeTypes = map[string]string{
 	"xisf":   "image/x-xisf",
 	"fits":   "image/fits",
 	"dcx":    "image/x-dcx", "pcx": "image/x-pcx",
+	"bflim": "image/x-bflim", "gtx": "image/x-gtx", "xtx": "image/x-xtx", "txtr": "image/x-txtr",
 	"bclim": "image/x-bclim", "ctpk": "image/x-ctpk", "gxt": "image/x-gxt",
 	"gnf": "image/x-gnf", "bntx": "image/x-bntx", "astc": "image/astc", "blp": "image/x-blp", "vtf": "image/x-vtf", "pvr": "image/x-pvr", "tim": "image/x-tim",
 	"tpl": "image/x-nintendo-tpl", "bti": "image/x-nintendo-bti", "tex0": "image/x-nintendo-tex0",

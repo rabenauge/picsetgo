@@ -33,6 +33,7 @@
 | `tim`, `tim2`, `gim` | PlayStation image formats and palettes, TIM video memory coordinates and picture counts. | Read-only. |
 | [`gxt`](../formats/textures/gxt.md) | PlayStation Vita texture descriptors, P4 and P8 palette banks, channel order, compression and mipmaps. | Read-only. |
 | [`gnf`](../formats/textures/gnf.md) | PS4 texture formats, channel selectors, cube faces, mipmaps, tile mode and pitch. | Read-only. |
+| [`gtx`, `bflim`, `xtx`, `txtr`](../formats/textures/nintendo.md) | Nintendo texture layout, channel order, compression, mipmaps and TXTR palette details. | Read-only. |
 | [`bclim`, `ctpk`](../formats/textures/3ds.md) | Nintendo 3DS pixel format, tiling, compression, BCLIM orientation and alignment, CTPK names and mipmaps. | Read-only. |
 | [`bntx`](../formats/textures/bntx.md) | Nintendo Switch texture names, pixel formats, arrays, cube faces, mipmaps, channel selectors and layout flags. | Read-only. |
 | `tpl`, `bti`, `tex0`, `gvr`, `xvr` | GameCube, Wii and Xbox formats, embedded palette details and available sampler settings. | Read-only. |

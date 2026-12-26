@@ -5,6 +5,7 @@ import (
 	"math/bits"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/tegra"
 )
 
 // Version 4 places the texture table after a 320-byte runtime memory pool.
@@ -18,7 +19,7 @@ const (
 
 type textureFile struct {
 	header, relocations []byte
-	levels              []layout
+	levels              []tegra.Layout
 	padding             int
 }
 
@@ -33,18 +34,18 @@ func planTexture(width, height int, name string, count int, srgb bool) (textureF
 	start := align(mipTable+8*count+16, pageSize)
 	dataBlock := start - 16
 	heightLog2 := uint32(min(4, bits.Len(uint(max(1, height/8)-1))))
-	f := textureFile{header: make([]byte, start), levels: make([]layout, count)}
+	f := textureFile{header: make([]byte, start), levels: make([]tegra.Layout, count)}
 	h := f.header
 	le := binary.LittleEndian
 	pos := start
 	for i := range f.levels {
 		rows := int64(max(1, height>>i))
-		s := blockLayout(int64(max(1, width>>i))*4, rows, i, heightLog2)
+		s := tegra.BlockLayout(int64(max(1, width>>i))*4, rows, i, heightLog2)
 		f.levels[i] = s
 		le.PutUint64(h[mipTable+8*i:], uint64(pos))
-		stacks := (rows + 8*s.blockHeight - 1) / (8 * s.blockHeight)
+		stacks := (rows + 8*s.BlockHeight - 1) / (8 * s.BlockHeight)
 		var err error
-		pos, err = imagelimit.Add(pos, int(stacks*s.blockHeight*s.gobs*512))
+		pos, err = imagelimit.Add(pos, int(stacks*s.BlockHeight*s.GOBs*512))
 		if err != nil {
 			return textureFile{}, err
 		}

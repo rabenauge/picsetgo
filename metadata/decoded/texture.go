@@ -46,6 +46,17 @@ func readTexture(m *metadata.Metadata, fields map[string]any) {
 		t.NativeFlags = map[string]uint32{"flags": number("flags")}
 	}
 	switch m.Format {
+	case "gtx", "bflim", "xtx":
+		t.Platform, t.ByteOrder = "Wii U", text("byteOrder")
+		if m.Format == "xtx" {
+			t.Platform = "Nintendo Switch"
+		}
+		t.NativeFlags = map[string]uint32{}
+		for _, k := range []string{"formatID", "textureIndex", "version", "alignment", "tileMode", "bankSwizzle", "pitch", "blockHeightLog2"} {
+			if fields[k] != nil {
+				t.NativeFlags[k] = number(k)
+			}
+		}
 	case "bclim", "ctpk":
 		t.Name, t.Platform, t.ByteOrder = text("textureName"), "Nintendo 3DS", "little"
 		t.NativeFlags = map[string]uint32{}
@@ -93,7 +104,10 @@ func readTexture(m *metadata.Metadata, fields map[string]any) {
 	case "vtf":
 		t.TextureCount = max(1, number("frameCount"))
 		t.SRGB = number("flags")&64 != 0
-	case "gvr", "tpl", "tex0", "bti":
+	case "gvr", "tpl", "tex0", "bti", "txtr":
+		if m.Format == "txtr" {
+			t.NativeFlags = map[string]uint32{"formatID": number("formatID")}
+		}
 		if f, err := gxtexture.ParsePixelFormat(t.TextureFormat); err == nil {
 			textureinfo.GX(t, f)
 		}

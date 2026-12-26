@@ -65,6 +65,7 @@ entries. The meaning of an entry depends on the container.
 | [FITS](formats/fits.md) | Use `fits.DecodeHDU(r, hdu, plane)` or match `SourceIndex` and `Layer`. Read physical samples with `img.Image.(*fits.Image).PhysicalAt(x, y, channel)`. |
 | [Vita GXT](formats/textures/gxt.md) | Select a texture and mip with `gxt.DecodeTexture(r, index, level)`. The decoder loads the selected P4 or P8 palette automatically. |
 | [PS4 GNF](formats/textures/gnf.md) | Select a texture, cube face and mip level with `gnf.DecodeFace(r, index, face, level)` or match `SourceIndex`, `Layer` and `Level`. |
+| [GTX, BFLIM, XTX and TXTR](formats/textures/nintendo.md) | Use `gtx.DecodeTexture(r, index, level)`, `xtx.DecodeTexture(r, index, level)`, `txtr.DecodeMipmap(r, level)` or `bflim.Decode(r)`. |
 | [3DS BCLIM and CTPK](formats/textures/3ds.md) | Use `bclim.Decode(r)` for a layout image and `ctpk.DecodeTexture(r, index, level)` for one package entry. |
 | [Switch BNTX](formats/textures/bntx.md) | Match `SourceIndex`, `Layer` and `Level`, then pass the entry's `Index` to `c.Decode`. Use `bntx.DecodeLayer` for direct access to one surface on a seekable input. |
 
@@ -221,9 +222,9 @@ config, format, err := image.DecodeConfig(headerReader)
 ```
 
 `formats/stdimage` also enables all bundled decoders in PicSetGo's own
-registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BigTIFF, BLP, BMP, CTPK, DCX, DDS, Farbfeld, FITS, GIM, GVR, GXT, ICNS,
+registry. Its additional standard registrations are ANI, ASTC, Basis Universal, BigTIFF, BLP, BMP, CTPK, DCX, DDS, Farbfeld, FITS, GIM, GTX, GVR, GXT, ICNS,
 JPEG XL, JPEG XR, KTX1, KTX2, QOI, NetPBM (P1–P7, PFM and PHM), OpenEXR, Pixar Raster, PKM, PVR,
-Radiance HDR, SER, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XISF, XVR and
+Radiance HDR, SER, SGI RGB, Softimage PIC, Sun Raster, TEX0, PlayStation TIM/TIM2, TPL, VTF, XISF, XTX, XVR and
 IFF ILBM/PBM/ACBM/RGB8/RGBN/DEEP/ANIM. The existing
 `formats/all` import does not add these standard registrations. The PSD/PSB package registers its own standard Go decoder. JPEG, PNG, GIF, classic TIFF and
 WebP keep their Go decoders and their PicSetGo adapters; the bridge does not

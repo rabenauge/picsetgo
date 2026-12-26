@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## picsetgo V 0.6.3
 
+- Import Wii U GTX and BFLIM, Switch XTX and Retro Studios GameCube/Wii TXTR in Go, the CLI and WebAssembly. Inspect texture metadata, select GTX and XTX textures and open individual GTX, XTX and TXTR mip levels.
 - Import PlayStation Vita GXT v3 in Go, the CLI and WebAssembly. Select individual textures and mip levels, expand embedded P4 and P8 palettes and read per-texture metadata.
 - Import Nintendo 3DS BCLIM images and CTPK texture packages in Go, the CLI and WebAssembly. Read 14 pixel formats including ETC1 and ETC1A4, select CTPK textures and mip levels and inspect read-only texture metadata.
 - Import BigTIFF strips and tiles in either byte order in Go, the CLI and WebAssembly. Select and orient individual pages, inspect their metadata and transfer supported fields during conversion. TIFF export writes classic TIFF.

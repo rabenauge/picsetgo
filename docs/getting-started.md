@@ -54,8 +54,8 @@ go run ./cmd/picsetgo -o icon.png testimgs/amigaicon/amigaicon.info
 
 ## Use the current branch in another Go module
 
-The guides follow the current branch. For the collection API and other
-changes added since the last release, install the branch from a Go module.
+The guides follow the current branch. To try the latest changes on `main`,
+run this command in your Go module.
 
 ```sh
 go get github.com/rabenauge/picsetgo@main
@@ -69,9 +69,9 @@ for command-line usage.
 Install the tagged release from another Go module.
 
 ```bash
-go get github.com/rabenauge/picsetgo@v0.6.2
+go get github.com/rabenauge/picsetgo@v0.6.3
 ```
 
-Go records `v0.6.2` in the consuming module's `go.mod`. The Git tag `v0.6.2`
+Go records `v0.6.3` in the consuming module's `go.mod`. The Git tag `v0.6.3`
 sets the release version. The `go` directive in this module's `go.mod` specifies
 the minimum Go version.

@@ -187,8 +187,8 @@ is `BigTIFF`. Use `picsetgoEntryMetadata(i).metadata` to read `pageIndex`,
 `pageCount` and `fields` without rendering the page. The 64 MiB input
 limit applies to the whole file.
 
-Use `picsetgoOpen(bytes)` to preview a [3DS BCLIM image](formats/textures/3ds.md).
-For CTPK or [PlayStation Vita GXT](formats/textures/gxt.md), find a texture by `sourceIndex` and `level` in
+Use `picsetgoOpen(bytes)` to preview a [3DS BCLIM image](formats/textures/3ds.md) or a [Wii U BFLIM image](formats/textures/nintendo.md).
+For [GTX, XTX and TXTR](formats/textures/nintendo.md), CTPK or [PlayStation Vita GXT](formats/textures/gxt.md), find a texture by `sourceIndex` and `level` in
 `picsetgoCollection(bytes).entries`. Pass its `index` to
 `picsetgoSelectEntry` for preview or `picsetgoEntryMetadata` for read-only
 texture information.
@@ -201,7 +201,7 @@ when present. Both formats support preview and conversion.
 | Direct call | Effect |
 | --- | --- |
 | `picsetgoCollection(bytes)` | Opens a collection and returns `{ entries }` without rendering. Omit the argument to list the current collection. |
-| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. [Pixar Raster](formats/pxr.md) exposes the original header fields in `metadata.pxr`. Inspect `metadata.ser` for [recording timestamps](formats/ser.md) or `metadata.xisf` for [image properties](formats/xisf.md). For [FITS](formats/fits.md), `metadata.fits` includes the HDU number, sample scaling and header keywords. For [GXT](formats/textures/gxt.md), [CTPK](formats/textures/3ds.md), [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
+| `picsetgoEntryMetadata(i)` | Reads the descriptor, normalized metadata and any frame details. [Pixar Raster](formats/pxr.md) exposes the original header fields in `metadata.pxr`. Inspect `metadata.ser` for [recording timestamps](formats/ser.md) or `metadata.xisf` for [image properties](formats/xisf.md). For [FITS](formats/fits.md), `metadata.fits` includes the HDU number, sample scaling and header keywords. For [GTX and XTX](formats/textures/nintendo.md), [GXT](formats/textures/gxt.md), [CTPK](formats/textures/3ds.md), [BNTX](formats/textures/bntx.md) and [GNF](formats/textures/gnf.md), `metadata.texture` describes the selected texture. |
 | `picsetgoSelectEntry(i, options?)` | Returns a PNG preview with `entry` and `metadata`. Future `picsetgoExport` calls use this raster. |
 | `picsetgoUpdateEntryMetadata(i, patchJSON)` | Applies a JSON string containing a nonempty array of changes up to 1 MiB. Returns a complete edited copy. |
 | `picsetgoExportAll(format)` | Returns a numbered ZIP using the encoder defaults without optional source metadata. |

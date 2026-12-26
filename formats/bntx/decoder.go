@@ -12,6 +12,7 @@ import (
 	"github.com/rabenauge/picsetgo"
 	native "github.com/rabenauge/picsetgo/internal/bntx"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/nindecode"
 )
 
 type Decoder struct{}
@@ -200,7 +201,7 @@ func (a archive) decode(index, layer, level int, l picsetgo.DecodeLimits) (*pics
 	if err != nil {
 		return nil, err
 	}
-	out, err := pixels(data, layout, t, f, w, h)
+	out, err := nindecode.Pixels(data, layout.Offset, t.Channels, f, w, h)
 	if err != nil {
 		return nil, err
 	}

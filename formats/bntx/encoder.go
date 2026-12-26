@@ -14,6 +14,7 @@ import (
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/nativeexport"
+	"github.com/rabenauge/picsetgo/internal/tegra"
 	"github.com/rabenauge/picsetgo/internal/texturemip"
 )
 
@@ -136,9 +137,9 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 
 // Traverse GOBs in file order. Each 512-byte GOB holds 16 by 8 RGBA8
 // texels. Only the current GOB and the output buffer need scratch space.
-func writeSurface(w io.Writer, b image.Rectangle, s layout, at func(int, int) color.NRGBA) error {
+func writeSurface(w io.Writer, b image.Rectangle, s tegra.Layout, at func(int, int) color.NRGBA) error {
 	var gob [512]byte
-	stack := int(s.blockHeight) * 8
+	stack := int(s.BlockHeight) * 8
 	for top := 0; top < b.Dy(); top += stack {
 		for left := 0; left < b.Dx(); left += 16 {
 			for offset := 0; offset < stack; offset += 8 {
@@ -146,7 +147,7 @@ func writeSurface(w io.Writer, b image.Rectangle, s layout, at func(int, int) co
 				for y := 0; y < min(8, b.Dy()-top-offset); y++ {
 					for x := 0; x < min(16, b.Dx()-left); x++ {
 						p := at(b.Min.X+left+x, b.Min.Y+top+offset+y)
-						i := gobOffset(int64(4*x), int64(y))
+						i := tegra.GOBOffset(int64(4*x), int64(y))
 						gob[i], gob[i+1], gob[i+2], gob[i+3] = p.R, p.G, p.B, p.A
 					}
 				}

@@ -19,7 +19,7 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-[![Import: 84 format keys](https://img.shields.io/badge/import-84%20keys-0369A1)](docs/formats/README.md)
+[![Import: 88 format keys](https://img.shields.io/badge/import-88%20keys-0369A1)](docs/formats/README.md)
 [![Export: 33 format keys](https://img.shields.io/badge/export-33%20keys-0F766E)](docs/formats/README.md)
 <!-- /format-counts -->
 
@@ -63,7 +63,7 @@ and PixelEdith, a pixel art tool.
 | Astronomy | [FITS](docs/formats/fits.md) import and export, gzip and tiled FITS input, [PixInsight XISF](docs/formats/xisf.md) images and [SER](docs/formats/ser.md) video frames |
 | Documents and HDR | [TIFF and BigTIFF](docs/formats/tiff.md), [DCX](docs/formats/dcx.md), [Scitex CT](docs/formats/scitex.md), [Pixar Raster](docs/formats/pxr.md), [Photoshop](docs/formats/photoshop.md), [OpenRaster](docs/formats/openraster.md), [OpenEXR](docs/formats/openexr.md), [Radiance](docs/formats/radiance.md), [PHM](docs/formats/netpbm.md#phm-import) |
 | Icons and cursors | [ICO, CUR and ANI](docs/formats/windows-icons.md), [ICNS](docs/formats/apple-icons.md), [Amiga Workbench](docs/formats/retro/amiga-icons.md) |
-| Games and textures | [TGA](docs/formats/tga.md), [DDS](docs/formats/textures/dds.md) and [PS4 GNF](docs/formats/textures/gnf.md) (RGBA8 and BC1–BC7 import and export), [KTX2](docs/formats/textures/ktx2.md), [Basis Universal](docs/formats/textures/basis.md), [PlayStation TIM](docs/formats/textures/playstation.md), [Vita GXT](docs/formats/textures/gxt.md), [Nintendo TPL](docs/formats/textures/tpl.md), [3DS BCLIM and CTPK](docs/formats/textures/3ds.md), [Switch BNTX](docs/formats/textures/bntx.md) |
+| Games and textures | [TGA](docs/formats/tga.md), [DDS](docs/formats/textures/dds.md) and [PS4 GNF](docs/formats/textures/gnf.md) (RGBA8 and BC1–BC7 import and export), [KTX2](docs/formats/textures/ktx2.md), [Basis Universal](docs/formats/textures/basis.md), [PlayStation TIM](docs/formats/textures/playstation.md), [Vita GXT](docs/formats/textures/gxt.md), [Nintendo GTX, BFLIM, XTX and TXTR](docs/formats/textures/nintendo.md), [Nintendo TPL](docs/formats/textures/tpl.md), [3DS BCLIM and CTPK](docs/formats/textures/3ds.md), [Switch BNTX](docs/formats/textures/bntx.md) |
 | Retro graphics | [Amiga IFF](docs/formats/retro/amiga.md) (ILBM, ACBM, PBM, ANIM, [RGB8, RGBN and DEEP](docs/formats/retro/amiga.md#rgb8-rgbn-and-deep)), [MacPaint](docs/formats/retro/macpaint.md), [Atari](docs/formats/retro/atari.md), [Commodore 64](docs/formats/retro/c64.md), [ZX Spectrum](docs/formats/retro/zx-spectrum.md) |
 
 The [full format table](docs/formats/README.md) lists decoding, encoding,

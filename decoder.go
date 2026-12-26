@@ -24,7 +24,8 @@ type Decoder interface {
 
 // SignatureMatcher optionally identifies a format by an unambiguous signature.
 // Decode checks these matches before ordinary Match heuristics. Registration
-// order breaks ties, apart from a jointly opted-in container specialization.
+// order breaks ties, apart from footer signatures and jointly opted-in
+// container specializations.
 // A recognized decoding error never falls through.
 // Implementations should only return true for their format's file signature.
 type SignatureMatcher interface {
@@ -185,6 +186,13 @@ func specializations(base Decoder, later []Decoder) []Decoder {
 }
 
 func signatureDecoder(data []byte, registered []Decoder) Decoder {
+	// A layout image starts with arbitrary pixel data, which can spell a
+	// different format's signature. Prefer a confirmed footer in a full file.
+	for _, d := range registered {
+		if f, ok := d.(interface{ MatchFooterSignature([]byte) bool }); ok && f.MatchFooterSignature(data) {
+			return d
+		}
+	}
 	for i, d := range registered {
 		if signature, ok := d.(SignatureMatcher); ok && signature.MatchSignature(data) {
 			for _, child := range specializations(d, registered[i+1:]) {

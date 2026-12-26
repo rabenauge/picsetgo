@@ -74,6 +74,10 @@ For [PlayStation Vita GXT](formats/textures/gxt.md), **Image entry**
 lists the textures and mip levels. The preview and PNG export use the
 embedded palette selected by each indexed texture.
 
+Open a [Wii U GTX or BFLIM, Switch XTX or GameCube/Wii TXTR](formats/textures/nintendo.md)
+file to preview it. **Image entry** lists textures and mip levels for
+GTX and XTX and the mip levels of a TXTR image.
+
 Open a [Nintendo 3DS BCLIM or CTPK](formats/textures/3ds.md) file to
 preview it. For CTPK, use **Image entry** to choose a texture and mip
 level. Save the selected image as PNG to retain its alpha channel.

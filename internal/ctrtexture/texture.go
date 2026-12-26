@@ -117,31 +117,11 @@ func FooterAt(r io.ReaderAt, size int64) (Texture, error) {
 
 // ReadFooter keeps just the last 40 bytes of a forward-only metadata stream.
 func ReadFooter(r io.Reader) (Texture, error) {
-	if r == nil {
-		return Texture{}, errors.New("missing BCLIM input")
+	b, size, err := imagelimit.ReadTail(r, FooterSize)
+	if err != nil {
+		return Texture{}, err
 	}
-	buf := make([]byte, 32<<10)
-	var tail [FooterSize]byte
-	var size int64
-	for {
-		n, err := io.ReadFull(r, buf)
-		size += int64(n)
-		if size > imagelimit.MaxBytes {
-			return Texture{}, imagelimit.ErrInputTooLarge
-		}
-		if n >= FooterSize {
-			copy(tail[:], buf[n-FooterSize:n])
-		} else {
-			copy(tail[:], tail[n:])
-			copy(tail[FooterSize-n:], buf[:n])
-		}
-		if err == io.EOF || err == io.ErrUnexpectedEOF {
-			return BCLIM(tail[:], size)
-		}
-		if err != nil {
-			return Texture{}, err
-		}
-	}
+	return BCLIM(b, size)
 }
 
 type ReadFunc func(int64, int) ([]byte, error)

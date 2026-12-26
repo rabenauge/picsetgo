@@ -279,3 +279,16 @@ func TestGXTRegistration(t *testing.T) {
 		t.Fatal(img, key, err)
 	}
 }
+
+func TestStandardNintendoRegistrations(t *testing.T) {
+	for key, b := range map[string][]byte{"gtx": testfixture.GTX(), "xtx": testfixture.XTX()} {
+		cfg, name, err := image.DecodeConfig(bytes.NewReader(b))
+		if err != nil || name != key {
+			t.Fatal(cfg, name, err)
+		}
+		img, name, err := image.Decode(bytes.NewReader(b))
+		if err != nil || name != key || img.Bounds().Size() != image.Pt(cfg.Width, cfg.Height) || img.At(0, 0) != (color.NRGBA{17, 34, 51, 128}) {
+			t.Fatal(img, name, err)
+		}
+	}
+}

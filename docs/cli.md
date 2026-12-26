@@ -43,6 +43,10 @@ headers without rendering pixels. Use a separate output for entry edits.
 picsetgo -o layout.png layout.bclim
 picsetgo -collection atlas.gxt
 picsetgo -texture-index 1 -mip-level 1 -o sprite.png atlas.gxt
+picsetgo -o menu.png menu.bflim
+picsetgo -collection scene.gtx
+picsetgo -texture-index 1 -mip-level 1 -o surface.png scene.xtx
+picsetgo -mip-level 1 -o small.png surface.txtr
 picsetgo -collection scene.ctpk
 picsetgo -texture-index 1 -mip-level 1 -o detail.png scene.ctpk
 picsetgo -collection materials.bntx
@@ -81,7 +85,7 @@ values select floating point. FITS output is uncompressed.
 
 The ZIP contains numbered files starting at `00000`. It uses the chosen
 encoder's options and omits optional source metadata. Use a single entry
-with `-metadata-policy` to transfer metadata during conversion. For [GXT](formats/textures/gxt.md), [CTPK](formats/textures/3ds.md), [GNF](formats/textures/gnf.md), [BNTX](formats/textures/bntx.md)
+with `-metadata-policy` to transfer metadata during conversion. Use `-mip-level` to open a smaller [TXTR](formats/textures/nintendo.md) image. For [GTX and XTX](formats/textures/nintendo.md), [GXT](formats/textures/gxt.md), [CTPK](formats/textures/3ds.md), [GNF](formats/textures/gnf.md), [BNTX](formats/textures/bntx.md)
 and [TPL](formats/textures/tpl.md), you can also select a texture and level
 with `-texture-index` and `-mip-level`. Use `-entry` for a specific BNTX array
 layer or a cube face in BNTX or GNF.

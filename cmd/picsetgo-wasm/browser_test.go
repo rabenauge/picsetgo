@@ -64,6 +64,9 @@ func testStaticBundle(t *testing.T, wasmMIME string) {
 	mux.HandleFunc("GET /sample.fits", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(testfixture.FITS())
 	})
+	mux.HandleFunc("GET /sample.gtx", func(w http.ResponseWriter, r *http.Request) {
+		w.Write(testfixture.GTX())
+	})
 	mux.HandleFunc("GET /sample.bntx", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(testfixture.BNTX())
 	})

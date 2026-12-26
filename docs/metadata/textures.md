@@ -59,6 +59,20 @@ Export writes a new descriptor for one RGBA8 or BC1–BC7 texture.
 For BC output, `GPUCompression` identifies the family and `TextureFormat`
 distinguishes signed and unsigned BC6H.
 
+## GTX, BFLIM, XTX and TXTR
+
+The [Nintendo texture adapters](../formats/textures/nintendo.md) report
+the platform, pixel format and storage details. GTX and BFLIM include the
+GX2 tile mode and swizzle bits. XTX reports the block height as a power
+of two in `NativeFlags["blockHeightLog2"]`. TXTR reports the GX palette
+format and entry count for indexed textures.
+
+For GTX and XTX, pass the texture index to `registry.ForEntry` or the flat
+collection index to `Collection.Metadata`. The texture describes the base
+image and mip chain. The entry gives the dimensions of the selected level.
+Seekable inputs skip image blocks. On pipes the reader scans through the
+blocks or, for BFLIM, to the footer. All four adapters are read-only.
+
 ## Nintendo 3DS BCLIM and CTPK
 
 The [3DS adapters](../formats/textures/3ds.md) report dimensions, pixel

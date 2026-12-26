@@ -47,6 +47,7 @@ var adapters = []metadata.CapabilityProvider{
 	retro.Adapter{Format: "macpaint"},
 	retro.Adapter{Format: "neochrome"},
 	retro.Adapter{Format: "zxspectrum-scr"},
+	texture.Adapter{Format: "bflim"}, texture.Adapter{Format: "txtr"}, texture.GTXAdapter{}, texture.XTXAdapter{},
 	texture.Adapter{Format: "bclim"}, texture.CTPKAdapter{}, texture.GXTAdapter{},
 	texture.Adapter{Format: "astc"}, texture.Adapter{Format: "basis"},
 	texture.Adapter{Format: "blp"}, texture.BNTXAdapter{}, texture.GNFAdapter{}, texture.Adapter{Format: "bti"},

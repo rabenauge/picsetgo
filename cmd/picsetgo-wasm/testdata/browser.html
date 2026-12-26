@@ -288,6 +288,13 @@ try {
         pages.dispatchEvent(new Event("change"));
         await until(() => !pages.disabled && ui.querySelector(".summary").textContent.includes(next), "Wrong entry in " + file);
     }
+    choose(await (await fetch("/sample.gtx")).blob(), "sample.gtx");
+    await until(() => !pages.disabled && pages.options.length === 4, "Missing GTX textures");
+    assert(pages.options[3].text.includes("texture 1 · level 1"), "Wrong GTX texture label");
+    pages.value = "2";
+    pages.dispatchEvent(new Event("change"));
+    await until(() => !pages.disabled && ui.querySelector("img").naturalWidth === 4, "Wrong GTX mip preview");
+    assert(ui.querySelector("tbody").textContent.includes("BC1_UNORM"), "Missing selected GTX format");
     choose(await (await fetch("/sample.bntx")).blob(), "sample.bntx");
     await until(() => !pages.disabled && pages.options.length === 6, "Missing BNTX surfaces");
     assert(pages.options[5].text.includes("clouds · layer 1 · level 1"), "Wrong BNTX layer label");

@@ -41,6 +41,8 @@ func (Decoder) MatchSignature(b []byte) bool {
 	return len(b) >= ctrtexture.FooterSize && ctrtexture.MatchFooter(b[len(b)-ctrtexture.FooterSize:])
 }
 
+func (d Decoder) MatchFooterSignature(b []byte) bool { return d.MatchSignature(b) }
+
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
 }
