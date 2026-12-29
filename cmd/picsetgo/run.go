@@ -39,8 +39,8 @@ var ktx2EncodeOptions func(mipmaps, pvrtc2BPP int) any
 // The TIM CLI file supplies the bit-depth option in builds including TIM.
 var timEncodeOptions func(string) (any, error)
 
-// The WebP CLI file supplies the quality option in builds including WebP.
-var webpOptions func(int) any
+// The WebP CLI file supplies encoder options in builds including WebP.
+var webpOptions func(quality int, lowMemory bool) any
 
 var tgaRLEOptions func() any
 var fitsOptions func(int) any
@@ -89,8 +89,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	var ilbm24Bit bool
 	var webpQuality int
+	var webpLowMemory bool
 	if webpOptions != nil {
 		flags.IntVar(&webpQuality, "webp-quality", 0, "WebP compression: 0 for lossless, 1–100 for lossy quality")
+		flags.BoolVar(&webpLowMemory, "webp-low-memory", false, "Reduce memory use for lossless WebP output (may increase file size)")
 	}
 	if _, err := picsetgo.ExportFormat("ilbm"); err == nil {
 		flags.BoolVar(&ilbm24Bit, "ilbm-24bit", false, "write a 24-bit planar RGB image on ILBM export")
@@ -365,6 +367,10 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "error: -webp-quality requires WebP output and a value from 0 to 100")
 		return 2
 	}
+	if webpLowMemory && (format != "webp" || webpQuality != 0) {
+		fmt.Fprintln(stderr, "error: -webp-low-memory requires WebP output with -webp-quality 0")
+		return 2
+	}
 	if timOptions != nil && format != "tim" {
 		fmt.Fprintln(stderr, "error: -tim-bpp requires TIM output (use -format tim or -o file.tim)")
 		return 2
@@ -389,7 +395,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		switch formatInfo.Format {
 		case "webp":
 			if webpOptions != nil {
-				options.FormatOptions = webpOptions(webpQuality)
+				options.FormatOptions = webpOptions(webpQuality, webpLowMemory)
 			}
 		case "ilbm":
 			if ilbm24Bit {

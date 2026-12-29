@@ -62,7 +62,11 @@ template.innerHTML = `
                 <input name="quality" type="number" min="1" max="100" step="1" value="75" required>
             </label>
             <label data-format="webp" hidden>WebP compression
-                <select name="webpMode"><option value="lossless">Lossless</option><option value="lossy">Lossy</option></select>
+                <select name="webpMode">
+                    <option value="lossless">Lossless</option>
+                    <option value="low-memory">Lossless (low memory, possibly larger file)</option>
+                    <option value="lossy">Lossy</option>
+                </select>
             </label>
             <label data-format="webp" hidden>Quality (1–100)
                 <input name="webpQuality" type="number" min="1" max="100" step="1" value="75" required>
@@ -520,7 +524,8 @@ export class PicsetgoConverter extends HTMLElement {
             let setting;
             if (format === 'webp') {
                 const { webpMode, webpQuality } = this.form.elements;
-                setting = webpMode.value === 'lossy' ? webpQuality.valueAsNumber : 0;
+                setting = webpMode.value === 'lossy' ? webpQuality.valueAsNumber :
+                    webpMode.value === 'low-memory' ? -1 : 0;
             } else if (format === 'dds' || format === 'gnf') {
                 setting = {
                     compression: this.form.elements[format + 'Compression'].value,

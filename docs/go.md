@@ -154,7 +154,9 @@ return picsetgo.Encode(writer, img, "apng", &picsetgo.EncodeOptions{
 })
 ```
 
-Use `"webp"` for lossless 8-bit output or pass [WebP options](formats/webp.md)
+Use `"webp"` for lossless 8-bit output. Pass
+`&webp.EncodeOptions{LowMemory: true}` as `FormatOptions` to reduce encoder
+memory use with potentially larger files. See [WebP options](formats/webp.md)
 for lossy color. `DecodeAnimation` skips a separate APNG poster. Ordinary
 `Decode` returns the default PNG image and all frames of animated WebP.
 For large files, [open a collection](collections.md) to read individual frames.

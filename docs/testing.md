@@ -51,11 +51,15 @@ size, even when a preview reads only part of it. Allocation totals do not
 measure peak memory. File reads, decompression of test fixtures and input
 preparation happen before timing starts.
 
-JPEG, PNG and both WebP compression modes share a 570 × 375 photo. Other
+JPEG, PNG and all WebP settings share a 570 × 375 photo. Other
 cases cover 1080p transparency, 16-bit PNG and TIFF, and four-frame GIF,
 APNG and WebP animations. Loading and previews also cover Nikon NEF, AVIF,
 DDS, ILBM and Koala. The regular Go tests check the sample dimensions,
 formats, frame counts and preview bounds.
+
+Use `make benchmark-encode BENCH_FILTER='^webp-(lossless|animation)'`
+to compare the default and low-memory lossless searches on the same
+photo and animation. Compare `encoded-B/op` as well as time and allocations.
 
 The Make targets set `GOMAXPROCS=1` with `-cpu=1` and a target time
 of 300 ms per case. Use `BENCHTIME=1x` for a quick smoke test. To compare

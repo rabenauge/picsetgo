@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Read and write APNG and animated WebP.
+- Read and write APNG and animated WebP. Add a low-memory lossless WebP encoder mode.
 - Compare metadata across two files.
 - Add benchmarks for loading, saving and previews.
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.

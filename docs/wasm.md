@@ -386,7 +386,7 @@ Pass the lowercase `format` key when using an encoder setting. Only the followin
 | --- | --- | --- |
 | `png`, `apng` | `0`, `-1`, `-2`, `-3` | Default, no compression, fastest compression, strongest compression |
 | `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
-| `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
+| `webp` | `0`, `-1` or `1` through `100` | Default lossless, low-memory lossless (possibly larger files), or lossy color at the chosen quality with lossless alpha |
 | [`tga`](formats/tga.md#export) | `0` or `1` | Raw truecolor (default) or RLE. |
 | [`fits`](formats/fits.md#export) | Integer | 0 keeps FITS or XISF precision and otherwise uses 16 bits. Use 8, 16, 32, 64 for integers or -32, -64 for floats. |
 | [`dds`](formats/textures/dds.md#export), [`gnf`](formats/textures/gnf.md#export) | Integer or `{compression, mipmaps}` | An integer adds mip levels to RGBA8. The object also selects BC1–BC7 compression. |

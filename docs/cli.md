@@ -39,12 +39,16 @@ See [pixel loss reports](pixel-reports.md) for JSON and strict verification.
 ```sh
 picsetgo -animation all -o motion.apng testimgs/gif/disposal-transparent.gif
 picsetgo -metadata-policy preserve -strict-pixels -o motion.webp motion.apng
+picsetgo -webp-low-memory -o stream.webp motion.apng
 picsetgo -webp-quality 85 -o compact.webp motion.apng
 picsetgo -animation first -o still.webp motion.webp
 ```
 
 Use `-format apng` to write an animation with a `.png` suffix. The `png`
 encoder always writes a still. WebP defaults to lossless 8-bit frames.
+For lossless stills and animations, `-webp-low-memory` reduces encoder
+memory use and can increase file size. It requires `-webp-quality 0` or
+omitting the quality flag.
 The default `-animation auto` keeps playback when the target supports it.
 For a separate APNG poster, use `-entry 0` to export the poster alone.
 

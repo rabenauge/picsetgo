@@ -16,8 +16,15 @@ WebP preserves 8-bit RGBA samples by default (VP8L). For photos, set
 `-webp-quality` from 1 to 100 to use lossy color compression (VP8).
 Both modes preserve the alpha channel.
 
+For lossless stills and animations, `-webp-low-memory` uses a streaming
+compression search. It can speed up export and reduce working memory,
+especially for photos. Files may be larger. This option requires quality
+zero (the default) and preserves the same 8-bit RGBA samples. Animation
+export still buffers the compressed frames.
+
 ```sh
 picsetgo -o sprite.webp sprite.png
+picsetgo -webp-low-memory -o sprite.webp sprite.png
 picsetgo -webp-quality 85 -o photo.webp photo.jpg
 picsetgo -o motion.webp motion.gif
 picsetgo -webp-quality 80 -o motion.webp motion.apng
@@ -25,7 +32,10 @@ picsetgo -webp-quality 80 -o motion.webp motion.apng
 
 In Go, import `github.com/rabenauge/picsetgo/formats/webp` and pass
 `&webp.EncodeOptions{Quality: 85}` as `picsetgo.EncodeOptions.FormatOptions`
-for lossy output. Omit the options for lossless output. The encoder uses
+for lossy output. Omit the options for default lossless output or pass
+`&webp.EncodeOptions{LowMemory: true}` for the streaming search.
+In [WebAssembly](../wasm.md#export-settings) use `picsetgoExport("webp", -1)`.
+The encoder uses
 [go-webp](https://github.com/mayahiro/go-webp) under the [MIT license](../licenses/go-webp-LICENSE).
 
 ## Animated WebP

@@ -16,6 +16,9 @@ type EncodeOptions struct {
 	// Quality 0 preserves all 8-bit RGBA samples using VP8L. Values from
 	// 1 to 100 select lossy VP8 color encoding with lossless alpha.
 	Quality int
+	// LowMemory uses a streaming lossless search when Quality is zero.
+	// It reduces working memory and can produce larger files.
+	LowMemory bool
 }
 
 // Encoder writes still and animated WebP images.
@@ -41,7 +44,12 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		if !ok || (opts != nil && (opts.Quality < 0 || opts.Quality > 100)) {
 			return fmt.Errorf("%w: expected *webp.EncodeOptions with quality from 0 to 100", picsetgo.ErrInvalidEncodeOptions)
 		}
-		if opts != nil && opts.Quality > 0 {
+		if opts != nil && opts.LowMemory {
+			if opts.Quality != 0 {
+				return fmt.Errorf("%w: WebP LowMemory requires lossless quality 0", picsetgo.ErrInvalidEncodeOptions)
+			}
+			settings.Mode = webpenc.ModeLowMemory
+		} else if opts != nil && opts.Quality > 0 {
 			settings.Compression = webpenc.CompressionLossy
 			settings.Quality = opts.Quality
 		}

@@ -24,6 +24,8 @@
 // with [Encode] to preserve playback, or "png" for a still.
 // Import formats/webp to export still and animated WebP losslessly by default,
 // or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
+// Set webp.EncodeOptions.LowMemory for a streaming lossless search that
+// can produce larger files.
 // Import [github.com/rabenauge/picsetgo/formats/qoi] for lossless 8-bit
 // RGB and RGBA still image export with the format key "qoi".
 //

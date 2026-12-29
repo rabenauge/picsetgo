@@ -5,5 +5,10 @@ package main
 import "github.com/rabenauge/picsetgo/formats/webp"
 
 func init() {
-	webpOptions = func(quality int) any { return &webp.EncodeOptions{Quality: quality} }
+	webpOptions = func(setting int) any {
+		if setting == -1 {
+			return &webp.EncodeOptions{LowMemory: true}
+		}
+		return &webp.EncodeOptions{Quality: setting}
+	}
 }

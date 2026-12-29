@@ -32,13 +32,18 @@ func TestCLIWebPExport(t *testing.T) {
 	}
 	output := filepath.Join(dir, "result.webp")
 	var previousLossy []byte
-	for _, quality := range []string{"", "20", "90"} {
-		args := []string{"-o", output, input}
-		if quality != "" {
-			args = append([]string{"-webp-quality", quality}, args...)
-		}
+	for _, tc := range []struct {
+		flags []string
+		lossy bool
+	}{
+		{},
+		{flags: []string{"-webp-low-memory"}},
+		{flags: []string{"-webp-quality", "20"}, lossy: true},
+		{flags: []string{"-webp-quality", "90"}, lossy: true},
+	} {
+		args := append(tc.flags, "-o", output, input)
 		if _, stderr, code := runCLI(t, args...); code != 0 {
-			t.Fatalf("quality %q: %s", quality, stderr)
+			t.Fatalf("%v: %s", tc.flags, stderr)
 		}
 		data, err := os.ReadFile(output)
 		if err != nil {
@@ -51,9 +56,9 @@ func TestCLIWebPExport(t *testing.T) {
 		if decoded.Bounds() != src.Bounds() {
 			t.Fatal(decoded.Bounds())
 		}
-		if quality != "" {
+		if tc.lossy {
 			if !bytes.Contains(data, []byte("VP8 ")) || bytes.Equal(data, previousLossy) {
-				t.Fatalf("quality %s did not produce distinct VP8 output", quality)
+				t.Fatalf("%v did not produce distinct VP8 output", tc.flags)
 			}
 			previousLossy = data
 		}
@@ -61,10 +66,18 @@ func TestCLIWebPExport(t *testing.T) {
 			for x := range 31 {
 				want := src.NRGBAAt(x, y)
 				got := color.NRGBAModel.Convert(decoded.At(x, y)).(color.NRGBA)
-				if got.A != want.A || (quality == "" && got != want) {
-					t.Fatalf("quality %q at (%d,%d): got %v, source %v", quality, x, y, got, want)
+				if got.A != want.A || (!tc.lossy && got != want) {
+					t.Fatalf("%v at (%d,%d): got %v, source %v", tc.flags, x, y, got, want)
 				}
 			}
+		}
+	}
+	for _, args := range [][]string{
+		{"-webp-low-memory", "-webp-quality", "85", "-o", output, input},
+		{"-webp-low-memory", "-o", filepath.Join(dir, "bad.png"), input},
+	} {
+		if _, stderr, code := runCLI(t, args...); code != 2 {
+			t.Errorf("%v: got exit %d, want 2 (%s)", args, code, stderr)
 		}
 	}
 }
