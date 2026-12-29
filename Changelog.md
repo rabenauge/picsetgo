@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Update `github.com/mrjoshuak/go-openexr` from v1.4.38 to v1.4.40 to fix silent pixel corruption when decoding PIZ and DWA chunks with long Huffman codes.
+
 ## picsetgo V 0.6.3
 
 - Import Wii U GTX and BFLIM, Switch XTX and Retro Studios GameCube/Wii TXTR in Go, the CLI and WebAssembly. Inspect texture metadata, select GTX and XTX textures and open individual GTX, XTX and TXTR mip levels.

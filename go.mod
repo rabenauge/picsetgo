@@ -8,7 +8,7 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/mayahiro/go-webp v0.4.0
 	github.com/mrjoshuak/go-jpeg2000 v1.5.12
-	github.com/mrjoshuak/go-openexr v1.4.38
+	github.com/mrjoshuak/go-openexr v1.4.40
 	github.com/pierrec/lz4/v4 v4.2.0
 	golang.org/x/image v0.49.0
 	golang.org/x/text v0.45.0

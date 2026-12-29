@@ -52,7 +52,7 @@ the shared 100-million-pixel limit. Codec scratch memory is additional.
 
 Sources: container parsing follows the [OpenEXR file layout](https://openexr.com/en/latest/OpenEXRFileLayout.html).
 The decoder uses the portable compression and HALF conversion packages from
-[go-openexr v1.4.38](https://github.com/mrjoshuak/go-openexr/tree/v1.4.38)
+[go-openexr v1.4.40](https://github.com/mrjoshuak/go-openexr/tree/v1.4.40)
 (Apache-2.0).
 
 ## Writing
