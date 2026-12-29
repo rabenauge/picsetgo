@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
-	"golang.org/x/image/draw"
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 )
 
 // EntryKind distinguishes storage and playback roles within a collection.
@@ -273,9 +273,7 @@ func (c *Collection) Preview(index int, o PreviewOptions) (*Image, error) {
 		o.MaxHeight = 1024
 	}
 	if size := o.fit(img.Bounds().Size()); size != img.Bounds().Size() {
-		dst := image.NewNRGBA(image.Rectangle{Max: size})
-		draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img.Image, img.Bounds(), draw.Src, nil)
-		img.Image = dst
+		img.Image = previewscale.Shrink(img.Image, size)
 	}
 	return img, nil
 }

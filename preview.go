@@ -13,7 +13,7 @@ import (
 
 	"github.com/rabenauge/picsetgo/internal/exiforient"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
-	"golang.org/x/image/draw"
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 )
 
 // CompanionRequiredError describes an external resource. The caller owns
@@ -330,9 +330,7 @@ func decodeLimited(ctx context.Context, data []byte, l DecodeLimits, o *PreviewO
 		img.Frames = nil
 		out := o.fit(size)
 		if out != size {
-			dst := image.NewNRGBA(image.Rectangle{Max: out})
-			draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img.Image, img.Bounds(), draw.Src, nil)
-			img.Image = dst
+			img.Image = previewscale.Shrink(img.Image, out)
 		}
 		if transform != nil {
 			pixels, err := transform(ctx, img.Image)

@@ -43,10 +43,37 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		return errors.New("JPEG width and height must be less than 65536")
 	}
 	src := img.Image
-	if opaque, ok := src.(interface{ Opaque() bool }); !ok || !opaque.Opaque() {
+	if n, ok := src.(*image.NRGBA); ok {
+		if n.Opaque() {
+			// With full alpha the layouts coincide. Let image/jpeg use its
+			// direct RGBA block reader without copying the source raster.
+			src = (*image.RGBA)(n)
+		} else {
+			src = nrgbaMatte{n}
+		}
+	} else if opaque, ok := src.(interface{ Opaque() bool }); !ok || !opaque.Opaque() {
 		src = whiteMatte{src}
 	}
 	return stdjpeg.Encode(w, src, opts)
+}
+
+// Hand image/jpeg a view of the source pixel instead of allocating two
+// interface values for the original color and its white composite.
+type nrgbaMatte struct{ src *image.NRGBA }
+type mattePixel [4]byte
+
+func (m nrgbaMatte) ColorModel() color.Model { return color.RGBAModel }
+func (m nrgbaMatte) Bounds() image.Rectangle { return m.src.Rect }
+
+func (m nrgbaMatte) At(x, y int) color.Color {
+	i := m.src.PixOffset(x, y)
+	return (*mattePixel)(m.src.Pix[i : i+4])
+}
+
+func (p *mattePixel) RGBA() (r, g, b, a uint32) {
+	r, g, b, a = (color.NRGBA{R: p[0], G: p[1], B: p[2], A: p[3]}).RGBA()
+	white := 0xffff - a
+	return r + white, g + white, b + white, 0xffff
 }
 
 type whiteMatte struct{ image.Image }

@@ -60,3 +60,31 @@ func TestJPEGExportQuality(t *testing.T) {
 		t.Errorf("invalid quality returned %v", err)
 	}
 }
+
+func TestJPEGStridedNRGBA(t *testing.T) {
+	base := image.NewNRGBA(image.Rect(-5, -4, 25, 22))
+	for i := range base.Pix {
+		base.Pix[i] = byte(i*73 + i/7)
+	}
+	src := base.SubImage(image.Rect(-2, 1, 17, 18)).(*image.NRGBA)
+	for _, opaque := range []bool{false, true} {
+		var ref image.Image = whiteMatte{src}
+		if opaque {
+			for y := src.Rect.Min.Y; y < src.Rect.Max.Y; y++ {
+				for x := src.Rect.Min.X; x < src.Rect.Max.X; x++ {
+					src.Pix[src.PixOffset(x, y)+3] = 255
+				}
+			}
+			ref = src
+		}
+		before := bytes.Clone(base.Pix)
+		var want bytes.Buffer
+		if err := stdjpeg.Encode(&want, ref, nil); err != nil {
+			t.Fatal(err)
+		}
+		got, err := picsetgo.EncodeBytes(&picsetgo.Image{Image: src}, "jpeg", nil)
+		if err != nil || !bytes.Equal(got, want.Bytes()) || !bytes.Equal(before, base.Pix) {
+			t.Fatalf("opaque=%t: output or source changed: %v", opaque, err)
+		}
+	}
+}

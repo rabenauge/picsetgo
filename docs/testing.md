@@ -51,11 +51,17 @@ size, even when a preview reads only part of it. Allocation totals do not
 measure peak memory. File reads, decompression of test fixtures and input
 preparation happen before timing starts.
 
-JPEG, PNG and all WebP settings share a 570 × 375 photo. Other
-cases cover 1080p transparency, 16-bit PNG and TIFF, and four-frame GIF,
+JPEG, PNG and all WebP settings share a 570 × 375 photo. The 1080p
+cases use the same transparent image for JPEG compositing over white and
+PNG export with alpha. Other cases cover opaque 16-bit PNG and TIFF, and four-frame GIF,
 APNG and WebP animations. Loading and previews also cover Nikon NEF, AVIF,
 DDS, ILBM and Koala. The regular Go tests check the sample dimensions,
 formats, frame counts and preview bounds.
+
+Use `make benchmark-preview` to measure decoding and scaling together.
+The [scaling tests](../internal/previewscale/scale_test.go) compare preview
+pixels with `draw.ApproxBiLinear`. The JPEG and 16-bit PNG tests compare
+the encoded bytes with Go's standard encoders, including strided subimages.
 
 Use `make benchmark-encode BENCH_FILTER='^webp-(lossless|animation)'`
 to compare the default and low-memory lossless searches on the same

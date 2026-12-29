@@ -11,7 +11,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
-	"golang.org/x/image/draw"
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 )
 
 const pngSignature = "\x89PNG\r\n\x1a\n"
@@ -130,7 +130,5 @@ func fitPreview(src image.Image) image.Image {
 	} else {
 		w, h = max(1, w*maxHeight/h), maxHeight
 	}
-	dst := image.NewNRGBA(image.Rect(0, 0, int(w), int(h)))
-	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), src, bounds, draw.Src, nil)
-	return dst
+	return previewscale.Shrink(src, image.Pt(int(w), int(h)))
 }

@@ -22,6 +22,10 @@ picsetgo -entry 1 -o frame.png animation.png
 
 The PNG encoder writes a still image. Use [the export API](../go.md#shared-export-api) to set compression. The [animation metadata guide](../metadata/animation.md) covers APNG playback changes.
 
+For opaque `*image.NRGBA64` and `*image.RGBA64` stills, the encoder reads
+16-bit RGB directly from the source buffer. Images with transparency use
+the standard Go PNG encoder's alpha conversion.
+
 ## APNG export
 
 The built-in `apng` encoder accepts the same compression options as `png`.

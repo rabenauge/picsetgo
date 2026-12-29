@@ -5,6 +5,7 @@
 - Read and write APNG and animated WebP. Add a low-memory lossless WebP encoder mode.
 - Compare metadata across two files.
 - Add benchmarks for loading, saving and previews.
+- Reduce allocations in previews, JPEG export and opaque 16-bit PNG export.
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3

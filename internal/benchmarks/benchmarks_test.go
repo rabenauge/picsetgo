@@ -30,6 +30,8 @@ type sample struct {
 var samples = []sample{
 	{name: "jpeg-q85", format: "jpeg", size: image.Pt(570, 375), source: photo,
 		options: &picsetgo.EncodeOptions{FormatOptions: &jpeg.Options{Quality: 85}}},
+	{name: "jpeg-alpha-1080p", format: "jpeg", size: image.Pt(1920, 1080), source: alpha,
+		options: &picsetgo.EncodeOptions{FormatOptions: &jpeg.Options{Quality: 85}}},
 	{name: "png-photo", format: "png", size: image.Pt(570, 375), source: photo},
 	{name: "webp-lossless", format: "webp", size: image.Pt(570, 375), source: photo},
 	{name: "webp-lossless-low-memory", format: "webp", size: image.Pt(570, 375), source: photo,

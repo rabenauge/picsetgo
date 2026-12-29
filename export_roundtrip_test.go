@@ -202,3 +202,35 @@ func TestExportsRejectMissingImages(t *testing.T) {
 		t.Fatal("accepted frame larger than GIF canvas")
 	}
 }
+
+func TestPNG16MatchesStandardEncoder(t *testing.T) {
+	base := image.NewNRGBA64(image.Rect(-7, 2, 45, 37))
+	rect := base.Rect.Inset(3)
+	src := base.SubImage(rect).(*image.NRGBA64)
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			src.SetNRGBA64(x, y, color.NRGBA64{R: uint16(x * 801), G: uint16(y * 2231), B: uint16(x * y * 131), A: 65535})
+		}
+	}
+	rgba := &image.RGBA64{Pix: src.Pix, Stride: src.Stride, Rect: rect}
+	for _, opaque := range []bool{true, false} {
+		if !opaque {
+			src.SetNRGBA64(2, 9, color.NRGBA64{R: 0x1234, B: 0x4567, A: 0x7879})
+			src.SetNRGBA64(7, 8, color.NRGBA64{G: 0xabcd})
+		}
+		before := bytes.Clone(base.Pix)
+		for _, img := range []image.Image{src, rgba} {
+			for _, level := range []png.CompressionLevel{png.DefaultCompression, png.BestSpeed, png.BestCompression, png.NoCompression} {
+				var want bytes.Buffer
+				enc := png.Encoder{CompressionLevel: level}
+				if err := enc.Encode(&want, img); err != nil {
+					t.Fatal(err)
+				}
+				got, err := EncodeBytes(&Image{Image: img}, "png", &EncodeOptions{FormatOptions: &PNGOptions{CompressionLevel: level}})
+				if err != nil || !bytes.Equal(got, want.Bytes()) || !bytes.Equal(before, base.Pix) {
+					t.Fatalf("%T opaque=%t level=%d: output or source changed: %v", img, opaque, level, err)
+				}
+			}
+		}
+	}
+}

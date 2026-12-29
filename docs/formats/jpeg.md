@@ -12,6 +12,10 @@
 
 For indexed stereo pairs and multi-angle photographs, see [MPO](mpo.md).
 
+JPEG export composites transparency over white. For `*image.NRGBA` input,
+the encoder reads opaque pixels directly and composites partially transparent
+images as it reads them, without allocating a second full-size raster.
+
 ## Ultra HDR
 
 [Ultra HDR JPEG](https://developer.android.com/media/platform/hdr-image-format)
