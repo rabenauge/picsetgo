@@ -4,6 +4,7 @@
 
 - Read and write APNG and animated WebP.
 - Compare metadata across two files.
+- Add benchmarks for loading, saving and previews.
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3

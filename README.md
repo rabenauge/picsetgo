@@ -186,6 +186,7 @@ when saving in another format.
 
 Contributions are welcome. See the [development guide](docs/development/README.md),
 [testing instructions](docs/testing.md) and [roadmap](docs/development/roadmap.md).
+Run `make benchmark` to [measure loading, saving and previews](docs/testing.md#benchmarks).
 
 **Authors** Bodo Hinüber and Thomas Titus Grothaus
 

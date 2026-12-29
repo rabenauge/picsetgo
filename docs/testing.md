@@ -26,6 +26,52 @@ go run ./scripts/metadata-roundtrip.go > /tmp/metadata-roundtrip.tsv
 diff -u docs/verification/2026-12-22-metadata-roundtrip.tsv /tmp/metadata-roundtrip.tsv
 ```
 
+## Benchmarks
+
+Run the [Go benchmarks](../internal/benchmarks/benchmarks_test.go) from the
+module root. The suite uses checked-in fixtures and generated images. It
+needs no external image corpus or native preview libraries.
+
+```sh
+make benchmark
+make benchmark-decode
+make benchmark-encode
+make benchmark-preview
+```
+
+| Target | Timed operation | Additional metric |
+| --- | --- | --- |
+| `benchmark-decode` | `Decode` for stills and `DecodeAnimation` for all animation frames | MB/s of encoded input |
+| `benchmark-encode` | `EncodeBytes`, including the output buffer | `encoded-B/op` for the average output size |
+| `benchmark-preview` | `DecodePreviewBytes` with a 128 × 128 bounding box | MB/s of encoded input |
+
+Each case reports elapsed time (`ns/op`), allocated Go heap bytes (`B/op`)
+and allocation count (`allocs/op`). Input throughput uses the entire file
+size, even when a preview reads only part of it. Allocation totals do not
+measure peak memory. File reads, decompression of test fixtures and input
+preparation happen before timing starts.
+
+JPEG, PNG and both WebP compression modes share a 570 × 375 photo. Other
+cases cover 1080p transparency, 16-bit PNG and TIFF, and four-frame GIF,
+APNG and WebP animations. Loading and previews also cover Nikon NEF, AVIF,
+DDS, ILBM and Koala. The regular Go tests check the sample dimensions,
+formats, frame counts and preview bounds.
+
+The Make targets set `GOMAXPROCS=1` with `-cpu=1` and a target time
+of 300 ms per case. Use `BENCHTIME=1x` for a quick smoke test. To compare
+revisions, run the same command on each revision with the same Go version
+and an idle machine. Save the second run as `after.txt` and compare the
+files with [benchstat](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat).
+
+```sh
+make benchmark BENCH_FILTER='^(jpeg|png)' BENCHTIME=1s BENCHCOUNT=10 > before.txt
+benchstat before.txt after.txt
+```
+
+`BENCH_FILTER` is a regular expression matched against case names.
+For generated inputs, encoder changes can also change the bytes measured
+by the loading and preview benchmarks. Check output sizes alongside timings.
+
 ## Decoder performance
 
 The [performance audit](verification/2026-12-22-decoder-performance.md) compares
