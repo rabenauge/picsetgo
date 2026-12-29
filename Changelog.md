@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Update `github.com/mrjoshuak/go-openexr` from v1.4.38 to v1.4.40 to fix silent pixel corruption when decoding PIZ and DWA chunks with long Huffman codes.
+- Read and write APNG and animated WebP.
+- Compare metadata across two files.
+- Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3
 

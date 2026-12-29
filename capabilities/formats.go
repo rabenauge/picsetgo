@@ -71,6 +71,8 @@ func withMetadata(c Format, r *metadata.Registry, keys map[string]string) Format
 		switch c.Format {
 		case "ilbm", "pbm", "acbm", "anim", "rgb8", "rgbn", "deep":
 			key = keys["iff"]
+		case "apng":
+			key = keys["png"]
 		case "xyze":
 			key = keys["radiance"]
 		case "phm":

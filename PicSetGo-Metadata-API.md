@@ -127,6 +127,8 @@ Fotofelder lassen sich je nach Format bearbeiten und entfernen. Die Sensormaße 
 - [x] `DisposalMethods`, `BlendModes`, `BackgroundColor`: Wiedergabeverhalten.
 - [x] `FrameNames`, `FrameMetadata`: Namen und Metadaten einzelner Frames.
 
+Mit `metadata.Diff(vorher, nachher)` lassen sich normalisierte Felder, Bildzeiten, Wiederholungen, Auflösung und ICC-Profile vergleichen. Die CLI liest zwei Dateien mit `-metadata-diff` oder `-metadata-diff-json`. Im Browser steht `picsetgoMetadataDiff(a, b)` bereit. Der [Vergleich](docs/metadata/api.md#compare-two-files) kann persönliche Daten enthalten und lässt native Rohdaten aus.
+
 Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne Neukodierung ändern. Schleifenzähler sind bei GIF, APNG und animiertem WebP bearbeitbar. Bildnamen stammen beispielsweise aus den `NAME`-Chunks von IFF ANIM.
 
 ## 6. Dokumente und mehrseitige Bilder 🟡
@@ -564,7 +566,7 @@ Die Spalten bewerten die Metadatenadapter. Ein Haken bei „Schreiben“ bedeute
 | RGFX, IMAG und Maya IFF | ⬜ | ⬜ | P3 |
 | Sonstige Bildformate | ⬜ Je nach Format | ⬜ Je nach Format | P3 |
 
-APNG verwendet den Schlüssel `png`, animiertes WebP den Schlüssel `webp`. ANI, DCX und MPO sind zusätzlich zum ursprünglichen Plan umgesetzt. „Weitere Gaming-Formate“ umfasst die übrigen vierzehn nur lesbaren Texturformate aus Abschnitt 7.
+APNG verwendet den Schlüssel `png`, animiertes WebP den Schlüssel `webp`. Der APNG-Encoder hat den eigenen Ausgabeschlüssel `apng`. ANI, DCX und MPO sind zusätzlich zum ursprünglichen Plan umgesetzt. „Weitere Gaming-Formate“ umfasst die übrigen vierzehn nur lesbaren Texturformate aus Abschnitt 7.
 
 Bei Amiga Workbench Icons bezieht sich „offen“ auf die eigenständige Metadaten-API. Bereits vorhandene Bilddecoder bleiben davon unberührt. Schreibunterstützung ist nur bei geeigneten nativen Strukturen vorgesehen. Formate ohne eigene Textmetadaten wie QOI sollen keine proprietären Erweiterungen erhalten. XMP-Sidecars sind eine spätere Option.
 

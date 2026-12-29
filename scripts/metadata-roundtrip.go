@@ -200,7 +200,7 @@ func main() {
 		metadata.Change{Op: metadata.Set, Frame: new(1), Field: metadata.Title, Values: []string{"Second"}})
 	gif := tagged("gif", must(os.ReadFile("testimgs/gif/disposal-transparent.gif")),
 		metadata.Fields{"comments": {"Note"}, "loopCount": {"3"}})
-	for _, target := range []string{"anim", "gif", "png"} {
+	for _, target := range []string{"anim", "gif", "png", "apng", "webp"} {
 		audit("animation", "iff", anim, target, "preserve", "strict")
 		audit("animation", "gif", gif, target, "preserve", "strict")
 	}

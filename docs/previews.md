@@ -46,6 +46,7 @@ limits still apply.
   requests the largest available preview.
 - PSD and PSB can return an embedded thumbnail if the saved composite exceeds
   the budget, even with `FullSize`. Check `Image.Warnings` for this fallback.
+- Animated WebP previews render only the first displayed frame. APNG previews use the default PNG image.
 - GIF previews use the first frame on its logical screen. A complete
   frame followed by excess image data can produce a warning.
 - ANI previews use the first playback step. IFF ANIM previews use the

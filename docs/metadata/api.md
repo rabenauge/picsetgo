@@ -28,6 +28,43 @@ if err != nil {
 err = registry.RewriteFile(ctx, "png", "target.png", "result.png", plan.Patch)
 ```
 
+## Compare two files
+
+```go
+before, err := registry.ReadFile(ctx, "", "original.jpg")
+if err != nil {
+    return err
+}
+after, err := registry.ReadFile(ctx, "", "public.webp")
+if err != nil {
+    return err
+}
+for _, row := range metadata.Diff(before, after) {
+    fmt.Println(row.Status, row.Path, row.Before, row.After)
+}
+```
+
+`metadata.Diff` returns a sorted `[]metadata.Difference`. The CLI
+`-metadata-diff-json` and [WebAssembly](../wasm.md#metadata) use the
+same array. A changed title produces a row like this.
+
+```json
+{"path":"title","status":"changed","before":["Draft"],"after":["North Sea"]}
+```
+
+Statuses are `preserved`, `changed`, `added` and `lost`. Lists preserve order.
+A missing side is `null`, distinct from a present empty value `[""]`.
+The comparison covers normalized global and frame fields, orientation,
+DPI, preview count, color primaries, transfer function, ICC size and SHA-256,
+frame count, durations and play count. File reads use the default page or
+part. Use `Collection.Metadata(i)` for a selected entry.
+
+Results can reveal GPS coordinates, serial numbers and other private
+values. Raw packets, private tags, source conflicts and pixels are outside
+this comparison. A match does not establish byte identity or anonymity.
+
+## File and stream operations
+
 An empty format requests content detection for file operations. For
 random-access input, `all.Detect(ctx, readerAt, size)` returns a registry key
 without moving the stream position. It probes Camera RAW before classic

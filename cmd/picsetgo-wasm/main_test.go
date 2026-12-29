@@ -529,3 +529,38 @@ func TestDCXCollectionBridge(t *testing.T) {
 		t.Fatal("unexpected edited DCX")
 	}
 }
+
+func TestAnimationDiffBridge(t *testing.T) {
+	registerFunctions()
+	defer closeSource()
+	g := js.Global()
+	data, err := os.ReadFile("../../testimgs/gif/disposal-transparent.gif")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := g.Get("Uint8Array").New(len(data))
+	js.CopyBytesToJS(input, data)
+	opts := map[string]any{"policy": "preserve", "strictPixels": true}
+	a := g.Call("picsetgoConvert", input, "apng", opts)
+	binaryResult(t, a)
+	g.Call("picsetgoOpen", a.Get("bytes"))
+	b := g.Call("picsetgoExport", "webp", 0, opts)
+	binaryResult(t, b)
+	if b.Get("outputMetadata").Get("frameCount").Int() != 4 || b.Get("metadataDiff").Length() == 0 {
+		t.Fatal("missing export comparison")
+	}
+	diff := g.Call("picsetgoMetadataDiff", a.Get("bytes"), b.Get("bytes"))
+	if diff.Length() == 0 {
+		t.Fatal("empty file comparison")
+	}
+	for i := range diff.Length() {
+		d := diff.Index(i)
+		if d.Get("path").String() == "animation.frameCount" && d.Get("status").String() != "preserved" {
+			t.Fatal(d)
+		}
+	}
+	if g.Call("picsetgoMetadataDiff", input).Get("error").IsUndefined() {
+		t.Fatal("missing comparison input accepted")
+	}
+	binaryResult(t, g.Call("picsetgoExport", "apng", -2, opts))
+}

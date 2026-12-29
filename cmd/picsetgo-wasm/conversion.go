@@ -162,6 +162,9 @@ func (s *source) export(format string, options *picsetgo.EncodeOptions, transfer
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf("Output metadata unavailable for %s: %v", info.Format, err))
 	} else {
 		result["outputMetadata"] = jsJSON(normalized(out))
+		if s.transferSource != nil {
+			result["metadataDiff"] = jsJSON(metadata.Diff(s.transferSource, out))
+		}
 		plan.Warnings = append(plan.Warnings, out.Warnings...)
 		if plan.CopyICC && (out.Color == nil || !bytes.Equal(out.Color.ICCProfile, s.profile)) {
 			plan.CopyICC = false

@@ -24,7 +24,7 @@ make serve FORMATS=iff
 
 `iff` includes ILBM, PBM, ACBM, RGB8, RGBN, DEEP and ANIM. The `basis`, `blp`, `dds`, `ktx2` and
 `tpl` packages support `-mip-level`. Select
-`sixel` for `-preview`, `png` for PNG import, and `jpeg` for JPEG import and export in a selective build. PNG and GIF are built-in outputs. The browser also
+`sixel` for `-preview`, `png` for PNG import, and `jpeg` for JPEG import and export in a selective build. PNG, APNG and GIF are built-in outputs. The browser also
 accepts PNG and JPEG as built-in inputs.
 
 Selected builds are stored under `build/formats/` in the format order shown by

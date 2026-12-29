@@ -232,3 +232,32 @@ func (s *source) applyMetadata(m *metadata.Metadata) {
 	}
 
 }
+
+// Compare two containers without decoding pixels or replacing the open image.
+func metadataDiff(_ js.Value, args []js.Value) any {
+	if len(args) != 2 {
+		return failure("expected two encoded images")
+	}
+	r, err := registry()
+	if err != nil {
+		return failure(err.Error())
+	}
+	ctx := context.Background()
+	var pair [2]*metadata.Metadata
+	for i, arg := range args {
+		data, err := inputBytes(arg, maxInputBytes)
+		if err != nil {
+			return failure(err.Error())
+		}
+		input := bytes.NewReader(data)
+		key, err := all.Detect(ctx, input, int64(len(data)))
+		if err != nil {
+			return failure(err.Error())
+		}
+		pair[i], err = r.Read(ctx, key, input)
+		if err != nil {
+			return failure(err.Error())
+		}
+	}
+	return jsJSON(metadata.Diff(pair[0], pair[1]))
+}

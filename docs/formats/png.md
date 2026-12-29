@@ -2,22 +2,37 @@
 
 [Documentation](../README.md) · [Format support](README.md)
 
-<!-- formats: png -->
+<!-- formats: png apng -->
 
 | Operation | Support |
 | --- | --- |
 | Input | PNG images (`.png`), including indexed color, grayscale, truecolor, transparency and 16-bit channels. Interlaced images are supported. For APNG, `picsetgo.Decode` returns the default still image. |
-| Output | PNG (`.png`), including 16-bit channels and transparency |
+| Output | PNG stills (`.png`) and APNG animations (`.apng`) with 8- or 16-bit channels and transparency |
 | Image collections | Select a frame to decode its displayed canvas. A separate default image precedes the animation and does not participate in playback. See [entry selection](../collections.md). |
 
 ## Reading and writing
 
 ```sh
 picsetgo -o image.png image.tiff
+picsetgo -o animation.apng input.gif
+picsetgo -format apng -o animation.png input.webp
 picsetgo -collection animation.png
 picsetgo -entry 1 -o frame.png animation.png
 ```
 
 The PNG encoder writes a still image. Use [the export API](../go.md#shared-export-api) to set compression. The [animation metadata guide](../metadata/animation.md) covers APNG playback changes.
+
+## APNG export
+
+The built-in `apng` encoder accepts the same compression options as `png`.
+It writes displayed frames as full RGBA canvases with source blending.
+The first frame doubles as the default image. An input without frames
+produces a regular PNG. `picsetgo.DecodeAnimation` reads playback, excluding
+a separate poster. Both variants use the `png` metadata adapter.
+
+Durations must fit a fraction of a second with a 16-bit numerator and
+denominator after reduction. The encoder rejects unrepresentable durations
+and play counts above 2,147,483,647. See the [PNG specification](https://www.w3.org/TR/png-3/)
+and the [Go example](../go.md#convert-an-animation).
 
 See the [metadata adapter reference](../metadata/adapters.md) for field support and editing restrictions.

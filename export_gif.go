@@ -41,6 +41,16 @@ func (gifEncoder) Encode(w io.Writer, img *Image, options any) error {
 			g.Config.Height = height
 		}
 	}
+	if plays, ok := img.Meta["plays"].(uint32); ok {
+		if plays > math.MaxUint16+1 {
+			return errors.New("play count exceeds GIF maximum")
+		}
+		if plays == 1 {
+			g.LoopCount = -1
+		} else if plays > 1 {
+			g.LoopCount = int(plays) - 1
+		}
+	}
 	var disposal []int
 	if img.Format == "gif" {
 		// GIF frames retain their original offsets and transparent pixels.
@@ -70,8 +80,8 @@ func (gifEncoder) Encode(w io.Writer, img *Image, options any) error {
 		}
 		g.Image = append(g.Image, palettedForGIF(frame.Image))
 		g.Delay = append(g.Delay, delay)
-		if img.Format == "anim" || img.Format == "ani" {
-			// IFF ANIM and Windows ANI frames are complete snapshots.
+		if img.Format == "anim" || img.Format == "ani" || img.Format == "png" || img.Format == "webp" {
+			// These frames are complete snapshots.
 			// Restore the canvas after each snapshot so a transparent pixel in
 			// the next frame cannot retain content from the previous one.
 			g.Disposal = append(g.Disposal, gif.DisposalPrevious)

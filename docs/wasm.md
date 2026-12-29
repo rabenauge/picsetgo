@@ -140,6 +140,7 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | `{ type: "open", id, buffer }` with optional `palette` | `{ type: "open", id, result }` with source metadata and a preview or `previewError` |
 | `{ type: "collection", id, buffer }` | Opens and lists entries without rendering. Omit `buffer` to list the current collection. |
 | `{ type: "entry", id, index }` | Selects the entry and returns a PNG preview and source details. |
+| `{ type: "metadataDiff", id, buffer, other }` | Compares two encoded ArrayBuffers and returns the rows in `result`. The open source stays unchanged. |
 | `{ type: "entryMetadata", id, index }` | Returns the descriptor and normalized metadata without changing the selection. |
 | `{ type: "updateEntryMetadata", id, index, patch }` | Takes an array of metadata changes and returns an edited copy in the source format. |
 | `{ type: "exportAll", id, format }` | Returns one ZIP containing the entries in the requested format. |
@@ -159,6 +160,7 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 
 | Call | Return value and effect |
 | --- | --- |
+| `picsetgoMetadataDiff(before, after)` | Compares two encoded byte arrays without decoding pixels or changing the open source. |
 | `picsetgoOpen(bytes, palette?, options?)` | Replaces the current source, even if opening fails. Returns a binary preview plus `metadata`, or `{ metadata, previewError }` if only inspection succeeds. |
 | `picsetgoExport(format, setting?, transfer?)` | Returns binary output from the current decoded image. Can be repeated with different options. Requires a successful preview. |
 | `picsetgoClose()` | Drops the current source and returns `null`. Independent results already copied to JavaScript remain usable. |
@@ -382,7 +384,7 @@ Pass the lowercase `format` key when using an encoder setting. Only the followin
 
 | Format | Setting | Effect |
 | --- | --- | --- |
-| `png` | `0`, `-1`, `-2`, `-3` | Default, no compression, fastest compression, strongest compression |
+| `png`, `apng` | `0`, `-1`, `-2`, `-3` | Default, no compression, fastest compression, strongest compression |
 | `jpeg` | `1` through `100` | Quality. Transparent pixels are composited over white. |
 | `webp` | `0` or `1` through `100` | Lossless by default or lossy color at the chosen quality with lossless alpha |
 | [`tga`](formats/tga.md#export) | `0` or `1` | Raw truecolor (default) or RLE. |
@@ -401,7 +403,7 @@ and [GNF](formats/textures/gnf.md#export) export tables list the supported compr
 
 For instance, `picsetgoExport("jpeg", 85)` uses the open source. Use the open/export pair to control quality.
 
-The special value `"auto"` selects PNG for zero or one decoded frame and GIF for multiple frames. An explicit still-image format exports the primary image and drops animation. Some [native encoders](exports.md) impose additional size, palette or transparency constraints. Inspect errors even when the encoder is listed.
+The special value `"auto"` selects APNG for APNG and animated WebP, GIF for other multi-frame images and PNG otherwise. Both `"apng"` and `"webp"` export complete animations in the default view. Selecting an individual entry exports that frame. APNG and animated WebP input use a 128 MiB decoded raster budget in the browser. An explicit still-image format exports the primary image and drops animation. Some [native encoders](exports.md) impose additional size, palette or transparency constraints. Inspect errors even when the encoder is listed.
 
 ## Metadata transfer
 
@@ -461,6 +463,12 @@ is readable. Profile edits in the **ICC profile** panel still download
 separate original-format copies.
 
 ## Metadata
+
+`picsetgoMetadataDiff(before, after)` returns [comparison rows](metadata/api.md#compare-two-files)
+or an error object. Exports with a transfer policy also include
+`result.metadataDiff` when both sides support metadata reads.
+Values may contain personal data. Native blocks and ICC bytes are omitted.
+
 
 The [source summary](../cmd/picsetgo-wasm/metadata.go) describes the input. For example, a PNG export from an ILBM file can have `result.format === "png"` and `result.metadata.format === "ilbm"`. Export and ICC results by themselves carry no source `metadata`. Keep the summary from `open` to compare with later exports.
 
@@ -536,7 +544,7 @@ make wasm
 make wasm FORMATS=iff,jpeg,png,webp
 ```
 
-`FORMATS` accepts comma-separated package names from `make help`. Output directories follow the registry's package order. The selected build includes matching metadata adapters. PNG and GIF encoders are built in. The bridge also has a fallback for decoding standard PNG and JPEG files. Include their packages explicitly when you need their metadata adapters.
+`FORMATS` accepts comma-separated package names from `make help`. Output directories follow the registry's package order. The selected build includes matching metadata adapters. PNG, APNG and GIF encoders are built in. The bridge also has a fallback for decoding standard PNG and JPEG files. Include their packages explicitly when you need their metadata adapters.
 
 For repository maintainers, [build.sh](wasm-example/build.sh) with no arguments refreshes the checked-in full bundle and its compatibility copies. The [Pages workflow](../.github/workflows/pages.yml) publishes the checked-in files. See [browser tests](testing.md#browser-converter) for the Node.js and headless Chromium checks.
 

@@ -244,6 +244,24 @@ try {
     assert(ui.querySelector("img").src === sourcePreview && ui.querySelector("img").naturalWidth === 16, "Export replaced the source preview");
     const gif = await convert(await (await fetch("/sample.gif")).blob(), "motion.gif", "auto");
     assert(gif.filename.endsWith(".gif") && gif.blob.type === "image/gif", "Animation lost");
+    const apng = await save("apng");
+    assert(apng.filename.endsWith(".apng") && apng.blob.type === "image/apng", "Wrong APNG download");
+    const animatedWebP = await save("webp");
+    for (const {blob} of [apng, animatedWebP]) {
+        const decoder = new ImageDecoder({data: await blob.arrayBuffer(), type: blob.type === "image/apng" ? "image/png" : blob.type});
+        await decoder.tracks.ready;
+        assert(decoder.tracks.selectedTrack.frameCount === 4, "Browser lost animation frames");
+        const last = await decoder.decode({frameIndex: 3});
+        last.image.close();
+        decoder.close();
+    }
+    const compareInput = ui.querySelector("[name=compare]");
+    const pair = new DataTransfer();
+    pair.items.add(new File([apng.blob], "copy.apng"));
+    compareInput.files = pair.files;
+    compareInput.dispatchEvent(new Event("change"));
+    await until(() => !review.hidden && review.textContent.includes("copy.apng"), "No comparison for two files");
+    assert(review.textContent.includes("animation.frameCount") && !ui.querySelector("a[download]").hasAttribute("href"), "Bad metadata comparison");
     await save("png");
     assert(review.textContent.includes("still image") && downloadClicks === 0, "No playback warning before download");
     choose(dcx, "scan.dcx");

@@ -65,7 +65,7 @@ supported variant. Inspect the file to determine which features it uses.
 
 | JSON field | Meaning |
 | --- | --- |
-| `supportsAnimation` | Decoding can populate `Image.Frames`, including palette cycles and ZX Spectrum FLASH. The standard PNG, WebP and JPEG XL decoders import still images. Use collections for APNG and animated WebP. |
+| `supportsAnimation` | Decoding can populate `Image.Frames`, including palette cycles and ZX Spectrum FLASH. WebP loads animations. Standard PNG and JPEG XL decoding returns a still. Use `DecodeAnimation` for APNG playback. The `apng` export key shares the `png` decoder and metadata adapter. |
 | `supportsTransparency` | Some pixels can be transparent, including binary masks. |
 | `supportsHDR` | Native HDR samples are available through the format package, including PFM and PHM through `netpbm.DecodeSamplesContext`. |
 | `maxBitDepth` | Maximum retained bits per color channel. For RGBE and XYZE this counts the eight component bits. |

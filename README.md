@@ -19,14 +19,14 @@ It brings modern image formats, professional graphics files, GPU textures
 and historical computer graphics into one API.
 
 <!-- format-counts -->
-[![Import: 88 format keys](https://img.shields.io/badge/import-88%20keys-0369A1)](docs/formats/README.md)
-[![Export: 33 format keys](https://img.shields.io/badge/export-33%20keys-0F766E)](docs/formats/README.md)
+[![Import: 89 format keys](https://img.shields.io/badge/import-89%20keys-0369A1)](docs/formats/README.md)
+[![Export: 34 format keys](https://img.shields.io/badge/export-34%20keys-0F766E)](docs/formats/README.md)
 <!-- /format-counts -->
 
 These counts cover the default build. Each format key counts once, even
 when it covers several variants. For example,
 `jpeg` imports both standard JPEG and [Ultra HDR JPEG](docs/formats/jpeg.md#ultra-hdr).
-The import count includes [`xyze`](docs/formats/radiance.md) through the
+The import count includes `apng` through the PNG decoder and [`xyze`](docs/formats/radiance.md) through the
 Radiance decoder and excludes [HEIC](docs/formats/heic.md), which requires
 the optional libheif build.
 
@@ -92,10 +92,15 @@ go build -o picsetgo ./cmd/picsetgo
 ./picsetgo -info testimgs/gif/disposal-opaque.gif
 ./picsetgo -collection testimgs/gif/disposal-opaque.gif
 ./picsetgo -entry 2 -o frame.png testimgs/gif/disposal-opaque.gif
+./picsetgo -animation all -o motion.apng testimgs/gif/disposal-opaque.gif
+./picsetgo -strict-pixels -o motion.webp motion.apng
+./picsetgo -metadata-diff motion.apng motion.webp
 ```
 
-Indices start at zero. The last command saves the third displayed frame,
-including pixels carried over from earlier frames.
+Indices start at zero. The third command saves the third displayed frame,
+including pixels carried over from earlier frames. The next commands export
+the entire animation as APNG and lossless WebP, verify the WebP pixels
+and [compare playback and metadata](docs/metadata/api.md#compare-two-files).
 
 See [installation and selective builds](docs/getting-started.md) and the
 [CLI guide](docs/cli.md) for more options.
@@ -169,6 +174,7 @@ Each command starts from the original file.
 picsetgo -metadata photo.jpg
 picsetgo -set-title "North Sea" -o titled.jpg photo.jpg
 picsetgo -remove-gps -o public.jpg photo.jpg
+picsetgo -metadata-diff-json photo.jpg public.jpg
 ```
 
 See [metadata operations](docs/metadata/README.md) for supported fields,

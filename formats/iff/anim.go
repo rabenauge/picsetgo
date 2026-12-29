@@ -221,6 +221,20 @@ func (d ANIMDecoder) decode(data []byte, limits picsetgo.DecodeLimits, target in
 	}
 	first.Format = d.Format()
 	first.Frames = frames
+	// Preserve the native 60 Hz clock for targets with finer timing than GIF.
+	timing := make([]picsetgo.FrameTiming, len(frames))
+	for i := range timing {
+		h := firstInfo.header
+		if i > 0 {
+			h = plans[i-1].header
+		}
+		ticks := uint32(6)
+		if h != nil && h.relTime != 0 {
+			ticks = h.relTime
+		}
+		timing[i] = picsetgo.FrameTiming{Ticks: ticks, TimeBase: 60}
+	}
+	first.Meta["frameTiming"] = timing
 	first.Meta["frameCount"] = len(frames)
 	first.Meta["animationOperation"] = int(operation)
 	return first, nil

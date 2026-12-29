@@ -41,7 +41,7 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 	// Only pass through the values used to interpret the pixels and their
 	// playback. In particular, native IFF encoders otherwise emit source text.
 	clean.Meta = make(map[string]any)
-	keys := []string{"width", "height", "disposal", "loopCount", "globalPalette", "backgroundIndex", "linearBT709"}
+	keys := []string{"width", "height", "disposal", "loopCount", "globalPalette", "backgroundIndex", "linearBT709", "frameTiming", "plays", "ratesJiffies"}
 	policy := opts.Transfer.Policy
 	if policy == metadata.PolicyTechnical || policy == metadata.PolicyPreserve || policy == metadata.PolicyStrict && len(opts.Transfer.Fields) == 0 {
 		// Retain encoder-specific geometry only on matching native targets.
@@ -91,6 +91,8 @@ func EncodeBytes(ctx context.Context, r *metadata.Registry, img *picsetgo.Image,
 	switch target {
 	case "ilbm", "anim":
 		dest.Format = "iff"
+	case "apng":
+		dest.Format = "png"
 	case "xyze":
 		dest.Format = "radiance"
 	}

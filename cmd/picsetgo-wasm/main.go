@@ -55,6 +55,9 @@ func decodeImageBytes(data []byte) (*picsetgo.Image, error) {
 	var img *picsetgo.Image
 	var err error
 	switch {
+	case len(data) >= 21 && string(data[:4]) == "RIFF" && string(data[8:16]) == "WEBPVP8X" && data[20]&2 != 0,
+		bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) && bytes.Contains(data, []byte("acTL")):
+		img, err = picsetgo.DecodeAnimation(data, picsetgo.DecodeLimits{MaxDecodedBytes: 128 << 20})
 	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")), bytes.HasPrefix(data, []byte("\xff\xd8")):
 		img, err = picsetgo.DecodeBySignature(data)
 		if img == nil && err == nil {
@@ -146,7 +149,9 @@ func outputFormat(img *picsetgo.Image, format string) (picsetgo.ExportFormatInfo
 	format = strings.ToLower(strings.TrimSpace(format))
 	if format == "auto" {
 		format = "png"
-		if len(img.Frames) > 1 {
+		if len(img.Frames) > 0 && (img.Format == "png" || img.Format == "webp") {
+			format = "apng"
+		} else if len(img.Frames) > 1 {
 			format = "gif"
 		}
 	}
@@ -268,7 +273,7 @@ func exportOpened(this js.Value, args []js.Value) any {
 			opts.FormatOptions = webpOptions(v.Int())
 		case "jpeg":
 			opts.FormatOptions = &jpeg.Options{Quality: v.Int()}
-		case "png":
+		case "png", "apng":
 			opts.FormatOptions = &picsetgo.PNGOptions{CompressionLevel: png.CompressionLevel(v.Int())}
 		case "fits":
 			if fitsOptions == nil {
@@ -398,6 +403,7 @@ func registerFunctions() {
 	global.Set("picsetgoClose", js.FuncOf(func(js.Value, []js.Value) any { closeSource(); return nil }))
 	global.Set("picsetgoConvert", js.FuncOf(convert))
 	global.Set("picsetgoToImage", js.FuncOf(convertToImage))
+	global.Set("picsetgoMetadataDiff", js.FuncOf(metadataDiff))
 	global.Set("picsetgoGetMeta", js.FuncOf(extractMetadata))
 }
 

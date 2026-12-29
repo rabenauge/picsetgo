@@ -11,6 +11,7 @@ Read and edit metadata in the original container, or choose what to carry over w
 | Task | Guide |
 | --- | --- |
 | Inspect fields, sources, conflicts and technical details | [Read source metadata](reading.md) |
+| Compare two files, including frame timing and ICC profiles | [Metadata comparison](api.md#compare-two-files) |
 | Write, copy, merge or clear values | [Edit and copy fields](editing.md) |
 | Choose descriptive, camera, GPS and rights fields | [Field reference](fields.md) |
 | Transfer metadata during image conversion | [Conversion policies](transfer.md) |

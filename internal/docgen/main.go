@@ -188,7 +188,10 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 		}
 		return "-"
 	}
-	// XYZE has its own export key but shares the Radiance input decoder.
+	// APNG and XYZE have their own export keys but share input decoders.
+	readsAPNG := slices.ContainsFunc(formats, func(f capabilities.Format) bool {
+		return f.Format == "png" && f.CanDecode && f.Decoder != nil && slices.Contains(f.Decoder.Extensions, ".apng")
+	})
 	readsXYZE := slices.ContainsFunc(formats, func(f capabilities.Format) bool {
 		return f.Format == "radiance" && f.CanDecode && f.Decoder != nil && slices.Contains(f.Decoder.Extensions, ".xyze")
 	})
@@ -198,7 +201,11 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 			return "", formatCounts{}, fmt.Errorf("no format guide for %q. Add a formats marker under docs/formats", f.Format)
 		}
 		decode := yes(f.CanDecode)
+		collection := yes(f.DecoderCapabilities != nil && f.DecoderCapabilities.SupportsCollection)
 		switch {
+		case f.Format == "apng" && !f.CanDecode && readsAPNG:
+			decode, collection = "Yes (via png)", "Yes (via png)"
+			counts.imports++
 		case f.Format == "xyze" && !f.CanDecode && readsXYZE:
 			decode = "Yes (via radiance)"
 			counts.imports++
@@ -210,7 +217,7 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 		if f.CanEncode {
 			counts.exports++
 		}
-		fmt.Fprintf(&b, "| [%s](%s) | %s | %s | %s | %s | %s |\n", f.Format, path, decode, yes(f.CanEncode), yes(f.DecoderCapabilities != nil && f.DecoderCapabilities.SupportsCollection), yes(f.Metadata != nil && f.Metadata.CanRead), yes(f.Metadata != nil && f.Metadata.CanWrite))
+		fmt.Fprintf(&b, "| [%s](%s) | %s | %s | %s | %s | %s |\n", f.Format, path, decode, yes(f.CanEncode), collection, yes(f.Metadata != nil && f.Metadata.CanRead), yes(f.Metadata != nil && f.Metadata.CanWrite))
 	}
 	if len(routes) != len(formats) {
 		return "", formatCounts{}, errors.New("format guides contain an unregistered key")

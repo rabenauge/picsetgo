@@ -105,7 +105,9 @@ decoded budget for the additional read.
   also checks the bits of the four linear samples. With only one such
   raster, display differences are reported, but matching display colors
   alone cannot verify the linear samples.
-- Frames are paired by index before playback compositing. `geometryChanges`
+- Frames are paired by index. For GIF to APNG or animated WebP,
+  `CompareEncodedPixels` composites the source frames before comparing
+  displayed canvases. `ComparePixels` compares the supplied rasters directly. `geometryChanges`
   counts pairs skipped because dimensions or animation offsets differ.
   Still images use coordinates relative to their top left. For icons,
   the decoder's primary resolution may differ from the input size.

@@ -1,6 +1,7 @@
 sample	source	target	policy	status	fields	equal	missing	changed	added	skipped	warnings	patch_diff	icc	previews	playback	dpi	return_diff
 exports	png	amigaicon	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
 exports	png	anim	preserve	read	8	4	description,keywords,pixelsPerMeter,software		pixelAspectRatio	description,keywords,pixelsPerMeter,software			-	-	-	152.4:76.2->none	-
+exports	png	apng	preserve	read	8	8							-	-	-	152.4:76.2->152.4:76.2	-
 exports	png	artstudio	preserve	read	8	0	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			authors,comments,copyright,description,keywords,pixelsPerMeter,software,title			-	-	-	152.4:76.2->none	-
 exports	png	avif	preserve	read	8	7	pixelsPerMeter		resolutionUnit,xResolution,yResolution				-	-	-	152.4:76.2->152.4:76.2	-
 exports	png	bmp	preserve	no-reader	8	-	-	-	-	authors,comments,copyright,description,keywords,pixelsPerMeter,software,title		-	-	-	-	-	-
@@ -176,6 +177,14 @@ animation	iff	png	preserve	read	3	2	frame[1].title			frame[1].title	animation re
 animation	iff	png	strict	rejected	3	-	-	-	-	frame[1].title	animation reduced to a still image (source had 3 frames)	-	-	-	-	-	-
 animation	gif	png	preserve	read	1	1					animation reduced to a still image (source had 4 frames) | loop count omitted (source was 3)		-	-	[20 50 90 170]ms/3->still	-	-
 animation	gif	png	strict	read	1	1					animation reduced to a still image (source had 4 frames) | loop count omitted (source was 3)		-	-	[20 50 90 170]ms/3->still	-	-
+animation	iff	apng	preserve	read	3	2	frame[1].title			frame[1].title	loop count changed from unspecified to infinite		-	-	[200 100 50]ms/?->[200 100 50]ms/0	-	-
+animation	iff	apng	strict	rejected	3	-	-	-	-	frame[1].title	loop count changed from unspecified to infinite	-	-	-	-	-	-
+animation	gif	apng	preserve	read	1	1							-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
+animation	gif	apng	strict	read	1	1							-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
+animation	iff	webp	preserve	read	3	1	frame[1].title,pixelAspectRatio			frame[1].title,pixelAspectRatio	loop count changed from unspecified to infinite		-	-	[200 100 50]ms/?->[200 100 50]ms/0	-	-
+animation	iff	webp	strict	rejected	3	-	-	-	-	frame[1].title,pixelAspectRatio	loop count changed from unspecified to infinite	-	-	-	-	-	-
+animation	gif	webp	preserve	read	1	1							-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
+animation	gif	webp	strict	read	1	1							-	-	[20 50 90 170]ms/3->[20 50 90 170]ms/3	-	-
 nikon	cameraraw	jpeg	preserve	read	19	17	orientation	exposureTime		orientation	embedded preview count changed from 2 to 0	exposureTime	-	2->0	-	300:300->300:300	-
 nikon	cameraraw	jpeg	strict	rejected	19	-	-	-	-	orientation	embedded preview count changed from 2 to 0	-	-	-	-	-	-
 nikon	cameraraw	png	preserve	read	19	17	orientation	exposureTime	pixelsPerMeter	orientation	embedded preview count changed from 2 to 0	exposureTime	-	2->0	-	300:300->300:300	-

@@ -2,7 +2,7 @@ package picsetgo
 
 func init() {
 	// Keep these available even when no decoder packages are imported.
-	for _, encoder := range []Encoder{pngEncoder{}, gifEncoder{}} {
+	for _, encoder := range []Encoder{pngEncoder{}, gifEncoder{}, apngEncoder{}} {
 		if err := RegisterEncoder(encoder); err != nil {
 			panic(err)
 		}

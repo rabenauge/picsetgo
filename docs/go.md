@@ -100,7 +100,7 @@ sRGB declaration and additional mip levels.
 
 Use [`CompareEncodedPixels`](pixel-reports.md#go) to check a buffered export before saving.
 
-PNG and GIF are registered automatically, even without importing any decoder
+PNG, APNG and GIF are registered automatically, even without importing any decoder
 packages. All existing export helpers use this API and retain their defaults.
 Format names ignore case and surrounding whitespace. An unknown format returns
 an error matching `picsetgo.ErrUnsupportedExportFormat` with `errors.Is`.
@@ -140,6 +140,35 @@ by that encoder. PNG accepts `*picsetgo.PNGOptions` with
 `png.DefaultCompression`, `png.NoCompression`, `png.BestSpeed` or
 `png.BestCompression`. GIF currently accepts only nil. Unsupported options fail
 with `ErrInvalidEncodeOptions`, rather than silently being ignored.
+
+### Convert an animation
+
+```go
+// Register the input decoders and WebP encoder with formats/all.
+img, err := picsetgo.DecodeAnimation(data, picsetgo.DecodeLimits{MaxDecodedBytes: 128 << 20})
+if err != nil {
+    return err
+}
+return picsetgo.Encode(writer, img, "apng", &picsetgo.EncodeOptions{
+    Animation: picsetgo.AnimationAllFrames,
+})
+```
+
+Use `"webp"` for lossless 8-bit output or pass [WebP options](formats/webp.md)
+for lossy color. `DecodeAnimation` skips a separate APNG poster. Ordinary
+`Decode` returns the default PNG image and all frames of animated WebP.
+For large files, [open a collection](collections.md) to read individual frames.
+
+For a custom animation, set `Image.Image` to the first image and populate
+`Image.Frames` with equally sized canvases. `AnimationFrame.Delay` uses
+centiseconds. Optional `Meta["frameTiming"]` (`[]picsetgo.FrameTiming`, one
+per frame) takes precedence. Each duration is `Ticks / TimeBase` seconds.
+`Meta["plays"]` is a `uint32` counting complete plays, with zero for infinite
+playback. GIF uses its native repeat count. `img.Playback()` and
+`Playback.ForEach` expose displayed frames in order. Copy a canvas before
+retaining it past the callback.
+
+### Discover encoders
 
 Discover available exports independently of the input decoder registry:
 

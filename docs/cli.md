@@ -34,6 +34,33 @@ Run `picsetgo -import-report source.png` to [check for import losses](import-rep
 Run `picsetgo -pixel-report -o photo.jpg source.png` to check the output.
 See [pixel loss reports](pixel-reports.md) for JSON and strict verification.
 
+## Convert animations
+
+```sh
+picsetgo -animation all -o motion.apng testimgs/gif/disposal-transparent.gif
+picsetgo -metadata-policy preserve -strict-pixels -o motion.webp motion.apng
+picsetgo -webp-quality 85 -o compact.webp motion.apng
+picsetgo -animation first -o still.webp motion.webp
+```
+
+Use `-format apng` to write an animation with a `.png` suffix. The `png`
+encoder always writes a still. WebP defaults to lossless 8-bit frames.
+The default `-animation auto` keeps playback when the target supports it.
+For a separate APNG poster, use `-entry 0` to export the poster alone.
+
+## Compare metadata
+
+```sh
+picsetgo -metadata-diff original.jpg public.webp
+picsetgo -metadata-diff-json motion.apng motion.webp > comparison.json
+```
+
+The first file is the original. Each row reports a preserved, changed,
+lost or added value. Both commands are read-only and take exactly two
+files. Differences are a successful result. Errors reading either file
+return a nonzero exit status. Reports can include personal information.
+See [comparison scope and JSON](metadata/api.md#compare-two-files).
+
 ## List and export collection entries
 
 Use zero-based indices from `-collection`. Listing and entry inspection read

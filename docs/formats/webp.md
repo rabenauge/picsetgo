@@ -6,9 +6,9 @@
 
 | Operation | Support |
 | --- | --- |
-| Input | WebP decoder for static images (`.webp`), by [`golang.org/x/image/webp`](https://pkg.go.dev/golang.org/x/image/webp) |
-| Output | WebP (`.webp`) lossless or lossy still images with transparency |
-| Image collections | For animated WebP, select a frame to decode its displayed canvas. The standard image decoder supports still WebP. See [entry selection](../collections.md). |
+| Input | Still images and displayed animation frames (`.webp`), with frame decoding by [`golang.org/x/image/webp`](https://pkg.go.dev/golang.org/x/image/webp) |
+| Output | WebP (`.webp`) lossless or lossy stills and animations with transparency |
+| Image collections | For animated WebP, select a frame to decode its displayed canvas. `picsetgo.Decode` loads the complete animation. See [entry selection](../collections.md). |
 
 ## Writing
 
@@ -19,12 +19,26 @@ Both modes preserve the alpha channel.
 ```sh
 picsetgo -o sprite.webp sprite.png
 picsetgo -webp-quality 85 -o photo.webp photo.jpg
+picsetgo -o motion.webp motion.gif
+picsetgo -webp-quality 80 -o motion.webp motion.apng
 ```
 
 In Go, import `github.com/rabenauge/picsetgo/formats/webp` and pass
 `&webp.EncodeOptions{Quality: 85}` as `picsetgo.EncodeOptions.FormatOptions`
 for lossy output. Omit the options for lossless output. The encoder uses
 [go-webp](https://github.com/mayahiro/go-webp) under the [MIT license](../licenses/go-webp-LICENSE).
+
+## Animated WebP
+
+The same options apply to each frame. The encoder stores full displayed
+canvases, replacing all pixels including transparent areas. It rounds
+cumulative playback times to milliseconds to limit drift. It rejects frame
+durations above 16,777,215 ms after rounding and play counts above 65,535.
+A play count of zero repeats forever. The encoder buffers compressed
+frames up to the 512 MiB output limit to write the RIFF size.
+
+Use `-animation first` or Go's `AnimationFirstFrame` for a still. For APNG
+input in Go, use [DecodeAnimation](../go.md#convert-an-animation).
 
 ## Metadata
 

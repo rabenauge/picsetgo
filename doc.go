@@ -16,10 +16,13 @@
 // animation frames and decoding warnings. [RegisteredFormatInfos] lists
 // the decoders linked into your program.
 //
-// Use [Encode] to write an image to an [io.Writer]. The package includes PNG
-// and GIF encoders by default. [RegisteredExportFormatInfos] lists the output
+// Use [Encode] to write an image to an [io.Writer]. The package includes PNG,
+// APNG and GIF encoders by default. [RegisteredExportFormatInfos] lists the output
 // formats available in your build and their capabilities.
-// Import formats/webp to export static WebP images losslessly by default,
+// Use [DecodeAnimation] for all APNG frames. [Decode] reads the default
+// PNG image and loads all frames for animated WebP. Use "apng" or "webp"
+// with [Encode] to preserve playback, or "png" for a still.
+// Import formats/webp to export still and animated WebP losslessly by default,
 // or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
 // Import [github.com/rabenauge/picsetgo/formats/qoi] for lossless 8-bit
 // RGB and RGBA still image export with the format key "qoi".

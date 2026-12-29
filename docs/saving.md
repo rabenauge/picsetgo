@@ -2,7 +2,7 @@
 
 [PicSetGo](../README.md) · [Documentation](README.md)
 
-PNG and GIF are registered automatically. Import `formats/all` or the individual
+PNG, APNG and GIF are registered automatically. Import `formats/all` or the individual
 format packages to register the other encoders. Run `picsetgo -export-formats-json`
 to list registered exports and their capabilities.
 
@@ -18,7 +18,7 @@ formats, constraints and usage.
 | Keep 16-bit samples and alpha | [PNG](formats/png.md) or [TIFF](formats/tiff.md) |
 | Save linear floating-point HDR samples | [OpenEXR](formats/openexr.md#writing) |
 | Retain editable raster layers | [OpenRaster](formats/openraster.md) |
-| Keep animation playback | [GIF](formats/gif.md) or [Amiga ANIM](formats/retro/amiga.md#amiga-anim-export) for compatible indexed frames |
+| Keep animation playback | [APNG](formats/png.md), [animated WebP](formats/webp.md), [GIF](formats/gif.md) or [Amiga ANIM](formats/retro/amiga.md#amiga-anim-export) for compatible indexed frames |
 | Write a truecolor image with optional RLE | [TGA](formats/tga.md#export) |
 | Compress a texture as BC1–BC7 | [DDS](formats/textures/dds.md#export) or [PS4 GNF](formats/textures/gnf.md#export) |
 | Write an RGBA8 texture with mipmaps | [DDS](formats/textures/dds.md#export), [PS4 GNF](formats/textures/gnf.md#export), [Nintendo Switch BNTX](formats/textures/bntx.md#export-a-texture) or [KTX2](formats/textures/ktx2.md) |

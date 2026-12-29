@@ -160,6 +160,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	autoOrient := flags.Bool("auto-orient", false, "apply EXIF orientation to the preview or exported pixels")
 	entry := flags.Int("entry", -1, "zero-based collection entry to inspect or export")
 	exportAll := flags.Bool("export-all", false, "export all entries to a ZIP file with -o")
+	diff := flags.Bool("metadata-diff", false, "compare normalized metadata of two files")
+	diffJSON := flags.Bool("metadata-diff-json", false, "compare normalized metadata of two files as JSON")
 	meta := metadataFlags(flags)
 	infoOnly := flags.Bool("info", false, "print image information only")
 	infoJSON := flags.Bool("info-json", false, "print image information as JSON without exporting an image")
@@ -178,6 +180,9 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if *diff || *diffJSON {
+		return metadataDiff(flags, *diffJSON, stdout, stderr)
+	}
 	checkPixels := *pixelReport || *pixelJSON || *strictPixels
 	checkImport := *importReport || *importJSON
 	importOnly := checkImport && !checkPixels && *outPath == "" && strings.TrimSpace(*outFormat) == "" && meta.transfer.Policy == ""
@@ -459,6 +464,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	}
 	var original []byte
 	decodeFile := picsetgo.DecodeFile
+	playback := formatInfo.SupportsAnimation && options.Animation != picsetgo.AnimationFirstFrame
 	if selected && *autoOrient {
 		decodeFile = func(string) (*picsetgo.Image, error) {
 			return collection.DecodeOriented(*entry)
@@ -501,14 +507,14 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 				return nil, err
 			}
 			original = b
-			img, err := decodePreviewImage(b)
+			img, err := decodeInput(b, playback)
 			if err != nil || !*autoOrient {
 				return img, err
 			}
 			return img.AutoOrient(b), nil
 		}
-	} else if !*infoJSON && (preview || (!*infoOnly && acceptsPNGInput(format))) {
-		decodeFile = decodeFileWithPNG
+	} else if !*infoJSON && (preview || playback || (!*infoOnly && acceptsPNGInput(format))) {
+		decodeFile = func(path string) (*picsetgo.Image, error) { return decodeFileWithPNG(path, playback) }
 	}
 	img, err := decodeFile(inPath)
 	if err != nil {
@@ -689,7 +695,7 @@ func (t textureFlags) used() bool { return t.mipmaps != 0 || t.linear || t.compr
 
 func acceptsPNGInput(format string) bool {
 	switch format {
-	case "amigaicon", "anim", "bmp", "bntx", "dds", "farbfeld", "fits", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
+	case "amigaicon", "anim", "apng", "bmp", "bntx", "dds", "farbfeld", "fits", "gnf", "icns", "ico", "ilbm", "j2k", "jp2", "jpeg", "ktx2", "openexr", "openraster", "qoi", "radiance", "tga", "tiff", "tim", "tpl", "webp", "xbm", "xyze":
 		return true
 	default:
 		return false

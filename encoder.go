@@ -51,7 +51,7 @@ var (
 // extensions are stored with a leading dot. Names, extensions and MIME types
 // must be nonempty. Duplicate names or extensions return an error without
 // changing the registry; existing encoders cannot be replaced. Packages may
-// register in init and panic if registration fails. PNG and GIF are built in.
+// register in init and panic if registration fails. PNG, GIF and APNG are built in.
 func RegisterEncoder(e Encoder) error {
 	if nilInterface(e) {
 		return fmt.Errorf("picsetgo: cannot register nil encoder")

@@ -111,7 +111,13 @@ offer removal. Profile edits download a copy in the source format without
 re-encoding pixels. Reopen that copy to inspect it. Each operation starts
 from the selected input, including **Save as** conversions.
 
-The initial output is PNG for still images and GIF for animations. Choose
+Use **Compare original file metadata with another image** in the default
+view to compare two files without converting them. The table shows both
+sets of values and may reveal personal data. The original stays open.
+
+The initial output is APNG for APNG and animated WebP, GIF for other
+multi-frame animations and PNG for still images. Select **APNG** or **WEBP**
+to keep animation playback. Select a single frame for still export. Choose
 WebP compression and quality, JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
 format menu lists the registered encoders, including JP2 and J2K. Native
 retro formats have the same palette and dimension requirements as the CLI.

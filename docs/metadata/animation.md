@@ -36,3 +36,9 @@ IFF ANIM and ANI have no editable loop count. PNG and WebP timing edits
 require an existing animation. For decoded images, `decoded.FromImage`
 uses the retained playback data. Read the file directly for original
 frame geometry and exact source timing.
+
+[APNG](../formats/png.md#apng-export) and [WebP](../formats/webp.md#animated-webp)
+exports recreate playback from displayed canvases. GIF disposal and offsets
+are applied before encoding. APNG keeps exact representable fractions.
+WebP rounds frame boundaries to milliseconds. Compare the saved timelines
+with `picsetgo -metadata-diff original.gif output.webp`.

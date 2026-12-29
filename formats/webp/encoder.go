@@ -11,14 +11,14 @@ import (
 	"github.com/rabenauge/picsetgo/internal/nativeexport"
 )
 
-// EncodeOptions selects the compression used for a still WebP image.
+// EncodeOptions selects the compression used for each WebP frame.
 type EncodeOptions struct {
 	// Quality 0 preserves all 8-bit RGBA samples using VP8L. Values from
 	// 1 to 100 select lossy VP8 color encoding with lossless alpha.
 	Quality int
 }
 
-// Encoder writes static WebP images.
+// Encoder writes still and animated WebP images.
 type Encoder struct{}
 
 func init() {
@@ -29,8 +29,8 @@ func init() {
 
 func (Encoder) FormatInfo() picsetgo.ExportFormatInfo {
 	return picsetgo.ExportFormatInfo{
-		FormatInfo:           (Decoder{}).FormatInfo(),
-		SupportsTransparency: true, SupportsPartialAlpha: true, MaxBitDepth: 8,
+		FormatInfo:        (Decoder{}).FormatInfo(),
+		SupportsAnimation: true, SupportsTransparency: true, SupportsPartialAlpha: true, MaxBitDepth: 8,
 	}
 }
 
@@ -52,6 +52,9 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 	size := img.Bounds().Size()
 	if err := imagelimit.Dimensions(size.X, size.Y); err != nil {
 		return err
+	}
+	if len(img.Frames) > 0 {
+		return encodeAnimation(w, img, &settings)
 	}
 	return webpenc.Encode(w, img.Image, &settings)
 }

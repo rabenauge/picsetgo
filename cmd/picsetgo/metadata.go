@@ -373,3 +373,55 @@ func (o *metadataOptions) describe(fs *flag.FlagSet, stdout, stderr io.Writer) i
 	}
 	return 0
 }
+
+func metadataDiff(fs *flag.FlagSet, asJSON bool, stdout, stderr io.Writer) int {
+	if fs.NFlag() != 1 || fs.NArg() != 2 {
+		fmt.Fprintln(stderr, "error: use -metadata-diff or -metadata-diff-json with two input files and no other options")
+		return 2
+	}
+	err := compareMetadata(fs.Args(), asJSON, stdout, stderr)
+	if err != nil {
+		fmt.Fprintln(stderr, "error:", err)
+		return 1
+	}
+	return 0
+}
+
+func compareMetadata(paths []string, asJSON bool, stdout, stderr io.Writer) error {
+	r, err := all.NewRegistry()
+	if err != nil {
+		return err
+	}
+	var pair [2]*metadata.Metadata
+	for i, path := range paths {
+		m, err := r.ReadFile(context.Background(), "", path)
+		if err != nil {
+			return fmt.Errorf("%q: %w", path, err)
+		}
+		for _, warning := range m.Warnings {
+			fmt.Fprintf(stderr, "warning: %q: %q\n", path, warning)
+		}
+		pair[i] = m
+	}
+	rows := metadata.Diff(pair[0], pair[1])
+	if asJSON {
+		return json.NewEncoder(stdout).Encode(rows)
+	}
+	if len(rows) == 0 {
+		_, err := fmt.Fprintln(stdout, "No comparable metadata.")
+		return err
+	}
+	for _, d := range rows {
+		values := fmt.Sprintf("%q", d.Before)
+		if d.Status == "added" {
+			values = fmt.Sprintf("%q", d.After)
+		}
+		if d.Status == "changed" {
+			values += fmt.Sprintf(" -> %q", d.After)
+		}
+		if _, err := fmt.Fprintf(stdout, "%-9s %s  %s\n", strings.ToUpper(d.Status), d.Path, values); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -1,10 +1,11 @@
-// Package webp registers a decoder and a lossless or lossy encoder for static WebP images.
+// Package webp registers a decoder and a lossless or lossy encoder for still and animated WebP images.
 // For global EXIF and XMP edits in still or animated files, see
 // [github.com/rabenauge/picsetgo/metadata/webp].
 package webp
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"image"
@@ -25,7 +26,7 @@ func (Decoder) Format() string { return "webp" }
 func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 8, SupportsTransparency: new(true),
-		SupportsAnimation: new(false), SupportsHDR: new(false),
+		SupportsAnimation: new(true), SupportsHDR: new(false),
 		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
 		SupportsEmbeddedPreview: new(false),
 	}
@@ -34,7 +35,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format:      "webp",
-		Description: "WebP static image",
+		Description: "WebP image or animation",
 		Extensions:  []string{".webp"},
 		MimeTypes:   []string{"image/webp"},
 	}
@@ -51,6 +52,13 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not a WebP image")
+	}
+	a, frame, err := playback.FrameIndex(data)
+	if err != nil {
+		return nil, err
+	}
+	if a != nil {
+		return collectionindex.DecodeAnimation(d.Format(), a, false, limits, d.frameReader(frame))
 	}
 	config, err := stdwebp.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
@@ -111,16 +119,35 @@ func checkBlocks(chunks []byte, cfg image.Config, limits picsetgo.DecodeLimits) 
 	return nil
 }
 
+// Preview renders only the first displayed canvas of an animation.
+func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	entries, err := d.CollectionEntries(data)
+	if err != nil {
+		return nil, err
+	}
+	if len(entries) > 0 {
+		return entries[0].Decode(o.Limits())
+	}
+	return d.DecodeLimited(data, o.Limits())
+}
+
 func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
 	a, frame, err := playback.FrameIndex(data)
 	if err != nil || a == nil {
 		return nil, err
 	}
-	return collectionindex.Frames(d.Format(), a, false, false, func(i int, l picsetgo.DecodeLimits) (image.Image, error) {
+	return collectionindex.Frames(d.Format(), a, false, false, d.frameReader(frame)), nil
+}
+
+func (d Decoder) frameReader(frame func(int) []byte) func(int, picsetgo.DecodeLimits) (image.Image, error) {
+	return func(i int, l picsetgo.DecodeLimits) (image.Image, error) {
 		img, err := d.DecodeLimited(frame(i), l)
 		if err != nil {
 			return nil, err
 		}
 		return img.Image, nil
-	}), nil
+	}
 }

@@ -16,7 +16,7 @@ import (
 
 const pngSignature = "\x89PNG\r\n\x1a\n"
 
-func decodeFileWithPNG(path string) (*picsetgo.Image, error) {
+func decodeFileWithPNG(path string, playback bool) (*picsetgo.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -33,6 +33,13 @@ func decodeFileWithPNG(path string) (*picsetgo.Image, error) {
 	data, err := imagelimit.ReadInput(r)
 	if err != nil {
 		return nil, err
+	}
+	return decodeInput(data, playback)
+}
+
+func decodeInput(data []byte, playback bool) (*picsetgo.Image, error) {
+	if playback && bytes.HasPrefix(data, []byte(pngSignature)) && bytes.Contains(data, []byte("acTL")) {
+		return picsetgo.DecodeAnimation(data, picsetgo.DecodeLimits{})
 	}
 	return decodePreviewImage(data)
 }

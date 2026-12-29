@@ -2,6 +2,9 @@
 // pixels. It provides the shared model and registry using only the Go standard
 // library. Each format adapter understands its own container.
 //
+// [Diff] compares normalized metadata from two reads, including frame fields,
+// playback and ICC profile fingerprints. Its values can include personal data.
+//
 // # Choosing adapters
 //
 // For content detection and the adapters included in the build, import

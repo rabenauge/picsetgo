@@ -33,7 +33,8 @@ type PixelInfo struct {
 	Float       bool   `json:"float,omitempty"`
 }
 
-// PixelReport compares decoded frames in order, before playback compositing.
+// PixelReport compares decoded frames in order. CompareEncodedPixels uses
+// the displayed GIF canvases for APNG and animated WebP exports.
 // Channel deltas use straight 16-bit RGBA (0 to 65535). Counts overlap:
 // a pixel with both color and alpha changes contributes once to ChangedPixels.
 // Missing frames and frames with different geometry are reported separately.
@@ -69,7 +70,13 @@ func CompareEncodedPixels(ctx context.Context, src *Image, format string, data [
 	}
 	format = normalizeFormatName(format)
 	r := PixelReport{Status: PixelsUnverified, Source: pixelInfo(src), Output: PixelInfo{Format: format}}
-	dst, err := decodeLimited(ctx, data, limits, nil)
+	var dst *Image
+	var err error
+	if format == "apng" {
+		dst, err = DecodeAnimation(data, limits)
+	} else {
+		dst, err = decodeLimited(ctx, data, limits, nil)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return r, ctx.Err()
@@ -77,11 +84,19 @@ func CompareEncodedPixels(ctx context.Context, src *Image, format string, data [
 		r.Reason = fmt.Sprintf("Cannot verify %s pixels: %v", format, err)
 		return r, nil
 	}
-	if dst.Format != format && !(format == "xyze" && dst.Format == "radiance") {
+	if dst.Format != format && !(format == "apng" && dst.Format == "png") && !(format == "xyze" && dst.Format == "radiance") {
 		r.Reason = fmt.Sprintf("Expected %s output, decoded %s instead.", format, dst.Format)
 		return r, nil
 	}
-	r, err = ComparePixels(ctx, src, dst)
+	if src.Format == "gif" && len(src.Frames) > 0 && (format == "apng" || format == "webp") && len(dst.Frames) > 0 {
+		p, e := src.Playback()
+		if e != nil {
+			return r, e
+		}
+		r, err = comparePlayback(ctx, src, dst, p)
+	} else {
+		r, err = ComparePixels(ctx, src, dst)
+	}
 	r.Output.Format = format
 	return r, err
 }
@@ -133,6 +148,10 @@ func pixelFrame(img *Image, n int) image.Image {
 // raster or changing the inputs. Pixel positions in stills are relative to the
 // top left. For animations, frame offsets are part of the geometry.
 func ComparePixels(ctx context.Context, src, dst *Image) (PixelReport, error) {
+	return comparePlayback(ctx, src, dst, nil)
+}
+
+func comparePlayback(ctx context.Context, src, dst *Image, p *Playback) (PixelReport, error) {
 	if err := ctx.Err(); err != nil {
 		return PixelReport{}, err
 	}
@@ -141,24 +160,39 @@ func ComparePixels(ctx context.Context, src, dst *Image) (PixelReport, error) {
 	}
 	r := PixelReport{Source: pixelInfo(src), Output: pixelInfo(dst)}
 	n := min(r.Source.Frames, r.Output.Frames)
-	for i := range n {
-		a, b := pixelFrame(src, i), pixelFrame(dst, i)
+	compare := func(i int, a image.Image) error {
+		if i >= n {
+			return nil
+		}
+		b := pixelFrame(dst, i)
 		if nilInterface(a) || nilInterface(b) {
-			return PixelReport{}, fmt.Errorf("missing pixels for frame %d", i)
+			return fmt.Errorf("missing pixels for frame %d", i)
 		}
 		before := r.ChangedPixels
 		bounds, other := a.Bounds(), b.Bounds()
 		if bounds.Empty() || other.Empty() {
-			return PixelReport{}, fmt.Errorf("empty raster for frame %d", i)
+			return fmt.Errorf("empty raster for frame %d", i)
 		}
 		geometry := bounds.Size() != other.Size() || (n > 1 && bounds.Min != other.Min)
 		if geometry {
 			r.GeometryChanges++
 		} else if err := r.compareFrame(ctx, a, b); err != nil {
-			return PixelReport{}, err
+			return err
 		}
 		if (geometry || before != r.ChangedPixels) && r.FirstChangedFrame == nil {
 			r.FirstChangedFrame = new(i)
+		}
+		return nil
+	}
+	if p != nil {
+		if err := p.ForEach(compare); err != nil {
+			return PixelReport{}, err
+		}
+	} else {
+		for i := range n {
+			if err := compare(i, pixelFrame(src, i)); err != nil {
+				return PixelReport{}, err
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {

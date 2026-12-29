@@ -72,7 +72,7 @@ write the frame sequence.
 `RegisteredExportFormatInfos()` describes the native encoders actually
 registered in the process, including format names, extensions, MIME types and
 transparency/animation capabilities. This list is independent of `RegisteredFormatInfos()`: a decoder does not
-imply an encoder, and PNG and GIF are built into the same registry. Returned capability slices are independent copies.
+imply an encoder, and PNG, APNG and GIF are built into the same registry. Returned capability slices are independent copies.
 
 `RegisterEncoder` allows additional packages to implement `Encoder`. It returns an error for duplicate names or extensions, invalid metadata and
 nil encoders; registrations never replace existing entries. Custom encoders are responsible

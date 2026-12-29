@@ -10,8 +10,8 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/animation"
 )
 
-// A decoded frame delay is in centiseconds. Prefer the original ANI step
-// rates where the decoder retained them, including explicit zero durations.
+// A decoded frame delay is in centiseconds. Prefer exact playback times
+// and original ANI step rates, including explicit zero durations.
 func readPlayback(m *metadata.Metadata, img *picsetgo.Image) error {
 	n := len(img.Frames)
 	if n == 0 {
@@ -21,6 +21,10 @@ func readPlayback(m *metadata.Metadata, img *picsetgo.Image) error {
 		return fmt.Errorf("metadata: too many decoded frames")
 	}
 	a := &metadata.AnimationMetadata{}
+	timing, _ := img.Meta["frameTiming"].([]picsetgo.FrameTiming)
+	if plays, ok := img.Meta["plays"].(uint32); ok {
+		a.LoopCount = &plays
+	}
 	var rates []uint32
 	var sequence []int
 	switch img.Format {
@@ -48,7 +52,9 @@ func readPlayback(m *metadata.Metadata, img *picsetgo.Image) error {
 	}
 	for i, frame := range img.Frames {
 		var f metadata.AnimationFrameMetadata
-		if len(rates) == n {
+		if len(timing) == n && timing[i].TimeBase != 0 {
+			f.Ticks, f.TimeBase = timing[i].Ticks, timing[i].TimeBase
+		} else if len(rates) == n {
 			f.Ticks, f.TimeBase = rates[i], 60
 		} else {
 			if frame.Delay < 0 || uint64(frame.Delay) > math.MaxUint32 {

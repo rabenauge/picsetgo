@@ -36,6 +36,10 @@ export default. PNG export uses the first raw frame. For the excess-image-data
 compatibility fallback, only that first frame is recovered and a warning is
 returned; subsequent animation frames are not recovered.
 
+The [APNG](png.md#apng-export) and [animated WebP](webp.md#animated-webp)
+encoders composite GIF frames in playback order. They translate repeat
+counts into total plays and preserve zero delays.
+
 ## Metadata
 
 GIF accepts `pixelAspectRatio` values exactly representable in steps of

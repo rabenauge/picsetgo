@@ -35,7 +35,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 func (Decoder) FormatInfo() picsetgo.FormatInfo {
 	return picsetgo.FormatInfo{
 		Format: "png", Description: "Portable Network Graphics",
-		Extensions: []string{".png"}, MimeTypes: []string{"image/png"},
+		Extensions: []string{".png", ".apng"}, MimeTypes: []string{"image/png", "image/apng"},
 	}
 }
 
@@ -73,4 +73,14 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 	return collectionindex.Frames(d.Format(), a, poster, data[24] == 16, func(i int, l picsetgo.DecodeLimits) (image.Image, error) {
 		return pngimage.Decode(frame(i))
 	}), nil
+}
+
+// DecodeAnimation implements picsetgo.DecodeAnimation. A nil image selects
+// the standard still decoder when the file has no animation control.
+func (d Decoder) DecodeAnimation(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	a, frame, _, err := playback.FrameIndex(data)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	return collectionindex.DecodeAnimation(d.Format(), a, data[24] == 16, l, func(i int, _ picsetgo.DecodeLimits) (image.Image, error) { return pngimage.Decode(frame(i)) })
 }

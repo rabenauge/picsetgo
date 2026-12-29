@@ -50,6 +50,9 @@ template.innerHTML = `
             <small class="conflict" hidden></small>
             <small class="profile-help">Profile changes download a copy in the original format. Pixel values stay unchanged. Reopen that copy to convert it with the new profile.</small>
         </details>
+        <label>Compare original file metadata with another image
+            <input type="file" name="compare">
+        </label>
         <details class="raw"><summary>Source metadata</summary><table><tbody></tbody></table></details>
         <form>
             <label>Save as
@@ -164,25 +167,6 @@ const policyHelp = {
     custom: 'Choose one or more fields from the original. Selections apply to all frames. ICC profiles are excluded.',
     strict: 'Preserves all fields, including GPS and serial numbers. Stops if a field or ICC profile cannot be saved. Playback changes are warnings.'
 };
-
-// Keep global and per-frame fields distinct and compare ordered value lists.
-function metadataRows(m) {
-    const rows = new Map();
-    if (!m) return rows;
-    for (const [key, values] of Object.entries(m.fields)) rows.set(key, values);
-    m.frameFields?.forEach((fields, i) => {
-        for (const [key, values] of Object.entries(fields || {})) rows.set(`frame[${i}].${key}`, values);
-    });
-    if (m.dpi) rows.set('Print density', `${m.dpi.x} × ${m.dpi.y} DPI`);
-    if (m.iccProfileSize) rows.set('ICC profile', [m.iccProfileName, m.iccColorSpace, `${m.iccProfileSize} bytes`].filter(Boolean).join(' · '));
-    if (m.colorPrimaries) rows.set('Color primaries', m.colorPrimaries);
-    if (m.transferFunction) rows.set('Transfer function', m.transferFunction);
-    if (m.previewCount) rows.set('Embedded previews', m.previewCount);
-    if (m.frameCount) rows.set('Animation frames', m.frameCount);
-    if (m.frameDurations) rows.set('Frame delays (ms)', m.frameDurations);
-    if (m.loopMode || m.loopCount != null) rows.set('Total plays', m.loopCount === 0 ? 'infinite' : m.loopCount ?? m.loopMode);
-    return rows;
-}
 
 function showFields(list, fields) {
     list.replaceChildren();
@@ -474,6 +458,8 @@ export class PicsetgoConverter extends HTMLElement {
             if (this.entry.value !== '' && !this.collection.hidden) this.entry.dispatchEvent(new Event('change'));
             else if (this.file.files.length) this.open();
         });
+        this.compare = root.querySelector('[name=compare]');
+        this.compare.addEventListener('change', () => this.compareFiles());
         this.format = root.querySelector('[name=format]');
         this.collection = root.querySelector('.collection');
         this.entry = root.querySelector('[name=entry]');
@@ -541,7 +527,7 @@ export class PicsetgoConverter extends HTMLElement {
                     mipmaps: this.form.elements[format + 'Mipmaps'].valueAsNumber,
                 };
             } else {
-                const control = this.settings.find(label => label.dataset.format === format)?.control;
+                const control = this.settings.find(label => label.dataset.format === (format === 'apng' ? 'png' : format))?.control;
                 if (control) setting = Number(control.value);
             }
             this.clearDownload();
@@ -587,6 +573,10 @@ export class PicsetgoConverter extends HTMLElement {
                         this.setStatus(data.error, true);
                     }
                     if (data.type === 'open' || data.type === 'entry') this.showSource(data.result);
+                    if (data.type === 'metadataDiff') {
+                        this.showReview({}, { metadataDiff: data.result, compareName: this.compareName });
+                        this.setStatus('');
+                    }
                     if (data.type === 'exportAll') this.saveResult(data.result, 'archive');
                     if (data.type === 'export' || data.type === 'icc') this.saveResult(data.result, data.action);
                     this.setBusy(false);
@@ -626,6 +616,7 @@ export class PicsetgoConverter extends HTMLElement {
         const disabled = !this.ready || this.result.hidden || busy;
         const locked = disabled || this.form.hidden;
         const policy = this.policy.value;
+        this.compare.disabled = disabled || !this.original || this.selectedEntry !== '';
         this.autoOrient.disabled = this.entry.disabled = this.archive.disabled = disabled;
         this.format.disabled = this.policy.disabled = this.pixelCheck.disabled = locked;
         this.form.querySelector('#policy-help').textContent = policyHelp[policy];
@@ -640,7 +631,7 @@ export class PicsetgoConverter extends HTMLElement {
                 (button.dataset.icc === 'set' && (!this.canWriteICC || !this.profileFile.files.length));
         }
         for (const label of this.settings) {
-            label.hidden = label.dataset.format !== this.format.value ||
+            label.hidden = label.dataset.format !== (this.format.value === 'apng' ? 'png' : this.format.value) ||
                 (label.control.name === 'webpQuality' && this.form.elements.webpMode.value !== 'lossy');
             label.control.disabled = label.hidden || locked;
         }
@@ -687,10 +678,35 @@ export class PicsetgoConverter extends HTMLElement {
                 source = isPalette[0] ? 1 : 0;
                 palette = buffers[1 - source];
             }
-            this.sourceName = files[source].name;
+            this.sourceFile = files[source];
+            this.sourceName = this.sourceFile.name;
             this.worker.postMessage({ type: 'open', autoOrient: this.autoOrient.checked, id, buffer: buffers[source], palette }, buffers);
         } catch (error) {
             if (this.requestId !== id) return;
+            this.setBusy(false);
+            this.setStatus(error.message, true);
+        }
+    }
+
+    async compareFiles() {
+        const file = this.compare.files[0];
+        if (!file) return;
+        this.compare.value = '';
+        this.clearDownload();
+        if (!file.size || file.size > this.maxInputBytes) {
+            this.setStatus(`Choose a nonempty image up to ${this.maxInputBytes / (1024 * 1024)} MiB.`, true);
+            return;
+        }
+        const id = ++this.requestId;
+        this.compareName = file.name;
+        this.setBusy(true);
+        this.setStatus('Comparing metadata…');
+        try {
+            const [buffer, other] = await Promise.all([this.sourceFile.arrayBuffer(), file.arrayBuffer()]);
+            if (id !== this.requestId) return;
+            this.worker.postMessage({ type: 'metadataDiff', id, buffer, other }, [buffer, other]);
+        } catch (error) {
+            if (id !== this.requestId) return;
             this.setBusy(false);
             this.setStatus(error.message, true);
         }
@@ -731,6 +747,7 @@ export class PicsetgoConverter extends HTMLElement {
     }
 
     clearResult() {
+        this.sourceFile = null;
         this.collection.hidden = true;
         this.selectedEntry = '';
         this.entry.replaceChildren();
@@ -936,7 +953,8 @@ export class PicsetgoConverter extends HTMLElement {
     showReview(transfer, result, pixels = result?.pixelReport) {
         const panel = this.review;
         panel.hidden = false;
-        panel.querySelector('h3').textContent = result
+        panel.querySelector('thead th:last-child').textContent = result?.compareName || 'Output';
+        panel.querySelector('h3').textContent = result?.compareName ? 'Metadata comparison' : result
             ? `${result.format.toUpperCase()} export · ${result.bytes.byteLength.toLocaleString()} bytes`
             : 'Export stopped';
         const summaryPixels = panel.querySelector('.pixel-summary');
@@ -961,20 +979,13 @@ export class PicsetgoConverter extends HTMLElement {
         more.hidden = table.hidden = true;
         summary.textContent = '';
         if (!result) return;
-        if (!this.original || !result.outputMetadata) {
+        if (!result.metadataDiff) {
             summary.textContent = 'Metadata comparison unavailable. Both files need a metadata reader.';
             return;
         }
-        const before = metadataRows(this.original);
-        const after = metadataRows(result.outputMetadata);
-        const keys = new Set([...before.keys(), ...after.keys()]);
-        const omitted = [], changed = [], added = [], unchanged = [];
-        for (const key of keys) {
-            if (!after.has(key)) omitted.push(key);
-            else if (!before.has(key)) added.push(key);
-            else if (JSON.stringify(before.get(key)) !== JSON.stringify(after.get(key))) changed.push(key);
-            else unchanged.push(key);
-        }
+        const groups = { lost: [], changed: [], added: [], preserved: [] };
+        for (const row of result.metadataDiff) groups[row.status].push(row);
+        const { lost: omitted, changed, added, preserved: unchanged } = groups;
         const counts = [];
         if (omitted.length) counts.push(`${omitted.length} omitted`);
         if (changed.length) counts.push(`${changed.length} changed`);
@@ -982,21 +993,20 @@ export class PicsetgoConverter extends HTMLElement {
         if (unchanged.length) counts.push(`${unchanged.length} unchanged`);
         if (transfer.copyICC) counts.push('ICC profile preserved');
         summary.textContent = counts.join(' · ') || 'No normalized metadata in either file.';
-        table.hidden = !keys.size;
+        table.hidden = !result.metadataDiff.length;
         const body = table.querySelector('tbody');
         const ordered = [...omitted, ...changed, ...added, ...unchanged];
         const showMore = () => {
             const end = Math.min(body.rows.length + 100, ordered.length);
             for (let i = body.rows.length; i < end; i++) {
-                const key = ordered[i];
+                const { path, before, after } = ordered[i];
                 const row = body.insertRow();
                 const heading = document.createElement('th');
                 heading.scope = 'row';
-                heading.textContent = key;
+                heading.textContent = path === 'color.iccProfile' ? 'ICC profile' : path;
                 row.append(heading);
                 if (i < ordered.length - unchanged.length) row.className = 'changed';
-                for (const side of [before, after]) {
-                    const value = side.get(key);
+                for (const value of [before, after]) {
                     const cell = row.insertCell();
                     if (value == null) {
                         cell.textContent = 'Absent';
