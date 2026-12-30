@@ -82,6 +82,18 @@ func withMetadata(c Format, r *metadata.Registry, keys map[string]string) Format
 	if key != "" {
 		// Metadata adapters cannot be removed after registration.
 		caps, _ := r.Capabilities(key)
+		// A shared adapter describes the union of several IFF layouts. A
+		// still-image alias cannot address an ANIM playback step.
+		if key == "iff" && c.Format != "iff" && c.Format != "anim" {
+			delete(caps.Fields, metadata.FrameDuration)
+			caps.SupportsFrameMetadata = false
+			caps = caps.Describe()
+		}
+		// Direct-color IFF variants have no CMAP edits.
+		switch c.Format {
+		case "deep", "rgb8", "rgbn":
+			caps.NativeEdit = ""
+		}
 		c.Metadata = &caps
 	}
 	return c

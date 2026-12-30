@@ -53,6 +53,9 @@ type FieldCapabilities struct {
 // means edits preserve encoded pixels. CanSanitize indicates support for
 // privacy cleanup. Both operations can have file-specific restrictions.
 type Capabilities struct {
+	// NativeEdit identifies the separate format-specific patch API. Its
+	// operations may affect displayed colors and are excluded from CanWrite.
+	NativeEdit             string                      `json:"nativeEdit,omitempty"`
 	FieldDefinitions       map[Field]FieldDefinition   `json:"fieldDefinitions,omitempty"`
 	CanWrite               bool                        `json:"canWrite"`
 	CanAdd                 bool                        `json:"canAdd"`

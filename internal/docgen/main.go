@@ -64,7 +64,8 @@ func generate(root string, check bool) error {
 	if err != nil {
 		return err
 	}
-	content, counts, err := table(capabilities.Registered(r), routes)
+	formats := capabilities.Registered(r)
+	content, counts, err := table(formats, routes)
 	if err != nil {
 		return err
 	}
@@ -74,7 +75,13 @@ func generate(root string, check bool) error {
 	if err := updateFile(filepath.Join(root, "README.md"), check, counts.updateReadme); err != nil {
 		return err
 	}
-	file := filepath.Join(dir, "README.md")
+	if err := generatedFile(filepath.Join(root, "docs", "metadata", "matrix.md"), metadataMatrix(formats, routes), check); err != nil {
+		return err
+	}
+	return generatedFile(filepath.Join(dir, "README.md"), content, check)
+}
+
+func generatedFile(file, content string, check bool) error {
 	if !check {
 		return os.WriteFile(file, []byte(content), 0644)
 	}
@@ -160,7 +167,7 @@ func table(formats []capabilities.Format, routes map[string]string) (string, for
 # Format support
 
 `
-	b.WriteString(`[Documentation](../README.md) · [Collections](../collections.md) · [Metadata](../metadata/README.md) · [Capabilities API](../capabilities.md)
+	b.WriteString(`[Documentation](../README.md) · [Collections](../collections.md) · [Metadata matrix](../metadata/matrix.md) · [Capabilities API](../capabilities.md)
 
 Choose a key for details, examples and limitations. The table covers the full set of bundled packages.
 Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapters in your own build.
@@ -171,7 +178,7 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 - **Read tags** and **Write tags** refer to metadata adapters. Writing means at least one field supports Set.
   Some keys identify only an adapter. Several codecs can share one adapter.
 - **Yes** applies to at least one supported variant. **-** means the registry does not advertise the operation.
-  Each key counts once per column. For example, [Ultra HDR JPEG](jpeg.md#ultra-hdr) shares the JPEG key and supports import only.
+  Each key counts once per column. For example, [Ultra HDR JPEG](jpeg.md#ultra-hdr) shares the JPEG key. Its gain map is preserved during supported metadata edits.
 
 | Format key | Decode | Encode | Collection | Read tags | Write tags |
 | --- | :---: | :---: | :---: | :---: | :---: |

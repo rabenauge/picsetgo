@@ -24,7 +24,7 @@ The [WebAssembly and browser tests](../testing.md#browser-converter)
 run separately. The bridge tests use Node.js. The browser integration test
 uses headless Chromium on Linux.
 See [Testing picsetgo](../testing.md) for coverage and fuzzing commands.
-Run `make benchmark` for the [image I/O benchmarks](../testing.md#benchmarks).
+Run `make benchmark` for the [image I/O and metadata benchmarks](../testing.md#benchmarks).
 Use [benchmark comparisons](../testing.md#benchmark-comparisons) for changes
 to encoders or decoders. See the [AVIF and JPEG XL checks](../verification/2026-12-30-export-codecs.md)
 for an example of comparing decoded channels across bit depths.
@@ -52,7 +52,7 @@ The [architecture overview](architecture.md) follows an image from detection to 
 Keep user guides in English. Put a format's examples, variants and limitations in its guide under `docs/formats/`. The guide declares the registry keys it covers in a single HTML comment such as `<!-- formats: ico cur ani -->`. Each key belongs to one guide. Related formats can share a page.
 
 Run `make docs` after changing a codec, adapter or guide assignment. It updates
-the [format table](../formats/README.md), the import and export badges there
+the [format table](../formats/README.md), [metadata matrix](../metadata/matrix.md), the import and export badges there
 and in the [project README](../../README.md), the registry count in
 [the Go package documentation](../../doc.go) and the capability totals in
 [the metadata guide](../metadata/README.md). Commit the updated files together.

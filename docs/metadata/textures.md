@@ -66,7 +66,7 @@ return texture.RewritePVRBlocks(ctx, bytes.NewReader(src), dst, changes)
 
 The example writes an application-defined record to a separate destination.
 Choose a FourCC and key understood by the receiving application. JSON uses
-decimal identifiers and base64 for `data`. The same change is
+decimal identifiers and base64 for `data`. Both `fourCC` and `key` must be explicit, including zero. The same change is
 
 ```json
 [{"op":"set","fourCC":305419896,"key":7,"data":"bm90ZQ=="}]

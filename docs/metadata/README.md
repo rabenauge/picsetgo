@@ -16,8 +16,9 @@ cleanup and **10** support ICC profile edits.
 
 Several image formats can share one adapter. For example, APNG uses
 `png`, BigTIFF uses `tiff` and IFF ANIM uses `iff`. Check the
-[adapter reference](adapters.md) for restrictions on individual files
-and the [roadmap](../development/roadmap.md#metadata) for planned work.
+[metadata matrix](matrix.md) for a format comparison and the
+[adapter reference](adapters.md) for restrictions on individual files.
+See the [roadmap](../development/roadmap.md#metadata) for planned work.
 
 | Task | Guide |
 | --- | --- |
@@ -33,7 +34,7 @@ and the [roadmap](../development/roadmap.md#metadata) for planned work.
 | Change timing or loop counts | [Animation metadata](animation.md) |
 | Inspect texture layouts and declarations | [Texture metadata](textures.md) |
 | Work with one page, view, part, texture or playback step | [Image collections](../collections.md) |
-| Use the Go registry | [Metadata API](api.md) |
+| Use the Go registry | [Metadata API](api.md) · [Runnable Go examples](../../examples/README.md) |
 | Check format restrictions | [Adapter reference](adapters.md) · [Query capabilities](../capabilities.md#query-metadata-capabilities) |
 
 ## First commands

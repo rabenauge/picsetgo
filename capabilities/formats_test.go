@@ -45,3 +45,21 @@ func TestRegistered(t *testing.T) {
 		t.Fatal("metadata snapshot mutated the registry")
 	}
 }
+
+func TestIFFVariantCapabilities(t *testing.T) {
+	var r metadata.Registry
+	if err := r.Register(iff.Adapter{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name            string
+		frames, palette bool
+	}{
+		{"rgb8", false, false}, {"ilbm", false, true}, {"anim", true, true}, {"iff", true, true},
+	} {
+		f, ok := capabilities.Lookup(tc.name, &r)
+		if !ok || f.Metadata == nil || f.Metadata.SupportsFrameMetadata != tc.frames || f.Metadata.Fields[metadata.FrameDuration].Set != tc.frames || (f.Metadata.NativeEdit == "palette") != tc.palette {
+			t.Fatalf("%s: %+v", tc.name, f.Metadata)
+		}
+	}
+}

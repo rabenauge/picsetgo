@@ -172,6 +172,10 @@ In Go, use [`OpenCollection`](docs/collections.md) and call `Info(i)`,
 
 ## Work with metadata
 
+Check the [metadata matrix](docs/metadata/matrix.md) for available operations.
+The [runnable Go examples](examples/README.md) cover inspection, XMP exchange,
+verified cleanup and a native Koala color edit.
+
 Inspect a photograph, write a titled copy or remove GPS information.
 Each command starts from the original file.
 

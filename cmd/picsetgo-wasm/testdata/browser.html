@@ -50,6 +50,23 @@ try {
         expected.set([44, 1, 150, 0], 146 + 12);
         assert(edited?.extension === ".dcx" && edited.bytes.length === expected.length &&
             edited.bytes.every((b, i) => b === expected[i]), "Unexpected DCX page edit");
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 2;
+        const png = await new Promise(resolve => canvas.toBlob(resolve));
+        const buffer = await png.arrayBuffer();
+        worker.postMessage({ type: 'importMetadataJSON', id: 7, buffer,
+            json: JSON.stringify({ version: 1, fields: {title: ['Hafen']} }) });
+        await until(() => messages.has(7), 'JSON import failed');
+        worker.postMessage({type: 'exportMetadataXMP', id: 8, buffer: messages.get(7).result.bytes.buffer});
+        await until(() => messages.has(8), 'XMP export failed');
+        const xmp = messages.get(8).result.xmp;
+        assert(xmp.includes('Hafen'), 'Missing XMP title');
+        worker.postMessage({type: 'importMetadataXMP', id: 9, buffer, xmp});
+        worker.postMessage({type: 'nativeMetadata', id: 10, buffer: new ArrayBuffer(6912),
+            patch: {attributes: [{index: 0, value: 71}]}});
+        await until(() => messages.has(10), 'Missing native edit');
+        assert(messages.get(9).result.bytes.length > buffer.byteLength, 'Missing XMP import');
+        assert(messages.get(10).result.bytes[6144] === 71, 'Wrong ZX cell');
     } finally {
         worker.terminate();
     }

@@ -176,7 +176,7 @@ func updateEntry(_ js.Value, args []js.Value) any {
 	return metadataOutput(dst.Bytes(), info.Format)
 }
 
-func metadataOutput(data []byte, format string) any {
+func metadataOutput(data []byte, format string) map[string]any {
 	ext, mime := "."+format, "application/octet-stream"
 	for _, f := range picsetgo.RegisteredFormatInfos() {
 		if f.Format == format {

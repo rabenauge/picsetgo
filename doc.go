@@ -12,6 +12,8 @@
 // Set [PreviewOptions.AutoOrient] to apply EXIF rotation and mirroring to
 // JPEG, MPO, TIFF, PNG and WebP previews. Use [Image.AutoOrient] after
 // decoding for exports.
+// For complete metadata programs, see examples/inspect, examples/sidecar,
+// examples/privacy and examples/koala in the repository.
 // [Collection.SelectPreview] finds an embedded image by type and size.
 // [Collection.DecodeEmbedded] verifies it under caller-supplied limits.
 // Both full decoders return an [Image] with pixel data and, when available, metadata,

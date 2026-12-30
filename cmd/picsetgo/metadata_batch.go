@@ -10,21 +10,44 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/rabenauge/picsetgo/cmd/internal/sidecar"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
+	"github.com/rabenauge/picsetgo/metadata/xmp"
 )
 
-func readSidecar(path string) (metadata.Patch, error) {
+func (o *metadataOptions) sidecarPatch(ctx context.Context, r *metadata.Registry, path, dst string, stderr io.Writer) (metadata.Patch, error) {
+	source := o.importSidecar
+	if o.sidecarKind == sidecar.XMP && source == "auto" {
+		var err error
+		source, err = xmp.Find(path)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if sameFile(dst, source) {
+		return nil, fmt.Errorf("refusing to overwrite metadata source %q", source)
+	}
+	data, err := readPatchFile(source)
+	if err != nil {
+		return nil, err
+	}
+	patch, warnings, err := o.sidecarKind.Import(r, data, metadata.MergeMode(o.xmpMode), func() (*metadata.Metadata, error) {
+		return r.ReadFile(ctx, o.format, path)
+	})
+	for _, warning := range warnings {
+		fmt.Fprintln(stderr, "warning:", warning)
+	}
+	return patch, err
+}
+
+func readPatchFile(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, metadata.MaxSidecarBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	return metadata.ImportJSON(data)
+	return io.ReadAll(io.LimitReader(f, metadata.MaxSidecarBytes+1))
 }
 
 func writeSidecar(path string, data []byte) error {
@@ -111,7 +134,7 @@ func (o *metadataOptions) batchFiles(ctx context.Context, r *metadata.Registry, 
 		}
 	}
 	var fromDir bool
-	if o.importSidecar != "" && !(o.sidecarExt == ".xmp" && o.importSidecar == "auto") {
+	if o.importSidecar != "" && !(o.sidecarKind == sidecar.XMP && o.importSidecar == "auto") {
 		info, err := os.Stat(o.importSidecar)
 		if err != nil {
 			return err
@@ -121,7 +144,7 @@ func (o *metadataOptions) batchFiles(ctx context.Context, r *metadata.Registry, 
 	count, failed := 0, 0
 	enc := json.NewEncoder(stdout)
 	err = metadata.WalkFiles(ctx, src, o.pattern, o.recursive, func(rel string) error {
-		if o.sidecarExt == ".xmp" && strings.EqualFold(filepath.Ext(rel), ".xmp") {
+		if o.sidecarKind == sidecar.XMP && strings.EqualFold(filepath.Ext(rel), ".xmp") {
 			return nil
 		}
 		count++
@@ -147,11 +170,11 @@ func (o *metadataOptions) batchFiles(ctx context.Context, r *metadata.Registry, 
 		} else {
 			opts := *o
 			if fromDir {
-				opts.importSidecar = filepath.Join(o.importSidecar, rel+o.sidecarExt)
+				opts.importSidecar = filepath.Join(o.importSidecar, rel+"."+string(o.sidecarKind))
 			}
 			out := filepath.Join(dst, rel)
 			if o.exportSidecar {
-				out += o.sidecarExt
+				out += "." + string(o.sidecarKind)
 			}
 			if fileErr = prepareBatchOutput(dst, out); fileErr == nil {
 				fileErr = apply(opts, path, out)

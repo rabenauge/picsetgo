@@ -560,6 +560,8 @@ func TestNativePVR(t *testing.T) {
 		json string
 		ok   bool
 	}{
+		{`[{"op":"remove","fourCC":1}]`, false},
+		{`[{"op":"set","key":0}]`, false},
 		{`[{"op":"set","fourCC":1,"key":7,"data":"YQ==","typo":1}]`, false},
 		{`[{"op":"set","fourCC":1,"key":7,"data":"YQ=="}]`, true},
 	} {

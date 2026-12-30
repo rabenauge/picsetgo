@@ -15,6 +15,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/capabilities"
+	"github.com/rabenauge/picsetgo/cmd/internal/sidecar"
 	_ "github.com/rabenauge/picsetgo/formats/all"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/metadata"
@@ -406,10 +407,10 @@ func registerFunctions() {
 	global.Set("picsetgoToImage", js.FuncOf(convertToImage))
 	global.Set("picsetgoMetadataDiff", js.FuncOf(metadataDiff))
 	global.Set("picsetgoNativeMetadata", js.FuncOf(nativeMetadata))
-	global.Set("picsetgoExportMetadataJSON", js.FuncOf(metadataSidecar(false, false)))
-	global.Set("picsetgoImportMetadataJSON", js.FuncOf(metadataSidecar(true, false)))
-	global.Set("picsetgoExportMetadataXMP", js.FuncOf(metadataSidecar(false, true)))
-	global.Set("picsetgoImportMetadataXMP", js.FuncOf(metadataSidecar(true, true)))
+	global.Set("picsetgoExportMetadataJSON", js.FuncOf(metadataSidecar(sidecar.JSON, false)))
+	global.Set("picsetgoImportMetadataJSON", js.FuncOf(metadataSidecar(sidecar.JSON, true)))
+	global.Set("picsetgoExportMetadataXMP", js.FuncOf(metadataSidecar(sidecar.XMP, false)))
+	global.Set("picsetgoImportMetadataXMP", js.FuncOf(metadataSidecar(sidecar.XMP, true)))
 	global.Set("picsetgoGetMeta", js.FuncOf(extractMetadata))
 }
 

@@ -30,6 +30,12 @@ func (a Adapter) Capabilities() metadata.Capabilities {
 		c.CanRead = true
 		c.SupportedStandards = []string{strings.ToUpper(a.Format)}
 	}
+	switch a.Format {
+	case "degas", "neochrome":
+		c.NativeEdit = "palette"
+	case "koala", "artstudio", "doodle", "zxspectrum-scr":
+		c.NativeEdit = "screen"
+	}
 	return c.Describe()
 }
 

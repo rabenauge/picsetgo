@@ -30,7 +30,7 @@ func (Adapter) Capabilities() metadata.Capabilities {
 	}
 	fields[metadata.FrameDuration] = metadata.FieldCapabilities{Read: true, Set: true}
 	fields[metadata.PixelAspectRatio] = metadata.FieldCapabilities{Read: true, Set: true}
-	return metadata.Capabilities{Format: "iff", SupportedStandards: []string{"IFF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, SupportsFrameMetadata: true, Fields: fields}.Describe()
+	return metadata.Capabilities{Format: "iff", NativeEdit: "palette", SupportedStandards: []string{"IFF"}, SupportsRawMetadata: true, SupportsUnicode: false, CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, SupportsFrameMetadata: true, Fields: fields}.Describe()
 }
 
 func validText[T ~string | ~[]byte](text T) bool {

@@ -231,3 +231,16 @@ func TestUpdateMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataMatrix(t *testing.T) {
+	m := &metadata.Capabilities{Format: "iff", CanRead: true, CanSanitize: true, NativeEdit: "palette", Fields: map[metadata.Field]metadata.FieldCapabilities{metadata.Title: {Read: true, Set: true, Remove: true}, metadata.Comments: {Read: true, Set: true, Add: true, Remove: true}}}
+	f := []capabilities.Format{{Metadata: m}, {}}
+	f[0].Format = "ilbm"
+	f[1].Format = "qoi"
+	got := metadataMatrix(f, map[string]string{"ilbm": "retro/amiga.md", "qoi": "qoi.md"})
+	for _, row := range []string{"| [ilbm](../formats/retro/amiga.md) | iff | Yes | 2 | 2 | 1 | 2 | Yes | - | - | palette |", "| [qoi](../formats/qoi.md) | - | - | - | - | - | - | - | - | - | - |"} {
+		if !strings.Contains(got, row) {
+			t.Fatalf("missing row %s", row)
+		}
+	}
+}

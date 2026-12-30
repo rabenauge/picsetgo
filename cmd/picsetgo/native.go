@@ -54,12 +54,7 @@ func nativeMetadata(fs *flag.FlagSet, list bool, patch, dst string, stdout io.Wr
 	if sameFile(dst, patch) {
 		return fmt.Errorf("refusing to overwrite patch %q", patch)
 	}
-	p, err := os.Open(patch)
-	if err != nil {
-		return err
-	}
-	defer p.Close()
-	data, err := io.ReadAll(io.LimitReader(p, metadata.MaxSidecarBytes+1))
+	data, err := readPatchFile(patch)
 	if err != nil {
 		return err
 	}

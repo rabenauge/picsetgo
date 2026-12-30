@@ -29,8 +29,12 @@ var readers = map[string]func(*document) error{
 }
 
 func (a Adapter) Capabilities() metadata.Capabilities {
-	return metadata.Capabilities{Format: a.Format, CanRead: readers[a.Format] != nil,
-		SupportedStandards: []string{strings.ToUpper(a.Format)}, SupportsRawMetadata: a.Format == "pvr"}.Describe()
+	c := metadata.Capabilities{Format: a.Format, CanRead: readers[a.Format] != nil,
+		SupportedStandards: []string{strings.ToUpper(a.Format)}, SupportsRawMetadata: a.Format == "pvr"}
+	if a.Format == "pvr" {
+		c.NativeEdit = "blocks"
+	}
+	return c.Describe()
 }
 
 var (

@@ -13,14 +13,15 @@ import (
 
 	"github.com/rabenauge/picsetgo/capabilities"
 	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
+	"github.com/rabenauge/picsetgo/cmd/internal/sidecar"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
-	"github.com/rabenauge/picsetgo/metadata/xmp"
 )
 
 type metadataOptions struct {
 	batch, recursive, exportSidecar bool
-	sidecarExt, xmpMode             string
+	sidecarKind                     sidecar.Kind
+	xmpMode                         string
 	pattern, importSidecar          string
 	entrySource                     *metadata.Metadata
 	profile                         profileOptions
@@ -59,19 +60,19 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 			if !enabled {
 				return nil
 			}
-			if o.sidecarExt != "" {
+			if o.sidecarKind != "" {
 				return fmt.Errorf("choose one sidecar operation")
 			}
 			o.exportSidecar = true
-			o.sidecarExt = "." + kind
+			o.sidecarKind = sidecar.Kind(kind)
 			return nil
 		})
 		fs.Func("import-metadata-"+kind, "import "+kind+" fields (XMP accepts auto, edits input unless -o is given)", func(path string) error {
-			if path == "" || o.sidecarExt != "" {
+			if path == "" || o.sidecarKind != "" {
 				return fmt.Errorf("expected one metadata source")
 			}
 			o.importSidecar = path
-			o.sidecarExt = "." + kind
+			o.sidecarKind = sidecar.Kind(kind)
 			return nil
 		})
 	}
@@ -147,7 +148,7 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 			return 2
 		}
 	}
-	if o.xmpMode != "" && (o.sidecarExt != ".xmp" || o.importSidecar == "") {
+	if o.xmpMode != "" && (o.sidecarKind != sidecar.XMP || o.importSidecar == "") {
 		fmt.Fprintln(stderr, "error: -xmp-conflict requires -import-metadata-xmp")
 		return 2
 	}
@@ -189,11 +190,7 @@ func (o *metadataOptions) execute(ctx context.Context, r *metadata.Registry, pat
 		if err != nil {
 			return err
 		}
-		export := metadata.ExportJSON
-		if o.sidecarExt == ".xmp" {
-			export = xmp.Export
-		}
-		data, err := export(m)
+		data, err := o.sidecarKind.Export(m)
 		if err != nil {
 			return err
 		}
@@ -226,45 +223,14 @@ func (o *metadataOptions) execute(ctx context.Context, r *metadata.Registry, pat
 		return err
 	}
 	patch := o.patch
-	if o.importSidecar != "" && o.sidecarExt == ".xmp" {
-		source := o.importSidecar
-		if source == "auto" {
-			var err error
-			source, err = xmp.Find(path)
-			if err != nil {
-				return err
-			}
-		}
-		if sameFile(dst, source) {
-			return fmt.Errorf("refusing to overwrite metadata source %q", source)
-		}
-		src, err := xmp.ReadFile(source)
-		if err != nil {
-			return err
-		}
-		for _, warning := range src.Warnings {
-			fmt.Fprintln(stderr, "warning:", warning)
-		}
-		target, err := r.ReadFile(ctx, o.format, path)
-		if err != nil {
-			return err
-		}
-		plan, err := xmp.PlanImport(r, src, target, metadata.MergeMode(o.xmpMode))
-		if err != nil {
-			return err
-		}
-		if len(plan.Patch) == 0 && dst == path {
-			_, err = fmt.Fprintln(stdout, "unchanged", path)
-			return err
-		}
-		patch = plan.Patch
-	} else if o.importSidecar != "" {
-		if sameFile(dst, o.importSidecar) {
-			return fmt.Errorf("refusing to overwrite metadata source %q", o.importSidecar)
-		}
+	if o.importSidecar != "" {
 		var err error
-		patch, err = readSidecar(o.importSidecar)
+		patch, err = o.sidecarPatch(ctx, r, path, dst, stderr)
 		if err != nil {
+			return err
+		}
+		if len(patch) == 0 && dst == path {
+			_, err = fmt.Fprintln(stdout, "unchanged", path)
 			return err
 		}
 	}

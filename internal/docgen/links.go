@@ -47,12 +47,12 @@ func checkLinks(root string) error {
 			return err
 		}
 		if d.IsDir() {
-			if file != "." && file != "docs" && !strings.HasPrefix(file, "docs/") {
+			if file != "." && file != "examples" && file != "docs" && !strings.HasPrefix(file, "docs/") {
 				return fs.SkipDir
 			}
 			return nil
 		}
-		if !strings.HasSuffix(file, ".md") || (!strings.HasPrefix(file, "docs/") && file != "README.md" && file != "Changelog.md") {
+		if !strings.HasSuffix(file, ".md") || (!strings.HasPrefix(file, "docs/") && file != "README.md" && file != "examples/README.md" && file != "Changelog.md") {
 			return nil
 		}
 		b, err := fs.ReadFile(files, file)
@@ -138,7 +138,7 @@ func checkLinks(root string) error {
 		queue = append(queue, edges[file]...)
 	}
 	for _, file := range slices.Sorted(maps.Keys(ids)) {
-		if strings.HasPrefix(file, "docs/") && !seen[file] {
+		if (strings.HasPrefix(file, "docs/") || file == "examples/README.md") && !seen[file] {
 			problems = append(problems, fmt.Errorf("%s is unreachable from README.md", file))
 		}
 	}

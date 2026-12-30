@@ -142,6 +142,10 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | `{ type: "entry", id, index }` | Selects the entry and returns a PNG preview and source details. |
 | `{ type: "exportMetadataJSON", id, buffer }` | Returns a sidecar string in `result.json`. |
 | `{ type: "importMetadataJSON", id, buffer, json }` | Applies a sidecar string to an encoded image and returns a binary result. |
+| `{ type: "exportMetadataXMP", id, buffer }` | Returns sidecar text in `result.xmp`. |
+| `{ type: "importMetadataXMP", id, buffer, xmp, mode }` | Imports text with the selected conflict mode, defaulting to `error`. |
+| `{ type: "findPreview", id, kind, width, height }` | Finds a stored image in the current collection and returns `result.entry`. |
+| `{ type: "nativeMetadata", id, buffer, patch }` | Applies a native JSON object or array. Omit the patch to list PowerVR blocks. |
 | `{ type: "metadataDiff", id, buffer, other }` | Compares two encoded ArrayBuffers and returns the rows in `result`. The open source stays unchanged. |
 | `{ type: "entryMetadata", id, index }` | Returns the descriptor and normalized metadata without changing the selection. |
 | `{ type: "updateEntryMetadata", id, index, patch }` | Takes an array of metadata changes and returns an edited copy in the source format. |
@@ -163,7 +167,7 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 | Call | Return value and effect |
 | --- | --- |
 | `picsetgoExportMetadataXMP(bytes)` | Returns `{format, xmp}` with normalized global XMP properties. |
-| `picsetgoImportMetadataXMP(bytes, xmp, mode?)` | Returns edited bytes. The browser supplies the sidecar text. Modes are `error` (default), `keep`, `replace` and `union`. |
+| `picsetgoImportMetadataXMP(bytes, xmp, mode?)` | Returns edited bytes. The browser supplies the sidecar text. Check `warnings` for ignored properties. Modes are `error` (default), `keep`, `replace` and `union`. |
 | `picsetgoExportMetadataJSON(bytes)` | Returns `{format, json}` with normalized global and frame fields. |
 | `picsetgoImportMetadataJSON(bytes, json)` | Returns a rewritten copy in the original format. |
 | `picsetgoMetadataDiff(before, after)` | Compares two encoded byte arrays without decoding pixels or changing the open source. |

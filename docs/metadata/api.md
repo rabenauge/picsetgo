@@ -2,6 +2,10 @@
 
 [Documentation](../README.md) · [Metadata](README.md)
 
+The [format matrix](matrix.md) shows normalized operations and dedicated
+native patches. See [runnable examples](../../examples/README.md) for
+document inspection, XMP exchange, privacy checks and retro colors.
+
 The optional `github.com/rabenauge/picsetgo/metadata` core uses only the
 Go standard library. The `metadata/all` package provides a ready-to-use
 registry with file detection. It includes the Camera RAW importer, which

@@ -4,7 +4,7 @@
 [![Import: 89 format keys](https://img.shields.io/badge/import-89%20keys-0369A1)](../go.md#decode-a-file)
 [![Export: 34 format keys](https://img.shields.io/badge/export-34%20keys-0F766E)](../saving.md)
 
-[Documentation](../README.md) · [Collections](../collections.md) · [Metadata](../metadata/README.md) · [Capabilities API](../capabilities.md)
+[Documentation](../README.md) · [Collections](../collections.md) · [Metadata matrix](../metadata/matrix.md) · [Capabilities API](../capabilities.md)
 
 Choose a key for details, examples and limitations. The table covers the full set of bundled packages.
 Run `picsetgo -format-capabilities all` to check the codecs and adapters in your own build.
@@ -15,7 +15,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 - **Read tags** and **Write tags** refer to metadata adapters. Writing means at least one field supports Set.
   Some keys identify only an adapter. Several codecs can share one adapter.
 - **Yes** applies to at least one supported variant. **-** means the registry does not advertise the operation.
-  Each key counts once per column. For example, [Ultra HDR JPEG](jpeg.md#ultra-hdr) shares the JPEG key and supports import only.
+  Each key counts once per column. For example, [Ultra HDR JPEG](jpeg.md#ultra-hdr) shares the JPEG key. Its gain map is preserved during supported metadata edits.
 
 | Format key | Decode | Encode | Collection | Read tags | Write tags |
 | --- | :---: | :---: | :---: | :---: | :---: |

@@ -33,7 +33,7 @@ function fail(error) {
     self.close();
 }
 
-self.onmessage = ({ data: { type, id, buffer, other, palette, format, setting, transfer, action, index, patch, json, autoOrient = false } }) => {
+self.onmessage = ({ data: { type, id, buffer, other, palette, format, setting, transfer, action, index, patch, json, xmp, mode, kind, width, height, autoOrient = false } }) => {
     try {
         if (type === 'close') {
             self.picsetgoClose();
@@ -47,6 +47,16 @@ self.onmessage = ({ data: { type, id, buffer, other, palette, format, setting, t
             result = self.picsetgoExportMetadataJSON(new Uint8Array(buffer));
         } else if (type === 'importMetadataJSON') {
             result = self.picsetgoImportMetadataJSON(new Uint8Array(buffer), json);
+        } else if (type === 'exportMetadataXMP') {
+            result = self.picsetgoExportMetadataXMP(new Uint8Array(buffer));
+        } else if (type === 'importMetadataXMP') {
+            result = self.picsetgoImportMetadataXMP(new Uint8Array(buffer), xmp, mode ?? 'error');
+        } else if (type === 'findPreview') {
+            result = self.picsetgoFindPreview(kind ?? '', width ?? 0, height ?? 0);
+        } else if (type === 'nativeMetadata') {
+            const input = new Uint8Array(buffer);
+            result = patch === undefined ? self.picsetgoNativeMetadata(input)
+                : self.picsetgoNativeMetadata(input, JSON.stringify(patch));
         } else if (type === 'metadataDiff') {
             result = self.picsetgoMetadataDiff(new Uint8Array(buffer), new Uint8Array(other));
         } else if (type === 'collection') {

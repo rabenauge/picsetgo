@@ -8,27 +8,18 @@ workflows and measurable performance improvements. See the
 
 ## Metadata
 
-These are open tasks beyond the current [metadata API](../metadata/api.md).
-They have no assigned release dates. The [adapter reference](../metadata/adapters.md)
-describes current support.
+See the [format matrix](../metadata/matrix.md) and [adapter limitations](../metadata/adapters.md)
+for current support. The following items are open beyond 0.6.4.
 
-### Metadata writers
-
-For each writer, preserve the encoded image data and unrelated metadata.
-Only offer edits when the format defines a suitable representation.
-
-| Container | Open work |
-| --- | --- |
-| [Camera RAW](../formats/camera-raw.md) | Investigate safe edits without disturbing sensor data, previews or maker notes. |
-| [JPEG 2000](../formats/jpeg2000.md) | Determine which metadata can be written to raw J2K codestreams. JP2 already supports edits. |
-
-
-### Interoperability
-
-- [ ] Extend the [RAW reference tests](../testing.md#camera-raw-preview-import)
-  and [JPEG comparisons with Exiv2](../testing.md#metadata-field-coverage)
-  to more formats. Compare reads and rewrites with ExifTool and other
-  independent tools, including checks for unchanged pixel payloads.
+- Extend the [RAW reference tests](../testing.md#camera-raw-preview-import)
+  to additional camera families. Keep edits in [XMP sidecars](../metadata/sidecars.md)
+  until sensor data, previews and maker notes can be preserved reliably.
+- Assess standard metadata storage for [raw J2K](../formats/jpeg2000.md).
+  Use JP2 for embedded metadata today.
+- Add real-world RGFX, CD-i IMAG and Maya CIMG samples to complement
+  the structural tests. Check variant-specific text rules before adding writers.
+- Verify [VTF](../metadata/textures.md#valve-vtf) sampler changes against
+  independent readers before enabling edits.
 
 ## Planned input format support
 

@@ -13,9 +13,9 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
+	"github.com/rabenauge/picsetgo/cmd/internal/sidecar"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
-	"github.com/rabenauge/picsetgo/metadata/xmp"
 )
 
 var registry = sync.OnceValues(all.NewRegistry)
@@ -264,10 +264,10 @@ func metadataDiff(_ js.Value, args []js.Value) any {
 }
 
 // metadataSidecar works on independent containers without changing the open image.
-func metadataSidecar(importing, useXMP bool) func(js.Value, []js.Value) any {
+func metadataSidecar(kind sidecar.Kind, importing bool) func(js.Value, []js.Value) any {
 	return func(_ js.Value, args []js.Value) any {
 		var mode metadata.MergeMode
-		if useXMP && importing && len(args) == 3 && args[2].Type() == js.TypeString {
+		if kind == sidecar.XMP && importing && len(args) == 3 && args[2].Type() == js.TypeString {
 			mode = metadata.MergeMode(args[2].String())
 			args = args[:2]
 		}
@@ -289,52 +289,33 @@ func metadataSidecar(importing, useXMP bool) func(js.Value, []js.Value) any {
 			return failure(err.Error())
 		}
 		if importing {
-			var patch metadata.Patch
-			raw := []byte(args[1].String())
-			if useXMP {
-				src, e := xmp.Parse(raw)
-				if e != nil {
-					return failure(e.Error())
-				}
-				target, e := r.Read(ctx, key, bytes.NewReader(data))
-				if e != nil {
-					return failure(e.Error())
-				}
-				plan, e := xmp.PlanImport(r, src, target, mode)
-				if e != nil {
-					return failure(e.Error())
-				}
-				if len(plan.Patch) == 0 {
-					return metadataOutput(data, key)
-				}
-				patch = plan.Patch
-			} else {
-				patch, err = metadata.ImportJSON(raw)
-			}
+			patch, warnings, err := kind.Import(r, []byte(args[1].String()), mode, func() (*metadata.Metadata, error) {
+				return r.Read(ctx, key, bytes.NewReader(data))
+			})
 			if err != nil {
 				return failure(err.Error())
 			}
-			var dst boundedOutput
-			if err := r.Update(ctx, key, input, &dst, patch); err != nil {
-				return failure(err.Error())
+			if len(patch) > 0 {
+				var dst boundedOutput
+				if err := r.Update(ctx, key, input, &dst, patch); err != nil {
+					return failure(err.Error())
+				}
+				data = dst.Bytes()
 			}
-			return metadataOutput(dst.Bytes(), key)
+			result := metadataOutput(data, key)
+			if len(warnings) > 0 {
+				result["warnings"] = jsJSON(warnings)
+			}
+			return result
 		}
 		m, err := r.Read(ctx, key, input)
 		if err != nil {
 			return failure(err.Error())
 		}
-		if useXMP {
-			raw, err := xmp.Export(m)
-			if err != nil {
-				return failure(err.Error())
-			}
-			return map[string]any{"xmp": string(raw), "format": key}
-		}
-		raw, err := metadata.ExportJSON(m)
+		raw, err := kind.Export(m)
 		if err != nil {
 			return failure(err.Error())
 		}
-		return map[string]any{"json": string(raw), "format": key}
+		return map[string]any{string(kind): string(raw), "format": key}
 	}
 }

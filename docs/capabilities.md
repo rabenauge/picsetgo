@@ -114,6 +114,11 @@ another format.
 
 ## Query metadata capabilities
 
+The generated [metadata matrix](metadata/matrix.md) compares all bundled
+keys. `nativeEdit` identifies a separate `palette`, `screen` or `blocks`
+patch. These direct component edits are outside `canWrite`, which counts
+ordinary normalized fields.
+
 Run `picsetgo -metadata-capabilities jpeg` for one adapter or
 `picsetgo -metadata-capabilities all` for a JSON object keyed by format.
 The `fieldDefinitions` map describes normalized data types, editing groups,

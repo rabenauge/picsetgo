@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +34,27 @@ type PVRChange struct {
 	FourCC uint32             `json:"fourCC"`
 	Key    uint32             `json:"key"`
 	Data   []byte             `json:"data,omitempty"`
+}
+
+// UnmarshalJSON requires explicit numeric IDs, including zero, so a missing
+// property cannot overwrite an unrelated block.
+func (c *PVRChange) UnmarshalJSON(data []byte) error {
+	var item struct {
+		Op     metadata.Operation `json:"op"`
+		FourCC *uint32            `json:"fourCC"`
+		Key    *uint32            `json:"key"`
+		Data   []byte             `json:"data"`
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&item); err != nil {
+		return err
+	}
+	if item.FourCC == nil || item.Key == nil {
+		return fmt.Errorf("%w: PVR changes require fourCC and key", metadata.ErrInvalidPatch)
+	}
+	*c = PVRChange{Op: item.Op, FourCC: *item.FourCC, Key: *item.Key, Data: item.Data}
+	return nil
 }
 
 func pvrDocument(ctx context.Context, src io.Reader) (*document, error) {
