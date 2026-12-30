@@ -14,6 +14,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	playback "github.com/rabenauge/picsetgo/metadata/webp"
+	"golang.org/x/image/vp8l"
 	stdwebp "golang.org/x/image/webp"
 )
 
@@ -45,6 +46,22 @@ func (Decoder) Match(data []byte) bool {
 	return len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
 }
 
+func (d Decoder) MatchSignature(data []byte) bool { return d.Match(data) }
+
+// simpleLossless returns a bounded VP8L stream only for a complete one-chunk
+// RIFF. Leave extended headers, animation and malformed sizes to the parser.
+func simpleLossless(data []byte) []byte {
+	if len(data) < 25 || string(data[:4]) != "RIFF" || string(data[8:16]) != "WEBPVP8L" ||
+		uint64(binary.LittleEndian.Uint32(data[4:])) != uint64(len(data)-8) {
+		return nil
+	}
+	n := uint64(binary.LittleEndian.Uint32(data[16:]))
+	if n+n%2 != uint64(len(data)-20) {
+		return nil
+	}
+	return data[20 : 20+n]
+}
+
 func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
 }
@@ -60,7 +77,7 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	if a != nil {
 		return collectionindex.DecodeAnimation(d.Format(), a, false, limits, d.frameReader(frame))
 	}
-	config, err := stdwebp.DecodeConfig(bytes.NewReader(data))
+	config, err := d.ImageConfig(data)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +90,13 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	if err := checkBlocks(data[12:], config, limits); err != nil {
 		return nil, err
 	}
-	img, err := stdwebp.Decode(bytes.NewReader(data))
+	var img image.Image
+	if payload := simpleLossless(data); payload != nil {
+		// bytes.Reader implements ReadByte, avoiding the buffered RIFF reader.
+		img, err = vp8l.Decode(bytes.NewReader(payload))
+	} else {
+		img, err = stdwebp.Decode(bytes.NewReader(data))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -88,6 +111,9 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 }
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
+	if payload := simpleLossless(data); payload != nil {
+		return vp8l.DecodeConfig(bytes.NewReader(payload))
+	}
 	return stdwebp.DecodeConfig(bytes.NewReader(data))
 }
 

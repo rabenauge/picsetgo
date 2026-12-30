@@ -86,3 +86,23 @@ func TestPaddedStorageLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestSimpleLosslessPayload(t *testing.T) {
+	data := mustDecodeBase64(t, staticAlphaWebPBase64)
+	if p := simpleLossless(data); len(p) != 19 || !bytes.Equal(p, data[20:39]) {
+		t.Fatalf("odd-size VP8L payload includes padding or header: %x", p)
+	}
+	for _, input := range [][]byte{data[:39], append(bytes.Clone(data), 0), mustDecodeBase64(t, extendedVP8XBase64), mustDecodeBase64(t, lossyVP8Base64)} {
+		if simpleLossless(input) != nil {
+			t.Fatal("bypassed RIFF parser")
+		}
+	}
+	bad := bytes.Clone(data)
+	copy(bad[16:20], []byte{255, 255, 255, 255})
+	if simpleLossless(bad) != nil {
+		t.Fatal("accepted oversized chunk")
+	}
+	if _, err := picsetgo.DecodeWithLimits(data, picsetgo.DecodeLimits{MaxWidth: 1}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatalf("limit: %v", err)
+	}
+}

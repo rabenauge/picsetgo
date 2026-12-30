@@ -220,7 +220,13 @@ uses a separate 570 × 375 photo. Run these commands in Bash.
 ```sh
 go test ./internal/decodercompare -run '^$' -bench '^BenchmarkPhoto$/(jp2|j2k|jpeg|webp|tga|png)$' -benchmem -cpu=1 -count=5
 make benchmark-decode BENCH_FILTER='^(jpeg-q85|jp2-photo|j2k-photo|png-photo|webp-lossless|tga-photo)$' BENCHCOUNT=5
+go test ./internal/jpeg420 ./internal/pngimage ./formats/{jpeg,jpeg2000,webp,tga,xpm}
 ```
+
+The [JPEG tests](../internal/jpeg420/decode_test.go) compare Y, Cb and Cr
+planes with Go's decoder, including partial edge blocks. The
+[PNG tests](../internal/pngimage/rgb_test.go) compare all five filters
+and exercise split chunks, checksums and invalid scanline lengths.
 
 ### Measurement and validation
 

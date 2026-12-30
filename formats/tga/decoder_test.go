@@ -124,3 +124,38 @@ func makeTGAHeader(imageType byte, width, height int, depth byte, descriptor byt
 	h[17] = descriptor
 	return h
 }
+
+func TestTrueColorRowOrder(t *testing.T) {
+	for _, depth := range []uint8{24, 32} {
+		for _, origin := range []uint8{0, 0x10, 0x20, 0x30} {
+			const w, h = 17, 3
+			data := makeTGAHeader(2, w, h, depth, origin, 0, 0)
+			for i := range w * h {
+				data = append(data, byte(i), 51, 208)
+				if depth == 32 {
+					data = append(data, byte(i+7))
+				}
+			}
+			img, err := (Decoder{}).Decode(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range w * h {
+				x, y := i%w, i/w
+				if origin&0x10 != 0 {
+					x = w - 1 - x
+				}
+				if origin&0x20 == 0 {
+					y = h - 1 - y
+				}
+				a := uint8(255)
+				if depth == 32 {
+					a = byte(i + 7)
+				}
+				if c := img.At(x, y); c != (color.NRGBA{208, 51, byte(i), a}) {
+					t.Fatalf("%d-bit origin %x, (%d,%d) = %v", depth, origin, x, y, c)
+				}
+			}
+		}
+	}
+}

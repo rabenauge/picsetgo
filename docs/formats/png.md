@@ -20,6 +20,12 @@ picsetgo -collection animation.png
 picsetgo -entry 1 -o frame.png animation.png
 ```
 
+For non-interlaced RGB8 images of at least 65,536 pixels containing only
+IHDR, IDAT and IEND, PicSetGo expands RGB to opaque RGBA while reversing
+each scanline filter. It checks chunk CRCs and the zlib checksum.
+Other layouts, including transparency, metadata, 16-bit samples and APNG
+containers, use Go's standard PNG decoder.
+
 The PNG encoder writes a still image. Use [the export API](../go.md#shared-export-api) to set compression. The [animation metadata guide](../metadata/animation.md) covers APNG playback changes.
 
 For opaque `*image.NRGBA64` and `*image.RGBA64` stills, the encoder reads

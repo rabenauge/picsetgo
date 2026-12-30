@@ -321,6 +321,16 @@ func renderColorRow(dst, src []byte, h header, gray bool) {
 			offset += step
 			src = src[size:]
 		}
+	case h.PixelDepth == 24 && step == 4:
+		for i, j := 0, 0; i+2 < len(src); i, j = i+3, j+4 {
+			_ = dst[j+3]
+			dst[j], dst[j+1], dst[j+2], dst[j+3] = src[i+2], src[i+1], src[i], 255
+		}
+	case h.PixelDepth == 32 && step == 4:
+		for i := 0; i+3 < len(src); i += 4 {
+			_ = dst[i+3]
+			dst[i], dst[i+1], dst[i+2], dst[i+3] = src[i+2], src[i+1], src[i], src[i+3]
+		}
 	case h.PixelDepth == 24:
 		for len(src) > 0 {
 			putNRGBA(dst[offset:], decodeBGR(src, 255))

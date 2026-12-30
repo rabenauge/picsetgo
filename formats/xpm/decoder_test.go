@@ -36,3 +36,14 @@ static char * test_xpm[] = {
 		t.Fatal("Decode accepted oversized dimensions")
 	}
 }
+
+func TestProbeBinaryWithoutCopy(t *testing.T) {
+	data := make([]byte, 1<<20)
+	if got := testing.AllocsPerRun(10, func() {
+		if (Decoder{}).Match(data) {
+			t.Fatal("matched binary")
+		}
+	}); got != 0 {
+		t.Fatalf("probe allocated %.0f times", got)
+	}
+}

@@ -44,7 +44,7 @@ func (Decoder) Match(data []byte) bool {
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("/* XPM */")) {
 		return true
 	}
-	start, end, ok := quotedBounds(string(data))
+	start, end, ok := quotedBounds(data)
 	if !ok {
 		return false
 	}
@@ -62,8 +62,8 @@ func (Decoder) Match(data []byte) bool {
 }
 
 // quotedBounds finds the contents of the first complete quoted string.
-func quotedBounds(s string) (start, end int, ok bool) {
-	open := strings.IndexByte(s, '"')
+func quotedBounds(s []byte) (start, end int, ok bool) {
+	open := bytes.IndexByte(s, '"')
 	if open < 0 {
 		return 0, 0, false
 	}
@@ -80,12 +80,14 @@ func quotedBounds(s string) (start, end int, ok bool) {
 
 func extractQuotedStrings(data []byte) []string {
 	var out []string
-	for s := string(data); ; {
+	text := string(data)
+	for s := data; ; {
 		start, end, ok := quotedBounds(s)
 		if !ok {
 			return out
 		}
-		out = append(out, s[start:end])
+		out = append(out, text[start:end])
+		text = text[end+1:]
 		s = s[end+1:]
 	}
 }
@@ -200,7 +202,7 @@ func (Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 }
 
 func (Decoder) ImageConfig(data []byte) (image.Config, error) {
-	start, end, ok := quotedBounds(string(data))
+	start, end, ok := quotedBounds(data)
 	if !ok {
 		return image.Config{}, image.ErrFormat
 	}

@@ -68,6 +68,8 @@ func Decode(data []byte) (image.Image, error) {
 			return nil, err
 		}
 		r.Reset(data)
+	} else if img, err := decodeRGB(data); img != nil || err != nil {
+		return img, err
 	}
 	return png.Decode(r)
 }

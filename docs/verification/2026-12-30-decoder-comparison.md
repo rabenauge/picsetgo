@@ -2,6 +2,57 @@
 
 [Reproduce the benchmark](../testing.md#decoder-performance) · [Per-file measurements](2026-12-30-decoder-comparison.tsv)
 
+## PicSetGo before and after optimization
+
+The largest change was in baseline JPEG. Decoding the 1920 × 1080 photo
+took about half the time. JPEG 2000 used about 12 MiB less Go heap per
+decode. WebP's main improvement was a reduction in allocated bytes.
+Its time difference was within the variation between passes.
+
+| Decoder | Pixels | Before (ms) | After (ms) | Time saved | Before (MB) | After (MB) |
+|---|---|---:|---:|---:|---:|---:|
+| JPEG, quality 85 | 1920 × 1080 | 15.855 | 7.570 | 52.3% | 3.18 | 3.17 |
+| TGA, 24-bit | 1920 × 1080 | 5.009 | 3.375 | 32.6% | 14.53 | 8.30 |
+| PNG, RGB8 | 1920 × 1080 | 23.298 | 16.381 | 29.7% | 8.46 | 8.41 |
+| WebP, lossless | 1920 × 1080 | 28.281 | 28.094 | 0.7% | 9.90 | 8.32 |
+| JP2 | 512 × 512 | 107.091 | 99.845 | 6.8% | 34.48 | 21.89 |
+| J2K | 512 × 512 | 104.787 | 100.685 | 3.9% | 33.86 | 21.27 |
+
+These measurements compare `ebb7524` with the optimized working tree.
+Both binaries ran on logical CPU 3 with Go 1.27.5, `libheif` enabled
+and one Go processor. Each read the same pre-encoded buffer through
+`DecodeWithLimits` with default limits. Five paired passes alternated
+which binary ran first. Each pass warmed up the decoder, then measured
+individual calls for at least one second and at least seven samples.
+The table reports the median of those five medians. MB means one million
+bytes allocated on the Go heap per call, averaged within each pass.
+It does not measure peak memory. The small timing changes for JP2 and
+J2K are less conclusive than the allocation savings.
+
+- The baseline 4:2:0 JPEG reader skips work for zero coefficients and
+  fills constant blocks directly. The RGB8 PNG reader expands color while
+  reversing the row filters. PNG allocations fell from about 1,353 to 20
+  per decode on this photo.
+- TGA and WebP avoid a full input copy during XPM probing. Left-origin
+  TGA rows have dedicated conversion loops. Simple lossless WebP passes
+  the bounded VP8L payload directly to the decoder.
+- For 8-bit JP2 and J2K, integer output avoids intermediate floating-point
+  planes. Entropy decoding remains the main cost.
+
+A repeat of the four-library comparison preserved the input identifiers,
+dimensions, frame counts, peer statuses, loaders and sampled errors across
+all 3,052 inputs. Full raster checks also matched for 129 benchmark inputs
+and 430 files from the repository and Go image fixtures. The Go-only
+[photo benchmark](../testing.md#decoder-performance) uses the same encoded
+workloads and reports time and allocations without requiring native workers.
+
+## Original comparison against other libraries
+
+The peer tables below and the linked TSV record the original baseline
+before optimization. The paired measurements above control for changes
+in machine load between separate runs. Use the fixed-size photo for pixel
+throughput comparisons. Small fixtures emphasize header parsing and setup.
+
 ## Coverage and conditions
 
 At least one peer produced comparable output on 474 of 3,052 inputs.

@@ -81,3 +81,25 @@ func TestLosslessExport(t *testing.T) {
 		}
 	}
 }
+
+func TestStraightSamples8(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 29, 17))
+	for i := range src.Pix {
+		src.Pix[i] = byte(37*i + 9)
+	}
+	copy(src.Pix, []byte{211, 47, 19, 0, 237, 108, 149, 10})
+	for _, name := range []string{"jp2", "j2k"} {
+		b, err := picsetgo.EncodeBytes(&picsetgo.Image{Image: src}, name, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := picsetgo.DecodeWithLimits(b, picsetgo.DecodeLimits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, ok := got.Image.(*image.NRGBA)
+		if !ok || !bytes.Equal(out.Pix, src.Pix) {
+			t.Fatalf("%s changed straight RGB samples", name)
+		}
+	}
+}

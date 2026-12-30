@@ -83,10 +83,40 @@ func planes(data []byte) (*codec.FloatImage, error) {
 	return codec.DecodeFloat(bytes.NewReader(data))
 }
 
+// The integer decoder in go-jpeg2000 v1.5.12 writes the component bytes
+// directly into RGBA.Pix, including RGB under zero alpha. Wrap those bytes
+// as straight NRGBA without passing through color.RGBA's premultiplication.
+func (h Header) decode8(data []byte) (image.Image, error) {
+	reconstruct.Lock()
+	defer reconstruct.Unlock()
+	img, err := codec.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if img == nil || img.Bounds().Size() != image.Pt(h.Width, h.Height) {
+		return nil, errors.New("invalid JPEG 2000 raster")
+	}
+	switch v := img.(type) {
+	case *image.Gray:
+		if h.Components == 1 {
+			return v, nil
+		}
+	case *image.RGBA:
+		if h.Components == 3 || h.Components == 4 {
+			return &image.NRGBA{Pix: v.Pix, Stride: v.Stride, Rect: v.Rect}, nil
+		}
+	}
+	return nil, errors.New("unexpected JPEG 2000 pixel format")
+}
+
 // Decode reconstructs pixels from the same JPEG 2000 data used by Inspect.
 func (h Header) Decode(data []byte) (image.Image, error) {
-	// The plane API exposes the reconstructed integer samples before the
-	// backend's RGBA conversion, preserving straight alpha and full 16-bit values.
+	// Avoid intermediate float64 and float32 planes when the integer decoder
+	// can supply the exact output samples. Keep explicit scaling, gray-alpha,
+	// unassociation and sYCC conversion on the full-precision path.
+	if h.BitDepth == 8 && h.Components != 2 && !h.associated && !h.YCbCr {
+		return h.decode8(data)
+	}
 	raw, err := planes(data)
 	if err != nil {
 		return nil, err

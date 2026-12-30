@@ -1,4 +1,4 @@
-// Package jpeg imports and exports JPEG images using Go's standard library.
+// Package jpeg imports and exports JPEG images, with a specialized baseline 4:2:0 reader.
 // For EXIF, XMP, IPTC and comment edits that preserve JPEG scans, see
 // [github.com/rabenauge/picsetgo/metadata/jpeg].
 package jpeg
@@ -16,6 +16,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/exiforient"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/imagereader"
+	"github.com/rabenauge/picsetgo/internal/jpeg420"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/jpegcodec"
 	"github.com/rabenauge/picsetgo/internal/ultrahdr"
 	"golang.org/x/image/draw"
@@ -110,10 +111,15 @@ func decodeRaster(data []byte, limits picsetgo.DecodeLimits, retained int64) (*p
 	if err := limits.CheckBytes(retained + planes); err != nil {
 		return nil, 0, err
 	}
-	r.Reset(data)
-	pixels, err := stdjpeg.Decode(r)
-	if err != nil {
-		return nil, 0, err
+	var pixels image.Image
+	if fast := jpeg420.Decode(data, cfg); fast != nil {
+		pixels = fast
+	} else {
+		r.Reset(data)
+		pixels, err = stdjpeg.Decode(r)
+		if err != nil {
+			return nil, 0, err
+		}
 	}
 	return &picsetgo.Image{Image: pixels, Format: "jpeg", Meta: map[string]any{
 		"width": cfg.Width, "height": cfg.Height,

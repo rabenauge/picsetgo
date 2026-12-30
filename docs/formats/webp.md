@@ -10,6 +10,11 @@
 | Output | WebP (`.webp`) lossless or lossy stills and animations with transparency |
 | Image collections | For animated WebP, select a frame to decode its displayed canvas. `picsetgo.Decode` loads the complete animation. See [entry selection](../collections.md). |
 
+PicSetGo recognizes the RIFF WebP signature before text format probes.
+A single VP8L chunk with matching RIFF and chunk lengths goes directly to
+`golang.org/x/image/vp8l` after dimension and memory checks. The payload
+excludes the RIFF padding byte. Extended files use the WebP container reader.
+
 ## Writing
 
 WebP preserves 8-bit RGBA samples by default (VP8L). For photos, set

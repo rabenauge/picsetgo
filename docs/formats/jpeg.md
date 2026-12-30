@@ -12,6 +12,14 @@
 
 For indexed stereo pairs and multi-angle photographs, see [MPO](mpo.md).
 
+For common baseline 4:2:0 JPEGs of at least 65,536 pixels, PicSetGo
+decodes one interleaved scan directly into padded Go YCbCr planes.
+The [inverse transform](../../internal/jpeg420/idct.go) uses the Go 1.27
+fixed-point arithmetic ([license](../../internal/jpeg420/LICENSE)).
+Progressive JPEGs, restart intervals, other sampling layouts and
+unsupported marker or table combinations go through `image/jpeg`.
+Both paths check the same raster and plane budgets.
+
 JPEG export composites transparency over white. For `*image.NRGBA` input,
 the encoder reads opaque pixels directly and composites partially transparent
 images as it reads them, without allocating a second full-size raster.

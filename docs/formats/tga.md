@@ -9,6 +9,10 @@
 | Input | TGA/TARGA decoder for color-mapped, truecolor, and grayscale images |
 | Output | TGA 2.0 truecolor, raw or RLE |
 
+For left-origin 24-bit and 32-bit images the reader converts BGR or BGRA
+rows directly to straight RGBA. The row order follows the stored origin.
+Right-origin images also reverse the horizontal order.
+
 ## CLI examples
 
 ```sh
