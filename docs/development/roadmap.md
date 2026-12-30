@@ -16,23 +16,15 @@ describes current support.
 
 For each writer, preserve the encoded image data and unrelated metadata.
 Only offer edits when the format defines a suitable representation.
-The original plan gave Ultra HDR JPEG first priority, Camera RAW and raw
-J2K second priority, and texture and retro formats third priority. MPO
-had no assigned priority.
 
 | Container | Open work |
 | --- | --- |
-| [Ultra HDR JPEG](../formats/jpeg.md#ultra-hdr) | Enable edits and privacy cleanup while preserving the auxiliary image, gain map declarations and offsets. |
-| [MPO](../formats/mpo.md) | Edit individual JPEG views and keep the MPF index and dependencies valid. |
 | [Camera RAW](../formats/camera-raw.md) | Investigate safe edits without disturbing sensor data, previews or maker notes. |
 | [JPEG 2000](../formats/jpeg2000.md) | Determine which metadata can be written to raw J2K codestreams. JP2 already supports edits. |
-| [GPU textures](../metadata/textures.md) | Write PowerVR v3 metadata blocks and investigate native fields in Valve VTF and other read-only texture adapters. |
 
 
 ### Retro graphics and IFF
 
-- [ ] Add a standalone metadata adapter for Amiga Workbench icons. Check
-  which native fields can be edited in addition to reading the icon data.
 - [ ] Extend the [IFF adapter](../metadata/reading.md#iff-metadata) to RGFX
   and IMAG. Handle Maya IFF separately.
 - [ ] Support writing `TEXT` chunks only for FORM types that define their meaning.

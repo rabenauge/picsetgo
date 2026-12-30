@@ -31,6 +31,9 @@ func TestDetectRegisteredFormats(t *testing.T) {
 		{"heif", "\x00\x00\x00\x10ftypmif1\x00\x00\x00\x00"},
 		{"tga", string(make([]byte, 26)) + "TRUEVISION-XFILE.\x00"},
 		{"cameraraw", "FUJIFILMCCD-RAW "},
+		{"bmp", "BM"}, {"amigaicon", "\xe3\x10\x00\x01"}, {"icns", "icns"},
+		{"ico", "\x00\x00\x01\x00\x01\x00" + string(make([]byte, 8)) + "\x08\x00\x00\x00\x16\x00\x00\x00\x89PNG\r\n\x1a\n"},
+		{"cur", "\x00\x00\x02\x00\x01\x00" + string(make([]byte, 8)) + "\x08\x00\x00\x00\x16\x00\x00\x00\x89PNG\r\n\x1a\n"},
 		{"", "RIFF\x04\x00\x00\x00WAVE"}, {"", "FORM\x00\x00\x00\x04AIFF"},
 		{"", "\x00\x00\x00\x10ftypisomavif"}, {"", ""}, {"", "\xff"},
 	} {

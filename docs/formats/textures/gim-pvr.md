@@ -49,4 +49,10 @@ bytes in `PreviewOptions.Palette`.
 
 See the [metadata adapter reference](../../metadata/adapters.md) for field support and editing restrictions.
 
-See [texture metadata](../../metadata/textures.md) for layout information and native declarations.
+## Native metadata
+
+Use [PowerVR v3 metadata](../../metadata/textures.md#powervr-v3) to list,
+add, replace or remove a native block by its numeric FourCC and key. Edits
+preserve the encoded mipmaps and unrelated blocks. Changing an orientation
+block can change how a decoder displays the texture. PowerVR v2, Dreamcast
+PVR and Sony GIM support read-only metadata inspection.

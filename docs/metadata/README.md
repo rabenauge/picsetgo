@@ -9,9 +9,9 @@
 Read and edit metadata in the original container, or choose what to carry over when converting to another format. An ordinary metadata rewrite preserves the encoded image data. Removing an active field can leave old bytes in the file. Use [privacy cleanup](privacy.md) when those bytes matter.
 
 <!-- metadata-counts -->
-The full registry has **64** metadata format keys. Of these,
-**22** support edits that preserve encoded pixels, **18** support privacy
-cleanup and **9** support ICC profile edits.
+The full registry has **69** metadata format keys. Of these,
+**24** support edits that preserve encoded pixels, **18** support privacy
+cleanup and **10** support ICC profile edits.
 <!-- /metadata-counts -->
 
 Several image formats can share one adapter. For example, APNG uses
@@ -24,7 +24,7 @@ and the [roadmap](../development/roadmap.md#metadata) for planned work.
 | Inspect fields, sources, conflicts and technical details | [Read source metadata](reading.md) |
 | Find stored previews, pages and views | [Pages and embedded previews](reading.md#pages-and-embedded-previews) |
 | Compare two files, including frame timing and ICC profiles | [Metadata comparison](api.md#compare-two-files) |
-| Back up fields, restore them from JSON or process directories | [Sidecars and batches](sidecars.md) |
+| Back up fields, restore them from JSON or XMP or process directories | [Sidecars and batches](sidecars.md) |
 | Write, copy, merge or clear values | [Edit and copy fields](editing.md) |
 | Match fields to native tags and choose descriptive, camera, GPS and rights fields | [Field reference](fields.md) |
 | Transfer metadata during image conversion | [Conversion policies](transfer.md) |

@@ -228,6 +228,14 @@ picsetgo -entry 1 -auto-orient -o page.png scan.tiff
 picsetgo -entry 1 -auto-orient -o view.png stereo.mpo
 ```
 
+### Native metadata
+
+Use `-entry 1 -set-title Right -o updated.mpo stereo.mpo` for one MPO
+view. Use `-pvr-blocks` for [PowerVR v3 records](metadata/textures.md).
+Apply changes with `-native-metadata changes.json -o updated.pvr source.pvr`.
+Native edits require a separate output. For Workbench DiskObjects, use
+`-set-metadata stackSize=8192`, `positionX` or `positionY`.
+
 ### Stored thumbnails and previews
 
 Use `picsetgo -embedded thumbnail:160x120 -o small.png photo.jpg` or

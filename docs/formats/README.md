@@ -20,7 +20,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | Format key | Decode | Encode | Collection | Read tags | Write tags |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | [acbm](retro/amiga.md) | Yes | - | - | Yes | Yes |
-| [amigaicon](retro/amiga-icons.md) | Yes | Yes | - | - | - |
+| [amigaicon](retro/amiga-icons.md) | Yes | Yes | - | Yes | Yes |
 | [ani](windows-icons.md) | Yes | - | Yes | Yes | Yes |
 | [anim](retro/amiga.md) | Yes | Yes | Yes | Yes | Yes |
 | [apng](png.md) | Yes (via png) | Yes | Yes (via png) | Yes | Yes |
@@ -32,12 +32,12 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [bclim](textures/3ds.md) | Yes | - | - | Yes | - |
 | [bflim](textures/nintendo.md) | Yes | - | - | Yes | - |
 | [blp](textures/blp.md) | Yes | - | Yes | Yes | - |
-| [bmp](bmp.md) | Yes | Yes | - | - | - |
+| [bmp](bmp.md) | Yes | Yes | - | Yes | - |
 | [bntx](textures/bntx.md) | Yes | Yes | Yes | Yes | - |
 | [bti](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | - |
 | [cameraraw](camera-raw.md) | Yes | - | Yes | Yes | - |
 | [ctpk](textures/3ds.md) | Yes | - | Yes | Yes | - |
-| [cur](windows-icons.md) | Yes | - | Yes | - | - |
+| [cur](windows-icons.md) | Yes | - | Yes | Yes | - |
 | [dcx](dcx.md) | Yes | - | Yes | Yes | Yes |
 | [dds](textures/dds.md) | Yes | Yes | Yes | Yes | Yes |
 | [deep](retro/amiga.md) | Yes | - | - | Yes | Yes |
@@ -55,8 +55,8 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [gxt](textures/gxt.md) | Yes | - | Yes | Yes | - |
 | [heic](heic.md) | Optional | - | - | Yes | Yes |
 | [heif](heic.md) | - | - | - | Yes | Yes |
-| [icns](apple-icons.md) | Yes | Yes | Yes | - | - |
-| [ico](windows-icons.md) | Yes | Yes | Yes | - | - |
+| [icns](apple-icons.md) | Yes | Yes | Yes | Yes | - |
+| [ico](windows-icons.md) | Yes | Yes | Yes | Yes | - |
 | [iff](retro/amiga.md) | - | - | - | Yes | Yes |
 | [ilbm](retro/amiga.md) | Yes | Yes | - | Yes | Yes |
 | [j2k](jpeg2000.md) | Yes | Yes | - | Yes | - |
@@ -70,7 +70,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [ktx1](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | Yes |
 | [ktx2](textures/ktx2.md) | Yes | Yes | Yes | Yes | Yes |
 | [macpaint](retro/macpaint.md) | Yes | - | - | Yes | - |
-| [mpo](mpo.md) | Yes | - | Yes | Yes | - |
+| [mpo](mpo.md) | Yes | - | Yes | Yes | Yes |
 | [neochrome](retro/atari.md) | Yes | - | - | Yes | - |
 | [netpbm](netpbm.md) | Yes | - | - | Yes | - |
 | [openexr](openexr.md) | Yes | Yes | Yes | Yes | Yes |

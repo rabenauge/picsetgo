@@ -55,4 +55,7 @@ header and texture layout. The KTX1 and VTF signatures also work with
 
 See the [metadata adapter reference](../../metadata/adapters.md) for field support and editing restrictions.
 
-See [texture metadata](../../metadata/textures.md) for layout information and native declarations.
+See [texture metadata](../../metadata/textures.md) for layout information
+and native declarations. [VTF metadata](../../metadata/textures.md#valve-vtf)
+is read-only. The reader reports sampling settings and storage flags, including
+the declared sRGB bit, without decoding any frame.

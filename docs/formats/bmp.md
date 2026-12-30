@@ -51,3 +51,18 @@ Not supported:
 - Color management using V4/V5 color-space, gamma or ICC profile metadata;
   color channels are decoded without applying these transforms.
 - Top-down RLE images (invalid for these DIB compression modes).
+
+## Metadata
+
+The read-only `metadata/bmp` adapter reports the DIB header variant, stored
+bits per pixel, channel mask depths, palette size, alpha and compression.
+Positive horizontal and vertical densities populate `pixelsPerMeter` and
+`Technical.DPI`. Header inspection stops before the raster unless it needs
+to reach a later profile.
+
+V4 and V5 headers can declare sRGB or calibrated RGB endpoints and gamma.
+A common gamma is reported when all three channel declarations agree.
+The original file and DIB headers remain available in `Native`. V5 embedded
+ICC profiles are limited to 16 MiB. Linked profile references remain raw
+bytes and the adapter never opens an external file. An RLE stream needs a
+declared image size to distinguish a following profile from image data.

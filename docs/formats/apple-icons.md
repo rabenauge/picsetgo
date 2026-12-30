@@ -26,3 +26,14 @@ square with transparent padding. The two smallest standard slots use ARGB,
 and the other slots use PNG. The size set follows [Apple's high-resolution icon guidelines](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html).
 
 Import `formats/icns` and use the key `"icns"` with nil export options. When converting a file to the same format, specify the output path with `-o`.
+
+## Metadata
+
+The read-only `metadata/icns` adapter ranks icon headers in collection
+order, largest first. `PageIndex` selects one of the `PageCount` renditions.
+Use `icns.Adapter{Entry: 1}` for the second rendition. `Variant` gives the
+four-character element type. `Technical` describes its encoding and available
+alpha information. `Previews` lists each icon's dimensions and payload byte
+range. Separate masks are excluded from this list. Inspection accepts up
+to 65,536 elements and 1,024 recognized renditions. It leaves compressed
+pixel data unverified, so decoding can still fall back to another size.

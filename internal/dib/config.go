@@ -13,19 +13,34 @@ import (
 // DecodeConfig reads the DIB header, masks and indexed palette using the same
 // validation as Decode. It never reads or allocates decoded raster data.
 func DecodeConfig(r io.Reader, opts Options) (image.Config, error) {
+	info, err := Inspect(r, opts)
+	return info.Config, err
+}
+
+// Info includes the header, explicit masks and indexed palette bytes consumed
+// by Inspect. PixelOffset is measured from the beginning of the DIB.
+type Info struct {
+	image.Config
+	Raw                []byte
+	Depth, PixelOffset int
+	Masks              [4]uint32
+}
+
+// Inspect reads and validates the same header used for pixel decoding.
+func Inspect(r io.Reader, opts Options) (Info, error) {
 	b, err := imagereader.Header(r, 4)
 	if err != nil {
-		return image.Config{}, err
+		return Info{}, err
 	}
 	size := binary.LittleEndian.Uint32(b)
 	switch size {
 	case 12, 40, 52, 56, 108, 124:
 	default:
-		return image.Config{}, errors.New("unsupported DIB header size")
+		return Info{}, errors.New("unsupported DIB header size")
 	}
 	rest, err := imagereader.Header(r, int(size)-4)
 	if err != nil {
-		return image.Config{}, err
+		return Info{}, err
 	}
 	b = append(b, rest...)
 	depth := 0
@@ -48,7 +63,7 @@ func DecodeConfig(r io.Reader, opts Options) (image.Config, error) {
 		}
 		extra, err := imagereader.Header(r, masks)
 		if err != nil {
-			return image.Config{}, err
+			return Info{}, err
 		}
 		b = append(b, extra...)
 	}
@@ -57,21 +72,25 @@ func DecodeConfig(r io.Reader, opts Options) (image.Config, error) {
 			colors = 1 << uint(depth)
 		}
 		if colors > 1<<uint(depth) {
-			return image.Config{}, errors.New("invalid DIB palette size")
+			return Info{}, errors.New("invalid DIB palette size")
 		}
 		extra, err := imagereader.Header(r, int(colors)*entrySize)
 		if err != nil {
-			return image.Config{}, err
+			return Info{}, err
 		}
 		b = append(b, extra...)
 	}
 	h, err := parseHeader(b, opts, true)
 	if err != nil {
-		return image.Config{}, err
+		return Info{}, err
 	}
 	var model color.Model = color.NRGBAModel
 	if h.depth <= 8 {
 		model = h.palette
 	}
-	return image.Config{ColorModel: model, Width: h.width, Height: h.height}, nil
+	info := Info{Config: image.Config{ColorModel: model, Width: h.width, Height: h.height}, Raw: b, Depth: h.depth, PixelOffset: h.start}
+	for i, c := range h.channels {
+		info.Masks[i] = c.mask
+	}
+	return info, nil
 }

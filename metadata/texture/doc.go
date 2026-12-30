@@ -15,6 +15,11 @@
 // flag can be present without an exact level count. PowerVR v3 metadata
 // blocks are available in Native. Reading headers does not validate texels.
 //
+// Use [ReadPVRBlocks] and [RewritePVRBlocks] for native PowerVR v3
+// FourCC/key pairs. These operations are independent of registry text
+// patches. Rewrites check the size of the mip chain without decoding it.
+// The older PowerVR v2 and Dreamcast variants remain read-only.
+//
 // Sources implementing both [io.ReaderAt] and [io.Seeker] allow direct
 // table access. BCLIM and BFLIM read the footer, scanning forward-only streams to EOF.
 // GTX and XTX scan the block sequence. Other streams can buffer up to 16 MiB of the input prefix.

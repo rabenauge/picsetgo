@@ -27,7 +27,7 @@ func exportPage(path string, index int, dst io.Writer) error {
 | --- | --- |
 | Ordinary stills | One `image` |
 | [TIFF and BigTIFF](formats/tiff.md), JPEG XR | One `page` per main directory |
-| [MPO](formats/mpo.md) | One `page` per JPEG view in MPF index order |
+| [MPO](formats/mpo.md) | One editable `page` per JPEG view in MPF index order |
 | [DCX](formats/dcx.md) | One `page` per embedded PCX image |
 | ICO, CUR and ICNS | Individual `icon` renditions, with CUR hotspots |
 | GIF, APNG, WebP, ANI and IFF ANIM | Displayed `frame` canvases in playback order. A separate APNG poster is the first `image` |

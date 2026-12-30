@@ -6,49 +6,9 @@ import (
 	"image"
 	"image/color"
 
+	"github.com/rabenauge/picsetgo/internal/icnsfile"
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
-
-func isMask(kind string, length int) bool {
-	switch kind {
-	case "s8mk":
-		return length == 16*16
-	case "l8mk":
-		return length == 32*32
-	case "h8mk":
-		return length == 48*48
-	case "t8mk":
-		return length == 128*128
-	case "icm#":
-		return length == 16*12/4
-	case "ics#":
-		return length == 16*16/4
-	case "ICN#":
-		return length == 32*32/4
-	case "ich#":
-		return length == 48*48/4
-	}
-	return false
-}
-
-func (m maskSet) alpha(width, height int) (mask8, mask1 []byte) {
-	switch image.Pt(width, height) {
-	case image.Pt(16, 12):
-		mask1 = m["icm#"]
-	case image.Pt(16, 16):
-		mask8, mask1 = m["s8mk"], m["ics#"]
-	case image.Pt(32, 32):
-		mask8, mask1 = m["l8mk"], m["ICN#"]
-	case image.Pt(48, 48):
-		mask8, mask1 = m["h8mk"], m["ich#"]
-	case image.Pt(128, 128):
-		mask8 = m["t8mk"]
-	}
-	if mask1 != nil {
-		mask1 = mask1[len(mask1)/2:]
-	}
-	return mask8, mask1
-}
 
 func applyMask(pix, mask8, mask1 []byte) {
 	for i := 0; i < len(pix)/4; i++ {
@@ -64,19 +24,19 @@ func applyMask(pix, mask8, mask1 []byte) {
 
 func bitSet(data []byte, i int) bool { return data[i/8]&(0x80>>(i%8)) != 0 }
 
-func (e element) decodeRGB(masks maskSet) (image.Image, error) {
-	pix := image.NewNRGBA(image.Rect(0, 0, e.width, e.height))
-	data := e.data
+func decodeRGB(e icnsfile.Element, masks icnsfile.MaskSet) (image.Image, error) {
+	pix := image.NewNRGBA(image.Rect(0, 0, e.Width, e.Height))
+	data := e.Data
 	// The 128-pixel RLE variant has a four-byte prefix. A full-size
 	// interleaved xRGB payload can instead start directly with pixels.
-	if e.kind == "it32" && len(data) != len(pix.Pix) {
+	if e.Kind == "it32" && len(data) != len(pix.Pix) {
 		if len(data) < 4 {
 			return nil, errors.New("truncated ICNS 128-pixel RGB header")
 		}
 		data = data[4:]
 	}
 
-	mask8, mask1 := masks.alpha(e.width, e.height)
+	mask8, mask1 := masks.Alpha(e.Width, e.Height)
 	if len(data) == len(pix.Pix) {
 		// xRGB stores a reserved byte followed by R, G and B.
 		for i := 0; i < len(data); i += 4 {
@@ -96,40 +56,40 @@ func (e element) decodeRGB(masks maskSet) (image.Image, error) {
 	return pix, nil
 }
 
-func (e element) decodeIndexed(masks maskSet) (image.Image, error) {
-	count := e.width * e.height
-	mask8, mask1 := masks.alpha(e.width, e.height)
-	pix := image.NewNRGBA(image.Rect(0, 0, e.width, e.height))
-	switch e.encoding {
-	case monochrome:
+func decodeIndexed(e icnsfile.Element, masks icnsfile.MaskSet) (image.Image, error) {
+	count := e.Width * e.Height
+	mask8, mask1 := masks.Alpha(e.Width, e.Height)
+	pix := image.NewNRGBA(image.Rect(0, 0, e.Width, e.Height))
+	switch e.Encoding {
+	case icnsfile.Monochrome:
 		length := count / 8
-		if e.kind != "ICON" {
+		if e.Kind != "ICON" {
 			length *= 2
 		}
-		if len(e.data) != length {
-			return nil, errors.New("incorrect ICNS monochrome rendition length")
+		if len(e.Data) != length {
+			return nil, errors.New("incorrect ICNS icnsfile.Monochrome rendition length")
 		}
-		if e.kind != "ICON" {
-			mask8, mask1 = nil, e.data[count/8:]
+		if e.Kind != "ICON" {
+			mask8, mask1 = nil, e.Data[count/8:]
 		}
 		for i := 0; i < count; i++ {
-			if !bitSet(e.data, i) {
+			if !bitSet(e.Data, i) {
 				copy(pix.Pix[i*4:], []byte{255, 255, 255})
 			}
 		}
-	case indexed4:
-		if len(e.data) != count/2 {
+	case icnsfile.Indexed4:
+		if len(e.Data) != count/2 {
 			return nil, errors.New("incorrect ICNS 4-bit rendition length")
 		}
-		for i, pair := range e.data {
+		for i, pair := range e.Data {
 			setRGB(pix.Pix[i*8:], palette4[pair>>4])
 			setRGB(pix.Pix[i*8+4:], palette4[pair&0xf])
 		}
-	case indexed8:
-		if len(e.data) != count {
+	case icnsfile.Indexed8:
+		if len(e.Data) != count {
 			return nil, errors.New("incorrect ICNS 8-bit rendition length")
 		}
-		for i, index := range e.data {
+		for i, index := range e.Data {
 			setRGB(pix.Pix[i*4:], palette8[index])
 		}
 	}

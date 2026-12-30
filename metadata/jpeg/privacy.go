@@ -26,23 +26,39 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 	if err != nil {
 		return err
 	}
-	if d.multiPicture || d.extended && (!p.Removes(metadata.StripMetadata) || p&metadata.KeepCopyright != 0) {
-		return fmt.Errorf("%w: multi-picture JPEG or extended XMP", metadata.ErrUnsupported)
+	if d.multiPicture {
+		return d.writeUltraHDR(ctx, dst, data, nil, p)
 	}
-	pos := 0
+	edits, err := d.privacyEdits(ctx, p, false)
+	if err != nil {
+		return err
+	}
+	if p.Removes(metadata.StripMetadata) {
+		data = data[:d.end]
+	}
+	return d.writeEdits(ctx, dst, data, edits)
+}
+
+func (d *document) privacyEdits(ctx context.Context, p metadata.Privacy, gain bool) ([]replacement, error) {
+	if d.extended && (!p.Removes(metadata.StripMetadata) || p&metadata.KeepCopyright != 0) {
+		return nil, fmt.Errorf("%w: extended XMP", metadata.ErrUnsupported)
+	}
 	var edits []replacement
 	size := 0
 	for _, s := range d.segments {
 		if err := ctx.Err(); err != nil {
-			return err
+			return nil, err
+		}
+		if gain && (s.kind == "MPF" || s.kind == "ISO 21496-1" || s.gainXMP()) {
+			continue
 		}
 		value, err := filterSegment(ctx, s, p)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		size += len(value)
 		if size > maxNativeBytes {
-			return fmt.Errorf("%w: JPEG metadata limit", metadata.ErrUnsupported)
+			return nil, fmt.Errorf("%w: JPEG metadata limit", metadata.ErrUnsupported)
 		}
 		if value != nil && bytes.Equal(value, s.payload) {
 			continue
@@ -51,24 +67,16 @@ func (Adapter) Sanitize(ctx context.Context, src io.Reader, dst io.Writer, p met
 		if value != nil {
 			next, err = encodeSegment(s.id, value)
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
-		edits = append(edits, replacement{start: s.start, end: s.end, data: next})
-	}
-	for _, e := range edits {
-		if err := streamio.Write(ctx, dst, data[pos:e.start]); err != nil {
-			return err
+		change := replacement{start: s.start, end: s.end, data: next}
+		if next == nil {
+			change.markerDelta = -1
 		}
-		if err := streamio.Write(ctx, dst, e.data); err != nil {
-			return err
-		}
-		pos = e.end
+		edits = append(edits, change)
 	}
-	if p.Removes(metadata.StripMetadata) {
-		data = data[:d.end]
-	}
-	return streamio.Write(ctx, dst, data[pos:])
+	return edits, nil
 }
 
 func filterSegment(ctx context.Context, s segment, p metadata.Privacy) ([]byte, error) {

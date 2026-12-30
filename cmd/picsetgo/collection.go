@@ -39,7 +39,7 @@ func entryMetadata(c *picsetgo.Collection, index int, meta *metadataOptions, fs 
 	var conflict string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "entry", "metadata", "metadata-json", "set-metadata", "add-metadata", "remove-metadata", "set-title", "set-author", "set-copyright", "o":
+		case "embedded", "entry", "metadata", "metadata-json", "set-metadata", "add-metadata", "remove-metadata", "set-title", "set-author", "set-copyright", "o":
 		default:
 			conflict = f.Name
 		}

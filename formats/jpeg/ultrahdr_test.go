@@ -171,8 +171,19 @@ func TestUltraHDRProtectAuxiliaryData(t *testing.T) {
 	data := ultraJPEG(t)
 	var dst bytes.Buffer
 	err := (jpegmeta.Adapter{}).Sanitize(t.Context(), bytes.NewReader(data), &dst, metadata.StripMetadata)
-	if !errors.Is(err, metadata.ErrUnsupported) || dst.Len() != 0 {
-		t.Fatalf("strip would remove the gain image, got %v, %d bytes", err, dst.Len())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(dst.Bytes(), []byte("photo\xff\xd9")) {
+		t.Fatal("private comment retained")
+	}
+	img, err := picsetgo.DecodeBySignature(dst.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, ok := img.Image.(*jpeg.UltraHDRImage)
+	if !ok || h.Parameters.GainMapMax != [3]float64{1, 2, 3} || h.Parameters.Offset+h.Parameters.Size != dst.Len() {
+		t.Fatalf("lost gain image: %+v", img.Meta)
 	}
 }
 

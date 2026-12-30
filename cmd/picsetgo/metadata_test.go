@@ -542,3 +542,39 @@ func TestXMPSidecars(t *testing.T) {
 	run(true, "-metadata-batch", "-import-metadata-xmp", backup, "-o", t.TempDir(), dir)
 	run(false, "-export-metadata-json", "-export-metadata-xmp", path)
 }
+
+func TestNativePVR(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "in.pvr")
+	output := filepath.Join(dir, "out.pvr")
+	patch := filepath.Join(dir, "patch.json")
+	b := make([]byte, 60)
+	for i, n := range map[int]uint32{0: 0x03525650, 8: 7, 24: 4, 28: 4, 32: 1, 36: 1, 40: 1, 44: 1} {
+		binary.LittleEndian.PutUint32(b[i:], n)
+	}
+	copy(b[52:], "original")
+	if err := os.WriteFile(input, b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		json string
+		ok   bool
+	}{
+		{`[{"op":"set","fourCC":1,"key":7,"data":"YQ==","typo":1}]`, false},
+		{`[{"op":"set","fourCC":1,"key":7,"data":"YQ=="}]`, true},
+	} {
+		if err := os.WriteFile(patch, []byte(test.json), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, msg, code := runCLI(t, "-native-metadata", patch, "-o", output, input); (code == 0) != test.ok {
+			t.Fatal(msg, code)
+		}
+	}
+	got, err := os.ReadFile(output)
+	if err != nil || !bytes.HasSuffix(got, b[52:]) {
+		t.Fatal(err, got)
+	}
+	if out, msg, code := runCLI(t, "-pvr-blocks", output); code != 0 || !strings.Contains(out, "YQ==") {
+		t.Fatal(out, msg)
+	}
+}

@@ -114,6 +114,9 @@ var catalog = func() map[Field]fieldSpec {
 	add(GroupTechnical, raw, Orientation, ColorSpace, XResolution, YResolution, ResolutionUnit)
 	add(GroupTechnical, portable, DPI, PixelsPerMeter)
 	add(GroupTechnical, 0, Gamma, PixelAspectRatio)
+	add(GroupTechnical, 0, "iconType", "positionX", "positionY", "stackSize")
+	add(GroupTechnical, sensitive, "defaultTool", "toolWindow")
+	add(GroupTechnical, sensitive|multi, "toolTypes")
 	add(GroupTexture, 0, "alphaMode", "sRGB", "swizzle")
 	add(GroupAnimation, 0, FrameDuration, LoopCount)
 	return out

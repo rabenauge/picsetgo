@@ -178,6 +178,7 @@ Each command starts from the original file.
 ```sh
 picsetgo -metadata photo.jpg
 picsetgo -metadata-json layers.kra
+picsetgo -entry 1 -set-title Right -o labeled.mpo stereo.mpo
 picsetgo -embedded thumbnail:160x120 -o thumb.png photo.jpg
 picsetgo -set-title "North Sea" -o titled.jpg photo.jpg
 picsetgo -remove-gps -o public.jpg photo.jpg

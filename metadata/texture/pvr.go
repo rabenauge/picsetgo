@@ -78,15 +78,17 @@ func (d *document) pvr() error {
 		return err
 	}
 	for len(data) > 0 {
-		if len(data) < 12 || len(d.m.Native) >= 16384 {
+		if len(data) < 12 || len(d.m.Native) >= maxPVRBlocks {
 			return errHeader
 		}
 		n := order.Uint32(data[8:])
 		if n > uint32(len(data)-12) {
 			return errHeader
 		}
-		key := fmt.Sprintf("%08x:%d", order.Uint32(data), order.Uint32(data[4:]))
+		fourCC, id := order.Uint32(data), order.Uint32(data[4:])
+		key := fmt.Sprintf("%08x:%d", fourCC, id)
 		value := data[12 : 12+n : 12+n]
+		d.pvrBlocks = append(d.pvrBlocks, PVRBlock{FourCC: fourCC, Key: id, Data: value})
 		d.m.Native = append(d.m.Native, metadata.NativeBlock{Standard: "PVR", Name: key, Data: value})
 		text := strings.TrimSuffix(string(value), "\x00")
 		if utf8.ValidString(text) && !strings.ContainsFunc(text, func(r rune) bool { return r < 32 }) {

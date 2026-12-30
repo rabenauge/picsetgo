@@ -49,9 +49,18 @@ auxiliary XMP and ISO packets appear in `Native` with `Source` set to `GainMap`.
 A missing or damaged map can leave the base image usable with a warning.
 Decode limits apply to both rasters.
 
-Ultra HDR support is read-only. The JPEG encoder writes the base rendition
-without a gain map. Metadata edits, ICC replacement and privacy cleanup of
-multi-picture JPEGs are unavailable.
+The JPEG metadata adapter edits the base photograph and its ICC profile.
+It copies the auxiliary JPEG byte for byte and updates MPF sizes and offsets.
+Privacy cleanup checks both images. If cleanup changes the auxiliary JPEG's
+size, the adapter updates the XMP directory and MPF index where present.
+Full stripping retains the rendering parameters and rebuilds gain map XMP
+without unrelated properties. Both compressed scans remain unchanged.
+
+The writer requires an unambiguous pair with consistent declarations. It
+rejects extended XMP, damaged gain maps, conflicting indexes and unsupported
+additional items. Privacy cleanup requires zero-filled padding between the
+images and no trailing data. The JPEG encoder still exports only the base
+rendition.
 
 ## Writing
 

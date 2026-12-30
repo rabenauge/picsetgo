@@ -1,4 +1,4 @@
-// Package mpo reads the MP index and the selected JPEG's metadata.
+// Package mpo reads the MP index and edits the selected JPEG's metadata.
 package mpo
 
 import (
@@ -24,13 +24,22 @@ func (a Adapter) ForEntry(i int) metadata.CapabilityProvider {
 
 func (Adapter) Capabilities() metadata.Capabilities {
 	j := jpeg.Adapter{}.Capabilities()
-	for key, f := range j.Fields {
-		j.Fields[key] = metadata.FieldCapabilities{Read: f.Read, Multiple: f.Multiple}
-	}
-	return metadata.Capabilities{
-		Format: "mpo", CanRead: true, SupportsRawMetadata: true, SupportsUnicode: true,
-		Fields: j.Fields, SupportedStandards: []string{"MPF", "EXIF", "XMP", "IPTC", "COM", "ICC"},
-	}.Describe()
+	j.Format = "mpo"
+	j.SupportedStandards = []string{"MPF", "EXIF", "XMP", "IPTC", "COM", "ICC"}
+	j.CanSanitize = false
+	return j.Describe()
+}
+
+func (Adapter) ValidatePatch(p metadata.Patch) error {
+	return jpeg.Adapter{}.ValidatePatch(p)
+}
+
+func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metadata.Patch) error {
+	return jpeg.Adapter{}.RewriteMPO(ctx, r, w, a.Page, p)
+}
+
+func (a Adapter) RewriteICC(ctx context.Context, r io.Reader, w io.Writer, profile []byte) error {
+	return jpeg.Adapter{}.RewriteMPOICC(ctx, r, w, a.Page, profile)
 }
 
 func (a Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error) {
@@ -59,6 +68,11 @@ func (a Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, err
 	m, err := jpeg.Adapter{}.Read(ctx, io.NewSectionReader(src, e.Offset, e.Size))
 	if err != nil {
 		return nil, fmt.Errorf("MPO view %d: %w", a.Page, err)
+	}
+	for i := range m.Previews {
+		if m.Previews[i].Offset != nil {
+			*m.Previews[i].Offset += e.Offset
+		}
 	}
 	m.Format, m.Variant = "mpo", mpo.Name(e)
 	m.PageIndex, m.PageCount = &a.Page, len(entries)

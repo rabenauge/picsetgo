@@ -10,7 +10,8 @@ picsetgo -metadata-json formats/basis/testdata/uastc.basis
 ```
 
 The full build exposes texture metadata for 26 format keys. DDS, KTX1
-and KTX2 support selected edits. The other texture adapters provide
+and KTX2 support selected edits through the registry. PowerVR v3 has a
+separate API for native metadata blocks. The other texture adapters provide
 read-only inspection. See [adapter capabilities](adapters.md) for the
 available operations.
 
@@ -40,6 +41,74 @@ the required prefix up to 16 MiB.
 Format references include the [Basis file header](https://github.com/BinomialLLC/basis_universal/blob/master/transcoder/basisu_file_headers.h),
 [Arm ASTC block sizes](https://github.com/ARM-software/astc-encoder/blob/main/Source/astcenc_percentile_tables.cpp)
 and [Valve texture flags](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/vtf/vtf.h).
+
+## PowerVR v3
+
+Use `metadata/texture` for [PowerVR v3](../formats/textures/gim-pvr.md)
+native metadata. Each block has two unsigned 32-bit identifiers, a FourCC
+and a key, plus a byte string. The registry reader keeps original values
+in `Metadata.Native`. Names such as `03525650:3` use a hexadecimal FourCC
+and a decimal key. The dedicated API returns both identifiers as numbers.
+
+```go
+blocks, err := texture.ReadPVRBlocks(ctx, bytes.NewReader(src))
+if err != nil {
+    return err
+}
+for _, b := range blocks {
+    fmt.Printf("%08x:%d (%d bytes)\n", b.FourCC, b.Key, len(b.Data))
+}
+changes := []texture.PVRChange{
+    {Op: metadata.Set, FourCC: 0x12345678, Key: 7, Data: []byte("note")},
+}
+return texture.RewritePVRBlocks(ctx, bytes.NewReader(src), dst, changes)
+```
+
+The example writes an application-defined record to a separate destination.
+Choose a FourCC and key understood by the receiving application. JSON uses
+decimal identifiers and base64 for `data`. The same change is
+
+```json
+[{"op":"set","fourCC":305419896,"key":7,"data":"bm90ZQ=="}]
+```
+
+Save the JSON array to `changes.json`. Inspect with
+`picsetgo -pvr-blocks source.pvr` and write a separate copy with
+`picsetgo -native-metadata changes.json -o copy.pvr source.pvr`.
+
+Changes run in order. `set` updates a block in place or appends a missing
+one. `add` requires a new pair. Both allow zero-length data. `remove` takes
+no data and ignores absent pairs. Inspection preserves repeated pairs in file
+order. An edit targeting a repeated pair fails because the target is ambiguous.
+The orientation record `03525650:3` takes three bytes. It affects how the
+texture is displayed. The writer copies other values as supplied, including
+any terminators and application-specific byte order.
+
+The writer preserves header byte order, untouched blocks, encoded texture
+data and trailing bytes. It adjusts the metadata length and checks that all
+declared levels, faces, array elements and depth slices fit. It rejects
+unknown storage layouts, PowerVR v2 and Dreamcast files. The rewritten
+header and its blocks must fit within 16 MiB. The limit is 16,384 blocks
+and 16,384 changes. Seekable inputs are copied in chunks. Forward-only
+rewrites buffer the input within PicSetGo’s 512 MiB limit.
+
+## Valve VTF
+
+[PC VTF](../formats/textures/ktx1-vtf-bti.md) inspection reports the format ID,
+flags, face and frame counts, mip levels, wrapping and filter settings.
+The adapter is read-only. The safest candidates for a future writer are
+individual bits in the fixed 32-bit flags word at offset 20, such as the S
+and T clamp bits. A writer could preserve all other bits and leave file
+offsets intact. It would still need to check each target engine’s flag
+semantics. Changing the sRGB bit changes how a renderer interprets colors.
+
+A general flags or resource editor needs more checks. Cubemap flags affect
+the number of stored faces. Some format IDs have different meanings across
+engine branches, and the decoder uses the image resource size to distinguish
+layouts. VTF 7.3 and later can store inline resource values or offsets to
+external resources. Moving one resource can change the bounds of another.
+A writer would need to validate the directory and all resource extents,
+including the VTF 7.6 `AXC` compression table, and preserve unknown resources.
 
 ## PlayStation Vita GXT
 

@@ -37,7 +37,10 @@ PSD and PSB document resources, IFF including ANIM frames, GIF, TGA,
 Radiance HDR, OpenEXR, KTX1 and KTX2, JP2, JPEG XL, JPEG XR and still
 AVIF, HEIC and HEIF. Camera RAW, raw J2K, DDS and the read-only texture
 formats have no privacy writer.
-Some layouts require an error, including multi-picture JPEG, indexed HEIF
+For [Ultra HDR](../formats/jpeg.md#ultra-hdr), cleanup checks both JPEGs
+and retains gain map declarations. Ambiguous pairs, nonzero padding and
+trailing data are rejected. MPO offers individual view edits only.
+Some layouts require an error, including other multi-picture JPEGs, indexed HEIF
 sequences, overlapping TIFF ranges and selective edits to extended JPEG
 XMP or nested JPEG XR directories. On failure the file helper leaves an
 existing destination intact.

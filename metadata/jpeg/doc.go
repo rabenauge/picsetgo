@@ -7,10 +7,13 @@
 //
 // Edits update recognized copies and must fit each native encoding and
 // segment size. New fields default to XMP and new comments to COM.
-// NewFieldStandard can select "XMP", "EXIF" or "IPTC". The writer rejects
-// multi-picture files and can reject edits when opaque or extended XMP
-// prevents synchronization. A complete resolution edit also updates an
-// existing JFIF density declaration.
+// NewFieldStandard can select "XMP", "EXIF" or "IPTC". Opaque or extended
+// XMP can prevent synchronization. A complete resolution edit also updates
+// an existing JFIF density declaration.
+//
+// Ultra HDR edits target the base image. Cleanup processes both JPEGs and
+// retains rendering parameters. The writer updates MPF offsets and XMP
+// lengths when necessary. Use the metadata/mpo adapter for indexed views.
 //
 // ICC profiles can be read, assigned, replaced or removed. [Adapter.Sanitize]
 // examines matching markers even between progressive scans.

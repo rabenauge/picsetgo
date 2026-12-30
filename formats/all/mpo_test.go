@@ -66,8 +66,23 @@ func TestMPOMetadata(t *testing.T) {
 			t.Fatalf("entry %d: %+v %v", i, m, err)
 		}
 	}
-	if err := c.UpdateMetadata(1, &bytes.Buffer{}, metadata.Patch{{Field: metadata.Title, Op: metadata.Set, Values: []string{"x"}}}); !errors.Is(err, metadata.ErrUnsupported) {
+	var updated bytes.Buffer
+	if err := c.UpdateMetadata(1, &updated, metadata.Patch{{Field: metadata.Title, Op: metadata.Set, Values: []string{"x"}}}); err != nil {
 		t.Fatal(err)
+	}
+	copy, err := picsetgo.OpenCollectionBytes(updated.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copy.Close()
+	for i := range 2 {
+		m, err := copy.Metadata(i)
+		if err != nil || len(m.Fields[metadata.Title]) != i {
+			t.Fatalf("view %d: %+v %v", i, m, err)
+		}
+		if _, err := copy.Decode(i); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

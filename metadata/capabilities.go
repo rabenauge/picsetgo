@@ -65,6 +65,10 @@ func (c Capabilities) Describe() Capabilities {
 }
 
 func constraint(format string, f Field) FieldConstraints {
+	switch f {
+	case "iconType", "positionX", "positionY", "stackSize":
+		return FieldConstraints{Type: "integer"}
+	}
 	if f == FrameDuration && (format == "gif" || format == "png" || format == "webp" || format == "ani" || format == "iff") {
 		units := map[string]string{"gif": "10 ms ticks", "png": "16-bit numerator and denominator", "webp": "24-bit milliseconds", "iff": "positive 1/60 s ticks", "ani": "1/60 s ticks"}
 		return FieldConstraints{Type: "duration", Unit: "ms", Syntax: "integer milliseconds or fraction in seconds (1/60s), " + units[format]}

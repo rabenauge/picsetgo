@@ -17,6 +17,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/pcxfile"
 	"github.com/rabenauge/picsetgo/internal/pxrfile"
 	"github.com/rabenauge/picsetgo/internal/sctfile"
+	"github.com/rabenauge/picsetgo/internal/workbench"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/layered"
 	"github.com/rabenauge/picsetgo/metadata/retro"
@@ -123,6 +124,15 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 			}
 		}
 	}
+	if strings.HasPrefix(h, "\x89PNG\r\n\x1a\n") && workbench.MatchPNGAt(src, size) {
+		return "amigaicon", nil
+	}
+	if len(b) >= 6 && (h[:4] == "\x00\x00\x01\x00" || h[:4] == "\x00\x00\x02\x00") && iconDirectory(src, size, int(binary.LittleEndian.Uint16(b[4:]))) {
+		if b[2] == 2 {
+			return "cur", nil
+		}
+		return "ico", nil
+	}
 	for _, sig := range signatures {
 		if strings.HasPrefix(h, sig.magic) {
 			return sig.format, nil
@@ -213,6 +223,7 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 
 var signatures = []struct{ magic, format string }{
 	{pcxfile.DCXMagic, "dcx"}, {pxrfile.Magic, "pxr"}, {fits.Magic, "fits"}, {"XISF0100", "xisf"}, {"LUCAM-RECORDER", "ser"},
+	{"BM", "bmp"}, {"icns", "icns"}, {"\xe3\x10\x00\x01", "amigaicon"},
 	{"\x89PNG\r\n\x1a\n", "png"}, {"\xff\xd8\xff", "jpeg"},
 	{"II*\x00", "tiff"}, {"MM\x00*", "tiff"}, {"II+\x00", "tiff"}, {"MM\x00+", "tiff"},
 	{"8BPS", "psd"}, {"GIF87a", "gif"}, {"GIF89a", "gif"},
@@ -227,4 +238,37 @@ var signatures = []struct{ magic, format string }{
 	{"\xff\x0a", "jpegxl"}, {"\x00\x00\x00\x0cJXL \r\n\x87\n", "jpegxl"},
 	{"\x00\x00\x00\x0cjP  \r\n\x87\n", "jp2"}, {"\xff\x4f\xff\x51", "j2k"},
 	{"II\xbc\x00", "jpegxr"}, {"II\xbc\x01", "jpegxr"},
+}
+
+// A common TGA prefix also matches CUR. Check the directory and an image
+// signature without loading the complete icon family or the pixel data.
+func iconDirectory(src io.ReaderAt, size int64, count int) bool {
+	end := int64(6 + count*16)
+	if count == 0 || end > size {
+		return false
+	}
+	entries := make([]byte, count*16)
+	if _, err := src.ReadAt(entries, 6); err != nil {
+		return false
+	}
+	for i := range count {
+		e := entries[i*16:]
+		n := int64(binary.LittleEndian.Uint32(e[8:]))
+		off := int64(binary.LittleEndian.Uint32(e[12:]))
+		if off < end || n < 8 || n > size-off {
+			continue
+		}
+		var header [8]byte
+		if _, err := src.ReadAt(header[:], off); err != nil {
+			continue
+		}
+		if string(header[:]) == "\x89PNG\r\n\x1a\n" {
+			return true
+		}
+		switch binary.LittleEndian.Uint32(header[:]) {
+		case 12, 40, 52, 56, 108, 124:
+			return true
+		}
+	}
+	return false
 }

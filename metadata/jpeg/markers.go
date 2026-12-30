@@ -67,7 +67,7 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 		return nil, errors.New("JPEG: missing start marker")
 	}
 	doc := &document{insert: 2}
-	var scan, hasScan, gainHeader bool
+	var scan, hasScan bool
 	nativeBytes := 0
 	for pos, count := 2, 0; count < maxSegments; count++ {
 		leading := pos == doc.insert
@@ -84,11 +84,6 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 			}
 			doc.markerCount = count + 1
 			doc.end = next
-			// Some Ultra HDR files use only the XMP directory. The single-image
-			// writer cannot sanitize the secondary image or discard its metadata.
-			if gainHeader && next < len(data) {
-				doc.multiPicture = true
-			}
 			return doc, nil
 		case id == 1:
 			pos = next
@@ -162,13 +157,11 @@ func parseJPEG(ctx context.Context, data []byte) (*document, error) {
 			case "IPTC":
 				s.fields, err = parseIPTC(b)
 			case "XMP":
-				gainHeader = gainHeader || bytes.Contains(b, []byte(ultrahdr.GainNS))
+				doc.multiPicture = doc.multiPicture || s.gainXMP()
 				s.fields, err = parseXMP(b[len(xmpHeader):])
 			case "ExtendedXMP":
 				doc.extended = true
-			case "ISO 21496-1":
-				gainHeader = true
-			case "MPF":
+			case "ISO 21496-1", "MPF":
 				doc.multiPicture = true
 			}
 			if err != nil {

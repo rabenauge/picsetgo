@@ -56,3 +56,24 @@ The DiskObject `type` metadata now reads the correct header field.
 
 Classic Workbench colors depend on the screen palette. PicSetGo displays classic
 images with a fixed Workbench-like palette.
+
+## Metadata
+
+The `metadata/amigaicon` adapter reads the serialized Workbench sections
+without rendering images. `Previews` lists normal and selected representations,
+including classic fallbacks. NewIcon data spans ToolTypes records, so these
+entries omit the byte range. `Retro` reports the platform and gadget size.
+
+For DiskObjects, `Fields` includes `iconType`, `stackSize`, saved positions,
+`defaultTool`, `toolWindow` and ordinary `toolTypes` when present. Tool
+strings use ISO-8859-1. The native tool data retains the original strings
+and NewIcon image records. Inspection allows 65,536 ToolTypes and 16 MiB of
+serialized tool data.
+
+Use `Set` for `positionX` and `positionY` from −2147483647 to 2147483647
+pixels. `Remove` restores the Workbench no-position marker for that axis.
+`stackSize` accepts `Set` with an unsigned 32-bit byte count. These edits
+replace only the specified header words and reject ambiguous image pointers
+into the header. Tool strings and icon types are
+read-only. PNG-based icons support inspection only. Checksummed `icOn`
+payloads are retained in `Native` up to 16 MiB in total.

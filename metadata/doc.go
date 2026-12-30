@@ -73,7 +73,7 @@
 //
 // # Pages and embedded previews
 //
-// DCX, TIFF and JPEG XR adapters select a page with Page. OpenEXR uses Part.
+// DCX, MPO, TIFF and JPEG XR adapters select a page with Page. OpenEXR uses Part.
 // The default is the first page or part. Register a configured adapter in
 // a separate registry to select another one. [Metadata.PageIndex] is
 // zero-based and [Metadata.PageCount] gives the total when available.

@@ -44,15 +44,16 @@ func big16(b []byte) uint32 { return uint32(be.Uint16(b)) }
 func u24(b []byte) uint32   { return u16(b) | uint32(b[2])<<16 }
 
 type document struct {
-	index  int
-	ctx    context.Context
-	src    io.Reader
-	at     io.ReaderAt
-	base   int64
-	prefix []byte
-	m      metadata.Metadata
-	t      metadata.TextureMetadata
-	w, h   uint32
+	index     int
+	ctx       context.Context
+	src       io.Reader
+	at        io.ReaderAt
+	base      int64
+	prefix    []byte
+	m         metadata.Metadata
+	t         metadata.TextureMetadata
+	w, h      uint32
+	pvrBlocks []PVRBlock
 }
 
 // Seekable sources only need small windows, even for distant tables. Buffer
@@ -90,6 +91,14 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 }
 
 func (a Adapter) read(ctx context.Context, src io.Reader, index int) (*metadata.Metadata, error) {
+	d, err := a.inspect(ctx, src, index)
+	if err != nil {
+		return nil, err
+	}
+	return d.m.WithDetails(), nil
+}
+
+func (a Adapter) inspect(ctx context.Context, src io.Reader, index int) (*document, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -137,7 +146,7 @@ func (a Adapter) read(ctx context.Context, src io.Reader, index int) (*metadata.
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return d.m.WithDetails(), nil
+	return &d, nil
 }
 
 // Preserve a numeric identifier if a layout has no known name.

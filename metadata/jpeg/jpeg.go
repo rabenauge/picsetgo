@@ -22,9 +22,9 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
-// Adapter handles a single JPEG codestream, including progressive scans.
-// The writer rejects multi-picture files and refuses to synchronize fields
-// when extended XMP or opaque metadata prevents reliable updates.
+// Adapter handles JPEGs, including progressive scans and Ultra HDR pairs.
+// The writer refuses to synchronize fields when extended XMP or opaque
+// metadata prevents reliable updates.
 type Adapter struct {
 	// NewFieldStandard defaults to XMP for new fields and COM for new
 	// comments. Explicit "XMP" and "EXIF" store a new comment as UserComment.
@@ -354,6 +354,9 @@ func (d *document) plan(ctx context.Context, p metadata.Patch, standard string) 
 				}
 			}
 			b, err = rewriteXMP(packet, changes)
+			if err == nil && s.gainXMP() && !ultrahdr.SameDeclarations(packet, b) {
+				return nil, unsafePair
+			}
 			if err == nil {
 				b = append([]byte(xmpHeader), b...)
 			}
@@ -436,8 +439,8 @@ func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metada
 	if err != nil {
 		return err
 	}
-	if len(p) > 0 && d.multiPicture {
-		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
+	if len(p) == 0 {
+		return streamio.Write(ctx, w, data)
 	}
 	if err := d.updateJFIF(p); err != nil {
 		return err
@@ -446,16 +449,25 @@ func (a Adapter) Rewrite(ctx context.Context, r io.Reader, w io.Writer, p metada
 	if err != nil {
 		return err
 	}
+	return d.writeJPEG(ctx, w, data, edits)
+}
+
+func (d *document) writeJPEG(ctx context.Context, w io.Writer, data []byte, edits []replacement) error {
+	if d.multiPicture {
+		return d.writeUltraHDR(ctx, w, data, edits, 0)
+	}
 	return d.writeEdits(ctx, w, data, edits)
 }
+
 func (d *document) writeEdits(ctx context.Context, w io.Writer, data []byte, edits []replacement) error {
-	sort.SliceStable(edits, func(i, j int) bool {
-		if edits[i].start == edits[j].start {
-			return edits[i].end < edits[j].end
-		}
-		return edits[i].start < edits[j].start
-	})
-	size := int64(len(data))
+	if err := d.checkEdits(len(data), edits); err != nil {
+		return err
+	}
+	return writeEdits(ctx, w, data, edits)
+}
+
+func (d *document) checkEdits(length int, edits []replacement) error {
+	size := int64(length)
 	native := int64(0)
 	count := d.markerCount
 	for _, s := range d.segments {
@@ -470,6 +482,16 @@ func (d *document) writeEdits(ctx context.Context, w io.Writer, data []byte, edi
 	if size > imagelimit.MaxBytes || native > maxNativeBytes || count > maxSegments {
 		return fmt.Errorf("%w: JPEG output exceeds size limit", metadata.ErrUnsupported)
 	}
+	return nil
+}
+
+func writeEdits(ctx context.Context, w io.Writer, data []byte, edits []replacement) error {
+	sort.SliceStable(edits, func(i, j int) bool {
+		if edits[i].start == edits[j].start {
+			return edits[i].end < edits[j].end
+		}
+		return edits[i].start < edits[j].start
+	})
 	pos := 0
 	for _, e := range edits {
 		if err := streamio.Write(ctx, w, data[pos:e.start]); err != nil {
@@ -526,9 +548,14 @@ func (Adapter) RewriteICC(ctx context.Context, r io.Reader, w io.Writer, profile
 	if err != nil {
 		return err
 	}
-	if d.multiPicture {
-		return fmt.Errorf("%w: multi-picture JPEG offsets", metadata.ErrUnsupported)
+	edits, err := d.iccEdits(profile)
+	if err != nil {
+		return err
 	}
+	return d.writeJPEG(ctx, w, data, edits)
+}
+
+func (d *document) iccEdits(profile []byte) ([]replacement, error) {
 	var edits []replacement
 	for _, s := range d.segments {
 		if s.isICC() {
@@ -537,22 +564,22 @@ func (Adapter) RewriteICC(ctx context.Context, r io.Reader, w io.Writer, profile
 	}
 	if profile != nil {
 		if err := metadata.ValidateICCProfile(profile, d.tech.ColorModel); err != nil {
-			return err
+			return nil, err
 		}
 		const limit = appPayloadLimit - 14
 		n := (len(profile) + limit - 1) / limit
 		if n > 255 {
-			return fmt.Errorf("%w: JPEG requires too many ICC segments", metadata.ErrUnsupported)
+			return nil, fmt.Errorf("%w: JPEG requires too many ICC segments", metadata.ErrUnsupported)
 		}
 		for i := range n {
 			payload := append([]byte(profileID), byte(i+1), byte(n))
 			payload = append(payload, profile[i*limit:min((i+1)*limit, len(profile))]...)
 			b, err := encodeSegment(0xe2, payload)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			edits = append(edits, replacement{d.insert, d.insert, b, 1})
 		}
 	}
-	return d.writeEdits(ctx, w, data, edits)
+	return edits, nil
 }

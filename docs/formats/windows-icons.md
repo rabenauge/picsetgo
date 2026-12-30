@@ -96,3 +96,17 @@ also inspects the cursor directory during detection. The optional
 `formats/stdimage` bridge registers ANI's RIFF signature.
 
 See the [metadata adapter reference](../metadata/adapters.md) for field support and editing restrictions.
+
+## ICO and CUR metadata
+
+The read-only `metadata/ico` adapter handles both formats. Use `ico.Adapter{}`
+for ICO and `ico.Adapter{Cursor: true}` for CUR. The adapter reports the
+largest supported image header by default. Use `Registry.ForEntry` with the
+zero-based directory index to inspect a specific rendition without fallback.
+
+`PageCount` includes the entire directory. `Previews` lists icon payloads in
+directory order with their original offsets, sizes and declared dimensions.
+Entries with invalid ranges or cursor hotspots are skipped. The selected
+entry supplies `PageIndex`, dimensions, technical details and, for CUR, a
+top-left-relative `Retro.Hotspot`. DIB entries also report available pixel
+density. Inspection leaves pixel data and transparency masks unverified.

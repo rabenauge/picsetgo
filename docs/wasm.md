@@ -248,7 +248,12 @@ to open the auxiliary JPEG. Embedded thumbnails can precede the gain map.
 [MPO](formats/mpo.md) exposes one page per JPEG view. After opening the
 collection, `picsetgoEntryMetadata(1).metadata.mpf` describes the second
 view. Use `picsetgoSelectEntry(1, {autoOrient: true})` to display it with
-its own EXIF orientation.
+its own EXIF orientation. Use `picsetgoUpdateEntryMetadata` to edit the
+chosen view while preserving the other JPEGs.
+
+For PowerVR v3 use `picsetgoNativeMetadata(bytes).blocks` to inspect the
+records and `picsetgoNativeMetadata(bytes, JSON.stringify(changes))` to
+apply [native changes](metadata/textures.md) to a copy.
 
 ### Edit a DCX page
 

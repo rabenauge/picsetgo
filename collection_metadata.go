@@ -58,7 +58,7 @@ func (c *Collection) adapter(info EntryInfo) (*metadata.Registry, string, error)
 	case "phm":
 		key = "netpbm"
 	}
-	if info.Kind == EntryPage || info.Kind == EntryPart || key == "ser" || key == "gtx" || key == "xtx" || key == "ctpk" || key == "gxt" || key == "bntx" || key == "gnf" {
+	if info.Kind == EntryIcon && (key == "ico" || key == "cur" || key == "icns") || info.Kind == EntryPage || info.Kind == EntryPart || key == "ser" || key == "gtx" || key == "xtx" || key == "ctpk" || key == "gxt" || key == "bntx" || key == "gnf" {
 		r, err = r.ForEntry(key, info.SourceIndex)
 	}
 	return r, key, err

@@ -167,6 +167,8 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	exportAll := flags.Bool("export-all", false, "export all entries to a ZIP file with -o")
 	diff := flags.Bool("metadata-diff", false, "compare normalized metadata of two files")
 	diffJSON := flags.Bool("metadata-diff-json", false, "compare normalized metadata of two files as JSON")
+	pvrBlocks := flags.Bool("pvr-blocks", false, "list PowerVR v3 metadata blocks as JSON")
+	nativePatch := flags.String("native-metadata", "", "apply format-specific JSON changes to a separate -o output")
 	meta := metadataFlags(flags)
 	infoOnly := flags.Bool("info", false, "print image information only")
 	infoJSON := flags.Bool("info-json", false, "print image information as JSON without exporting an image")
@@ -185,6 +187,13 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if *pvrBlocks || *nativePatch != "" {
+		if err := nativeMetadata(flags, *pvrBlocks, *nativePatch, *outPath, stdout); err != nil {
+			fmt.Fprintln(stderr, "error:", err)
+			return 1
+		}
+		return 0
+	}
 	if meta.xmpMode != "" || meta.batch || meta.exportSidecar || meta.importSidecar != "" || meta.recursive || meta.pattern != "" {
 		if !meta.batch && (meta.recursive || meta.pattern != "") {
 			fmt.Fprintln(stderr, "error: -recursive and -metadata-glob require -metadata-batch")
