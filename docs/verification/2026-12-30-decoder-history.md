@@ -2,7 +2,7 @@
 
 [Photo at 512 × 512](#photo-at-512--512-in-milliseconds) · [Full HD](#photo-at-1920--1080-in-milliseconds) · [All 88 decoders](#test-corpus-in-microseconds) · [Large files](#large-files) · [Reproduction](../testing.md#decoder-performance)
 
-This comparison ends at `5fc49cc`. See the [subsequent decoder and preview measurements](2026-12-30-decoder-optimizations.md) for changes since that build.
+This comparison ends at `5fc49cc`. The [updated run](2026-12-30-decoder-current.md) repeats the comparison on the same inputs. See the [subsequent decoder and preview measurements](2026-12-30-decoder-optimizations.md) for changes since that build.
 
 At 1920 × 1080 the JPEG decode fell from 15.71 to 7.39 ms, essentially
 tied with libvips at 7.37 ms. Qt took 4.50 ms. Lossless WebP fell from

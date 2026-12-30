@@ -88,3 +88,20 @@ func TestJPEGStridedNRGBA(t *testing.T) {
 		}
 	}
 }
+
+func TestAssociatedMatte(t *testing.T) {
+	base := image.NewRGBA(image.Rect(-5, -4, 40, 44))
+	for i := 0; i < len(base.Pix); i += 4 {
+		a := byte(i / 4)
+		base.Pix[i], base.Pix[i+1], base.Pix[i+2], base.Pix[i+3] = a, a/3, a/2, a
+	}
+	src := base.SubImage(image.Rect(3, 5, 39, 41)).(*image.RGBA)
+	var want bytes.Buffer
+	if err := stdjpeg.Encode(&want, whiteMatte{src}, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := picsetgo.EncodeBytes(&picsetgo.Image{Image: src}, "jpeg", nil)
+	if err != nil || !bytes.Equal(got, want.Bytes()) {
+		t.Fatalf("changed composite: %v", err)
+	}
+}

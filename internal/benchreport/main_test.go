@@ -35,3 +35,16 @@ func TestRejectInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestAlternatingRuns(t *testing.T) {
+	pass := "goos: linux\ngoarch: amd64\ncpu: testing\n" + row + "PASS\n"
+	got, err := parse(strings.NewReader(pass + pass))
+	if err != nil || len(got.cases["Encode/gif"]["ns/op"]) != 2 || strings.Count(got.host, "cpu:") != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	for _, bad := range []string{pass + row, pass + strings.Replace(pass, "linux", "other", 1)} {
+		if _, err := parse(strings.NewReader(bad)); err == nil {
+			t.Error("accepted incompatible or interrupted second pass")
+		}
+	}
+}

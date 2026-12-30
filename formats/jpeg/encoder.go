@@ -51,6 +51,10 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		} else {
 			src = nrgbaMatte{n}
 		}
+	} else if p, ok := src.(*image.RGBA); ok {
+		if !p.Opaque() {
+			src = rgbaMatte{p}
+		}
 	} else if opaque, ok := src.(interface{ Opaque() bool }); !ok || !opaque.Opaque() {
 		src = whiteMatte{src}
 	}
@@ -74,6 +78,22 @@ func (p *mattePixel) RGBA() (r, g, b, a uint32) {
 	r, g, b, a = (color.NRGBA{R: p[0], G: p[1], B: p[2], A: p[3]}).RGBA()
 	white := 0xffff - a
 	return r + white, g + white, b + white, 0xffff
+}
+
+// Premultiplied samples only need the white background added. A view
+// into the original raster avoids boxing two color values per pixel.
+type rgbaMatte struct{ src *image.RGBA }
+type associatedPixel [4]byte
+
+func (m rgbaMatte) ColorModel() color.Model { return color.RGBAModel }
+func (m rgbaMatte) Bounds() image.Rectangle { return m.src.Rect }
+func (m rgbaMatte) At(x, y int) color.Color {
+	i := m.src.PixOffset(x, y)
+	return (*associatedPixel)(m.src.Pix[i : i+4])
+}
+func (p *associatedPixel) RGBA() (r, g, b, a uint32) {
+	white := 255 - p[3]
+	return uint32(p[0]+white) * 257, uint32(p[1]+white) * 257, uint32(p[2]+white) * 257, 65535
 }
 
 type whiteMatte struct{ image.Image }

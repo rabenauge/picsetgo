@@ -4,11 +4,11 @@
 
 Planned for `0.6.4`.
 
-- Read and write APNG and animated WebP, including partial frames.
+- Read and write APNG and animated WebP. Add a [fast lossless WebP mode](docs/formats/webp.md#writing).
 - Inspect layers, icons and previews. Edit Ultra HDR JPEG, MPO views, PowerVR v3 blocks and retro palettes.
 - Compare metadata, exchange JSON and XMP sidecars and process directories. See the [format matrix](docs/metadata/matrix.md).
 - Improve GIF palettes and compression, and preserve straight color during 16-bit AVIF conversion.
-- Reduce memory use for [decoding and previews](docs/verification/2026-12-30-decoder-optimizations.md). Benchmark [decoder allocations](docs/verification/2026-12-30-decoder-memory.md), [large images and encoders](docs/verification/2026-12-30-large-images.md).
+- Speed up [decoding, previews and export](docs/verification/2026-12-30-performance.md). Check for regressions and measure peak memory.
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3

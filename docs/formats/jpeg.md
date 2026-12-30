@@ -31,7 +31,9 @@ They round partial edge blocks up before fitting the original aspect ratio.
 The low-pass transform can change preview pixels. Full-size and Ultra HDR
 decodes retain the complete inverse transform.
 
-JPEG export composites transparency over white. For `*image.NRGBA` input,
+JPEG export composites transparency over white. For partially transparent
+`*image.RGBA` input it adds the white background directly to premultiplied
+samples without allocating a color object per pixel. For `*image.NRGBA` input,
 the encoder reads opaque pixels directly and composites partially transparent
 images as it reads them, without allocating a second full-size raster.
 

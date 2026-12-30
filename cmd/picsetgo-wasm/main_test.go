@@ -551,7 +551,12 @@ func TestAnimationDiffBridge(t *testing.T) {
 	if low.Get("outputMetadata").Get("frameCount").Int() != 4 {
 		t.Fatal("low-memory export lost animation frames")
 	}
-	if g.Call("picsetgoExport", "webp", -2).Get("error").IsUndefined() {
+	fast := g.Call("picsetgoExport", "webp", -2, opts)
+	binaryResult(t, fast)
+	if fast.Get("outputMetadata").Get("frameCount").Int() != 4 {
+		t.Fatal("fast export lost animation frames")
+	}
+	if g.Call("picsetgoExport", "webp", -3).Get("error").IsUndefined() {
 		t.Fatal("accepted invalid WebP setting")
 	}
 	if b.Get("outputMetadata").Get("frameCount").Int() != 4 || b.Get("metadataDiff").Length() == 0 {

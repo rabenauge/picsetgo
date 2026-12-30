@@ -38,6 +38,7 @@ func TestCLIWebPExport(t *testing.T) {
 	}{
 		{},
 		{flags: []string{"-webp-low-memory"}},
+		{flags: []string{"-webp-fast"}},
 		{flags: []string{"-webp-quality", "20"}, lossy: true},
 		{flags: []string{"-webp-quality", "90"}, lossy: true},
 	} {
@@ -73,6 +74,8 @@ func TestCLIWebPExport(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
+		{"-webp-fast", "-webp-low-memory", "-o", output, input},
+		{"-webp-fast", "-webp-quality", "85", "-o", output, input},
 		{"-webp-low-memory", "-webp-quality", "85", "-o", output, input},
 		{"-webp-low-memory", "-o", filepath.Join(dir, "bad.png"), input},
 	} {

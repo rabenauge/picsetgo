@@ -79,7 +79,7 @@ size, even when a preview reads only part of it. Allocation totals do not
 measure peak memory. File reads, decompression of test fixtures and input
 preparation happen before timing starts.
 
-JPEG, JP2, J2K, PNG, TGA, GIF and all WebP photo settings share a 570 × 375 photo. The 1080p
+JPEG, JP2, J2K, OpenEXR, PNG, TGA, GIF and all WebP photo settings share a 570 × 375 photo. The 1080p
 cases use the same transparent image for JPEG compositing over white and
 PNG export with alpha. Other cases cover opaque and transparent 16-bit PNG,
 opaque 16-bit TIFF and four-frame GIF,
@@ -93,8 +93,8 @@ pixels with `draw.ApproxBiLinear`. The JPEG and 16-bit PNG tests compare
 the encoded bytes with Go's standard encoders, including strided subimages.
 
 Use `make benchmark-encode BENCH_FILTER='^webp-(lossless|animation)'`
-to compare the default and low-memory lossless searches on the same
-photo and animation. Compare `encoded-B/op` as well as time and allocations.
+to compare default, low-memory and fast lossless searches on the same
+photo. The animation cases cover default and low-memory output. Compare `encoded-B/op` as well as time and allocations.
 
 Run `make benchmark-encode BENCH_FILTER='(apng|webp-local|webp-animation|png-16bit)'`
 to check animation and 16-bit PNG export. The `-local` cases move a
@@ -148,9 +148,21 @@ regressed or disappeared. New cases are listed separately. Use
 `BENCH_CHECK=false` for an informational comparison or
 `make benchmark-report BENCH_CHECK=true BENCH_TIME_PCT=20`
 to recheck a saved run. Repeat noisy timing results on an idle host.
-The manual [GitHub Actions workflow](../.github/workflows/benchmarks.yml)
-measures a reference revision and the selected revision on one runner
-and publishes the table in the job summary.
+The [GitHub Actions workflow](../.github/workflows/benchmarks.yml)
+runs on pull requests against the base commit and on pushes to main
+against the previous commit. It also accepts a manual reference. The
+[runner](../scripts/check-benchmarks.sh) builds both versions before timing
+them, alternates the order over three pairs and checks the four thresholds
+above. Missing cases also fail the check. The job summary contains the
+comparison. Inspect small changes on a quiet machine before drawing conclusions.
+
+To run the same check locally, use `make benchmark-check`. The reference
+defaults to `HEAD`. Set `BENCH_REF` to an available commit with the benchmark
+suite. Use a separate `BENCH_DIR` to keep prior baseline and current files.
+
+```sh
+make benchmark-check BENCH_REF=bb8edbe BENCH_FILTER='(png-photo|gif-photo)' BENCH_DIR=build/benchmarks/check
+```
 
 ### GIF measurements for 0.6.4
 
@@ -196,6 +208,8 @@ fits each image into a 128 × 128 box. Omit `/photo-4k` to include all formats.
 The generated files stay local. Normal Go tests require no large photo.
 
 For a JPEG 2000-heavy workload, try Go profile-guided optimization (PGO).
+Run `make build-jpeg2000` to collect the profile and build a separate
+full CLI at `build/benchmarks/picsetgo-jp2`. See the [paired measurements](verification/2026-12-30-performance.md#jpeg-2000).
 The optional profile target records a single full JP2 decode, including
 the entropy and inverse wavelet code in the codec dependency. Compare the
 result on raw J2K and your own workload before selecting a build.
@@ -238,13 +252,19 @@ It runs with one Go processor. Use an odd number of calls (default 7).
 dimensions. `memory.md` summarizes the corpus by format and lists the
 fixed-size photo cases separately. See the [recorded run](verification/2026-12-30-decoder-memory.md).
 Counters include process-wide Go runtime activity. They exclude native heap
-allocations and input reading. Peak resident memory requires separate profiling.
+allocations and input reading. To measure peak resident memory on Linux with `/proc` mounted, use
+`make benchmark-peak DECODER_TAGS=libheif DECODER_RUNS=3`. It also records
+the allocation medians and writes `peak.tsv` and `peak.md` beside the
+allocation reports. Each input gets one fresh child process for a cold
+full decode. `peak_rss_kib` is the kernel's `VmHWM` in KiB, including the
+input, runtime, native libraries and output. It includes process startup
+and is subject to page accounting granularity. Compare the [recorded run](verification/2026-12-30-decoder-peak.md) on the same host.
 
 ## Decoder performance
 
-The [decoder comparison](verification/2026-12-30-decoder-history.md)
+The [updated decoder comparison](verification/2026-12-30-decoder-current.md)
 covers 88 PicSetGo decoders including HEIC. It separates the test corpus
-from fixed-size photos. The [per-file TSV](verification/2026-12-30-decoder-5fc49cc.tsv)
+from fixed-size photos. The [per-file TSV](verification/2026-12-30-decoder-current.tsv)
 includes SHA-256, encoded size, dimensions, frames, timings in nanoseconds,
 loader identifiers and validation results.
 
@@ -292,7 +312,7 @@ the raw TSVs separately if a compatibility change prevents comparison.
 
 ```sh
 v=docs/verification/2026-12-30-decoder
-python3 -B scripts/decoder_history.py "$v-comparison.tsv" "$v-523863a.tsv" "$v-5fc49cc.tsv"
+python3 -B scripts/decoder_history.py "$v-comparison.tsv" "$v-5fc49cc.tsv" "$v-current.tsv"
 ```
 
 For the separate [large-file run](verification/2026-12-30-decoder-history.md#large-files),

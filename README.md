@@ -104,8 +104,8 @@ and [compare playback and metadata](docs/metadata/api.md#compare-two-files).
 APNG, animated WebP and [eligible GIF animations](docs/formats/gif.md#export-palettes-and-frame-sizes)
 can store small changes as partial frames.
 Repeated frames keep their own durations.
-For [lossless WebP](docs/formats/webp.md#writing), add `-webp-low-memory` to
-reduce encoder memory use at the cost of potentially larger files.
+For [lossless WebP](docs/formats/webp.md#writing), use `-webp-fast` to prioritize speed or
+`-webp-low-memory` to reduce working memory. Both can produce larger files.
 
 See [installation and selective builds](docs/getting-started.md) and the
 [CLI guide](docs/cli.md) for more options.
@@ -214,9 +214,11 @@ for [ExifTool and Exiv2 checks](docs/testing.md#independent-readers).
 Use `make benchmark-encode BENCH_FILTER='^(jpeg|png-16bit)'` to focus on
 JPEG and 16-bit PNG export. Run `make benchmark-baseline` before a change
 and `make benchmark-compare` afterwards for a Markdown report.
+Use `make benchmark-check` to compare local changes with `HEAD` in alternating runs.
 Run [`make benchmark-decoders`](docs/testing.md#decoder-performance)
-to [compare 88 decoders with earlier builds, ImageMagick, libvips and Qt](docs/verification/2026-12-30-decoder-history.md).
+to [compare 88 decoders with earlier builds, ImageMagick, libvips and Qt](docs/verification/2026-12-30-decoder-current.md).
 Run [`make benchmark-memory`](docs/testing.md#decoder-memory) to measure [Go heap allocations by decoder](docs/verification/2026-12-30-decoder-memory.md).
+On Linux, `make benchmark-peak` also measures [peak resident memory](docs/verification/2026-12-30-decoder-peak.md#peak-resident-memory).
 See the [follow-up timings and allocations](docs/verification/2026-12-30-decoder-optimizations.md) for individual decoders and bounded previews.
 Use [`make benchmark-large` and `make benchmark-encoders`](docs/testing.md#large-images-and-encoders)
 for [large photos, textures and encoder speed, size and quality](docs/verification/2026-12-30-large-images.md).

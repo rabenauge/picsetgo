@@ -297,3 +297,85 @@ func TestGIFCropOpaqueSnapshots(t *testing.T) {
 		t.Fatal("invalid delta playback")
 	}
 }
+
+func TestGIFCropLocalPalette(t *testing.T) {
+	pal := make(color.Palette, 256)
+	for i := range pal {
+		pal[i] = color.RGBA{R: byte(i), A: 255}
+	}
+	a := image.NewPaletted(image.Rect(0, 0, 20, 20), pal)
+	b := image.NewPaletted(a.Rect, append(color.Palette(nil), pal...))
+	for i := range a.Pix {
+		a.Pix[i], b.Pix[i] = 255, 255
+	}
+	b.Palette[1] = color.RGBA{G: 255, A: 255}
+	b.SetColorIndex(9, 8, 1)
+	b.SetColorIndex(9, 9, 2)
+	data, err := EncodeGIF(&Image{Image: a, Frames: []AnimationFrame{{a, 3}, {b, 5}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	delta := g.Image[1]
+	if delta.Rect != image.Rect(9, 8, 10, 10) || len(delta.Palette) != 4 || len(b.Palette) != 256 {
+		t.Fatalf("delta %v, palette %d, GIF size %d", delta.Rect, len(delta.Palette), len(data))
+	}
+	for y := 8; y <= 9; y++ {
+		if delta.At(9, y) != b.At(9, y) {
+			t.Fatalf("changed pixel at (9, %d)", y)
+		}
+	}
+	t.Logf("GIF size %d", len(data))
+}
+
+func TestPNG8StridedRows(t *testing.T) {
+	base := image.NewNRGBA(image.Rect(-5, -6, 297, 253))
+	rng := rand.New(rand.NewPCG(1234, 5678))
+	for i := range base.Pix {
+		base.Pix[i] = byte(rng.Uint32())
+	}
+	src := base.SubImage(image.Rect(3, 5, 280, 244)).(*image.NRGBA)
+	for _, opaque := range []bool{false, true} {
+		if opaque {
+			for i := 3; i < len(base.Pix); i += 4 {
+				base.Pix[i] = 255
+			}
+		}
+		before := bytes.Clone(base.Pix)
+		for _, level := range []png.CompressionLevel{png.DefaultCompression, png.NoCompression, png.BestSpeed, png.BestCompression} {
+			var want bytes.Buffer
+			enc := png.Encoder{CompressionLevel: level}
+			if err := enc.Encode(&want, src); err != nil {
+				t.Fatal(err)
+			}
+			got, err := EncodeBytes(&Image{Image: src}, "png", &EncodeOptions{FormatOptions: &PNGOptions{CompressionLevel: level}})
+			if err != nil || !bytes.Equal(got, want.Bytes()) || !bytes.Equal(base.Pix, before) {
+				t.Fatalf("opaque=%t level=%d: PNG or source changed: %v", opaque, level, err)
+			}
+		}
+	}
+}
+
+func TestStridedGIFMatchesGenericSampling(t *testing.T) {
+	base := image.NewNRGBA(image.Rect(-7, 1, 132, 88))
+	src := base.SubImage(image.Rect(3, 5, 111, 85)).(*image.NRGBA)
+	for y := src.Rect.Min.Y; y < src.Rect.Max.Y; y++ {
+		for x := src.Rect.Min.X; x < src.Rect.Max.X; x++ {
+			src.SetNRGBA(x, y, color.NRGBA{byte(x * 3), byte(y * 2), byte(x * y), 255})
+		}
+	}
+	for _, alpha := range []byte{255, 0, 119} {
+		src.SetNRGBA(21, 8, color.NRGBA{49, 17, 31, alpha})
+		direct, err := EncodeGIF(&Image{Image: src})
+		if err != nil {
+			t.Fatal(err)
+		}
+		generic, err := EncodeGIF(&Image{Image: struct{ image.Image }{src}})
+		if err != nil || !bytes.Equal(direct, generic) {
+			t.Fatalf("alpha %d changed the GIF palette or samples: %v", alpha, err)
+		}
+	}
+}

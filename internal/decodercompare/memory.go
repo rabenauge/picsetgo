@@ -34,7 +34,15 @@ func (b *benchmark) memoryRow(suite, format string, data []byte) error {
 	}
 	slices.Sort(allocated)
 	slices.Sort(counts)
-	return b.out.Write([]string{suite, format, fmt.Sprintf("%x", sha256.Sum256(data)),
+	row := []string{suite, format, fmt.Sprintf("%x", sha256.Sum256(data)),
 		strconv.Itoa(len(data)), strconv.Itoa(size.X), strconv.Itoa(size.Y), strconv.Itoa(frames),
-		strconv.FormatUint(allocated[b.runs/2], 10), strconv.FormatUint(counts[b.runs/2], 10)})
+		strconv.FormatUint(allocated[b.runs/2], 10), strconv.FormatUint(counts[b.runs/2], 10)}
+	if b.peak {
+		rss, err := peakRSS(data)
+		if err != nil {
+			return err
+		}
+		row = append(row, rss)
+	}
+	return b.out.Write(row)
 }

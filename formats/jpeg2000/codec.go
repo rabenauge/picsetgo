@@ -98,6 +98,10 @@ func (f format) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOpti
 	return f.decode(data, space, o.Limits(), box)
 }
 
+// DecodeLimited validates dimensions and the full component workspace before
+// reconstruction, so a separate ImageConfig pass would parse the header twice.
+func (format) ChecksRasterLimits() bool { return true }
+
 func (f format) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	return f.decode(data, RGB, l, image.Point{})
 }

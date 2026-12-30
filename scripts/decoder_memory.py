@@ -23,7 +23,7 @@ def report(rows):
         f"{sum(map(len, groups.values())):,} corpus inputs across {len(groups)} decoders.",
         "Values cover Go heap allocations per full decode after warm-up.",
         "Each input contributes its median from the repeated calls.",
-        "Native allocations, peak resident memory and input file reads are excluded.",
+        "These counters exclude native allocations, peak RSS and input file reads.",
         "",
         "## Test corpus",
         "",
@@ -49,6 +49,24 @@ def report(rows):
             pixels = int(row["width"]) * int(row["height"])
             lines.append(f"| {row['format']} | {row['width']} × {row['height']} | "
                          f"{size:,} | {int(row['allocations']):,} | {size / pixels:.2f} |")
+    if "peak_rss_kib" in next(iter(groups.values()))[0]:
+        lines.extend(["", "## Peak resident memory", "",
+                      "One cold decode per input in a fresh Linux process. VmHWM includes",
+                      "the runtime, shared libraries, input, decoder and output raster.",
+                      "Small differences can reflect page accounting and runtime noise.", "",
+                      "| Format | Median peak KiB | Largest peak KiB | Input with largest peak |",
+                      "|---|---:|---:|---|"])
+        for name, items in sorted(groups.items()):
+            peaks = [int(x["peak_rss_kib"]) for x in items]
+            largest = items[peaks.index(max(peaks))]
+            lines.append(f"| {name} | {median(peaks):,} | {max(peaks):,} | "
+                         f"{largest['width']} × {largest['height']} · `{largest['sha256'][:12]}` |")
+        if photos:
+            lines.extend(["", "### Photo peaks", "",
+                          "| Format | Dimensions | Peak KiB |", "|---|---|---:|"])
+            for row in photos:
+                lines.append(f"| {row['format']} | {row['width']} × {row['height']} | "
+                             f"{int(row['peak_rss_kib']):,} |")
     return "\n".join(lines)
 
 

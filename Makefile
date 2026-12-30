@@ -3,7 +3,7 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 PORT ?= 8080
 BENCHTIME ?= 300ms
-BENCHCOUNT ?= $(if $(filter benchmark-baseline benchmark-compare,$(MAKECMDGOALS)),3,1)
+BENCHCOUNT ?= $(if $(filter benchmark-baseline benchmark-compare benchmark-check,$(MAKECMDGOALS)),3,1)
 BENCH_FILTER ?= .
 export FORMATS
 
@@ -14,7 +14,7 @@ WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-
 
 .DEFAULT_GOAL := build
 .PHONY: metadata-interop metadata-check help build test clean install wasm serve docs docs-check
-.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders benchmark-memory benchmark-large benchmark-encoders benchmark-images profile-jpeg2000
+.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders benchmark-memory benchmark-peak benchmark-large benchmark-encoders benchmark-images profile-jpeg2000
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
@@ -25,6 +25,7 @@ help:
 	  '  benchmark-decode   Benchmark loading images (optional BENCH_FILTER=jpeg)' \
 	  '  benchmark-decoders Compare decoding with ImageMagick, libvips and Qt' \
 	  '  benchmark-memory   Measure Go heap allocations for each decoder' \
+	  '  benchmark-peak     Measure peak RSS per decoder in isolated Linux processes' \
 	  '  benchmark-large    Decode 4K, 12 MP and 24 MP files and large textures' \
 	  '  profile-jpeg2000   Collect a local CPU profile for Go PGO builds' \
 	  '  benchmark-encoders Compare encoding with ImageMagick, libvips and Qt' \
@@ -34,6 +35,8 @@ help:
 	  '  metadata-interop   Check files with ExifTool and Exiv2' \
 	  '  benchmark-baseline  Save reference measurements (three runs per case)' \
 	  '  benchmark-compare   Measure and check against the reference' \
+	  '  benchmark-check     Compare the worktree against BENCH_REF (default HEAD)' \
+	  '  build-jpeg2000      Build a separate CLI with a local JPEG 2000 profile' \
 	  '  benchmark-report    Regenerate Markdown from saved measurements' \
 	  '  metadata-check  Compare metadata audits with their reference tables' \
 	  '  docs     Regenerate README counts and the format support table' \
@@ -73,11 +76,17 @@ profile-jpeg2000: benchmark-images
 	    -test.bench='^BenchmarkLarge$$/^photo-4k\.jp2$$' -test.cpu=1 -test.benchtime=1x \
 	    -test.cpuprofile=build/benchmarks/jpeg2000.pprof
 
+build-jpeg2000: profile-jpeg2000
+	"$(GO)" build -pgo="$(abspath build/benchmarks/jpeg2000.pprof)" -o build/benchmarks/picsetgo-jp2 ./cmd/picsetgo
+
 benchmark-encoders: benchmark-images
 	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-encoders.sh "$(LARGE_DIR)"
 
 benchmark-memory:
 	GO="$(GO)" bash scripts/compare-decoders.sh --memory
+
+benchmark-peak:
+	GO="$(GO)" bash scripts/compare-decoders.sh --peak
 
 benchmark-decoders:
 	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-decoders.sh
@@ -136,7 +145,7 @@ BENCH_ALLOCS_PCT ?= 5
 BENCH_SIZE_PCT ?= 5
 BENCH_CHECK ?= $(if $(filter benchmark-compare,$(MAKECMDGOALS)),true,false)
 
-.PHONY: benchmark-baseline benchmark-compare benchmark-report
+.PHONY: benchmark-baseline benchmark-compare benchmark-report benchmark-check build-jpeg2000
 benchmark-baseline: BENCH_FILE = baseline
 benchmark-compare: BENCH_FILE = current
 benchmark-baseline benchmark-compare:
@@ -147,6 +156,11 @@ benchmark-baseline benchmark-compare:
 	"$(GO)" run ./internal/benchreport "$$tmp"; \
 	mv "$$tmp" "$$dir/$(BENCH_FILE).txt"; echo "Saved $$dir/$(BENCH_FILE).txt"; \
 	if test "$(BENCH_FILE)" = current; then $(MAKE) --no-print-directory benchmark-report BENCH_CHECK=$(BENCH_CHECK); fi
+
+benchmark-check:
+	@GO="$(GO)" BENCHTIME="$(BENCHTIME)" BENCHCOUNT="$(BENCHCOUNT)" BENCH_FILTER="$(BENCH_FILTER)" \
+	  BENCH_DIR="$(BENCH_DIR)" bash scripts/check-benchmarks.sh
+	@$(MAKE) --no-print-directory benchmark-report BENCH_CHECK=true
 
 benchmark-report:
 	@"$(GO)" run ./internal/benchreport -time="$(BENCH_TIME_PCT)" -bytes="$(BENCH_BYTES_PCT)" \

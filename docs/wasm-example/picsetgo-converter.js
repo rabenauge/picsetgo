@@ -64,6 +64,7 @@ template.innerHTML = `
             <label data-format="webp" hidden>WebP compression
                 <select name="webpMode">
                     <option value="lossless">Lossless</option>
+                    <option value="fast">Lossless (fast, possibly larger file)</option>
                     <option value="low-memory">Lossless (low memory, possibly larger file)</option>
                     <option value="lossy">Lossy</option>
                 </select>
@@ -525,7 +526,7 @@ export class PicsetgoConverter extends HTMLElement {
             if (format === 'webp') {
                 const { webpMode, webpQuality } = this.form.elements;
                 setting = webpMode.value === 'lossy' ? webpQuality.valueAsNumber :
-                    webpMode.value === 'low-memory' ? -1 : 0;
+                    webpMode.value === 'low-memory' ? -1 : webpMode.value === 'fast' ? -2 : 0;
             } else if (format === 'dds' || format === 'gnf') {
                 setting = {
                     compression: this.form.elements[format + 'Compression'].value,

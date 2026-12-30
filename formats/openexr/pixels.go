@@ -20,6 +20,7 @@ func readPixels(data []byte, headerBytes int, h *header, planes map[string][]flo
 		chunkWidth, chunkHeight = int(h.tiles.XSize), int(h.tiles.YSize)
 		headerSize = 20
 	}
+	var scratch chunkBuffers
 	index := 0
 	for y := 0; y < height; y += chunkHeight {
 		for x := 0; x < width; x += chunkWidth {
@@ -28,7 +29,7 @@ func readPixels(data []byte, headerBytes int, h *header, planes map[string][]flo
 			index++
 			size := int(binary.LittleEndian.Uint32(data[offset+headerSize-4:]))
 			packed := data[offset+headerSize : offset+headerSize+size]
-			raw, planar, err := unpackChunk(packed, h, w, ht, int(h.dataWindow.Min.X)+x, int(h.dataWindow.Min.Y)+y)
+			raw, planar, err := scratch.unpackChunk(packed, h, w, ht, int(h.dataWindow.Min.X)+x, int(h.dataWindow.Min.Y)+y)
 			if err != nil {
 				return 0, err
 			}
@@ -73,9 +74,15 @@ func readPixels(data []byte, headerBytes int, h *header, planes map[string][]flo
 	return nonfinite, nil
 }
 
+// Reuse both workspaces within a single file. Short edge tiles and the
+// last scanline block only see the prefix belonging to that chunk.
+type chunkBuffers struct {
+	predicted, raw []byte
+}
+
 // All codecs except PIZ return row/channel/pixel order. PIZ returns channel
 // planes; use those directly to avoid a second full-chunk allocation.
-func unpackChunk(src []byte, h *header, w, ht, minX, minY int) (raw []byte, planar bool, err error) {
+func (b *chunkBuffers) unpackChunk(src []byte, h *header, w, ht, minX, minY int) (raw []byte, planar bool, err error) {
 	expected := 0
 	for _, ch := range h.channels {
 		expected += w * ht * ch.Type.Size()
@@ -86,26 +93,34 @@ func unpackChunk(src []byte, h *header, w, ht, minX, minY int) (raw []byte, plan
 	}
 	switch h.compression {
 	case compressionRLE, compressionZIP, compressionZIPS:
-		var predicted []byte
+		if len(src) == 0 {
+			return nil, false, errors.New("empty OpenEXR chunk")
+		}
+		if cap(b.predicted) < expected {
+			b.predicted = make([]byte, expected)
+			b.raw = make([]byte, expected)
+		}
+		predicted := b.predicted[:expected]
 		if h.compression == compressionRLE {
-			predicted, err = compression.RLEDecompress(src, expected)
+			err = compression.RLEDecompressTo(src, predicted)
 		} else {
-			predicted, err = compression.ZIPDecompress(src, expected)
+			err = compression.ZIPDecompressTo(predicted, src)
 		}
 		if err != nil {
 			return nil, false, err
 		}
 		// Reverse the OpenEXR byte predictor and even/odd separation.
-		for i := 1; i < len(predicted); i++ {
-			predicted[i] += predicted[i-1] - 128
+		raw = b.raw[:expected]
+		// HALF, FLOAT and UINT channels all have even-sized samples.
+		half := expected / 2
+		last := byte(128)
+		for i, delta := range predicted[:half] {
+			last += delta - 128
+			raw[2*i] = last
 		}
-		raw = make([]byte, len(predicted))
-		split := (len(predicted) + 1) / 2
-		for i := 0; i < split; i++ {
-			raw[2*i] = predicted[i]
-			if split+i < len(predicted) {
-				raw[2*i+1] = predicted[split+i]
-			}
+		for i, delta := range predicted[half:] {
+			last += delta - 128
+			raw[2*i+1] = last
 		}
 	case compressionPIZ:
 		channels := make([]compression.PIZChannel, len(h.channels))

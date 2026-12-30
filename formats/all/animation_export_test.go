@@ -111,7 +111,7 @@ func TestAnimationPrecision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, options := range []webp.EncodeOptions{{}, {LowMemory: true}, {Quality: 80}} {
+	for _, options := range []webp.EncodeOptions{{}, {LowMemory: true}, {Fast: true}, {Quality: 80}} {
 		data, err := picsetgo.EncodeBytes(img, "webp", &picsetgo.EncodeOptions{FormatOptions: &options})
 		if err != nil {
 			t.Fatal(err)

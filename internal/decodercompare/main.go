@@ -58,11 +58,11 @@ func baseline(data []byte, runs int) (reference, error) {
 }
 
 type benchmark struct {
-	memory  bool
-	runs    int
-	workers []*worker
-	out     *csv.Writer
-	counts  map[string]int
+	memory, peak bool
+	runs         int
+	workers      []*worker
+	out          *csv.Writer
+	counts       map[string]int
 }
 
 func (b *benchmark) measure(suite string, data []byte) error {
@@ -149,8 +149,16 @@ func run() error {
 	runs := flag.Int("runs", 7, "odd number of timed decodes per engine and input")
 	path := flag.String("worker", "build/decoder-compare/worker", "native worker executable")
 	memory := flag.Bool("memory", false, "measure Go heap allocation without external workers")
+	peak := flag.Bool("peak", false, "also measure Linux peak RSS for each input")
+	child := flag.Int("peak-child", 0, "read a single input of this size from stdin")
 	photos := flag.Bool("photos", true, "include fixed-size photo workloads")
 	flag.Parse()
+	if *child != 0 {
+		return measurePeak(*child)
+	}
+	if *peak && (runtime.GOOS != "linux" || !*memory) {
+		return fmt.Errorf("-peak requires Linux and -memory")
+	}
 	if flag.NArg() != 1 || *runs < 1 || *runs > 999 || *runs%2 == 0 {
 		return fmt.Errorf("expected a corpus directory and odd -runs between 1 and 999")
 	}
@@ -160,10 +168,13 @@ func run() error {
 	}
 	out := csv.NewWriter(os.Stdout)
 	out.Comma = '\t'
-	b := benchmark{memory: *memory, runs: *runs, out: out, counts: map[string]int{}}
+	b := benchmark{memory: *memory, peak: *peak, runs: *runs, out: out, counts: map[string]int{}}
 	header := []string{"suite", "format", "sha256", "bytes", "width", "height", "frames"}
 	if *memory {
 		header = append(header, "allocated_bytes", "allocations")
+		if *peak {
+			header = append(header, "peak_rss_kib")
+		}
 	} else {
 		header = append(header, "picsetgo_ns")
 		for _, name := range []string{"magick", "vips", "qt"} {

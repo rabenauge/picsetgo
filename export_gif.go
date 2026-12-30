@@ -139,13 +139,32 @@ func packGIF(g *gif.GIF) {
 			r = image.Rect(0, 0, 1, 1)
 		}
 		if r != bounds {
-			g.Image[i] = p.SubImage(r).(*image.Paletted)
+			delta := p.SubImage(r).(*image.Paletted)
+			// A crop may use only the first few entries of a large local
+			// table. Shorten the subimage's slice without remapping indices.
+			n := 2
+			for y := 0; y < r.Dy() && n < len(delta.Palette); y++ {
+				row := delta.Pix[y*delta.Stride:][:r.Dx()]
+				n = max(n, int(slices.Max(row))+1)
+			}
+			if n < len(delta.Palette) {
+				delta.Palette = delta.Palette[:n]
+			}
+			g.Image[i] = delta
 		}
 	}
 	g.Disposal = nil
 }
 
 func gifColor(src image.Image, x, y int) color.NRGBA {
+	if p, ok := src.(*image.NRGBA); ok {
+		c := p.NRGBAAt(x, y)
+		if c.A == 0 {
+			return color.NRGBA{}
+		}
+		c.A = 255
+		return c
+	}
 	c := rasterconvert.StraightAt(src, x, y)
 	if c.A == 0 {
 		return color.NRGBA{}
@@ -214,18 +233,39 @@ func quantizeGIF(src image.Image, dst *image.Paletted) (*image.Paletted, error) 
 	var samples [maxSamples]uint32
 	keys := samples[:0]
 	transparent := false
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			c := gifColor(src, x, y)
-			if c.A == 0 {
-				transparent = true
-				continue
+	nrgba, _ := src.(*image.NRGBA)
+	if nrgba != nil && nrgba.Opaque() {
+		// Choose positions before reading their colors. On large opaque
+		// photographs most pixels never enter the reservoir.
+		visible = b.Dx() * b.Dy()
+		for i := range visible {
+			k := i
+			if i >= maxSamples {
+				k = rng.IntN(i + 1)
+				if k >= maxSamples {
+					continue
+				}
+			} else {
+				keys = keys[:k+1]
 			}
-			visible++
-			if len(keys) < maxSamples {
-				keys = append(keys, rasterconvert.Key(c))
-			} else if k := rng.IntN(visible); k < maxSamples {
-				keys[k] = rasterconvert.Key(c)
+			pos := (i/b.Dx())*nrgba.Stride + 4*(i%b.Dx())
+			p := nrgba.Pix[pos : pos+3]
+			keys[k] = rasterconvert.Key(color.NRGBA{R: p[0], G: p[1], B: p[2], A: 255})
+		}
+	} else {
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				c := gifColor(src, x, y)
+				if c.A == 0 {
+					transparent = true
+					continue
+				}
+				visible++
+				if len(keys) < maxSamples {
+					keys = append(keys, rasterconvert.Key(c))
+				} else if k := rng.IntN(visible); k < maxSamples {
+					keys[k] = rasterconvert.Key(c)
+				}
 			}
 		}
 	}
@@ -254,7 +294,12 @@ func quantizeGIF(src image.Image, dst *image.Paletted) (*image.Paletted, error) 
 	var cache [1 << 15]uint16
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
-			c := gifColor(src, x, y)
+			var c color.NRGBA
+			if nrgba != nil {
+				c = nrgba.NRGBAAt(x, y)
+			} else {
+				c = gifColor(src, x, y)
+			}
 			i := dst.PixOffset(x, y)
 			if c.A == 0 {
 				dst.Pix[i] = byte(len(colors))

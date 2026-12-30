@@ -19,6 +19,8 @@ type EncodeOptions struct {
 	// LowMemory uses a streaming lossless search when Quality is zero.
 	// It reduces working memory and can produce larger files.
 	LowMemory bool
+	// Fast uses a faster lossless search that may produce larger files.
+	Fast bool
 }
 
 // Encoder writes still and animated WebP images.
@@ -44,7 +46,12 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		if !ok || (opts != nil && (opts.Quality < 0 || opts.Quality > 100)) {
 			return fmt.Errorf("%w: expected *webp.EncodeOptions with quality from 0 to 100", picsetgo.ErrInvalidEncodeOptions)
 		}
-		if opts != nil && opts.LowMemory {
+		if opts != nil && opts.Fast {
+			if opts.Quality != 0 || opts.LowMemory {
+				return fmt.Errorf("%w: WebP Fast requires lossless quality 0 without LowMemory", picsetgo.ErrInvalidEncodeOptions)
+			}
+			settings.Mode = webpenc.ModeFast
+		} else if opts != nil && opts.LowMemory {
 			if opts.Quality != 0 {
 				return fmt.Errorf("%w: WebP LowMemory requires lossless quality 0", picsetgo.ErrInvalidEncodeOptions)
 			}

@@ -32,11 +32,15 @@ var samples = []sample{
 		options: &picsetgo.EncodeOptions{FormatOptions: &jpeg.Options{Quality: 85}}},
 	{name: "jpeg-alpha-1080p", format: "jpeg", size: image.Pt(1920, 1080), source: alpha,
 		options: &picsetgo.EncodeOptions{FormatOptions: &jpeg.Options{Quality: 85}}},
+	{name: "jpeg-associated-1080p", format: "jpeg", size: image.Pt(1920, 1080), source: associated},
+	{name: "openexr-photo", format: "openexr", size: image.Pt(570, 375), source: photo},
 	{name: "jp2-photo", format: "jp2", size: image.Pt(570, 375), source: photo},
 	{name: "j2k-photo", format: "j2k", size: image.Pt(570, 375), source: photo},
 	{name: "tga-photo", format: "tga", size: image.Pt(570, 375), source: photo},
 	{name: "png-photo", format: "png", size: image.Pt(570, 375), source: photo},
 	{name: "webp-lossless", format: "webp", size: image.Pt(570, 375), source: photo},
+	{name: "webp-lossless-fast", format: "webp", size: image.Pt(570, 375), source: photo,
+		options: &picsetgo.EncodeOptions{FormatOptions: &webp.EncodeOptions{Fast: true}}},
 	{name: "webp-lossless-low-memory", format: "webp", size: image.Pt(570, 375), source: photo,
 		options: &picsetgo.EncodeOptions{FormatOptions: &webp.EncodeOptions{LowMemory: true}}},
 	{name: "webp-q80", format: "webp", size: image.Pt(570, 375), source: photo,
@@ -257,4 +261,11 @@ func BenchmarkPreview(b *testing.B) {
 			}
 		})
 	}
+}
+
+func associated(t testing.TB) *picsetgo.Image {
+	src := alpha(t)
+	pixels := image.NewRGBA(src.Bounds())
+	draw.Draw(pixels, pixels.Rect, src.Image, pixels.Rect.Min, draw.Src)
+	return &picsetgo.Image{Image: pixels}
 }

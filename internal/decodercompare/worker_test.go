@@ -61,3 +61,15 @@ func TestMemoryRow(t *testing.T) {
 		t.Fatalf("unexpected row %q", dst.String())
 	}
 }
+
+func TestPeakStatus(t *testing.T) {
+	n, err := highWaterKiB("Name:\tdriver\nVmHWM:\t  24088 kB\nVmRSS:\t1000 kB\n")
+	if err != nil || n != 24088 {
+		t.Fatalf("VmHWM = %d, %v", n, err)
+	}
+	for _, bad := range []string{"VmRSS: 800 kB", "VmHWM: 800 MB", "VmHWM: 0 kB", "VmHWM: broken kB"} {
+		if _, err := highWaterKiB(bad); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}

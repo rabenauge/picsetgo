@@ -111,6 +111,9 @@ func (h Header) decodeInteger(data []byte, reduce int) (image.Image, error) {
 	switch v := img.(type) {
 	case *image.Gray:
 		if h.Components == 1 {
+			if h.BitDepth < 8 {
+				expandLowDepth(v.Pix, h.BitDepth)
+			}
 			return v, nil
 		}
 	case *image.Gray16:
@@ -121,10 +124,19 @@ func (h Header) decodeInteger(data []byte, reduce int) (image.Image, error) {
 	case *image.RGBA64:
 		if (h.Components == 3 || h.Components == 4) && h.BitDepth > 8 {
 			roundSamples(v.Pix, h.BitDepth)
+			if h.associated {
+				straighten(v.Pix, 2)
+			}
 			return &image.NRGBA64{Pix: v.Pix, Stride: v.Stride, Rect: v.Rect}, nil
 		}
 	case *image.RGBA:
 		if h.Components == 3 || h.Components == 4 {
+			if h.BitDepth < 8 {
+				expandLowDepth(v.Pix, h.BitDepth)
+			}
+			if h.associated {
+				straighten(v.Pix, 1)
+			}
 			return &image.NRGBA{Pix: v.Pix, Stride: v.Stride, Rect: v.Rect}, nil
 		}
 	}
@@ -156,8 +168,8 @@ func (h Header) DecodePreview(data []byte, box image.Point) (image.Image, error)
 func (h Header) Decode(data []byte) (image.Image, error) {
 	// At 16 bits the codec's signed 32-bit scaling product can overflow.
 	// Keep that case and color conversions on the full-precision path.
-	if (h.BitDepth == 8 || (h.standard && h.BitDepth > 8 && h.BitDepth < 16)) &&
-		h.Components != 2 && !h.associated && !h.YCbCr {
+	if (h.BitDepth == 8 || (h.standard && h.BitDepth < 16)) &&
+		h.Components != 2 && !h.YCbCr && !(h.associated && h.BitDepth < 8) {
 		return h.decodeInteger(data, 0)
 	}
 	raw, err := h.planes(data)

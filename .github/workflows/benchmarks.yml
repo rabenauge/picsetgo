@@ -1,6 +1,9 @@
 name: Compare image benchmarks
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       baseline:
@@ -14,23 +17,19 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.baseline }}
-          path: reference
-          persist-credentials: false
-      - name: Measure both revisions on this runner
-        run: |
-          mkdir -p build/benchmarks
-          (cd reference && go test ./internal/benchmarks -run '^$' -bench '^Benchmark(Decode|Encode|Preview)$' -cpu=1 -benchmem -count=3 -benchtime=300ms) > build/benchmarks/baseline.txt
-          make benchmark-compare
+      - name: Compare both revisions on this runner
+        env:
+          BENCH_REF: ${{ inputs.baseline || github.event.pull_request.base.sha || github.event.before }}
+        run: make benchmark-check
       - name: Show comparison
         if: always()
         run: |

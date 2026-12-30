@@ -122,7 +122,7 @@ converter component has no sidecar controls.
 The initial output is APNG for APNG and animated WebP, GIF for other
 multi-frame animations and PNG for still images. Select **APNG** or **WEBP**
 to keep animation playback. Select a single frame for still export. Choose
-WebP compression and quality, JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
+WebP compression and quality (including fast and low-memory lossless searches), JPEG quality, PNG compression, KTX2 texture compression or PlayStation TIM color depth under **Save as**. The
 format menu lists the registered encoders, including JP2 and J2K. Native
 retro formats have the same palette and dimension requirements as the CLI.
 The browser also opens PSD and PSB composites, including HDR documents.

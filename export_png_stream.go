@@ -14,7 +14,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
-// pngStream writes straight RGBA rows for APNG and transparent 16-bit PNG.
+// pngStream writes truecolor rows for PNG and APNG.
 // Each frame starts a fresh zlib stream using the same compressor and buffers.
 type pngStream struct {
 	out   io.Writer
@@ -24,6 +24,7 @@ type pngStream struct {
 	data  *bufio.Writer
 	z     *zlib.Writer
 	rows  [4][]byte
+	head  [12]byte
 }
 
 func (s *pngStream) start(w io.Writer, size image.Point, bpp int, level png.CompressionLevel) error {
@@ -47,8 +48,14 @@ func (s *pngStream) start(w io.Writer, size image.Point, bpp int, level png.Comp
 	var header [13]byte
 	binary.BigEndian.PutUint32(header[:], uint32(size.X))
 	binary.BigEndian.PutUint32(header[4:], uint32(size.Y))
-	header[8], header[9] = byte(bpp*2), 6
-	return pngChunk(w, "IHDR", header[:])
+	header[8], header[9] = 8, 6
+	if bpp > 4 {
+		header[8] = 16
+	}
+	if bpp == 3 || bpp == 6 {
+		header[9] = 2
+	}
+	return s.chunk("IHDR", nil, header[:])
 }
 
 func (s *pngStream) sequence(dst []byte) {
@@ -62,11 +69,11 @@ func (s *pngStream) Write(data []byte) (int, error) {
 	// A still has no fcTL. The first APNG fcTL consumes sequence 0.
 	var err error
 	if s.seq <= 1 {
-		err = pngChunk(s.out, "IDAT", data)
+		err = s.chunk("IDAT", nil, data)
 	} else {
 		var seq [4]byte
 		s.sequence(seq[:])
-		err = writePNGChunk(s.out, "fdAT", seq[:], data)
+		err = s.chunk("fdAT", seq[:], data)
 	}
 	if err != nil {
 		return 0, err
@@ -87,8 +94,12 @@ func (s *pngStream) frame(src image.Image, r image.Rectangle) error {
 		if s.level == zlib.NoCompression {
 			rows = rows[:2]
 		}
+		if n > math.MaxInt/len(rows) {
+			return png.FormatError("oversized scanline")
+		}
+		buf := make([]byte, n*len(rows))
 		for i := range rows {
-			s.rows[i] = make([]byte, n)
+			rows[i], buf = buf[:n:n], buf[n:]
 		}
 	} else {
 		s.z.Reset(s.data)
@@ -128,10 +139,24 @@ func (s *pngStream) frame(src image.Image, r image.Rectangle) error {
 func pngRow(dst []byte, src image.Image, x, y, bpp int, palette []byte) {
 	switch p := src.(type) {
 	case *image.NRGBA64:
-		copy(dst, p.Pix[p.PixOffset(x, y):])
+		row := p.Pix[p.PixOffset(x, y):]
+		if bpp == 6 {
+			for len(dst) >= 6 {
+				copy(dst[:6], row[:6])
+				dst, row = dst[6:], row[8:]
+			}
+		} else {
+			copy(dst, row)
+		}
 		return
 	case *image.NRGBA:
-		if bpp == 4 {
+		if bpp == 3 {
+			row := p.Pix[p.PixOffset(x, y):]
+			for len(dst) >= 3 {
+				dst[0], dst[1], dst[2] = row[0], row[1], row[2]
+				dst, row = dst[3:], row[4:]
+			}
+		} else if bpp == 4 {
 			copy(dst, p.Pix[p.PixOffset(x, y):])
 		} else {
 			i := p.PixOffset(x, y)
@@ -279,14 +304,10 @@ func pngPaeth(a, b, c byte) byte {
 	return c
 }
 
-func pngChunk(w io.Writer, kind string, data []byte) error {
-	return writePNGChunk(w, kind, nil, data)
-}
-
 // Include the fdAT sequence number in the header without copying the
 // compressed data. Both the prefix and payload contribute to the CRC.
-func writePNGChunk(w io.Writer, kind string, prefix, data []byte) error {
-	var head [12]byte
+func (s *pngStream) chunk(kind string, prefix, data []byte) error {
+	head, w := s.head[:], s.out
 	n := 8 + copy(head[8:], prefix)
 	binary.BigEndian.PutUint32(head[:], uint32(len(data)+len(prefix)))
 	copy(head[4:8], kind)

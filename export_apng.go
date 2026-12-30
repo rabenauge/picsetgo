@@ -59,7 +59,7 @@ func (apngEncoder) Encode(w io.Writer, img *Image, options any) error {
 	var control [8]byte
 	be.PutUint32(control[:], uint32(len(p.Timing)))
 	be.PutUint32(control[4:], p.Plays)
-	if err := pngChunk(w, "acTL", control[:]); err != nil {
+	if err := stream.chunk("acTL", nil, control[:]); err != nil {
 		return err
 	}
 
@@ -79,7 +79,7 @@ func (apngEncoder) Encode(w io.Writer, img *Image, options any) error {
 		be.PutUint16(ctl[20:], uint16(p.Timing[i].Ticks))
 		be.PutUint16(ctl[22:], uint16(p.Timing[i].TimeBase))
 		// NONE disposal keeps the canvas. SOURCE replaces even transparent pixels.
-		if err := pngChunk(w, "fcTL", ctl[:]); err != nil {
+		if err := stream.chunk("fcTL", nil, ctl[:]); err != nil {
 			return err
 		}
 		return stream.frame(pixels, r.Add(pixels.Bounds().Min))
@@ -87,5 +87,5 @@ func (apngEncoder) Encode(w io.Writer, img *Image, options any) error {
 	if err != nil {
 		return err
 	}
-	return pngChunk(w, "IEND", nil)
+	return stream.chunk("IEND", nil, nil)
 }

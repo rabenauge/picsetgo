@@ -108,3 +108,35 @@ func TestIntegerDecodeMatchesPlanes(t *testing.T) {
 		}
 	}
 }
+
+func TestPackedSamplesMatchPlanes(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 97, 65))
+	for i := range src.Pix {
+		src.Pix[i] = byte(i*13 + i/11)
+	}
+	for _, depth := range []int{1, 2, 3, 4, 5, 6, 7, 8, 12, 15} {
+		var buf bytes.Buffer
+		opts := codec.DefaultOptions()
+		opts.Format, opts.Precision, opts.Lossless = codec.FormatJ2K, depth, true
+		if err := codec.Encode(&buf, src, opts); err != nil {
+			t.Fatal(err)
+		}
+		data := buf.Bytes()
+		h, err := Inspect(data)
+		if err != nil || h.BitDepth != depth || h.Components != 4 {
+			t.Fatalf("depth %d: %+v %v", depth, h, err)
+		}
+		h.associated = depth >= 8
+		got, err := h.Decode(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := h.planes(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, render(raw, depth, h.associated, false)) {
+			t.Errorf("depth %d changed pixels", depth)
+		}
+	}
+}

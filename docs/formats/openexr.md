@@ -55,6 +55,10 @@ The decoder uses the portable compression and HALF conversion packages from
 [go-openexr v1.4.40](https://github.com/mrjoshuak/go-openexr/tree/v1.4.40)
 (Apache-2.0).
 
+For ZIP, ZIPS and RLE input, the decoder reuses two scratch buffers per
+file for prediction and byte reordering. The returned HDR planes own their
+samples independently of these buffers.
+
 ## Writing
 
 ```sh

@@ -19,6 +19,10 @@ picsetgo -entry 2 -o frame.png motion.gif
 
 ## Export palettes and frame sizes
 
+For opaque `*image.NRGBA` photos, the encoder chooses the same deterministic
+sample positions while skipping color conversion for unsampled pixels.
+The palette, frame timing and transparency rules stay the same.
+
 ```sh
 picsetgo -pixel-report -o poster.gif photo.png
 picsetgo -o animation.gif animation.apng
@@ -35,6 +39,8 @@ Use PNG or APNG for full RGBA.
 
 For APNG, WebP and caller-supplied frames with an empty format key,
 opaque full canvases can store only the changed area after the first frame.
+The encoder drops unused trailing palette entries from these cropped frames
+while preserving pixel indices and the original source palette.
 An identical frame uses one pixel and retains its own playback step. Transparent
 snapshots retain their original bounds. GIF input and retro palette
 animations retain raw frame geometry. [Pixel reports](../pixel-reports.md)

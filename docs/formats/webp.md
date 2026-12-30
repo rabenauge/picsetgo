@@ -38,9 +38,15 @@ especially for photos. Files may be larger. This option requires quality
 zero (the default) and preserves the same 8-bit RGBA samples. Animation
 export still buffers the compressed frames.
 
+Use `-webp-fast` for a faster lossless search with simpler transforms and
+matches. Choose either this mode or `-webp-low-memory` at quality zero.
+Both preserve alpha and hidden RGB. The fast mode can more than double
+[output size on photos](../verification/2026-12-30-performance.md#encoding).
+
 ```sh
 picsetgo -o sprite.webp sprite.png
 picsetgo -webp-low-memory -o sprite.webp sprite.png
+picsetgo -webp-fast -o motion.webp motion.apng
 picsetgo -webp-quality 85 -o photo.webp photo.jpg
 picsetgo -o motion.webp motion.gif
 picsetgo -webp-quality 80 -o motion.webp motion.apng
@@ -49,8 +55,10 @@ picsetgo -webp-quality 80 -o motion.webp motion.apng
 In Go, import `github.com/rabenauge/picsetgo/formats/webp` and pass
 `&webp.EncodeOptions{Quality: 85}` as `picsetgo.EncodeOptions.FormatOptions`
 for lossy output. Omit the options for default lossless output or pass
-`&webp.EncodeOptions{LowMemory: true}` for the streaming search.
-In [WebAssembly](../wasm.md#export-settings) use `picsetgoExport("webp", -1)`.
+`&webp.EncodeOptions{LowMemory: true}` for the streaming search or
+`&webp.EncodeOptions{Fast: true}` for the fast search.
+In [WebAssembly](../wasm.md#export-settings) use `picsetgoExport("webp", -1)`
+for low memory and `picsetgoExport("webp", -2)` for fast lossless output.
 The encoder uses
 [go-webp](https://github.com/mayahiro/go-webp) under the [MIT license](../licenses/go-webp-LICENSE).
 

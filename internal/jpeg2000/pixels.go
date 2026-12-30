@@ -98,3 +98,50 @@ func roundSamples(pix []byte, depth int) {
 		pix = pix[2:]
 	}
 }
+
+// For sub-byte samples the codec truncates to 8 bits. Recover the sample
+// through the injective mapping and match render's rounded 16-bit scaling.
+func expandLowDepth(pix []byte, depth int) {
+	maxSample := (1 << depth) - 1
+	var table [256]byte
+	for i := 0; i <= maxSample; i++ {
+		table[i*255/maxSample] = byte(((i*65535 + maxSample/2) / maxSample) >> 8)
+	}
+	for i, v := range pix {
+		pix[i] = table[v]
+	}
+}
+
+// Convert associated RGBA in place with the same 16-bit arithmetic as
+// render. Eight-bit input must be expanded before unassociation.
+func straighten(pix []byte, step int) {
+	for len(pix) >= 4*step {
+		p := pix[:4*step]
+		pix = pix[4*step:]
+		if step == 1 {
+			a := uint32(p[3])
+			if a == 255 {
+				continue
+			}
+			for i := range 3 {
+				if a == 0 {
+					p[i] = 0
+				} else {
+					p[i] = byte((uint32(p[i]) * 65535 / a) >> 8)
+				}
+			}
+		} else {
+			a := uint32(binary.BigEndian.Uint16(p[6:]))
+			if a == 65535 {
+				continue
+			}
+			for i := 0; i < 6; i += 2 {
+				v := uint32(0)
+				if a != 0 {
+					v = uint32(binary.BigEndian.Uint16(p[i:])) * 65535 / a
+				}
+				binary.BigEndian.PutUint16(p[i:], uint16(v))
+			}
+		}
+	}
+}

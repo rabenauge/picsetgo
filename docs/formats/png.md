@@ -34,6 +34,10 @@ still determine the decode limits.
 
 The PNG encoder writes a still image. Use [the export API](../go.md#shared-export-api) to set compression. The [animation metadata guide](../metadata/animation.md) covers APNG playback changes.
 
+For `*image.NRGBA` stills, PicSetGo reads strided rows directly and drops
+the alpha bytes only on fully opaque images. PNG and APNG share the row
+filters and reuse scanline storage and chunk headers.
+
 For opaque `*image.NRGBA64` and `*image.RGBA64` stills, the encoder reads
 16-bit RGB directly from the source buffer. It writes transparent images
 row by row, retaining all 16 bits of straight RGBA, including RGB under

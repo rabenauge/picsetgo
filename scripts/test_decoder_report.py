@@ -28,6 +28,13 @@ class DecoderReportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             memory_report([photo])
 
+    def test_peak_summary(self):
+        row = dict(sample(1, 1), allocated_bytes="900", allocations="19", peak_rss_kib="6000")
+        other = dict(row, allocated_bytes="100", peak_rss_kib="8000", sha256="largest")
+        summary = memory_report([row, other, dict(row, suite="photo")])
+        self.assertIn("| png | 7,000.0 | 8,000 | 10 × 10 · `largest` |", summary)
+        self.assertIn("| png | 10 × 10 | 6,000 |", summary)
+
     def test_paired_ratios_exclude_mismatches(self):
         rows = [sample(1000, 9000), sample(4000, 4000), sample(5000, 10000),
                 sample(1, 200000, "pixels")]

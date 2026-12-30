@@ -27,9 +27,18 @@ func parse(r io.Reader) (run, error) {
 	out := run{cases: make(map[string]sample)}
 	scan := bufio.NewScanner(r)
 	passed := false
+	header := map[string]string{}
 	for scan.Scan() {
 		line := scan.Text()
 		if strings.HasPrefix(line, "goos:") || strings.HasPrefix(line, "goarch:") || strings.HasPrefix(line, "cpu:") {
+			key, _, _ := strings.Cut(line, ":")
+			if prior, ok := header[key]; ok {
+				if prior != line {
+					return out, errors.New("different benchmark environments within one run")
+				}
+				continue
+			}
+			header[key] = line
 			out.host += strings.TrimSpace(line) + " "
 		}
 		if line == "PASS" {
@@ -38,6 +47,7 @@ func parse(r io.Reader) (run, error) {
 		if !strings.HasPrefix(line, "Benchmark") {
 			continue
 		}
+		passed = false
 		f := strings.Fields(line)
 		if len(f) < 8 || len(f)%2 != 0 {
 			return out, fmt.Errorf("invalid benchmark line %q", line)

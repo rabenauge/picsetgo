@@ -48,7 +48,9 @@ Use `-format apng` to write an animation with a `.png` suffix. The `png`
 encoder always writes a still. WebP defaults to lossless 8-bit frames.
 For lossless stills and animations, `-webp-low-memory` reduces encoder
 memory use and can increase file size. It requires `-webp-quality 0` or
-omitting the quality flag.
+omitting the quality flag. Use `-webp-fast` for faster lossless encoding
+with potentially larger output. It requires quality zero and cannot be
+combined with `-webp-low-memory`.
 The default `-animation auto` keeps playback when the target supports it.
 APNG, animated WebP and [eligible GIF snapshots](formats/gif.md#export-palettes-and-frame-sizes) can store changed rectangles automatically.
 Use `-metadata-json` to inspect the saved frame sizes and offsets.

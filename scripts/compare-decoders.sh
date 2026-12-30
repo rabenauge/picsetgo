@@ -14,7 +14,7 @@ if ! [[ "$passes" =~ ^[1-9][0-9]*$ && "$runs" =~ ^[1-9][0-9]{0,2}$ ]] ||
 fi
 
 mkdir -p "$dir"
-if [[ ${1:-} != --memory ]]; then
+if [[ ${1:-} != --memory && ${1:-} != --peak ]]; then
     pkg-config --print-errors --exists Qt6Gui vips 'MagickWand >= 7'
     "${CXX:-c++}" -std=c++17 -O3 -fPIC -DQT_NO_KEYWORDS scripts/decoder-compare.cpp \
         -o "$dir/worker" $(pkg-config --cflags --libs Qt6Gui vips MagickWand)
@@ -37,10 +37,13 @@ if [[ -n "${DECODER_CPU:-}" ]]; then
 fi
 export GOMAXPROCS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export MAGICK_THREAD_LIMIT=1 VIPS_CONCURRENCY=1
-if [[ ${1:-} == --memory ]]; then
-    "${runner[@]}" "$dir/driver" -memory -runs "$runs" "$corpus" > "$dir/memory.tsv"
-    python3 scripts/decoder_memory.py "$dir/memory.tsv" > "$dir/memory.md"
-    echo "Wrote $dir/memory.md and $dir/memory.tsv"
+if [[ ${1:-} == --memory || ${1:-} == --peak ]]; then
+    mode=${1#--}
+    args=(-memory)
+    if [[ $mode == peak ]]; then args+=(-peak); fi
+    "${runner[@]}" "$dir/driver" "${args[@]}" -runs "$runs" "$corpus" > "$dir/$mode.tsv"
+    python3 scripts/decoder_memory.py "$dir/$mode.tsv" > "$dir/$mode.md"
+    echo "Wrote $dir/$mode.md and $dir/$mode.tsv"
     exit 0
 fi
 files=()
