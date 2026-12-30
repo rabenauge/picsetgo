@@ -3,3 +3,4 @@ mehr.txt
 /build/wasm/
 /build/formats/
 /build/benchmarks/
+/build/decoder-compare/

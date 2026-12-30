@@ -26,7 +26,9 @@ uses headless Chromium on Linux.
 See [Testing picsetgo](../testing.md) for coverage and fuzzing commands.
 Run `make benchmark` for the [image I/O and metadata benchmarks](../testing.md#benchmarks).
 Use [benchmark comparisons](../testing.md#benchmark-comparisons) for changes
-to encoders or decoders. See the [AVIF and JPEG XL checks](../verification/2026-12-30-export-codecs.md)
+to encoders or decoders. Run [`make benchmark-decoders`](../testing.md#decoder-performance)
+to measure decoding against ImageMagick, libvips and Qt.
+See the [AVIF and JPEG XL checks](../verification/2026-12-30-export-codecs.md)
 for an example of comparing decoded channels across bit depths.
 
 Real NewIcon/GlowIcon and DDS regression files are compared with independent

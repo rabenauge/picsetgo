@@ -214,6 +214,8 @@ for [ExifTool and Exiv2 checks](docs/testing.md#independent-readers).
 Use `make benchmark-encode BENCH_FILTER='^(jpeg|png-16bit)'` to focus on
 JPEG and 16-bit PNG export. Run `make benchmark-baseline` before a change
 and `make benchmark-compare` afterwards for a Markdown report.
+Run [`make benchmark-decoders`](docs/testing.md#decoder-performance)
+to [compare decoding with ImageMagick, libvips and Qt](docs/verification/2026-12-30-decoder-comparison.md).
 
 **Authors** Bodo Hinüber and Thomas Titus Grothaus
 

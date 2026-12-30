@@ -14,7 +14,7 @@ WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-
 
 .DEFAULT_GOAL := build
 .PHONY: metadata-interop metadata-check help build test clean install wasm serve docs docs-check
-.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata
+.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
@@ -23,6 +23,7 @@ help:
 	  '  test     Run the full Go test suite' \
 	  '  benchmark          Run image I/O and metadata benchmarks (BENCHTIME=300ms BENCHCOUNT=1)' \
 	  '  benchmark-decode   Benchmark loading images (optional BENCH_FILTER=jpeg)' \
+	  '  benchmark-decoders Compare decoding with ImageMagick, libvips and Qt' \
 	  '  benchmark-encode   Benchmark saving images' \
 	  '  benchmark-preview  Benchmark bounded previews' \
 	  '  benchmark-metadata Benchmark metadata reads, rewrites, cleanup and XMP' \
@@ -51,6 +52,9 @@ build:
 
 test:
 	"$(GO)" test ./...
+
+benchmark-decoders:
+	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-decoders.sh
 
 benchmark: BENCH_GROUP = (Decode|Encode|Preview|Metadata)
 benchmark-decode: BENCH_GROUP = Decode
