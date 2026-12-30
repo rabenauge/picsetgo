@@ -83,6 +83,11 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return (Decoder{}).DecodeConfig(data, nil)
 }
 
+// ChecksRasterLimits allows a single native parse when libheif can
+// enforce the caller's byte limit before decoding. Older versions need
+// the generic configuration pass as well.
+func (Decoder) ChecksRasterLimits() bool { return heif.NativeMemoryLimit }
+
 func (d Decoder) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	// DecodeLimits budgets the returned raster on all supported versions.
 	// libheif 1.20+ can also enforce this budget on its context.

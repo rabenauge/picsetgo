@@ -24,6 +24,7 @@ var ErrWorkspace = errors.New("JPEG 2000 workspace limit exceeded")
 type Header struct {
 	Width, Height, Components, BitDepth int
 	associated                          bool
+	resolutions                         int
 	YCbCr                               bool
 }
 
@@ -70,7 +71,11 @@ func Inspect(data []byte) (Header, error) {
 			return Header{}, err
 		}
 	}
-	return Header{Width: m.Width, Height: m.Height, Components: m.NumComponents, BitDepth: depth, associated: associated, YCbCr: m.ColorSpace == codec.ColorSpaceSYCC}, nil
+	hdr := Header{Width: m.Width, Height: m.Height, Components: m.NumComponents, BitDepth: depth, associated: associated, YCbCr: m.ColorSpace == codec.ColorSpaceSYCC}
+	if m.NumTilesX == 1 && m.NumTilesY == 1 {
+		hdr.resolutions = m.NumResolutions
+	}
+	return hdr, nil
 }
 
 // go-jpeg2000 v1.5.12 shares HT block decoder state. Protect reconstruction
@@ -86,14 +91,14 @@ func planes(data []byte) (*codec.FloatImage, error) {
 // The integer decoder in go-jpeg2000 v1.5.12 writes the component bytes
 // directly into RGBA.Pix, including RGB under zero alpha. Wrap those bytes
 // as straight NRGBA without passing through color.RGBA's premultiplication.
-func (h Header) decode8(data []byte) (image.Image, error) {
+func (h Header) decode8(data []byte, reduce int) (image.Image, error) {
 	reconstruct.Lock()
 	defer reconstruct.Unlock()
-	img, err := codec.Decode(bytes.NewReader(data))
+	img, err := codec.DecodeConfig(bytes.NewReader(data), &codec.Config{ReduceResolution: reduce})
 	if err != nil {
 		return nil, err
 	}
-	if img == nil || img.Bounds().Size() != image.Pt(h.Width, h.Height) {
+	if img == nil || img.Bounds().Size() != image.Pt(h.Width>>reduce, h.Height>>reduce) {
 		return nil, errors.New("invalid JPEG 2000 raster")
 	}
 	switch v := img.(type) {
@@ -109,13 +114,34 @@ func (h Header) decode8(data []byte) (image.Image, error) {
 	return nil, errors.New("unexpected JPEG 2000 pixel format")
 }
 
+// DecodePreview skips high-frequency wavelet bands for small previews of
+// single-tile, opaque 8-bit images. Leave at least twice the requested
+// resolution on the limiting axis for the final scaler. Halve only exact
+// dimensions so fitting the reduced raster preserves the source aspect ratio.
+func (h Header) DecodePreview(data []byte, box image.Point) (image.Image, error) {
+	if box.X > 0 && box.Y > 0 && h.BitDepth == 8 && (h.Components == 1 || h.Components == 3) && !h.YCbCr {
+		w, height := h.Width, h.Height
+		reduce := 0
+		for reduce+1 < h.resolutions && w%2 == 0 && height%2 == 0 && (w/4 >= box.X || height/4 >= box.Y) {
+			w, height = w/2, height/2
+			reduce++
+		}
+		if reduce > 0 {
+			if img, err := h.decode8(data, reduce); err == nil {
+				return img, nil
+			}
+		}
+	}
+	return h.Decode(data)
+}
+
 // Decode reconstructs pixels from the same JPEG 2000 data used by Inspect.
 func (h Header) Decode(data []byte) (image.Image, error) {
 	// Avoid intermediate float64 and float32 planes when the integer decoder
 	// can supply the exact output samples. Keep explicit scaling, gray-alpha,
 	// unassociation and sYCC conversion on the full-precision path.
 	if h.BitDepth == 8 && h.Components != 2 && !h.associated && !h.YCbCr {
-		return h.decode8(data)
+		return h.decode8(data, 0)
 	}
 	raw, err := planes(data)
 	if err != nil {

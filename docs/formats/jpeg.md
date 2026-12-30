@@ -16,6 +16,8 @@ For common 4:2:0 JPEGs of at least 65,536 pixels, PicSetGo decodes
 baseline images with one interleaved scan directly into padded Go YCbCr
 planes. For the ten-scan progressive layout commonly used by libjpeg,
 it keeps 16-bit coefficients and tracks nonzero frequencies per block.
+Both layouts read entropy data in blocks and use a single lookup for
+short AC codes and their signed values in the first coefficient pass.
 The [inverse transform](../../internal/jpeg420/idct.go) uses the Go 1.27
 fixed-point arithmetic ([license](../../internal/jpeg420/LICENSE)).
 Other scan sequences, restart intervals, other sampling layouts and

@@ -161,3 +161,12 @@ func TestAVIFConcurrentDecoding(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestPublicRasterLimits(t *testing.T) {
+	data := fixture(t, "opaque", "avif")
+	for _, limits := range []picsetgo.DecodeLimits{{MaxWidth: 1}, {MaxPixels: 1}, {MaxDecodedBytes: 1}} {
+		if _, err := picsetgo.DecodeWithLimits(data, limits); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+			t.Fatalf("limits %+v: %v", limits, err)
+		}
+	}
+}

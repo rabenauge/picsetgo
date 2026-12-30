@@ -56,7 +56,7 @@ func (f format) FormatInfo() picsetgo.FormatInfo {
 }
 
 func (f format) Decode(data []byte) (*picsetgo.Image, error) {
-	return f.decode(data, RGB, picsetgo.DecodeLimits{})
+	return f.DecodeLimited(data, picsetgo.DecodeLimits{})
 }
 
 // ColorSpace describes the unlabelled components of a raw J2K codestream.
@@ -69,7 +69,7 @@ const (
 
 // DecodeCodestream selects the interpretation explicitly for raw J2K.
 func DecodeCodestream(data []byte, space ColorSpace) (*picsetgo.Image, error) {
-	return j2k.decode(data, space, picsetgo.DecodeLimits{})
+	return j2k.decode(data, space, picsetgo.DecodeLimits{}, image.Point{})
 }
 
 func (f format) ImageConfig(data []byte) (image.Config, error) {
@@ -91,14 +91,18 @@ func (f format) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOpti
 		data[43] == 1 && data[44] == 1 && data[46] == 2 && (data[47] == 1 || data[47] == 2) && bytes.Equal(data[46:48], data[49:51]) {
 		space = YCbCr
 	}
-	return f.decode(data, space, o.Limits())
+	var box image.Point
+	if !o.FullSize {
+		box = image.Pt(o.MaxWidth, o.MaxHeight)
+	}
+	return f.decode(data, space, o.Limits(), box)
 }
 
 func (f format) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
-	return f.decode(data, RGB, l)
+	return f.decode(data, RGB, l, image.Point{})
 }
 
-func (f format) decode(data []byte, space ColorSpace, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+func (f format) decode(data []byte, space ColorSpace, limits picsetgo.DecodeLimits, box image.Point) (*picsetgo.Image, error) {
 	if !f.Match(data) {
 		return nil, errors.New("invalid JPEG 2000 signature")
 	}
@@ -120,7 +124,7 @@ func (f format) decode(data []byte, space ColorSpace, limits picsetgo.DecodeLimi
 	if space == YCbCr {
 		h.YCbCr = true
 	}
-	pixels, err := h.Decode(data)
+	pixels, err := h.DecodePreview(data, box)
 	if err != nil {
 		return nil, err
 	}

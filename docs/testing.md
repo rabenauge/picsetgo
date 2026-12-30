@@ -184,12 +184,15 @@ export BENCH_PHOTO=/path/to/landscape.jpg
 make benchmark-images
 make benchmark-large BENCHTIME=1x BENCHCOUNT=3
 make benchmark-large BENCH_FILTER=progressive
+PICSETGO_LARGE="$PWD/build/benchmarks/large" go test ./internal/decodercompare -run '^$' -bench '^BenchmarkLargePreview$/photo-4k' -benchmem -cpu=1 -count=3
 PICSETGO_LARGE="$PWD/build/benchmarks/large" go test -count=1 -v ./internal/decodercompare -run '^TestLargePixels$'
 make benchmark-encoders ENCODER_RUNS=3
 ```
 
 Set `LARGE_DIR` to change the cache location. Save the verbose test output
 from each build to compare input hashes and full decoded plane hashes.
+The [preview benchmark](verification/2026-12-30-decoder-optimizations.md#jpeg-2000-previews)
+fits each image into a 128 × 128 box. Omit `/photo-4k` to include all formats.
 The generated files stay local. Normal Go tests require no large photo.
 
 For a JPEG 2000-heavy workload, try Go profile-guided optimization (PGO).
@@ -220,9 +223,9 @@ alpha and hidden RGB pixels. See the report for the exact inputs and modes.
 
 ## Decoder performance
 
-The [decoder comparison](verification/2026-12-30-decoder-comparison.md)
+The [decoder comparison](verification/2026-12-30-decoder-history.md)
 covers 88 PicSetGo decoders including HEIC. It separates the test corpus
-from fixed-size photos. The [per-file TSV](verification/2026-12-30-decoder-comparison.tsv)
+from fixed-size photos. The [per-file TSV](verification/2026-12-30-decoder-5fc49cc.tsv)
 includes SHA-256, encoded size, dimensions, frames, timings in nanoseconds,
 loader identifiers and validation results.
 
@@ -262,14 +265,47 @@ python3 scripts/decoder_report.py "$dir/comparison" "$dir/pass-1.tsv" "$dir/pass
 python3 -B scripts/test_decoder_report.py
 ```
 
+To compare two or three saved runs, give the [history report](../scripts/decoder_history.py)
+their combined TSVs in chronological order. It matches by suite, decoder,
+input hash, byte count, dimensions and frame count. It rejects missing or
+duplicate inputs and changed peer status, loader or sampled error. Check
+the raw TSVs separately if a compatibility change prevents comparison.
+
+```sh
+v=docs/verification/2026-12-30-decoder
+python3 -B scripts/decoder_history.py "$v-comparison.tsv" "$v-523863a.tsv" "$v-5fc49cc.tsv"
+```
+
+For the separate [large-file run](verification/2026-12-30-decoder-history.md#large-files),
+prepare the [photo corpus](#large-images-and-encoders) and build the workers
+as above. In Bash, use an empty input directory and omit the smaller photos.
+Adjust CPU 3 to an available logical processor.
+
+```sh
+make benchmark-images
+dir=build/decoder-compare
+large=$(mktemp -d "$dir/large.XXXXXXXX")
+mkdir "$large/inputs"
+cp build/benchmarks/large/{jpeg-*,photo-*,progressive-*,rgb-*,texture-*,webp-*} "$large/inputs/"
+export GOMAXPROCS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MAGICK_THREAD_LIMIT=1 VIPS_CONCURRENCY=1
+for n in 1 2 3; do
+    taskset -c 3 "$dir/driver" -worker "$dir/worker" -photos=false -runs 3 "$large/inputs" \
+        > "$large/pass-$n.tsv" 2> "$large/pass-$n.log" || exit 1
+done
+python3 -B scripts/decoder_report.py "$large/comparison" "$large"/pass-{1,2,3}.tsv
+```
+
+This smaller set deliberately covers only a few decoders. Use the SHA-256
+values in `SHA256SUMS` to identify individual files in the combined TSV.
+
 Use the Go-only photo benchmark for time and allocations on the same
 512 × 512 and 1920 × 1080 inputs as the comparison. The central suite
 uses a separate 570 × 375 photo. Run these commands in Bash.
 
 ```sh
-go test ./internal/decodercompare -run '^$' -bench '^BenchmarkPhoto$/(jp2|j2k|jpeg|webp|tga|png)$' -benchmem -cpu=1 -count=5
+go test ./internal/decodercompare -run '^$' -bench '^BenchmarkPhoto$/(jp2|j2k|jpeg|webp|tiff|tga|png)$' -benchmem -cpu=1 -count=5
 make benchmark-decode BENCH_FILTER='^(jpeg-q85|jp2-photo|j2k-photo|png-photo|webp-lossless|tga-photo)$' BENCHCOUNT=5
-go test ./internal/jpeg420 ./internal/pngimage ./formats/{jpeg,jpeg2000,webp,tga,xpm}
+go test ./internal/jpeg420 ./internal/pngimage ./formats/{jpeg,jpeg2000,webp,tiff,tga,xpm}
 ```
 
 The [JPEG tests](../internal/jpeg420/decode_test.go) compare Y, Cb and Cr

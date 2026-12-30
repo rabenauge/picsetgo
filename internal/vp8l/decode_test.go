@@ -13,7 +13,7 @@ import (
 
 func TestLosslessMatchesReference(t *testing.T) {
 	random := rand.NewChaCha8([32]byte{9})
-	for _, size := range []image.Point{{1, 1}, {1, 73}, {133, 1}, {131, 137}} {
+	for _, size := range []image.Point{{1, 1}, {1, 73}, {133, 1}, {193, 177}} {
 		for mode := range 4 {
 			src := image.NewNRGBA(image.Rectangle{Max: size})
 			random.Read(src.Pix)

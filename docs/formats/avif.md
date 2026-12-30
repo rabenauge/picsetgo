@@ -33,6 +33,8 @@ Importing gav1d also registers AVIF major-brand signatures with Go's `image`
 package. Use PicSetGo's API or `formats/avif.Decode` for PicSetGo metadata,
 limits, automatic transforms and premultiplied-alpha correction; direct
 `image.Decode` uses gav1d's defaults.
+For full images, `DecodeWithLimits` uses the AVIF decoder's own dimension
+and byte checks to avoid a duplicate header pass.
 For per-call limits and metadata queries, see
 [Primary-image metadata and caller decode limits](heic.md#primary-image-metadata-and-caller-decode-limits).
 

@@ -81,7 +81,10 @@ func (d Decoder) decodeImage(r interface {
 	if _, err := l.RasterBytes(config); err != nil {
 		return nil, err
 	}
-	img, err := stdtiff.Decode(r)
+	img, err := packedStrip(r, config)
+	if img == nil && err == nil {
+		img, err = stdtiff.Decode(r)
+	}
 	if err != nil {
 		return nil, err
 	}

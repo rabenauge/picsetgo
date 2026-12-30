@@ -45,6 +45,11 @@ previews and exports. PNG export preserves decoded 16-bit channels and alpha.
 
 The input limit is **512 MiB** in Go and the CLI and **64 MiB** in the
 browser, including all pages. The limit also applies to seekable files.
+For large single-strip RGBA8 images, the decoder can read raw or Deflate
+data directly into the output buffer. This preserves straight or associated
+alpha and supports horizontal prediction. Other layouts use the general
+TIFF reader.
+
 For a seekable input, first-page decoding reads only the required directory,
 tag values and raster data. Forward-only inputs use buffered decoding.
 

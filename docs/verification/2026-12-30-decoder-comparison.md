@@ -2,6 +2,8 @@
 
 [Reproduce the benchmark](../testing.md#decoder-performance) · [Per-file measurements](2026-12-30-decoder-comparison.tsv)
 
+See the [three-build comparison](2026-12-30-decoder-history.md) for updated measurements and changes by decoder.
+
 ## PicSetGo before and after optimization
 
 The largest change was in baseline JPEG. Decoding the 1920 × 1080 photo

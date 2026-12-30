@@ -61,23 +61,24 @@ func distanceMap(w int32, code uint32) int32 {
 // decoder holds the bit-stream for a VP8L image.
 type decoder struct {
 	data  []byte
+	pos   int
 	bits  uint64
 	nBits uint32
 }
 
 // refill reads four bytes with one load when there is space. Near EOF load only the available bytes.
 func (d *decoder) refill() bool {
-	if d.nBits <= 32 && len(d.data) >= 4 {
-		d.bits |= uint64(binary.LittleEndian.Uint32(d.data)) << d.nBits
+	if d.nBits <= 32 && len(d.data)-d.pos >= 4 {
+		d.bits |= uint64(binary.LittleEndian.Uint32(d.data[d.pos:])) << d.nBits
 		d.nBits += 32
-		d.data = d.data[4:]
+		d.pos += 4
 		return true
 	}
-	if len(d.data) == 0 {
+	if len(d.data) == d.pos {
 		return false
 	}
-	d.bits |= uint64(d.data[0]) << d.nBits
-	d.data = d.data[1:]
+	d.bits |= uint64(d.data[d.pos]) << d.nBits
+	d.pos++
 	d.nBits += 8
 	return true
 }
@@ -468,6 +469,16 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 		hMask, tilesPerRow = 1<<hBits-1, nTiles(w, hBits)
 	}
 
+	// Green codes also select cache entries and back references. Use
+	// a wider table on large rasters, with a fixed maximum of 256 KiB.
+	var greens []greenTable
+	if ccBits != 0 && len(hGroups) <= 64 && int(w*h) >= len(hGroups)*32768 {
+		greens = make([]greenTable, len(hGroups))
+		for i := range greens {
+			greens[i].build(&hGroups[i][huffGreen])
+		}
+	}
+
 	// Decode the pixels.
 	if minCap < 4*w*h {
 		minCap = 4 * w * h
@@ -475,36 +486,57 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 	pix := make([]byte, 4*w*h, minCap)
 	p, cachedP := 0, 0
 	x, y := int32(0), int32(0)
+	group := 0
 	hg, lookupHG := &hGroups[0], hMask != 0
 	for p < len(pix) {
 		if lookupHG {
 			i := 4 * (tilesPerRow*(y>>hBits) + (x >> hBits))
-			hg = &hGroups[uint32(hPix[i])<<8|uint32(hPix[i+1])]
+			group = int(hPix[i])<<8 | int(hPix[i+1])
+			hg = &hGroups[group]
 		}
 
-		// Four short codes fit in one word. Read them without crossing
-		// the input boundary or committing a partial lookup.
-		if d.nBits < 4*lutSize {
+		// Keep short literals in one word and consume their four
+		// channels together. A cache-heavy stream uses longer green
+		// codes, so look those up in the wider table when available.
+		if d.nBits < 32 {
 			d.refill()
 		}
-		if d.nBits >= 4*lutSize {
-			if rgba, used := hg.literal(uint32(d.bits)); used > 0 {
-				binary.LittleEndian.PutUint32(pix[p:], rgba)
-				d.bits >>= used
-				d.nBits -= used
-				p += 4
-				x++
-				if x == w {
-					x, y = 0, y+1
-				}
-				lookupHG = hMask != 0 && x&hMask == 0
-				continue
+		var green, count uint32
+		if d.nBits >= 32 {
+			if greens == nil {
+				entry := hg[huffGreen].lut[d.bits&lutMask]
+				green, count = entry>>8, entry&255
+			} else {
+				entry := uint32(greens[group][d.bits&((1<<greenBits)-1)])
+				green, count = entry>>4, entry&15
 			}
 		}
-
-		green, err := hg[huffGreen].next(d)
-		if err != nil {
-			return nil, err
+		if count != 0 {
+			n := count - 1
+			if green < nLiteralCodes {
+				rgba, used := hg.literal(uint32(d.bits), green, n)
+				if used != 0 {
+					binary.LittleEndian.PutUint32(pix[p:], rgba)
+					d.bits >>= used
+					d.nBits -= used
+					p += 4
+					if hMask != 0 {
+						x++
+						if x == w {
+							x, y = 0, y+1
+						}
+						lookupHG = x&hMask == 0
+					}
+					continue
+				}
+			}
+			d.bits >>= n
+			d.nBits -= n
+		} else {
+			green, err = hg[huffGreen].next(d)
+			if err != nil {
+				return nil, err
+			}
 		}
 		switch {
 		case green < nLiteralCodes:
@@ -525,13 +557,6 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 			pix[p+1] = uint8(green)
 			pix[p+2] = uint8(blue)
 			pix[p+3] = uint8(alpha)
-			p += 4
-
-			x++
-			if x == w {
-				x, y = 0, y+1
-			}
-			lookupHG = hMask != 0 && x&hMask == 0
 
 		case green < nLiteralCodes+nLengthCodes:
 			// We have a LZ77 backwards reference.
@@ -560,40 +585,38 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 				p += copy(pix[p:pEnd], pix[q:p])
 			}
 
+			if hMask == 0 {
+				continue
+			}
 			x += int32(length)
 			for x >= w {
 				x, y = x-w, y+1
 			}
 			lookupHG = hMask != 0
-
+			continue
 		default:
-			// We have a color cache lookup. First, insert previous pixels
-			// into the cache. Note that VP8L assumes ARGB order, but the
-			// Go image.RGBA type is in RGBA order.
+			// Cache in output byte order. Swap red and blue only for
+			// the ARGB hash, so hits can write the whole pixel at once.
 			for ; cachedP < p; cachedP += 4 {
-				argb := uint32(pix[cachedP+0])<<16 |
-					uint32(pix[cachedP+1])<<8 |
-					uint32(pix[cachedP+2])<<0 |
-					uint32(pix[cachedP+3])<<24
-				ccEntries[(argb*colorCacheMultiplier)>>ccShift] = argb
+				rgba := binary.LittleEndian.Uint32(pix[cachedP:])
+				argb := rgba&0xff00ff00 | (rgba&255)<<16 | (rgba>>16)&255
+				ccEntries[(argb*colorCacheMultiplier)>>ccShift] = rgba
 			}
 			green -= nLiteralCodes + nLengthCodes
 			if int(green) >= len(ccEntries) {
 				return nil, errors.New("vp8l: invalid color cache index")
 			}
-			argb := ccEntries[green]
-			pix[p+0] = uint8(argb >> 16)
-			pix[p+1] = uint8(argb >> 8)
-			pix[p+2] = uint8(argb >> 0)
-			pix[p+3] = uint8(argb >> 24)
-			p += 4
-
-			x++
-			if x == w {
-				x, y = 0, y+1
-			}
-			lookupHG = hMask != 0 && x&hMask == 0
+			binary.LittleEndian.PutUint32(pix[p:], ccEntries[green])
 		}
+		p += 4
+		if hMask == 0 {
+			continue
+		}
+		x++
+		if x == w {
+			x, y = 0, y+1
+		}
+		lookupHG = hMask != 0 && x&hMask == 0
 	}
 	return pix, nil
 }

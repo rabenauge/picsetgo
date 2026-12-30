@@ -1,6 +1,7 @@
 import unittest
 
 from decoder_report import combine, paired, PEERS
+from decoder_history import align, report as history
 
 
 def sample(psg, native, status="ok"):
@@ -35,6 +36,31 @@ class DecoderReportTest(unittest.TestCase):
         for group in ([[a], [a], []], [[a], [a], [dict(a, sha256="different")]], [[a], [a]]):
             with self.assertRaises(ValueError):
                 combine(group)
+
+
+class DecoderHistoryTest(unittest.TestCase):
+    def test_alignment_and_paired_speedup(self):
+        first = sample(1000, 1000)
+        second = dict(sample(3000, 2000, "pixels"), sha256="other")
+        new = dict(first, picsetgo_ns="500", vips_ns="1500")
+        rows = list(history([[first, second], [second, new]]))
+        self.assertIn("| png | 2 | 2.00 | 1.75 | -12.5% |", rows)
+        self.assertIn("1.00 → 1.50 · 3.00× · 1†", "\n".join(rows))
+
+    def test_three_snapshots(self):
+        data = [[dict(sample(ns, 500000), suite="photo")] for ns in (500000, 250000, 300000)]
+        self.assertIn("| png | 0.500 | 0.250 | 0.300 | -40.0% | +20.0% |", list(history(data)))
+
+    def test_reject_incomparable_history(self):
+        a = sample(1000, 2000)
+        for changes in ({"sha256": "other"}, {"width": "11"}, {"frames": "2"},
+                        {"qt_status": "pixels"}, {"qt_loader": "other"},
+                        {"magick_mae": "0.002"}, {"picsetgo_ns": "0"}):
+            with self.assertRaises(ValueError):
+                align([[a], [dict(a, **changes)]])
+        for bad in ([], [a, a], [a, dict(a, sha256="new")]):
+            with self.assertRaises(ValueError):
+                align([[a], bad])
 
 
 if __name__ == "__main__":

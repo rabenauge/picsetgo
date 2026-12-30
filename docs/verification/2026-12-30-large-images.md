@@ -2,6 +2,8 @@
 
 [Reproduce these runs](../testing.md#large-images-and-encoders) · [Earlier decoder comparison](2026-12-30-decoder-comparison.md)
 
+The [four-library comparison](2026-12-30-decoder-history.md#large-files) also measures ImageMagick, libvips and Qt on these twelve files.
+
 ## Large file decoding
 
 The largest gains on this photo were in PNG and progressive JPEG. At 24 MP,

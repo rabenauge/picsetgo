@@ -206,14 +206,32 @@ slowPath:
 	return h.nodes[n].symbol, nil
 }
 
-// literal packs a whole pixel when all four lookups resolve immediately.
-// Entries store one plus the bit count, including zero-bit constant trees.
-func (g *hGroup) literal(word uint32) (uint32, uint32) {
-	green := g[huffGreen].lut[word&lutMask]
-	if green >= 256<<8 || byte(green) == 0 {
-		return 0, 0
+const greenBits = 11
+
+// Each entry packs a 12-bit symbol and one plus the number of bits
+// consumed. Unresolved prefixes fall back to hTree.next.
+type greenTable [1 << greenBits]uint16
+
+func (t *greenTable) build(h *hTree) {
+	for i := range t {
+		entry := h.lut[i&lutMask]
+		if entry&255 != 0 {
+			t[i] = uint16((entry>>8)<<4 | (entry & 255))
+			continue
+		}
+		n := entry >> 8
+		for k := lutSize; k < greenBits; k++ {
+			n = uint32(h.nodes[n].children) + uint32((i>>k)&1)
+			if h.nodes[n].children == leafNode {
+				t[i] = uint16(h.nodes[n].symbol<<4) | uint16(k+2)
+				break
+			}
+		}
 	}
-	used := (green & 255) - 1
+}
+
+// literal packs the remaining three channels when all lookups resolve.
+func (g *hGroup) literal(word, green, used uint32) (uint32, uint32) {
 	red := g[huffRed].lut[(word>>used)&lutMask]
 	if byte(red) == 0 {
 		return 0, 0
@@ -229,5 +247,5 @@ func (g *hGroup) literal(word uint32) (uint32, uint32) {
 		return 0, 0
 	}
 	used += (alpha & 255) - 1
-	return red>>8 | green&0xff00 | (blue&0xff00)<<8 | (alpha&0xff00)<<16, used
+	return red>>8 | green<<8 | (blue&0xff00)<<8 | (alpha&0xff00)<<16, used
 }

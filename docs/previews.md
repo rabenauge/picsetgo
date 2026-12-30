@@ -42,6 +42,9 @@ The output fits the requested box without enlargement. The default box is
 1024 × 1024. Set `FullSize` to skip resizing and native reduction. Decode
 limits still apply.
 
+- [JPEG 2000](formats/jpeg2000.md) can reconstruct a smaller resolution
+  before scaling. Preview pixels can differ from a resized full decode.
+  The original dimensions still determine the decode budget.
 - Camera RAW selects a stored preview before decoding. With `FullSize`, it
   requests the largest available preview.
 - PSD and PSB can return an embedded thumbnail if the saved composite exceeds

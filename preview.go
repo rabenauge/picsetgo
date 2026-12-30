@@ -367,6 +367,18 @@ func (o PreviewOptions) fit(size image.Point) image.Point {
 }
 
 func decodeSelected(ctx context.Context, d Decoder, data []byte, l DecodeLimits, o *PreviewOptions) (*Image, error) {
+	// Some codecs must open the container to obtain dimensions and already
+	// check all raster limits before allocation in DecodeLimited. Let them
+	// reuse that parse for full decodes. Preview selection, Identify and
+	// decoders without this explicit guarantee keep the header pass.
+	if o == nil {
+		if c, ok := d.(interface {
+			ChecksRasterLimits() bool
+			DecodeLimited([]byte, DecodeLimits) (*Image, error)
+		}); ok && c.ChecksRasterLimits() {
+			return c.DecodeLimited(data, l)
+		}
+	}
 	if o != nil {
 		if s, ok := d.(interface {
 			PreviewSource(context.Context, []byte, PreviewOptions) (*Image, error)

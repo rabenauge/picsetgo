@@ -86,3 +86,22 @@ func TestLargePixels(t *testing.T) {
 		t.Logf("%s %x %x", filepath.Base(file), sha256.Sum256(data), h.Sum(nil))
 	}
 }
+
+func BenchmarkLargePreview(b *testing.B) {
+	opts := picsetgo.PreviewOptions{MaxWidth: 128, MaxHeight: 128}
+	for _, file := range largeFiles(b) {
+		b.Run(filepath.Base(file), func(b *testing.B) {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			b.SetBytes(int64(len(data)))
+			for b.Loop() {
+				if _, err := picsetgo.DecodePreviewBytes(b.Context(), data, opts); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

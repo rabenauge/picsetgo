@@ -104,7 +104,8 @@ func (d *decoder) progressiveImage(cfg image.Config, w, h int) *image.YCbCr {
 				return nil
 			}
 		}
-		if d.scan.n < 0 || d.scan.n > 7 || len(d.scan.data) < 2 || d.scan.data[0] != 255 || d.scan.data[1] == 0 {
+		rest := d.scan.data[d.scan.pos:]
+		if d.scan.n < 0 || d.scan.n > 7 || len(rest) < 2 || rest[0] != 255 || rest[1] == 0 {
 			return nil
 		}
 	}
@@ -174,7 +175,7 @@ func (s *bits) take(n byte) int {
 	if s.n < int(n) {
 		s.fill()
 	}
-	v := s.word >> (32 - n)
+	v := s.word >> (64 - n)
 	s.word <<= n
 	s.n -= int(n)
 	return int(v)
@@ -191,7 +192,31 @@ func (c *coefficients) refine(s *bits, k int, delta int16) {
 
 func (c *coefficients) acScan(s *bits, h *huffman, spec string, eob *int) bool {
 	k, end := int(spec[3]), int(spec[4])
-	refine, shift := spec[5] >= 16, spec[5]&15
+	shift := spec[5] & 15
+	if spec[5] < 16 {
+		if *eob > 0 {
+			*eob--
+			return true
+		}
+		for k <= end {
+			rs, value := s.acValue(h)
+			run, size := int(rs>>4), rs&15
+			if size == 0 && run != 15 {
+				*eob = (1 << run) + s.take(byte(run)) - 1
+				break
+			}
+			k += run
+			if k > end || size > 10 {
+				return false
+			}
+			if size != 0 {
+				c.v[k] = int16(value << shift)
+				c.used |= 1 << k
+			}
+			k++
+		}
+		return s.n >= 0
+	}
 	delta := int16(1) << shift
 	for *eob == 0 && k <= end {
 		rs := s.symbol(h)
@@ -200,51 +225,38 @@ func (c *coefficients) acScan(s *bits, h *huffman, spec string, eob *int) bool {
 			*eob = 1<<run + s.take(byte(run))
 			break
 		}
-		if !refine {
-			k += run
-			if k > end || size > 10 {
-				return false
+		if size > 1 {
+			return false
+		}
+		v := delta
+		if size == 1 && s.take(1) == 0 {
+			v = -v
+		}
+		// Only zeros count toward the run. Existing coefficients consume
+		// refinement bits even when no new coefficient is introduced.
+		for ; k <= end; k++ {
+			if c.v[k] != 0 {
+				c.refine(s, k, delta)
+			} else if run == 0 {
+				break
+			} else {
+				run--
 			}
-			if size != 0 {
-				c.v[k] = int16(s.extend(size) << shift)
-				c.used |= 1 << k
-			}
-		} else {
-			if size > 1 {
-				return false
-			}
-			v := delta
-			if size == 1 && s.take(1) == 0 {
-				v = -v
-			}
-			// Only zeros count toward the run. Existing coefficients consume
-			// refinement bits even when no new coefficient is introduced.
-			for ; k <= end; k++ {
-				if c.v[k] != 0 {
-					c.refine(s, k, delta)
-				} else if run == 0 {
-					break
-				} else {
-					run--
-				}
-			}
-			if k > end {
-				return false
-			}
-			if size == 1 {
-				c.v[k] = v
-				c.used |= 1 << k
-			}
+		}
+		if k > end {
+			return false
+		}
+		if size == 1 {
+			c.v[k] = v
+			c.used |= 1 << k
 		}
 		k++
 	}
 	if *eob != 0 {
 		*eob--
-		if refine {
-			// All refinement scans in this progression end at coefficient 63.
-			for mask := c.used & (^uint64(0) << k); mask != 0; mask &= mask - 1 {
-				c.refine(s, mbits.TrailingZeros64(mask), delta)
-			}
+		// All refinement scans in this progression end at coefficient 63.
+		for mask := c.used & (^uint64(0) << k); mask != 0; mask &= mask - 1 {
+			c.refine(s, mbits.TrailingZeros64(mask), delta)
 		}
 	}
 	return s.n >= 0

@@ -94,6 +94,10 @@ func (Decoder) ImageConfig(data []byte) (image.Config, error) {
 	return (Decoder{}).DecodeConfig(data, nil)
 }
 
+// ChecksRasterLimits reports that DecodeLimited checks the coded raster
+// budget before sending image data to the AV1 decoder.
+func (Decoder) ChecksRasterLimits() bool { return true }
+
 func (d Decoder) DecodeLimited(data []byte, l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	return d.DecodeWithOptions(data, &DecodeOptions{MaxWidth: l.MaxWidth, MaxHeight: l.MaxHeight, MaxPixels: l.MaxPixels, MaxDecodedBytes: l.MaxDecodedBytes})
 }

@@ -15,7 +15,9 @@ A single VP8L chunk with matching RIFF and chunk lengths goes directly to
 a [specialized decoder](../../internal/vp8l/decode.go) after dimension and
 memory checks. It is based on `golang.org/x/image/vp8l` v0.49.0
 ([license](../../internal/vp8l/LICENSE)) and combines short Huffman codes
-and selected inverse transforms. The payload excludes the RIFF padding
+and selected inverse transforms. Large streams with a color cache can use
+an 11-bit lookup for green, length and cache codes. The extra tables use
+at most 256 KiB per raster. The payload excludes the RIFF padding
 byte. Extended files use the WebP container reader.
 
 ## Writing

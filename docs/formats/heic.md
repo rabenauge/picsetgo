@@ -70,6 +70,10 @@ reference-frame, alpha, conversion or process memory. Metadata-only Config does
 not require capacity for the future decoded raster. No total-memory guarantee
 is offered for AVIF.
 
+With libheif 1.20 or newer, `picsetgo.DecodeWithLimits` checks the HEIC
+dimensions and decodes the full image using the same native context.
+Older versions retain the separate header check.
+
 HEIC DecodeOptions has MaxWidth, MaxHeight, MaxPixels and MaxMemoryBytes.
 MaxPixels additionally checks the underlying coded image behind a crop.
 MaxMemoryBytes limits libheif-managed blocks/total memory and requires libheif

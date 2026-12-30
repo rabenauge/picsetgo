@@ -49,7 +49,8 @@ func Decode(data []byte, cfg image.Config) *image.YCbCr {
 	}
 	// Only the alignment bits may remain. Additional scans and markers
 	// need the full JPEG parser.
-	if d.scan.n > 7 || len(d.scan.data) < 2 || string(d.scan.data[:2]) != "\xff\xd9" {
+	rest := d.scan.data[d.scan.pos:]
+	if d.scan.n > 7 || len(rest) < 2 || string(rest[:2]) != "\xff\xd9" {
 		return nil
 	}
 	dst.Rect = image.Rect(0, 0, cfg.Width, cfg.Height)
@@ -143,7 +144,7 @@ func (d *decoder) block(id int, dc *int32, dst []byte, stride int) bool {
 	b[0] = *dc * int32(t.quant[0])
 	rows := 0
 	for k := 1; k < 64; {
-		rs := d.scan.symbol(&t.ac)
+		rs, value := d.scan.acValue(&t.ac)
 		if rs == 0 {
 			break
 		}
@@ -157,7 +158,7 @@ func (d *decoder) block(id int, dc *int32, dst []byte, stride int) bool {
 			return false
 		}
 		i := zigzag[k]
-		b[i] = d.scan.extend(size) * int32(t.quant[k])
+		b[i] = value * int32(t.quant[k])
 		rows = max(rows, int(i)/8+1)
 		k++
 	}
