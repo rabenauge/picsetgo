@@ -9,6 +9,15 @@ For exact timing, divide each frame's `ticks` by its `timeBase` to get seconds.
 Optional fields include disposal and blend modes, frame names, local metadata
 and a background color in `#rrggbbaa` format.
 
+In Go, index `Animation.FrameMetadata` in playback order. Each entry
+provides `Ticks`, `TimeBase` and any available frame dimensions, local
+fields, transparent index or hotspot. `FrameOffsets` locate frames on
+the `CanvasWidth` × `CanvasHeight` canvas. `DisposalMethods` and
+`BlendModes` describe compositing where available. IFF ANIM can supply
+`FrameNames` from local `NAME` chunks. Check `LoopMode` and `LoopCount` together.
+A nil count means no count was declared. An explicit zero requests
+infinite playback.
+
 ```sh
 picsetgo -metadata-json pointer.ani
 picsetgo -set-metadata 'frame[1].frameDuration=120' -set-metadata loopCount=3 -o edited.gif input.gif

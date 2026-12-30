@@ -8,6 +8,13 @@
 rendering intent when available. It also exposes declared gamma, transfer
 function, primaries, CIE xy coordinates and CICP codes. For example, JPEG
 APP2 segments form one profile and PNG iCCP data is decompressed on read.
+In Go, inspect `ICCProfile`, `ICCProfileName` and `ICCColorSpace`.
+The optional `RenderingIntent` uses ICC numbering, with 0 for perceptual,
+1 for relative colorimetric, 2 for saturation and 3 for absolute colorimetric.
+`ColorPrimaries` names a color system. `Chromaticities` and `WhitePoint`
+report CIE 1931 xy coordinates. `CICP` retains numeric primaries, transfer
+and matrix codes, including unknown values, and the full-range flag.
+
 `-metadata-json` includes the profile bytes as base64. The text summary omits
 the binary data.
 

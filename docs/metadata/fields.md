@@ -2,6 +2,27 @@
 
 [Documentation](../README.md) · [Metadata](README.md)
 
+## How fields map to native tags
+
+Use the normalized key in Go patches, CLI edits and [JSON sidecars](sidecars.md).
+The first seven fields below are the default selection for `MapToFormat`
+and `-copy-metadata`. A dash means PicSetGo has no mapping in that column.
+
+| Field | IFF chunk | EXIF tag | XMP property | PNG text keyword |
+| --- | --- | --- | --- | --- |
+| `title` | `NAME` | — | `dc:title` | `Title` |
+| `authors` | `AUTH` | `Artist` | `dc:creator` | `Author` |
+| `copyright` | `(c) ` | `Copyright` | `dc:rights` | `Copyright` |
+| `description` | — | `ImageDescription` | `dc:description` | `Description` |
+| `comments` | `ANNO` | `UserComment` | `exif:UserComment` | `Comment` |
+| `keywords` | — | — | `dc:subject` | `Keywords` |
+| `software` | — | `Software` | `xmp:CreatorTool` | `Software` |
+| `licenseURL` | — | — | `xmpRights:WebStatement` | `LicenseURL` |
+
+An embedded title is independent of the filename. A field can occur in
+several packets. See [source selection](reading.md#metadata-sources-and-conflicts)
+and [adapter restrictions](adapters.md) before choosing a storage standard.
+
 ## Print resolution
 
 Use `dpi=300` for both axes or `dpi=300:150` for separate horizontal and

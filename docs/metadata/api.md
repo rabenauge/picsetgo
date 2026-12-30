@@ -28,6 +28,25 @@ if err != nil {
 err = registry.RewriteFile(ctx, "png", "target.png", "result.png", plan.Patch)
 ```
 
+## Choosing a metadata operation
+
+| Goal | Go API | Result |
+| --- | --- | --- |
+| Inspect the original container | `Read`, `ReadFile` | Normalized fields, available technical details and native blocks |
+| Change fields without encoding pixels | `Validate`, then `Update`, `UpdateFile` or `RewriteFile` | The writer applies a patch to the original format |
+| Remove selected values | `RemoveFile` or a `metadata.Remove` patch | The selected fields disappear from subsequent reads |
+| Copy, merge or clear groups | `MapToFormat`, `PlanMerge`, `PlanClear` | A proposed patch to review and apply |
+| Remove sensitive data | `Sanitize`, `SanitizeFile` | [Privacy cleanup](privacy.md) according to the requested actions |
+| Transfer fields while encoding pixels | `PlanConversion`, `decoded.EncodeBytes` | [Conversion policy](transfer.md) with skipped fields and warnings |
+
+Read `Metadata.Fields` for the original order of normalized strings.
+See [native tag mappings](fields.md#how-fields-map-to-native-tags)
+and [raw blocks](reading.md#native-blocks) for their sources.
+An absent key, an empty string and a removal are distinct. A patch
+leaves omitted fields unchanged. `Set` replaces values, `Add` appends
+where supported and `Remove` deletes the field. See
+[patch validation](editing.md#validate-a-patch-in-go) for a Go example.
+
 ## JSON sidecars and directory walks
 
 ```go
@@ -108,6 +127,17 @@ the actual file. For a smaller dependency set, register individual adapters
 on a zero-value `metadata.Registry` and pass explicit keys, or provide your
 own detector with `metadata.NewRegistry(detect)`. The stream methods
 `Read` and `Update` always take explicit format keys.
+
+A registry can serve concurrent requests on independent streams. Pass
+a context to cancel work. The caller owns the streams and must discard
+partial output on error. Use separate input and output streams for
+`Update`. Some adapters buffer bounded input while others use seekable
+inputs to skip pixel data.
+
+For adapters with `CanRewriteLosslessly`, writers copy the encoded pixel
+payloads, preserve untouched metadata and update affected sizes, offsets
+and checksums. A writer that cannot perform a lossless edit returns an
+error. There is no automatic fallback to decoding and re-encoding pixels.
 
 Use `registry.UpdateFile(ctx, "", path, patch)` for in-place edits or
 `registry.RemoveFile(ctx, "", path, metadata.Comments)` for field removal.

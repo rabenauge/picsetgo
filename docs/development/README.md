@@ -53,10 +53,14 @@ Keep user guides in English. Put a format's examples, variants and limitations i
 
 Run `make docs` after changing a codec, adapter or guide assignment. It updates
 the [format table](../formats/README.md), the import and export badges there
-and in the [project README](../../README.md), and the metadata registry count in
-[the Go package documentation](../../doc.go) and the
-[German metadata overview](../../PicSetGo-Metadata-API.md). Commit the
-updated files together.
+and in the [project README](../../README.md), the registry count in
+[the Go package documentation](../../doc.go) and the capability totals in
+[the metadata guide](../metadata/README.md). Commit the updated files together.
+
+Document current metadata behavior and examples in [the English guides](../metadata/README.md).
+Track planned changes in the [metadata roadmap](roadmap.md#metadata).
+The metadata totals count each adapter key once, even when several codec
+keys use the same adapter. For example, APNG uses the PNG adapter.
 
 The totals count each format key marked **Yes** once per column. XYZE counts
 as an import through Radiance. Optional HEIC decoding and metadata-only keys

@@ -159,33 +159,75 @@ func TestGuideMustBeReachableFromProjectHome(t *testing.T) {
 }
 
 func TestMetadataCounts(t *testing.T) {
+	// APNG uses the PNG adapter. Only its canonical key contributes to totals.
+	png := &metadata.Capabilities{Format: "png", CanRead: true, CanRewriteLosslessly: true, CanSanitize: true, CanWriteICC: true}
+	formats := []capabilities.Format{
+		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "apng"}, Metadata: png},
+		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "png"}, Metadata: png},
+		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "mpo"}, Metadata: &metadata.Capabilities{Format: "mpo", CanRead: true}},
+		{CodecCapabilities: picsetgo.CodecCapabilities{Format: "qoi"}},
+	}
+	_, counts, err := table(formats, map[string]string{"apng": "png.md", "png": "png.md", "mpo": "mpo.md", "qoi": "qoi.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := formatCounts{adapters: 2, rewrites: 1, sanitizers: 1, profiles: 1}
+	if counts != want {
+		t.Fatalf("got %+v, want %+v", counts, want)
+	}
+}
+
+func TestUpdateMetadata(t *testing.T) {
+	counts := formatCounts{adapters: 4, rewrites: 3, sanitizers: 2, profiles: 1}
 	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "docs", "metadata"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	const before = "# Metadata\n<!-- metadata-counts -->\n"
+	const after = "\n<!-- /metadata-counts -->\nMore details.\n"
 	files := map[string]string{
-		"doc.go":                   "// The full registry has 44 format keys. Several variants share a key.\n",
-		"PicSetGo-Metadata-API.md": "Die vollständige Version liest Metadaten für **44 Formatschlüssel**. Bei **21** Schlüsseln lassen sich Felder bearbeiten.\n",
+		"doc.go":                  "// The full registry has 44 format keys. Several variants share a key.\n",
+		"docs/metadata/README.md": before + "old totals" + after,
 	}
 	for path, body := range files {
 		if err := os.WriteFile(filepath.Join(root, path), []byte(body), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := metadataCounts(root, 48, true); err == nil {
-		t.Fatal("stale metadata counts passed verification")
+	if err := counts.updateMetadata(root, true); err == nil {
+		t.Fatal("stale counts passed verification")
 	}
 	for path, body := range files {
 		if b, err := os.ReadFile(filepath.Join(root, path)); err != nil || string(b) != body {
 			t.Fatalf("check modified %s", path)
 		}
 	}
-	if err := metadataCounts(root, 48, false); err != nil {
+	if err := counts.updateMetadata(root, false); err != nil {
 		t.Fatal(err)
 	}
-	for path, body := range files {
-		if b, err := os.ReadFile(filepath.Join(root, path)); err != nil || string(b) != strings.Replace(body, "44", "48", 1) {
-			t.Fatalf("unexpected %s: %s", path, b)
+	if err := counts.updateMetadata(root, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "doc.go"))
+	if err != nil || string(got) != strings.Replace(files["doc.go"], "44", "4", 1) {
+		t.Fatalf("unexpected doc.go: %s (%v)", got, err)
+	}
+	path := filepath.Join(root, "docs", "metadata", "README.md")
+	got, err = os.ReadFile(path)
+	if err != nil || !strings.HasPrefix(string(got), before) || !strings.HasSuffix(string(got), after) {
+		t.Fatalf("unexpected metadata guide: %s (%v)", got, err)
+	}
+	for _, fragment := range []string{"**4** metadata format keys", "**3** support edits", "**2** support privacy", "**1** support ICC"} {
+		if !strings.Contains(string(got), fragment) {
+			t.Errorf("missing %q in %s", fragment, got)
 		}
 	}
-	if err := metadataCounts(root, 48, true); err != nil {
-		t.Fatal(err)
+	for _, invalid := range []string{before + "old totals" + after, "", before + before + after} {
+		if err := os.WriteFile(path, []byte(invalid), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := counts.updateMetadata(root, true); err == nil {
+			t.Errorf("accepted stale or invalid metadata guide %q", invalid)
+		}
 	}
 }

@@ -8,13 +8,25 @@
 
 Read and edit metadata in the original container, or choose what to carry over when converting to another format. An ordinary metadata rewrite preserves the encoded image data. Removing an active field can leave old bytes in the file. Use [privacy cleanup](privacy.md) when those bytes matter.
 
+<!-- metadata-counts -->
+The full registry has **62** metadata format keys. Of these,
+**22** support edits that preserve encoded pixels, **18** support privacy
+cleanup and **9** support ICC profile edits.
+<!-- /metadata-counts -->
+
+Several image formats can share one adapter. For example, APNG uses
+`png`, BigTIFF uses `tiff` and IFF ANIM uses `iff`. Check the
+[adapter reference](adapters.md) for restrictions on individual files
+and the [roadmap](../development/roadmap.md#metadata) for planned work.
+
 | Task | Guide |
 | --- | --- |
 | Inspect fields, sources, conflicts and technical details | [Read source metadata](reading.md) |
+| Find stored previews, pages and views | [Pages and embedded previews](reading.md#pages-and-embedded-previews) |
 | Compare two files, including frame timing and ICC profiles | [Metadata comparison](api.md#compare-two-files) |
 | Back up fields, restore them from JSON or process directories | [Sidecars and batches](sidecars.md) |
 | Write, copy, merge or clear values | [Edit and copy fields](editing.md) |
-| Choose descriptive, camera, GPS and rights fields | [Field reference](fields.md) |
+| Match fields to native tags and choose descriptive, camera, GPS and rights fields | [Field reference](fields.md) |
 | Transfer metadata during image conversion | [Conversion policies](transfer.md) |
 | Remove personal information from an existing file | [Privacy cleanup](privacy.md) |
 | Inspect or replace an ICC profile and read HDR data | [Color management](color-management.md) |

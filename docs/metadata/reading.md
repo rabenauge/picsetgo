@@ -37,6 +37,40 @@ See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md)
 - [GTX and XTX](textures.md#gtx-bflim-xtx-and-txtr), [GXT](textures.md#playstation-vita-gxt), [CTPK](textures.md#nintendo-3ds-bclim-and-ctpk), [GNF](textures.md#playstation-4-gnf) and [BNTX](textures.md#nintendo-switch-bntx) report the selected texture in
   `texture`. The entry descriptor identifies its layer and mip level.
 
+## Native blocks
+
+`Metadata.Native` contains [`NativeBlock` records](../../metadata/model.go).
+`Standard` identifies the native convention and `Name` identifies the
+record. Names can repeat, as with IFF `ANNO`. A nil `Frame` means global
+metadata. Otherwise it gives a zero-based frame index. `Source` can
+identify an auxiliary image. For example, the XMP and ISO 21496-1 packets
+from an [Ultra HDR gain map](../formats/jpeg.md#ultra-hdr) have
+`Source == "GainMap"`.
+
+`Data` holds the payload exposed by the adapter. JSON encodes it as
+base64. Treat the full report as sensitive. [JSON sidecars](sidecars.md)
+omit native blocks and ICC bytes.
+
+## Pages and embedded previews
+
+For DCX, MPO, TIFF, BigTIFF, JPEG XR and OpenEXR, use `PageCount` and
+the zero-based `PageIndex` for the selected page, view or part. With a
+[collection](../collections.md), use the same entry index for `Metadata(i)`
+and `Decode(i)` to inspect and render the same entry.
+
+The [Camera RAW adapter](../formats/camera-raw.md) lists stored previews
+in `Metadata.Previews`. Each `PreviewInfo` identifies the format, source,
+dimensions and orientation when known. `Offset` and `Size` describe the
+original byte range when the preview occupies a single range. Sensor
+dimensions in `Camera.SensorWidth` and `Camera.SensorHeight` are in
+pixels. Their product is `Camera.SensorResolution`.
+
+Other formats expose related information separately. Use
+`Texture.MipmapLevels` for [texture levels](textures.md) and
+`Animation.FrameMetadata[i].SourceIndex` for the icon behind an ANI step.
+For JPEG and PSD/PSB, look for `preview` entries in the collection.
+Use [bounded previews](../previews.md) to render a fitted image.
+
 ## Metadata sources and conflicts
 
 `-metadata` and `-metadata-json` show the chosen fields and the decoded
@@ -67,10 +101,30 @@ the nominal pixel layout. `channelCount`, `colorModel`, `paletteSize`,
 `hasAlpha` and `alphaMode` report available channel and transparency details.
 An auxiliary alpha image may be separate from the primary channels.
 For multi-page images these properties refer to the selected page or part.
-These header details are read-only and excluded from metadata transfers.
-Use the adapter capabilities to find editable declarations such as orientation.
+Use [adapter capabilities](../capabilities.md#query-metadata-capabilities)
+to find editable declarations. For example, PNG and TGA can store gamma
+changes, and some DDS headers support alpha mode changes. Editing a
+declaration leaves the encoded samples unchanged.
 
 ## Retro graphics
+
+In `Metadata.Retro`, `Platform`, `Hardware` and `Chipset` identify the
+system family, model and graphics hardware. `DisplayMode`, `ModeID` and
+`VideoStandard` describe its display settings. `Metadata.Hardware` and
+`DecoderFields` retain the decoder's own data separately.
+
+| Retro fields | Interpretation |
+| --- | --- |
+| `NativeWidth`, `NativeHeight` | Logical pixels before display scaling |
+| `PageWidth`, `PageHeight` | Nominal screen or virtual canvas |
+| `CellWidth`, `CellHeight` | Native pixels sharing one set of attributes |
+| `Bitplanes`, `Masking`, `TransparentIndex` | Color planes excluding the mask, masking method and optional color key |
+| `LoadAddress`, `Hotspot`, `Overscan` | Target memory address, signed position in native pixels and overscan flag |
+| `ColorRegisters`, `Palette` | Stored register numbers and packed values, and display colors in palette order |
+| `BorderColor`, `BackgroundColor` | Native color codes when the file declares them |
+
+Register numbers can be sparse. Keep them separate from palette indices.
+Pixel aspect ratio and interlace belong to `Metadata.Technical`.
 
 The read-only [screen adapters](../../metadata/retro/adapter.go) also report
 native graphics information without rendering the image.
@@ -137,7 +191,8 @@ The reader can identify Huffman and JPEG compression even though the
   when applicable, and bitplane count for planar images. `CAMG` provides the
   mode word and, when identifiable, the video standard and display mode.
   `technical` reports the color model (including indexed, EHB, HAM6, HAM8
-  and RGB), pixel aspect ratio and interlace when available.
+  and RGB), pixel aspect ratio and interlace when available. HAM8 identifies
+  the AGA chipset. Ambiguous chipset information stays unset.
 - `CMAP` supplies the stored RGB values as packed `0xRRGGBB` numbers and
   `#rrggbbaa` colors. Transparency is recorded separately. `GRAB` supplies
   a signed hotspot. No missing colors are synthesized.
@@ -146,7 +201,10 @@ The reader can identify Huffman and JPEG compression even though the
   `active` describes the declaration. Playback can additionally filter
   duplicate or out-of-range cycles.
 - `scanlinePalettes` lists PCHG, SHAM and CTBL changes by raster line.
-  For ANIM, the initial bitmap supplies the display properties. The
+  PCHG supports Huffman compression and alpha. Interlaced SHAM advances
+  two scanlines per palette row. CTBL stores RGB444 colors. The adapter
+  and pixel decoder share the [IFF parsers](../../internal/iffdata).
+- For ANIM, the initial bitmap supplies the display properties. The
   [DPAN declaration](https://wiki.amigaos.net/wiki/ANIM_IFF_CEL_Animations#DPAN)
   is separate from the observed frame count and ANHD timing.
 - `nativeComponents` includes frame indices and payload byte ranges.
@@ -155,8 +213,9 @@ The reader can identify Huffman and JPEG compression even though the
   ranges alone. Offsets point to the payload, exclude the chunk header
   and may change on edit. The size excludes padding.
 
+Malformed optional chunks can produce warnings while their original
+bytes remain available in `Native`. See the [IFF regression tests](../testing.md#iff-retro-metadata).
 Retro details are read-only and excluded from metadata transfers.
-Existing decoder information remains in `Hardware` and `DecoderFields`.
 See [editing IFF metadata](editing.md#edit-iff-metadata) for text, pixel
 aspect ratio and animation timing.
 

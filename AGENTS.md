@@ -28,7 +28,10 @@ feature, update the affected documentation in the same change.
 
 - Keep `README.md`, `Changelog.md`, the format guides and the Go, CLI,
   WebAssembly and metadata documentation consistent with the implementation.
-  Include `doc.go` and `PicSetGo-Metadata-API.md` where applicable.
+  Include `doc.go` and `metadata/doc.go` where applicable.
+- Keep the metadata guides in English under `docs/metadata/`. Link to the
+  relevant guide from `docs/metadata/README.md`. Track open metadata work
+  in `docs/development/roadmap.md`.
 - Update examples, supported operations and known limitations to reflect
   the new behavior.
 - Run `make docs` to refresh the format table and generated counts, then

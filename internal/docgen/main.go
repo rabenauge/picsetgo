@@ -68,25 +68,11 @@ func generate(root string, check bool) error {
 	if err != nil {
 		return err
 	}
-	if err := metadataCounts(root, len(r.Formats()), check); err != nil {
+	if err := counts.updateMetadata(root, check); err != nil {
 		return err
 	}
-	home := filepath.Join(root, "README.md")
-	readme, err := os.ReadFile(home)
-	if err != nil {
+	if err := updateFile(filepath.Join(root, "README.md"), check, counts.updateReadme); err != nil {
 		return err
-	}
-	updated, err := counts.updateReadme(string(readme))
-	if err != nil {
-		return err
-	}
-	if updated != string(readme) {
-		if check {
-			return fmt.Errorf("%s format counts are stale. Run make docs", home)
-		}
-		if err := os.WriteFile(home, []byte(updated), 0644); err != nil {
-			return err
-		}
 	}
 	file := filepath.Join(dir, "README.md")
 	if !check {
@@ -102,41 +88,47 @@ func generate(root string, check bool) error {
 	return nil
 }
 
-// Count registry keys directly. The format table also lists codec aliases
-// that share an adapter, such as the IFF variants.
-func metadataCounts(root string, total int, check bool) error {
-	for _, field := range []struct{ file, prefix, suffix string }{
-		{"doc.go", "The full registry has ", " format keys."},
-		{"PicSetGo-Metadata-API.md", "Die vollständige Version liest Metadaten für **", " Formatschlüssel**"},
-	} {
-		path := filepath.Join(root, field.file)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		pattern := regexp.MustCompile(regexp.QuoteMeta(field.prefix) + "[0-9]+" + regexp.QuoteMeta(field.suffix))
-		matches := pattern.FindAllIndex(data, 2)
-		if len(matches) != 1 {
-			return fmt.Errorf("%s must contain one metadata registry count", path)
-		}
-		start, end := matches[0][0], matches[0][1]
-		want := fmt.Sprintf("%s%d%s", field.prefix, total, field.suffix)
-		if string(data[start:end]) == want {
-			continue
-		}
-		if check {
-			return fmt.Errorf("%s metadata count is stale. Run make docs", path)
-		}
-		updated := string(data[:start]) + want + string(data[end:])
-		if err := os.WriteFile(path, []byte(updated), 0644); err != nil {
-			return err
-		}
+func updateFile(path string, check bool, render func(string) (string, error)) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
 	}
-	return nil
+	updated, err := render(string(data))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if updated == string(data) {
+		return nil
+	}
+	if check {
+		return fmt.Errorf("%s counts are stale. Run make docs", path)
+	}
+	return os.WriteFile(path, []byte(updated), 0644)
 }
 
 type formatCounts struct {
-	imports, exports int
+	imports, exports                         int
+	adapters, rewrites, sanitizers, profiles int
+}
+
+func (c formatCounts) updateMetadata(root string, check bool) error {
+	err := updateFile(filepath.Join(root, "doc.go"), check, func(doc string) (string, error) {
+		pattern := regexp.MustCompile(`The full registry has [0-9]+ format keys\.`)
+		if len(pattern.FindAllStringIndex(doc, 2)) != 1 {
+			return "", errors.New("expected one metadata registry count")
+		}
+		return pattern.ReplaceAllString(doc, fmt.Sprintf("The full registry has %d format keys.", c.adapters)), nil
+	})
+	if err != nil {
+		return err
+	}
+	return updateFile(filepath.Join(root, "docs", "metadata", "README.md"), check, func(doc string) (string, error) {
+		summary := fmt.Sprintf("The full registry has **%d** metadata format keys. Of these,\n"+
+			"**%d** support edits that preserve encoded pixels, **%d** support privacy\n"+
+			"cleanup and **%d** support ICC profile edits.",
+			c.adapters, c.rewrites, c.sanitizers, c.profiles)
+		return replaceSection(doc, "metadata-counts", summary)
+	})
 }
 
 func (c formatCounts) badges(importLink, exportLink string) string {
@@ -145,18 +137,20 @@ func (c formatCounts) badges(importLink, exportLink string) string {
 }
 
 func (c formatCounts) updateReadme(readme string) (string, error) {
-	const start = "<!-- format-counts -->"
-	const end = "<!-- /format-counts -->"
-	if strings.Count(readme, start) != 1 || strings.Count(readme, end) != 1 {
-		return "", errors.New("README.md must contain exactly one format-counts block")
+	return replaceSection(readme, "format-counts", c.badges("docs/formats/README.md", "docs/formats/README.md"))
+}
+
+func replaceSection(doc, name, content string) (string, error) {
+	start, end := "<!-- "+name+" -->", "<!-- /"+name+" -->"
+	if strings.Count(doc, start) != 1 || strings.Count(doc, end) != 1 {
+		return "", fmt.Errorf("expected one pair of %s markers", name)
 	}
-	before, rest, _ := strings.Cut(readme, start)
+	before, rest, _ := strings.Cut(doc, start)
 	_, after, ok := strings.Cut(rest, end)
 	if !ok {
-		return "", errors.New("README.md format-counts markers are out of order")
+		return "", fmt.Errorf("%s markers are out of order", name)
 	}
-	badges := c.badges("docs/formats/README.md", "docs/formats/README.md")
-	return before + start + "\n" + badges + "\n" + end + after, nil
+	return before + start + "\n" + content + "\n" + end + after, nil
 }
 
 func table(formats []capabilities.Format, routes map[string]string) (string, formatCounts, error) {
@@ -216,6 +210,20 @@ Run ` + "`picsetgo -format-capabilities all`" + ` to check the codecs and adapte
 		}
 		if f.CanEncode {
 			counts.exports++
+		}
+		// Metadata-only keys have their own row. Aliases such as APNG
+		// display the same capabilities but share the canonical adapter.
+		if m := f.Metadata; m != nil && m.Format == f.Format {
+			counts.adapters++
+			if m.CanRewriteLosslessly {
+				counts.rewrites++
+			}
+			if m.CanSanitize {
+				counts.sanitizers++
+			}
+			if m.CanWriteICC {
+				counts.profiles++
+			}
 		}
 		fmt.Fprintf(&b, "| [%s](%s) | %s | %s | %s | %s | %s |\n", f.Format, path, decode, yes(f.CanEncode), collection, yes(f.Metadata != nil && f.Metadata.CanRead), yes(f.Metadata != nil && f.Metadata.CanWrite))
 	}

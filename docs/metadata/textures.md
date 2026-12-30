@@ -9,6 +9,11 @@ picsetgo -metadata-json atlas.tpl
 picsetgo -metadata-json formats/basis/testdata/uastc.basis
 ```
 
+The full build exposes texture metadata for 26 format keys. DDS, KTX1
+and KTX2 support selected edits. The other texture adapters provide
+read-only inspection. See [adapter capabilities](adapters.md) for the
+available operations.
+
 Read `Metadata.Texture` in Go or `texture` in JSON. Inspection reads the
 container headers and metadata tables without validating the pixel payload.
 Unknown pixel formats can still expose dimensions, numeric IDs and flags.

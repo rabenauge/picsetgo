@@ -131,6 +131,11 @@ In Go, `registry.Formats()` returns the sorted keys. Call
 field supports the operation. Use `caps.Fields[metadata.ISO].Set` for the
 specific operation and `caps.FieldConstraints[metadata.ISO]` for its accepted
 syntax, encoding, units and limits. Missing limits are unspecified.
+Use `CanRead` for inspection, `CanRewriteLosslessly` for preserving encoded
+pixels during edits, `CanSanitize` for privacy cleanup and `CanWriteICC`
+for profile changes. `SupportedFields` lists keys. `SupportsUnicode`,
+`SupportsMultipleValues` and `SupportsFrameMetadata` describe the adapter
+as a whole. Individual fields can have stricter limits.
 `SupportedStandards` includes native packets that may be read-only.
 `SupportsRawMetadata` refers to original blocks in `Native`.
 `SupportsCustomFields` includes KTX vendor keys configured with `WithTextKeys`.
