@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	webpenc "github.com/mayahiro/go-webp"
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 	"github.com/rabenauge/picsetgo/internal/vp8l"
 	reference "golang.org/x/image/vp8l"
 )
@@ -50,6 +51,41 @@ func TestLosslessMatchesReference(t *testing.T) {
 					t.Fatal("accepted truncated data")
 				}
 			}
+		}
+	}
+}
+
+func TestPreviewAcrossHistoryWindows(t *testing.T) {
+	const w, h = 773, 743
+	for mode := range 2 {
+		src := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for y := range h {
+			for x := range w {
+				p := src.Pix[y*src.Stride+x*4:]
+				if mode == 0 {
+					p[0], p[1], p[2], p[3] = byte(x*y), byte(x+3*y), byte(x^y), byte(y*3)
+				} else {
+					p[1], p[3] = byte((x+y)%3*99), 255
+				}
+			}
+		}
+		var buf bytes.Buffer
+		if err := webpenc.Encode(&buf, src, nil); err != nil {
+			t.Fatal(err)
+		}
+		payload := buf.Bytes()[20:]
+		ref, err := reference.Decode(bytes.NewReader(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		box := image.Pt(131, 101)
+		want := previewscale.Shrink(ref, previewscale.Fit(ref.Bounds().Size(), box))
+		got, err := vp8l.Preview(t.Context(), payload[5:], w, h, box)
+		if err != nil || got.Bounds() != want.Bounds() || !bytes.Equal(got.(*image.NRGBA).Pix, want.Pix) {
+			t.Fatalf("mode %d: %v", mode, err)
+		}
+		if _, err := vp8l.Preview(t.Context(), payload[5:len(payload)*3/4], w, h, box); err == nil {
+			t.Fatal("accepted truncated data")
 		}
 	}
 }

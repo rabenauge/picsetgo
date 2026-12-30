@@ -221,6 +221,25 @@ The [driver](../internal/encodercompare/main.go) measures encoding into
 memory, checks the dimensions and reports RGB PSNR and counts of changed
 alpha and hidden RGB pixels. See the report for the exact inputs and modes.
 
+## Decoder memory
+
+Run `make benchmark-memory` for Go heap measurements without the C++ workers.
+It reuses the [decoder corpus](#decoder-performance). Go, Bash and Python 3
+are required. To include HEIC on Linux with libheif development files, run
+
+```sh
+make benchmark-memory DECODER_TAGS=libheif DECODER_CPU=3 DECODER_RUNS=3
+```
+
+The driver warms up once per file and measures the differences in
+`runtime.MemStats.TotalAlloc` and `Mallocs` around each full decode.
+It runs with one Go processor. Use an odd number of calls (default 7).
+`build/decoder-compare/memory.tsv` contains per-file medians, hashes and
+dimensions. `memory.md` summarizes the corpus by format and lists the
+fixed-size photo cases separately. See the [recorded run](verification/2026-12-30-decoder-memory.md).
+Counters include process-wide Go runtime activity. They exclude native heap
+allocations and input reading. Peak resident memory requires separate profiling.
+
 ## Decoder performance
 
 The [decoder comparison](verification/2026-12-30-decoder-history.md)
@@ -652,8 +671,13 @@ the tests. Keep native libheif and codec plugins updated independently of Go.
 
 `TestOpenJPEGFiles` checks every pixel of the Part 1 JP2 and J2K fixtures in
 both serial and parallel decodes. `TestParallelHTJ2K` covers the process-wide
-reconstruction lock in PicSetGo. Keep the lock until a verified release of the
-dependency fixes its shared state.
+lock for HTJ2K and uncertain coding layouts. Keep that guard until a verified
+release of the dependency fixes its shared state. For independent Part 1
+files, measure throughput with
+
+```sh
+go test ./internal/decodercompare -run '^$' -bench '^BenchmarkConcurrentJPEG2000$' -benchmem -cpu=1,4 -benchtime=12x
+```
 
 On 2026-11-19 the HTJ2K regression passed five times under `-race` on PR commit
 `5c6329f47cef`. PicSetGo's `jpeg2000`, `openexr` and `stdimage` package tests

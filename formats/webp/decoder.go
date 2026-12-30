@@ -68,6 +68,10 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 }
 
 func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
+	return d.decode(context.Background(), data, limits, image.Point{})
+}
+
+func (d Decoder) decode(ctx context.Context, data []byte, limits picsetgo.DecodeLimits, box image.Point) (*picsetgo.Image, error) {
 	if !d.Match(data) {
 		return nil, errors.New("not a WebP image")
 	}
@@ -94,7 +98,11 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	var img image.Image
 	if payload := simpleLossless(data); payload != nil {
 		// ImageConfig has already validated the five-byte VP8L header.
-		img, err = fastvp8l.Decode(payload[5:], config.Width, config.Height)
+		if box.X > 0 && box.Y > 0 {
+			img, err = fastvp8l.Preview(ctx, payload[5:], config.Width, config.Height, box)
+		} else {
+			img, err = fastvp8l.Decode(payload[5:], config.Width, config.Height)
+		}
 	} else {
 		img, err = stdwebp.Decode(bytes.NewReader(data))
 	}
@@ -158,7 +166,11 @@ func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOpt
 	if len(entries) > 0 {
 		return entries[0].Decode(o.Limits())
 	}
-	return d.DecodeLimited(data, o.Limits())
+	var box image.Point
+	if !o.FullSize {
+		box = image.Pt(o.MaxWidth, o.MaxHeight)
+	}
+	return d.decode(ctx, data, o.Limits(), box)
 }
 
 func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {

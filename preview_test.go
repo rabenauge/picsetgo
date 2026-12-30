@@ -292,3 +292,49 @@ func TestRawScreensWithCompressedDEGASPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestReducedPreviewDimensionsAndLimits(t *testing.T) {
+	const w, h = 777, 361
+	src := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			src.SetNRGBA(x, y, color.NRGBA{byte(x / 4), byte(y / 2), byte((x + y) / 5), 255})
+		}
+	}
+	for _, format := range []string{"jpeg", "png", "webp"} {
+		t.Run(format, func(t *testing.T) {
+			data, err := p.EncodeBytes(&p.Image{Image: src}, format, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o := p.PreviewOptions{MaxWidth: 79, MaxHeight: 45}
+			got, err := p.DecodePreviewBytes(t.Context(), data, o)
+			if err != nil || got.Bounds().Size() != image.Pt(79, 36) || got.Meta["width"] != w || got.Meta["height"] != h {
+				t.Fatalf("preview %v, %v", got, err)
+			}
+			if format == "jpeg" {
+				for y := range 36 {
+					for x := range 79 {
+						v := color.NRGBAModel.Convert(got.At(x, y)).(color.NRGBA)
+						want := src.NRGBAAt((2*x+1)*w/158, (2*y+1)*h/72)
+						for _, diff := range []int{int(v.R) - int(want.R), int(v.G) - int(want.G), int(v.B) - int(want.B)} {
+							if diff < -10 || diff > 10 {
+								t.Fatalf("pixel (%d,%d) = %v want near %v", x, y, v, want)
+							}
+						}
+					}
+				}
+			}
+			o.MaxDecodedBytes = w*h*4 - 1
+			if _, err := p.DecodePreviewBytes(t.Context(), data, o); !errors.Is(err, p.ErrDecodeLimit) {
+				t.Fatalf("budget: %v", err)
+			}
+			o.MaxDecodedBytes = 0
+			o.FullSize = true
+			full, err := p.DecodePreviewBytes(t.Context(), data, o)
+			if err != nil || full.Bounds() != src.Bounds() {
+				t.Fatalf("full size: %v", err)
+			}
+		})
+	}
+}

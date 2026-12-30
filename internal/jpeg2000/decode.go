@@ -23,7 +23,7 @@ var ErrWorkspace = errors.New("JPEG 2000 workspace limit exceeded")
 // Header holds dimensions and channel information for supported images.
 type Header struct {
 	Width, Height, Components, BitDepth int
-	associated                          bool
+	associated, standard                bool
 	resolutions                         int
 	YCbCr                               bool
 }
@@ -71,7 +71,10 @@ func Inspect(data []byte) (Header, error) {
 			return Header{}, err
 		}
 	}
-	hdr := Header{Width: m.Width, Height: m.Height, Components: m.NumComponents, BitDepth: depth, associated: associated, YCbCr: m.ColorSpace == codec.ColorSpaceSYCC}
+	hdr := Header{
+		Width: m.Width, Height: m.Height, Components: m.NumComponents, BitDepth: depth,
+		associated: associated, standard: standardBlocks(data), YCbCr: m.ColorSpace == codec.ColorSpaceSYCC,
+	}
 	if m.NumTilesX == 1 && m.NumTilesY == 1 {
 		hdr.resolutions = m.NumResolutions
 	}
@@ -79,21 +82,25 @@ func Inspect(data []byte) (Header, error) {
 }
 
 // go-jpeg2000 v1.5.12 shares HT block decoder state. Protect reconstruction
-// across all containers, including embedded codestreams. Rendering is local.
+// across containers unless the validated main header rules out HT blocks.
 var reconstruct sync.Mutex
 
-func planes(data []byte) (*codec.FloatImage, error) {
-	reconstruct.Lock()
-	defer reconstruct.Unlock()
+func (h Header) planes(data []byte) (*codec.FloatImage, error) {
+	if !h.standard {
+		reconstruct.Lock()
+		defer reconstruct.Unlock()
+	}
 	return codec.DecodeFloat(bytes.NewReader(data))
 }
 
 // The integer decoder in go-jpeg2000 v1.5.12 writes the component bytes
 // directly into RGBA.Pix, including RGB under zero alpha. Wrap those bytes
 // as straight NRGBA without passing through color.RGBA's premultiplication.
-func (h Header) decode8(data []byte, reduce int) (image.Image, error) {
-	reconstruct.Lock()
-	defer reconstruct.Unlock()
+func (h Header) decodeInteger(data []byte, reduce int) (image.Image, error) {
+	if !h.standard {
+		reconstruct.Lock()
+		defer reconstruct.Unlock()
+	}
 	img, err := codec.DecodeConfig(bytes.NewReader(data), &codec.Config{ReduceResolution: reduce})
 	if err != nil {
 		return nil, err
@@ -105,6 +112,16 @@ func (h Header) decode8(data []byte, reduce int) (image.Image, error) {
 	case *image.Gray:
 		if h.Components == 1 {
 			return v, nil
+		}
+	case *image.Gray16:
+		if h.Components == 1 && h.BitDepth > 8 {
+			roundSamples(v.Pix, h.BitDepth)
+			return v, nil
+		}
+	case *image.RGBA64:
+		if (h.Components == 3 || h.Components == 4) && h.BitDepth > 8 {
+			roundSamples(v.Pix, h.BitDepth)
+			return &image.NRGBA64{Pix: v.Pix, Stride: v.Stride, Rect: v.Rect}, nil
 		}
 	case *image.RGBA:
 		if h.Components == 3 || h.Components == 4 {
@@ -127,7 +144,7 @@ func (h Header) DecodePreview(data []byte, box image.Point) (image.Image, error)
 			reduce++
 		}
 		if reduce > 0 {
-			if img, err := h.decode8(data, reduce); err == nil {
+			if img, err := h.decodeInteger(data, reduce); err == nil {
 				return img, nil
 			}
 		}
@@ -137,13 +154,13 @@ func (h Header) DecodePreview(data []byte, box image.Point) (image.Image, error)
 
 // Decode reconstructs pixels from the same JPEG 2000 data used by Inspect.
 func (h Header) Decode(data []byte) (image.Image, error) {
-	// Avoid intermediate float64 and float32 planes when the integer decoder
-	// can supply the exact output samples. Keep explicit scaling, gray-alpha,
-	// unassociation and sYCC conversion on the full-precision path.
-	if h.BitDepth == 8 && h.Components != 2 && !h.associated && !h.YCbCr {
-		return h.decode8(data, 0)
+	// At 16 bits the codec's signed 32-bit scaling product can overflow.
+	// Keep that case and color conversions on the full-precision path.
+	if (h.BitDepth == 8 || (h.standard && h.BitDepth > 8 && h.BitDepth < 16)) &&
+		h.Components != 2 && !h.associated && !h.YCbCr {
+		return h.decodeInteger(data, 0)
 	}
-	raw, err := planes(data)
+	raw, err := h.planes(data)
 	if err != nil {
 		return nil, err
 	}

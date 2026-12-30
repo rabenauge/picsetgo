@@ -14,7 +14,7 @@ WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-
 
 .DEFAULT_GOAL := build
 .PHONY: metadata-interop metadata-check help build test clean install wasm serve docs docs-check
-.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders benchmark-large benchmark-encoders benchmark-images profile-jpeg2000
+.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders benchmark-memory benchmark-large benchmark-encoders benchmark-images profile-jpeg2000
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
@@ -24,6 +24,7 @@ help:
 	  '  benchmark          Run image I/O and metadata benchmarks (BENCHTIME=300ms BENCHCOUNT=1)' \
 	  '  benchmark-decode   Benchmark loading images (optional BENCH_FILTER=jpeg)' \
 	  '  benchmark-decoders Compare decoding with ImageMagick, libvips and Qt' \
+	  '  benchmark-memory   Measure Go heap allocations for each decoder' \
 	  '  benchmark-large    Decode 4K, 12 MP and 24 MP files and large textures' \
 	  '  profile-jpeg2000   Collect a local CPU profile for Go PGO builds' \
 	  '  benchmark-encoders Compare encoding with ImageMagick, libvips and Qt' \
@@ -74,6 +75,9 @@ profile-jpeg2000: benchmark-images
 
 benchmark-encoders: benchmark-images
 	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-encoders.sh "$(LARGE_DIR)"
+
+benchmark-memory:
+	GO="$(GO)" bash scripts/compare-decoders.sh --memory
 
 benchmark-decoders:
 	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-decoders.sh

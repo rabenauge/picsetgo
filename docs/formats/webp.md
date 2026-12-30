@@ -20,6 +20,12 @@ an 11-bit lookup for green, length and cache codes. The extra tables use
 at most 256 KiB per raster. The payload excludes the RIFF padding
 byte. Extended files use the WebP container reader.
 
+For smaller [previews](../previews.md) of single-chunk VP8L files with at
+least 262,144 pixels, the decoder keeps a sliding window of transformed
+pixels for backward references. It reverses color transforms row by row and
+samples the output with the same alpha handling as a full decode followed
+by scaling. Lossy and extended still images use the regular decoding path.
+
 ## Writing
 
 WebP preserves 8-bit RGBA samples by default (VP8L). For photos, set

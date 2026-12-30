@@ -66,102 +66,119 @@ type coefficients struct {
 	used uint64
 }
 
+// Each scan has its own bit position and end-of-band run. Advancing
+// all scans by one MCU row lets us reuse the coefficients after IDCT.
 func (d *decoder) progressiveImage(cfg image.Config, w, h int) *image.YCbCr {
 	var scans [10]scanData
 	if !splitScans(d.scan.data, &scans) {
 		return nil
 	}
-	n := w / 16 * (h / 16)
-	planes := [3][]coefficients{make([]coefficients, 4*n), make([]coefficients, n), make([]coefficients, n)}
+	var streams [10]bits
+	var tables [10]huffman
+	var eob [10]int
 	for i, scan := range scans {
-		d.scan = bits{data: scan.data}
-		if i == 0 || i == 6 {
-			if !d.dcScan(planes, w/16, i == 6) {
-				return nil
-			}
-		} else {
-			spec := progression[i-1]
-			id := spec[1] - 1
-			t := &d.tables[spec[2]]
+		streams[i].data = scan.data
+		if i != 0 && i != 6 {
+			t := &d.tables[progression[i-1][2]]
 			t.ac = huffman{}
 			if !d.huffmanTables(scan.table) {
 				return nil
 			}
+			tables[i] = t.ac
+		}
+	}
+	dst := d.raster(cfg, w, h)
+	var dc [3]int32
+	cols := w / 16
+	planes := [3][]coefficients{make([]coefficients, 4*cols), make([]coefficients, cols), make([]coefficients, cols)}
+	for top := 0; top < h; top += 16 {
+		for _, p := range planes {
+			clear(p)
+		}
+		for i := range scans {
+			s := &streams[i]
+			if i == 0 || i == 6 {
+				if !d.dcScan(s, planes, cols, i == 6, &dc) {
+					return nil
+				}
+				continue
+			}
+			spec := progression[i-1]
+			id := spec[1] - 1
 			step := 8
 			if id != 0 {
 				step = 16
 			}
-			eob := 0
-			for y := 0; y < cfg.Height; y += step {
+			for y := 0; y < 16 && top+y < cfg.Height; y += step {
 				line := planes[id][(y/step)*(w/step):]
 				for x := 0; x < cfg.Width; x += step {
-					if !line[x/step].acScan(&d.scan, &t.ac, spec, &eob) {
+					if !line[x/step].acScan(s, &tables[i], spec, &eob[i]) {
 						return nil
 					}
 				}
 			}
-			if eob != 0 {
-				return nil
+		}
+		for id, p := range [][]byte{dst.Y, dst.Cb, dst.Cr} {
+			stride, width, height, base := dst.YStride, cfg.Width, min(16, cfg.Height-top), top
+			blocksPerRow := 2 * cols
+			if id != 0 {
+				blocksPerRow = cols
+				stride, width, height, base = dst.CStride, (width+1)/2, (height+1)/2, top/2
+			}
+			q := &d.tables[min(id, 1)].quant
+			for y := 0; y < height; y += 8 {
+				line := planes[id][(y/8)*blocksPerRow:]
+				for x := 0; x < width; x += 8 {
+					c := &line[x/8]
+					var b block
+					b[0] = int32(c.v[0]) * int32(q[0])
+					rows := 0
+					if d.shift != 3 {
+						for mask := c.used; mask != 0; mask &= mask - 1 {
+							k := mbits.TrailingZeros64(mask)
+							j := zigzag[k]
+							b[j] = int32(c.v[k]) * int32(q[k])
+							rows = max(rows, int(j)/8+1)
+						}
+					}
+					d.writeBlock(&b, rows, p[((base+y)>>d.shift)*stride+(x>>d.shift):], stride)
+				}
 			}
 		}
-		rest := d.scan.data[d.scan.pos:]
-		if d.scan.n < 0 || d.scan.n > 7 || len(rest) < 2 || rest[0] != 255 || rest[1] == 0 {
+	}
+	for i, s := range streams {
+		rest := s.data[s.pos:]
+		if eob[i] != 0 || s.n < 0 || s.n > 7 || len(rest) < 2 || rest[0] != 255 || rest[1] == 0 {
 			return nil
 		}
 	}
-	dst := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
-	for id, p := range [][]byte{dst.Y, dst.Cb, dst.Cr} {
-		stride, width, height := w, cfg.Width, cfg.Height
-		if id != 0 {
-			stride, width, height = w/2, (cfg.Width+1)/2, (cfg.Height+1)/2
-		}
-		q := &d.tables[min(id, 1)].quant
-		for y := 0; y < height; y += 8 {
-			for x := 0; x < width; x += 8 {
-				c := &planes[id][y/8*(stride/8)+x/8]
-				var b block
-				b[0] = int32(c.v[0]) * int32(q[0])
-				rows := 0
-				for mask := c.used; mask != 0; mask &= mask - 1 {
-					k := mbits.TrailingZeros64(mask)
-					j := zigzag[k]
-					b[j] = int32(c.v[k]) * int32(q[k])
-					rows = max(rows, int(j)/8+1)
-				}
-				writeBlock(&b, rows, p[y*stride+x:], stride)
-			}
-		}
-	}
-	dst.Rect = image.Rect(0, 0, cfg.Width, cfg.Height)
 	return dst
 }
 
 // DC scans are interleaved and include padding blocks at the image edges.
-func (d *decoder) dcScan(planes [3][]coefficients, cols int, refine bool) bool {
-	var dc [3]int32
+func (d *decoder) dcScan(s *bits, planes [3][]coefficients, cols int, refine bool, dc *[3]int32) bool {
 	for i := range planes[1] {
-		y := i/cols*4*cols + i%cols*2
 		for k, id := range [...]int{0, 0, 0, 0, 1, 2} {
 			j := i
 			if id == 0 {
-				j = y + (k/2)*2*cols + k%2
+				j = 2*i + (k/2)*2*cols + k%2
 			}
 			v := &planes[id][j].v[0]
 			if refine {
-				*v |= int16(d.scan.take(1))
+				*v |= int16(s.take(1))
 			} else {
-				size := d.scan.symbol(&d.tables[min(id, 1)].dc)
+				size := s.symbol(&d.tables[min(id, 1)].dc)
 				if size > 11 {
 					return false
 				}
-				dc[id] += d.scan.extend(size)
+				dc[id] += s.extend(size)
 				if dc[id] < -16384 || dc[id] > 16383 {
 					return false
 				}
 				*v = int16(dc[id] * 2)
 			}
 		}
-		if d.scan.n < 0 {
+		if s.n < 0 {
 			return false
 		}
 	}

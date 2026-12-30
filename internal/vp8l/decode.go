@@ -60,10 +60,11 @@ func distanceMap(w int32, code uint32) int32 {
 
 // decoder holds the bit-stream for a VP8L image.
 type decoder struct {
-	data  []byte
-	pos   int
-	bits  uint64
-	nBits uint32
+	preview *rowDecoder
+	data    []byte
+	pos     int
+	bits    uint64
+	nBits   uint32
 }
 
 // refill reads four bytes with one load when there is space. Near EOF load only the available bytes.
@@ -480,16 +481,27 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 		}
 	}
 
-	// Decode the pixels.
-	if minCap < 4*w*h {
-		minCap = 4 * w * h
+	// Leave room for a match of up to 4096 pixels crossing a batch
+	// boundary. Only the main image streams, never transform subimages.
+	remaining := int(4 * w * h)
+	window, batch := remaining, 0
+	if topLevel && d.preview != nil {
+		stride := 4 * int(w)
+		history := 4 * historyPixels(hGroups, int(w))
+		batch = max(history, 1<<20) / stride * stride
+		window = min(remaining, history+batch+4*4096)
 	}
-	pix := make([]byte, 4*w*h, minCap)
+	pix := make([]byte, window, max(window, int(minCap)))
 	p, cachedP := 0, 0
 	x, y := int32(0), int32(0)
 	group := 0
 	hg, lookupHG := &hGroups[0], hMask != 0
-	for p < len(pix) {
+nextBatch:
+	stop := len(pix)
+	if remaining > stop {
+		stop -= 4 * 4096
+	}
+	for p < stop {
 		if lookupHG {
 			i := 4 * (tilesPerRow*(y>>hBits) + (x >> hBits))
 			group = int(hPix[i])<<8 | int(hPix[i+1])
@@ -598,11 +610,8 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 		default:
 			// Cache in output byte order. Swap red and blue only for
 			// the ARGB hash, so hits can write the whole pixel at once.
-			for ; cachedP < p; cachedP += 4 {
-				rgba := binary.LittleEndian.Uint32(pix[cachedP:])
-				argb := rgba&0xff00ff00 | (rgba&255)<<16 | (rgba>>16)&255
-				ccEntries[(argb*colorCacheMultiplier)>>ccShift] = rgba
-			}
+			updateCache(ccEntries, ccShift, pix[cachedP:p])
+			cachedP = p
 			green -= nLiteralCodes + nLengthCodes
 			if int(green) >= len(ccEntries) {
 				return nil, errors.New("vp8l: invalid color cache index")
@@ -619,7 +628,34 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 		}
 		lookupHG = hMask != 0 && x&hMask == 0
 	}
+	if batch != 0 {
+		if remaining == len(pix) {
+			return nil, d.preview.write(pix)
+		}
+		// Commit any deferred cache entries before dropping their pixels.
+		if len(ccEntries) != 0 && cachedP < batch {
+			updateCache(ccEntries, ccShift, pix[cachedP:batch])
+		}
+		if err := d.preview.write(pix[:batch]); err != nil {
+			return nil, err
+		}
+		copy(pix, pix[batch:p])
+		p -= batch
+		cachedP = max(0, cachedP-batch)
+		remaining -= batch
+		pix = pix[:min(remaining, len(pix))]
+		goto nextBatch
+	}
 	return pix, nil
+}
+
+func updateCache(entries []uint32, shift uint32, pix []byte) {
+	for len(pix) >= 4 {
+		rgba := binary.LittleEndian.Uint32(pix)
+		argb := rgba&0xff00ff00 | (rgba&255)<<16 | (rgba>>16)&255
+		entries[(argb*colorCacheMultiplier)>>shift] = rgba
+		pix = pix[4:]
+	}
 }
 
 // lz77Param returns the next LZ77 parameter: a length or a distance, specified
@@ -642,6 +678,10 @@ func (d *decoder) lz77Param(symbol uint32) (uint32, error) {
 // image limits first.
 func Decode(data []byte, width, height int) (image.Image, error) {
 	d := decoder{data: data}
+	return d.decode(width, height)
+}
+
+func (d *decoder) decode(width, height int) (image.Image, error) {
 	w, h := int32(width), int32(height)
 	var err error
 	// Decode the transforms.
@@ -671,10 +711,24 @@ func Decode(data []byte, width, height int) (image.Image, error) {
 		transforms[nTransforms] = t
 		nTransforms++
 	}
+	if r := d.preview; r != nil {
+		r.transforms = transforms[:nTransforms]
+		r.width = int(w)
+		r.predictor = nTransforms
+		for i, t := range r.transforms {
+			if t.transformType == transformTypePredictor {
+				r.predictor = i
+				r.predict = make([]byte, 8*t.oldWidth)
+			}
+		}
+	}
 	// Decode the transformed pixels.
 	pix, err := d.decodePix(w, h, 0, true)
 	if err != nil {
 		return nil, err
+	}
+	if d.preview != nil {
+		return d.preview.rows.Output, nil
 	}
 	// Apply the inverse transformations.
 	for i := nTransforms - 1; i >= 0; i-- {

@@ -27,6 +27,11 @@ The reader checks chunk CRCs and the zlib checksum and preserves straight
 RGB values even under zero alpha. Other layouts, including interlaced
 images, 16-bit samples and APNG containers, use Go's standard PNG decoder.
 
+When reducing a supported RGB8 or RGBA8 image, the [preview API](../previews.md)
+retains two decoded rows and the output raster. It checks the complete
+compressed stream even for a one-pixel preview. The full source dimensions
+still determine the decode limits.
+
 The PNG encoder writes a still image. Use [the export API](../go.md#shared-export-api) to set compression. The [animation metadata guide](../metadata/animation.md) covers APNG playback changes.
 
 For opaque `*image.NRGBA64` and `*image.RGBA64` stills, the encoder reads

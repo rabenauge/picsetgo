@@ -18,6 +18,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/imagereader"
 	"github.com/rabenauge/picsetgo/internal/jpeg420"
 	"github.com/rabenauge/picsetgo/internal/previewcodec/jpegcodec"
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 	"github.com/rabenauge/picsetgo/internal/ultrahdr"
 	"golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
@@ -56,11 +57,27 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return d.DecodeLimited(data, picsetgo.DecodeLimits{})
 }
 
+// Preview reduces ordinary 4:2:0 JPEGs during reconstruction. Preserve
+// the full gain map and diagnostics on the Ultra HDR path.
+func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if o.FullSize || len(data) > imagelimit.MaxBytes {
+		return d.DecodeLimited(data, o.Limits())
+	}
+	if m, err := ultrahdr.Find(ctx, data); err != nil || m != nil {
+		return d.DecodeLimited(data, o.Limits())
+	}
+	img, _, err := decodeRaster(data, o.Limits(), 0, image.Pt(o.MaxWidth, o.MaxHeight))
+	return img, err
+}
+
 func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*picsetgo.Image, error) {
 	if len(data) > imagelimit.MaxBytes {
 		return nil, imagelimit.ErrInputTooLarge
 	}
-	img, planes, err := decodeRaster(data, limits, 0)
+	img, planes, err := decodeRaster(data, limits, 0, image.Point{})
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +85,7 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	if err != nil {
 		img.Warnings = append(img.Warnings, err.Error())
 	} else if m != nil {
-		gain, _, err := decodeRaster(data[m.Offset:m.Offset+m.Size], limits, planes)
+		gain, _, err := decodeRaster(data[m.Offset:m.Offset+m.Size], limits, planes, image.Point{})
 		if errors.Is(err, picsetgo.ErrDecodeLimit) {
 			return nil, err
 		}
@@ -86,7 +103,7 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	return img, nil
 }
 
-func decodeRaster(data []byte, limits picsetgo.DecodeLimits, retained int64) (*picsetgo.Image, int64, error) {
+func decodeRaster(data []byte, limits picsetgo.DecodeLimits, retained int64, box image.Point) (*picsetgo.Image, int64, error) {
 	r := bytes.NewReader(data)
 	cfg, err := DecodeConfig(r)
 	if err != nil {
@@ -112,8 +129,12 @@ func decodeRaster(data []byte, limits picsetgo.DecodeLimits, retained int64) (*p
 		return nil, 0, err
 	}
 	var pixels image.Image
-	if fast := jpeg420.Decode(data, cfg); fast != nil {
+	out := previewscale.Fit(image.Pt(cfg.Width, cfg.Height), box)
+	if fast := jpeg420.DecodeTo(data, cfg, out); fast != nil {
 		pixels = fast
+		if fast.Bounds().Dx() < cfg.Width && fast.Bounds().Size() != out {
+			pixels = previewscale.Shrink(fast, out)
+		}
 	} else {
 		r.Reset(data)
 		pixels, err = stdjpeg.Decode(r)
@@ -227,7 +248,7 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 		}
 		b := data[m.Offset : m.Offset+m.Size]
 		out = append(out, picsetgo.CollectionEntry{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryGainMap, Name: "Ultra HDR gain map", Width: m.Width, Height: m.Height}, Decode: func(l picsetgo.DecodeLimits) (*picsetgo.Image, error) {
-			img, _, err := decodeRaster(b, l, 0)
+			img, _, err := decodeRaster(b, l, 0, image.Point{})
 			return img, err
 		}})
 	}

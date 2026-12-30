@@ -355,15 +355,7 @@ func decodeLimited(ctx context.Context, data []byte, l DecodeLimits, o *PreviewO
 }
 
 func (o PreviewOptions) fit(size image.Point) image.Point {
-	w, h := int64(size.X), int64(size.Y)
-	if w > int64(o.MaxWidth) || h > int64(o.MaxHeight) {
-		if int64(min(o.MaxWidth, imagelimit.MaxPixels))*h < int64(min(o.MaxHeight, imagelimit.MaxPixels))*w {
-			h, w = max(1, h*int64(o.MaxWidth)/w), int64(o.MaxWidth)
-		} else {
-			w, h = max(1, w*int64(o.MaxHeight)/h), int64(o.MaxHeight)
-		}
-	}
-	return image.Pt(int(w), int(h))
+	return previewscale.Fit(size, image.Pt(o.MaxWidth, o.MaxHeight))
 }
 
 func decodeSelected(ctx context.Context, d Decoder, data []byte, l DecodeLimits, o *PreviewOptions) (*Image, error) {

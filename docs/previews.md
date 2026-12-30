@@ -42,6 +42,13 @@ The output fits the requested box without enlargement. The default box is
 1024 × 1024. Set `FullSize` to skip resizing and native reduction. Decode
 limits still apply.
 
+- [JPEG](formats/jpeg.md) can reconstruct 4:2:0 images at half, quarter or
+  eighth resolution in pure Go. This can change fine details. Ultra HDR
+  and unsupported scan layouts use the full decoder.
+- [PNG](formats/png.md) can filter and scale RGB8 and RGBA8 scanlines.
+  [Lossless WebP](formats/webp.md) can stream rows from a bounded history
+  window. Both use the usual preview interpolation and preserve alpha.
+  The source limits still apply to all three optimizations.
 - [JPEG 2000](formats/jpeg2000.md) can reconstruct a smaller resolution
   before scaling. Preview pixels can differ from a resized full decode.
   The original dimensions still determine the decode budget.

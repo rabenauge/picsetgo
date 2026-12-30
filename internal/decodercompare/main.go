@@ -58,6 +58,7 @@ func baseline(data []byte, runs int) (reference, error) {
 }
 
 type benchmark struct {
+	memory  bool
 	runs    int
 	workers []*worker
 	out     *csv.Writer
@@ -72,12 +73,15 @@ func (b *benchmark) measure(suite string, data []byte) error {
 	if err != nil {
 		return err
 	}
+	if suite == "corpus" {
+		b.counts[info.Format]++
+	}
+	if b.memory {
+		return b.memoryRow(suite, info.Format, data)
+	}
 	ref, err := baseline(data, b.runs)
 	if err != nil {
 		return fmt.Errorf("%s: %w", info.Format, err)
-	}
-	if suite == "corpus" {
-		b.counts[info.Format]++
 	}
 	record := []string{suite, info.Format, fmt.Sprintf("%x", sha256.Sum256(data)), strconv.Itoa(len(data)), strconv.Itoa(ref.width), strconv.Itoa(ref.height), strconv.Itoa(ref.frames), strconv.FormatInt(ref.ns, 10)}
 	for _, w := range b.workers {
@@ -144,6 +148,7 @@ func run() error {
 	runtime.GOMAXPROCS(1)
 	runs := flag.Int("runs", 7, "odd number of timed decodes per engine and input")
 	path := flag.String("worker", "build/decoder-compare/worker", "native worker executable")
+	memory := flag.Bool("memory", false, "measure Go heap allocation without external workers")
 	photos := flag.Bool("photos", true, "include fixed-size photo workloads")
 	flag.Parse()
 	if flag.NArg() != 1 || *runs < 1 || *runs > 999 || *runs%2 == 0 {
@@ -155,17 +160,22 @@ func run() error {
 	}
 	out := csv.NewWriter(os.Stdout)
 	out.Comma = '\t'
-	b := benchmark{runs: *runs, out: out, counts: map[string]int{}}
-	header := []string{"suite", "format", "sha256", "bytes", "width", "height", "frames", "picsetgo_ns"}
-	for _, name := range []string{"magick", "vips", "qt"} {
-		w := &worker{name: name, path: *path, runs: *runs}
-		if err := w.start(); err != nil {
-			return err
-		}
-		defer w.close()
-		b.workers = append(b.workers, w)
-		for _, key := range []string{"status", "loader", "ns", "mae"} {
-			header = append(header, name+"_"+key)
+	b := benchmark{memory: *memory, runs: *runs, out: out, counts: map[string]int{}}
+	header := []string{"suite", "format", "sha256", "bytes", "width", "height", "frames"}
+	if *memory {
+		header = append(header, "allocated_bytes", "allocations")
+	} else {
+		header = append(header, "picsetgo_ns")
+		for _, name := range []string{"magick", "vips", "qt"} {
+			w := &worker{name: name, path: *path, runs: *runs}
+			if err := w.start(); err != nil {
+				return err
+			}
+			defer w.close()
+			b.workers = append(b.workers, w)
+			for _, key := range []string{"status", "loader", "ns", "mae"} {
+				header = append(header, name+"_"+key)
+			}
 		}
 	}
 	if err := out.Write(header); err != nil {
@@ -190,6 +200,10 @@ func run() error {
 		if err = b.measure("corpus", data); err != nil {
 			return fmt.Errorf("%s: %w", f.Name(), err)
 		}
+	}
+	out.Flush()
+	if err := out.Error(); err != nil {
+		return err
 	}
 	if len(b.counts) == 0 {
 		return fmt.Errorf("no regular files in corpus %q", flag.Arg(0))

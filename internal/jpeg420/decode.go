@@ -17,11 +17,18 @@ type decoder struct {
 	tables      [2]table
 	scan        bits
 	progressive bool
+	shift       uint
 }
 
 // Decode requires a config from image/jpeg and a checked padded plane budget.
 // Return nil for any unsupported marker, table layout or incomplete scan.
 func Decode(data []byte, cfg image.Config) *image.YCbCr {
+	return DecodeTo(data, cfg, image.Pt(cfg.Width, cfg.Height))
+}
+
+// DecodeTo reconstructs at 1, 1/2, 1/4 or 1/8 resolution. Round the
+// intermediate raster up so even partial edge blocks remain visible.
+func DecodeTo(data []byte, cfg image.Config, out image.Point) *image.YCbCr {
 	if cfg.ColorModel != color.YCbCrModel || cfg.Width*cfg.Height < 64*1024 ||
 		len(data) < 2 || string(data[:2]) != "\xff\xd8" {
 		return nil
@@ -31,17 +38,22 @@ func Decode(data []byte, cfg image.Config) *image.YCbCr {
 		return nil
 	}
 	w, h := (cfg.Width+15)&^15, (cfg.Height+15)&^15
+	for d.shift < 3 && cfg.Width>>(d.shift+1) >= out.X && cfg.Height>>(d.shift+1) >= out.Y {
+		d.shift++
+	}
 	if d.progressive {
 		return d.progressiveImage(cfg, w, h)
 	}
-	dst := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
+	dst := d.raster(cfg, w, h)
+	size := 8 >> d.shift
+	stride := dst.YStride
 	var ydc, cbdc, crdc int32
-	for y := 0; y < h; y += 16 {
-		for x := 0; x < w; x += 16 {
-			luma := dst.Y[y*w+x:]
+	for y := 0; y < h>>d.shift; y += 2 * size {
+		for x := 0; x < stride; x += 2 * size {
+			luma := dst.Y[y*stride+x:]
 			i := y/2*dst.CStride + x/2
-			if !d.block(0, &ydc, luma, w) || !d.block(0, &ydc, luma[8:], w) ||
-				!d.block(0, &ydc, luma[8*w:], w) || !d.block(0, &ydc, luma[8*w+8:], w) ||
+			if !d.block(0, &ydc, luma, stride) || !d.block(0, &ydc, luma[size:], stride) ||
+				!d.block(0, &ydc, luma[size*stride:], stride) || !d.block(0, &ydc, luma[size*stride+size:], stride) ||
 				!d.block(1, &cbdc, dst.Cb[i:], dst.CStride) || !d.block(1, &crdc, dst.Cr[i:], dst.CStride) {
 				return nil
 			}
@@ -53,7 +65,12 @@ func Decode(data []byte, cfg image.Config) *image.YCbCr {
 	if d.scan.n > 7 || len(rest) < 2 || string(rest[:2]) != "\xff\xd9" {
 		return nil
 	}
-	dst.Rect = image.Rect(0, 0, cfg.Width, cfg.Height)
+	return dst
+}
+
+func (d *decoder) raster(cfg image.Config, w, h int) *image.YCbCr {
+	dst := image.NewYCbCr(image.Rect(0, 0, w>>d.shift, h>>d.shift), image.YCbCrSubsampleRatio420)
+	dst.Rect = image.Rect(0, 0, ((cfg.Width-1)>>d.shift)+1, ((cfg.Height-1)>>d.shift)+1)
 	return dst
 }
 
@@ -165,11 +182,15 @@ func (d *decoder) block(id int, dc *int32, dst []byte, stride int) bool {
 	if d.scan.n < 0 {
 		return false
 	}
-	writeBlock(&b, rows, dst, stride)
+	d.writeBlock(&b, rows, dst, stride)
 	return true
 }
 
-func writeBlock(b *block, rows int, dst []byte, stride int) {
+func (d *decoder) writeBlock(b *block, rows int, dst []byte, stride int) {
+	if d.shift != 0 {
+		reducedIDCT(b, d.shift, dst, stride)
+		return
+	}
 	if rows == 0 {
 		// Match the fixed-point rounding in idctRows and idctCols.
 		v := clip(((b[0] << 17) + (1 << 19)) >> 20)

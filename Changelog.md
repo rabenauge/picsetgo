@@ -8,7 +8,7 @@ Planned for `0.6.4`.
 - Inspect layers, icons and previews. Edit Ultra HDR JPEG, MPO views, PowerVR v3 blocks and retro palettes.
 - Compare metadata, exchange JSON and XMP sidecars and process directories. See the [format matrix](docs/metadata/matrix.md).
 - Improve GIF palettes and compression, and preserve straight color during 16-bit AVIF conversion.
-- Speed up [decoding and JPEG 2000 previews](docs/verification/2026-12-30-decoder-optimizations.md) and [benchmark large images and encoders](docs/verification/2026-12-30-large-images.md).
+- Reduce memory use for [decoding and previews](docs/verification/2026-12-30-decoder-optimizations.md). Benchmark [decoder allocations](docs/verification/2026-12-30-decoder-memory.md), [large images and encoders](docs/verification/2026-12-30-large-images.md).
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3

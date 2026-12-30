@@ -51,3 +51,23 @@ func TestShrinkMatchesApproxBiLinear(t *testing.T) {
 		}
 	}
 }
+
+func TestRowsMatchShrink(t *testing.T) {
+	for _, size := range []image.Point{{1, 37}, {43, 1}, {43, 37}} {
+		src := image.NewNRGBA(image.Rectangle{Max: size})
+		rand.NewChaCha8([32]byte{13}).Read(src.Pix)
+		for _, box := range []image.Point{{1, 1}, {17, 17}, {31, 3}, {5, 9}, {42, 36}} {
+			dst := Fit(size, box)
+			r := NewRows(size, dst)
+			for y := range size.Y {
+				if r.Needed() {
+					copy(r.Current.Pix, src.Pix[y*src.Stride:])
+				}
+				r.Commit()
+			}
+			if !bytes.Equal(r.Output.Pix, Shrink(src, dst).Pix) {
+				t.Fatalf("source %v target %v", size, dst)
+			}
+		}
+	}
+}

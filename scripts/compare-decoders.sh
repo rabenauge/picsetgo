@@ -14,9 +14,11 @@ if ! [[ "$passes" =~ ^[1-9][0-9]*$ && "$runs" =~ ^[1-9][0-9]{0,2}$ ]] ||
 fi
 
 mkdir -p "$dir"
-pkg-config --print-errors --exists Qt6Gui vips 'MagickWand >= 7'
-"${CXX:-c++}" -std=c++17 -O3 -fPIC -DQT_NO_KEYWORDS scripts/decoder-compare.cpp \
-    -o "$dir/worker" $(pkg-config --cflags --libs Qt6Gui vips MagickWand)
+if [[ ${1:-} != --memory ]]; then
+    pkg-config --print-errors --exists Qt6Gui vips 'MagickWand >= 7'
+    "${CXX:-c++}" -std=c++17 -O3 -fPIC -DQT_NO_KEYWORDS scripts/decoder-compare.cpp \
+        -o "$dir/worker" $(pkg-config --cflags --libs Qt6Gui vips MagickWand)
+fi
 "${GO:-go}" build -tags="$tags" -o "$dir/driver" ./internal/decodercompare
 if [[ ! -d "$corpus" ]]; then
     if [[ -n "${DECODER_CORPUS:-}" ]]; then
@@ -35,6 +37,12 @@ if [[ -n "${DECODER_CPU:-}" ]]; then
 fi
 export GOMAXPROCS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export MAGICK_THREAD_LIMIT=1 VIPS_CONCURRENCY=1
+if [[ ${1:-} == --memory ]]; then
+    "${runner[@]}" "$dir/driver" -memory -runs "$runs" "$corpus" > "$dir/memory.tsv"
+    python3 scripts/decoder_memory.py "$dir/memory.tsv" > "$dir/memory.md"
+    echo "Wrote $dir/memory.md and $dir/memory.tsv"
+    exit 0
+fi
 files=()
 for ((i=1; i<=passes; ++i)); do
     echo "Decoder comparison $i/$passes using $corpus"

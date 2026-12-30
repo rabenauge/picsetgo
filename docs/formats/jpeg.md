@@ -22,7 +22,14 @@ The [inverse transform](../../internal/jpeg420/idct.go) uses the Go 1.27
 fixed-point arithmetic ([license](../../internal/jpeg420/LICENSE)).
 Other scan sequences, restart intervals, other sampling layouts and
 unsupported marker or table combinations go through `image/jpeg`.
-Both paths check the same raster and plane budgets.
+Both paths check the same raster and plane budgets. Progressive decoding
+advances the ten scans together and reuses a single row of MCU coefficients.
+
+For [bounded previews](../previews.md), the pure-Go 4:2:0 readers reconstruct
+4 × 4, 2 × 2 or 1 × 1 samples per 8 × 8 block when the target fits.
+They round partial edge blocks up before fitting the original aspect ratio.
+The low-pass transform can change preview pixels. Full-size and Ultra HDR
+decodes retain the complete inverse transform.
 
 JPEG export composites transparency over white. For `*image.NRGBA` input,
 the encoder reads opaque pixels directly and composites partially transparent

@@ -53,7 +53,7 @@ func inversePredictor(t *transform, pix []byte, h int32) []byte {
 	}
 	// The first pixel's predictor is mode 0 (opaque black).
 	pix[3] += 0xff
-	p, mask := int32(4), int32(1)<<t.bits-1
+	p := int32(4)
 	for x := int32(1); x < t.oldWidth; x++ {
 		// The rest of the first row's predictor is mode 1 (L).
 		pix[p+0] += pix[p-4]
@@ -62,8 +62,15 @@ func inversePredictor(t *transform, pix []byte, h int32) []byte {
 		pix[p+3] += pix[p-1]
 		p += 4
 	}
+	predictRows(t, pix, 1, h)
+	return pix
+}
+
+// pix starts with the reconstructed row immediately above start.
+func predictRows(t *transform, pix []byte, start, h int32) {
+	p, mask := 4*t.oldWidth, int32(1)<<t.bits-1
 	top, tilesPerRow := 0, nTiles(t.oldWidth, t.bits)
-	for y := int32(1); y < h; y++ {
+	for y := start; y < h; y++ {
 		// The first column's predictor is mode 2 (T).
 		pix[p+0] += pix[top+0]
 		pix[p+1] += pix[top+1]
@@ -185,7 +192,6 @@ func inversePredictor(t *transform, pix []byte, h int32) []byte {
 
 		}
 	}
-	return pix
 }
 
 // Mode 12 predicts from the left, above and upper-left pixel.
@@ -253,6 +259,12 @@ func inverseColorIndexing(t *transform, pix []byte, h int32) []byte {
 		return pix
 	}
 
+	dst := make([]byte, 4*t.oldWidth*h)
+	unpackColors(t, pix, dst, h)
+	return dst
+}
+
+func unpackColors(t *transform, pix, dst []byte, h int32) {
 	vMask, xMask, bitsPerPixel := uint32(0), int32(0), uint32(8>>t.bits)
 	switch t.bits {
 	case 1:
@@ -263,7 +275,7 @@ func inverseColorIndexing(t *transform, pix []byte, h int32) []byte {
 		vMask, xMask = 0x01, 0x07
 	}
 
-	d, p, v, dst := 0, 0, uint32(0), make([]byte, 4*t.oldWidth*h)
+	d, p, v := 0, 0, uint32(0)
 	for y := int32(0); y < h; y++ {
 		for x := int32(0); x < t.oldWidth; x++ {
 			if x&xMask == 0 {
@@ -281,7 +293,6 @@ func inverseColorIndexing(t *transform, pix []byte, h int32) []byte {
 			v >>= bitsPerPixel
 		}
 	}
-	return dst
 }
 
 func abs(x int32) int32 {

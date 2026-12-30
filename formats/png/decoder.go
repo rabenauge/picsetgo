@@ -6,6 +6,8 @@ package png
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
 	"image"
 	"image/png"
 	"io"
@@ -53,6 +55,24 @@ func (d Decoder) Decode(data []byte) (*picsetgo.Image, error) {
 	return &picsetgo.Image{Image: img, Format: d.Format(), Meta: map[string]any{
 		"width": img.Bounds().Dx(), "height": img.Bounds().Dy(),
 	}}, nil
+}
+
+// Preview keeps only the scanlines needed to filter and scale RGB8 and RGBA8.
+func (d Decoder) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	if !o.FullSize && pngimage.FitsHeader(data) {
+		w, h := int(binary.BigEndian.Uint32(data[16:])), int(binary.BigEndian.Uint32(data[20:]))
+		if err := o.Limits().CheckRaster(w, h, 4); err != nil {
+			return nil, err
+		}
+		pixels, err := pngimage.Preview(ctx, data, image.Pt(o.MaxWidth, o.MaxHeight))
+		if err != nil {
+			return nil, err
+		}
+		if pixels != nil {
+			return &picsetgo.Image{Image: pixels, Format: d.Format(), Meta: map[string]any{"width": w, "height": h}}, nil
+		}
+	}
+	return d.Decode(data)
 }
 
 // Decode reads the default image with its original pixel precision and transparency.

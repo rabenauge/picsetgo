@@ -85,3 +85,16 @@ func render(raw *codec.FloatImage, depth int, associated, ycbcr bool) image.Imag
 	}
 	return out
 }
+
+// roundSamples restores PicSetGo's nearest-integer scaling in place.
+// The codec truncates s*65535/maxSample. With 9–15 input bits the
+// expansion is injective, so rounding up the inverse recovers s exactly.
+func roundSamples(pix []byte, depth int) {
+	maxSample := uint32(1)<<depth - 1
+	for len(pix) >= 2 {
+		v := uint32(binary.BigEndian.Uint16(pix))
+		s := (v*maxSample + 65534) / 65535
+		binary.BigEndian.PutUint16(pix, uint16((s*65535+maxSample/2)/maxSample))
+		pix = pix[2:]
+	}
+}

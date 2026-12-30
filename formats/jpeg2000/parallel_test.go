@@ -11,14 +11,17 @@ import (
 	_ "github.com/rabenauge/picsetgo/formats/jpeg2000"
 )
 
-func TestParallelHTJ2K(t *testing.T) {
+func TestParallelHTJ2K(t *testing.T) { testParallelJPEG2000(t, true) }
+func TestParallelPart1(t *testing.T) { testParallelJPEG2000(t, false) }
+
+func testParallelJPEG2000(t *testing.T, ht bool) {
 	src := image.NewGray(image.Rect(0, 0, 128, 96))
 	for i := range src.Pix {
 		src.Pix[i] = byte(i*17 + i/13)
 	}
 	var data bytes.Buffer
 	opts := codec.DefaultOptions()
-	opts.Format, opts.HighThroughput, opts.Lossless = codec.FormatJ2K, true, true
+	opts.Format, opts.HighThroughput, opts.Lossless = codec.FormatJ2K, ht, true
 	if err := codec.Encode(&data, src, opts); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +35,7 @@ func TestParallelHTJ2K(t *testing.T) {
 					return
 				}
 				if !bytes.Equal(got.Image.(*image.Gray).Pix, src.Pix) {
-					t.Error("wrong HTJ2K pixels")
+					t.Error("wrong JPEG 2000 pixels")
 					return
 				}
 			}

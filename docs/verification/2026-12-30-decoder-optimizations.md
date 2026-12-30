@@ -92,3 +92,64 @@ codes directly, saving 429,888 allocated bytes per 4K decode.
 length table on the stack. The two tiny ETC1S fixtures emphasize setup
 costs. Treat small timing differences cautiously. Even the JPEG control
 varied despite identical decoder source in the baseline and final builds.
+
+## Preview and full decode follow-up
+
+Baseline `141141d`, default Go build tags, same machine and single-core
+timing loop as above. Each row gives the median of five paired passes,
+alternating build order. B/op is the median of the per-pass mean Go heap
+bytes allocated per call. See the [decoder memory report](2026-12-30-decoder-memory.md)
+for full decodes across the corpus.
+
+### Previews in a 128 × 128 box
+
+| Input | Before (ms) | After (ms) | Time change | Before (B/op) | After (B/op) |
+|---|---:|---:|---:|---:|---:|
+| JPEG baseline, 1920 × 1080 | 5.926 | 2.835 | −52.2% | 3,208,053 | 119,666 |
+| JPEG baseline, 6000 × 4000 | 115.703 | 44.114 | −61.9% | 36,082,532 | 643,947 |
+| JPEG progressive, 3840 × 2160 | 94.589 | 53.260 | −43.7% | 38,957,931 | 463,712 |
+| PNG RGB, 1920 × 1080 | 16.041 | 14.449 | −9.9% | 8,455,775 | 173,740 |
+| PNG RGB with metadata, 3840 × 2160 | 145.828 | 140.786 | −3.5% | 33,341,024 | 196,266 |
+| PNG RGBA texture, 4000 × 4000 | 292.722 | 288.559 | −1.4% | 64,196,192 | 224,938 |
+| WebP lossless, 1920 × 1080 | 18.778 | 17.980 | −4.2% | 8,353,621 | 1,218,514 |
+| WebP lossless, 3840 × 2160 | 142.263 | 140.272 | −1.4% | 34,092,472 | 2,168,376 |
+
+All PNG and WebP preview pixel hashes matched. Both decoders still read
+the full compressed image. Their main benefit is lower allocation.
+The reduced JPEG inverse transform changes fine detail. To check it,
+we decoded each JPEG with Go's `image/jpeg` and averaged 8-bit RGB values
+over each output pixel's source rectangle with edges rounded down.
+Mean absolute channel error against that reference fell from 6.41 to
+2.04 for Full HD, 4.65 to 2.59 for 24 MP and 5.59 to 2.67 for progressive
+4K. These three samples do not predict quality for every JPEG.
+
+### Full resolution
+
+| Input | Before (ms) | After (ms) | Time change | Before (B/op) | After (B/op) |
+|---|---:|---:|---:|---:|---:|
+| JPEG progressive, 3840 × 2160 | 95.519 | 84.629 | −11.4% | 38,916,910 | 12,669,739 |
+| JP2 RGB, 12-bit, 960 × 540 | 494.111 | 492.893 | −0.2% | 64,773,197 | 46,070,701 |
+
+The ten-scan JPEG decoder reuses a row of coefficients. The 12-bit JP2
+decoder reuses integer output samples. Its single-image timing barely
+changed. The test file came from the large RGB PNG via
+`magick rgb-metadata-4k.png -resize '960x540!' -alpha off -depth 12 -quality 100 jp2:photo12.jp2`.
+Full-resolution pixel hashes matched for both timed files, all twelve
+large fixtures and 430 local repository and Go test images.
+
+### Concurrent JPEG 2000
+
+Four goroutines each decoded the same in-memory file and checked the
+SHA-256 of their own output. These are elapsed times for the whole batch
+on logical CPUs 1–4 with `GOMAXPROCS=4`, medians of three paired runs
+after warm-up. All hashes matched. System load varied between runs.
+
+| Input | Before (ms) | After (ms) |
+|---|---:|---:|
+| JP2, 512 × 512 | 548 | 183 |
+| J2K, 512 × 512 | 653 | 286 |
+| JP2, 12-bit, 960 × 540 | 2,312 | 734 |
+
+The speedup applies to independent calls on recognized Part 1 inputs.
+Each concurrent call has its own memory budget. HTJ2K reconstruction
+remains serialized. See the [parallel benchmark](../testing.md#jpeg-2000).

@@ -1,5 +1,7 @@
 import unittest
 
+from decoder_memory import report as memory_report
+
 from decoder_report import combine, paired, PEERS
 from decoder_history import align, report as history
 
@@ -16,6 +18,16 @@ def sample(psg, native, status="ok"):
 
 
 class DecoderReportTest(unittest.TestCase):
+    def test_memory_summary(self):
+        row = dict(sample(1, 1), allocated_bytes="900", allocations="19")
+        other = dict(row, allocated_bytes="1100", allocations="21", sha256="largest")
+        photo = dict(row, suite="photo", allocated_bytes="1500")
+        summary = memory_report([row, other, photo])
+        self.assertIn("| png | 2 | 1,000.0 | 20.0 | 1,100 | 10 × 10 · `largest` |", summary)
+        self.assertIn("| png | 10 × 10 | 1,500 | 19 | 15.00 |", summary)
+        with self.assertRaises(ValueError):
+            memory_report([photo])
+
     def test_paired_ratios_exclude_mismatches(self):
         rows = [sample(1000, 9000), sample(4000, 4000), sample(5000, 10000),
                 sample(1, 200000, "pixels")]

@@ -9,6 +9,8 @@ import (
 	"image/png"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 )
 
 func rgbFixture(t *testing.T, first byte, adjust int, corrupt bool) []byte {
@@ -141,6 +143,29 @@ func TestDamagedRGB(t *testing.T) {
 	for _, p := range [][]byte{crc, crc[:len(crc)-1], rgbFixture(t, 5, 0, false), rgbFixture(t, 0, -1, false), rgbFixture(t, 3, 1, false), rgbFixture(t, 0, 0, true)} {
 		if _, err := Decode(p); err == nil {
 			t.Fatal("accepted invalid PNG")
+		}
+	}
+}
+
+func TestPreviewRows(t *testing.T) {
+	for _, kind := range []byte{2, 6} {
+		for _, metadata := range []bool{false, true} {
+			data := truecolorFixture(t, 4, 0, false, kind, metadata)
+			full, err := png.Decode(bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			box := image.Pt(53, 100)
+			want := previewscale.Shrink(full, previewscale.Fit(full.Bounds().Size(), box))
+			got, err := Preview(t.Context(), data, box)
+			if err != nil || got == nil || got.Bounds() != want.Bounds() || !bytes.Equal(got.(*image.NRGBA).Pix, want.Pix) {
+				t.Fatalf("kind %d metadata %v: %v", kind, metadata, err)
+			}
+		}
+	}
+	for _, bad := range [][]byte{rgbFixture(t, 0, 1, false), rgbFixture(t, 0, -1, false), rgbFixture(t, 0, 0, true), rgbFixture(t, 5, 0, false)} {
+		if _, err := Preview(t.Context(), bad, image.Pt(1, 1)); err == nil {
+			t.Fatal("accepted corrupt stream")
 		}
 	}
 }

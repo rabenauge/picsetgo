@@ -1,6 +1,7 @@
 package pngimage
 
 import (
+	"context"
 	"encoding/binary"
 	"hash/crc32"
 	"image"
@@ -8,11 +9,25 @@ import (
 	"io"
 
 	"github.com/klauspost/compress/zlib"
+	"github.com/rabenauge/picsetgo/internal/previewscale"
 )
 
 // decodeRGB handles large non-interlaced RGB8 and RGBA8 rasters.
 // FitsHeader has already checked the dimensions and budget.
 func decodeRGB(data []byte) (image.Image, error) {
+	return decodeRows(context.Background(), data, image.Point{})
+}
+
+// Preview decodes supported truecolor images into two scanlines. A nil
+// result with no error requests the regular decoder.
+func Preview(ctx context.Context, data []byte, box image.Point) (image.Image, error) {
+	if !FitsHeader(data) {
+		return nil, nil
+	}
+	return decodeRows(ctx, data, box)
+}
+
+func decodeRows(ctx context.Context, data []byte, box image.Point) (image.Image, error) {
 	w := int(binary.BigEndian.Uint32(data[16:]))
 	h := int(binary.BigEndian.Uint32(data[20:]))
 	if len(data) < 58 || w*h < 64*1024 || data[24] != 8 || (data[25] != 2 && data[25] != 6) || string(data[26:29]) != "\x00\x00\x00" ||
@@ -34,9 +49,13 @@ func decodeRGB(data []byte) (image.Image, error) {
 	}
 	defer r.Close()
 	var out image.Image
-	var pix []byte
+	var pix, prev []byte
 	rect := image.Rect(0, 0, w, h)
-	if alpha || key != nil {
+	var rows *previewscale.Rows
+	if size := previewscale.Fit(rect.Size(), box); size != rect.Size() {
+		rows = previewscale.NewRows(rect.Size(), size)
+		out, prev = rows.Output, rows.Previous.Pix
+	} else if alpha || key != nil {
 		dst := image.NewNRGBA(rect)
 		out, pix = dst, dst.Pix
 	} else {
@@ -48,12 +67,22 @@ func decodeRGB(data []byte) (image.Image, error) {
 		channels = 4
 	}
 	line := make([]byte, 1+w*channels)
-	prev := pix[:w*4] // Zero on the first row.
+	if rows == nil {
+		prev = pix[:w*4]
+	} // Zero on the first row.
 	for y := range h {
 		if _, err := io.ReadFull(r, line); err != nil {
 			return nil, png.FormatError(err.Error())
 		}
-		dst := pix[y*w*4:][:w*4]
+		var dst []byte
+		if rows != nil {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			dst = rows.Current.Pix
+		} else {
+			dst = pix[y*w*4:][:w*4]
+		}
 		if alpha {
 			if !expandRGBA(dst, prev, line[1:], line[0]) {
 				return nil, png.FormatError("bad filter type")
@@ -71,6 +100,9 @@ func decodeRGB(data []byte) (image.Image, error) {
 			}
 		}
 		prev = dst
+		if rows != nil {
+			rows.Commit()
+		}
 	}
 	// Read through the zlib checksum and reject excess pixel data.
 	n, err := r.Read(line[:1])
