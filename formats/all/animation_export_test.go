@@ -225,3 +225,158 @@ func TestAnimationStraightRGBA(t *testing.T) {
 		}
 	}
 }
+
+func TestAnimationChangedRegions(t *testing.T) {
+	reg, err := all.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		format    string
+		low, wide bool
+	}{
+		{format: "apng"}, {format: "apng", wide: true}, {format: "webp"}, {format: "webp", low: true},
+	} {
+		src := &picsetgo.Image{Meta: map[string]any{"plays": uint32(3)}}
+		for i := range 5 {
+			r := image.Rect(-2+i, 7, 17+i, 20)
+			// Different origins, padded strides, transparent erasure, a change
+			// under zero alpha, an exact repeat and a final edge pixel.
+			var pixels image.Image
+			if tc.wide {
+				p := image.NewNRGBA64(r.Inset(-2)).SubImage(r).(*image.NRGBA64)
+				c := color.NRGBA64{R: 0x1234, A: 65535}
+				if i >= 1 {
+					c.A = 0
+				}
+				if i >= 2 {
+					c.R++
+				}
+				p.SetNRGBA64(r.Min.X+5, r.Min.Y+3, c)
+				if i == 4 {
+					p.SetNRGBA64(r.Max.X-1, r.Max.Y-1, color.NRGBA64{B: 0x1234, A: 0x8081})
+				}
+				pixels = p
+			} else {
+				p := image.NewNRGBA(r.Inset(-2)).SubImage(r).(*image.NRGBA)
+				c := color.NRGBA{R: 34, A: 255}
+				if i >= 1 {
+					c.A = 0
+				}
+				if i >= 2 {
+					c.R++
+				}
+				p.SetNRGBA(r.Min.X+5, r.Min.Y+3, c)
+				if i == 4 {
+					p.SetNRGBA(r.Max.X-1, r.Max.Y-1, color.NRGBA{B: 34, A: 128})
+				}
+				pixels = p
+			}
+			src.Frames = append(src.Frames, picsetgo.AnimationFrame{Image: pixels, Delay: i + 1})
+		}
+		src.Image = src.Frames[0].Image
+		opts := &picsetgo.EncodeOptions{}
+		if tc.low {
+			opts.FormatOptions = &webp.EncodeOptions{LowMemory: true}
+		}
+		out, err := picsetgo.EncodeBytes(src, tc.format, opts)
+		if err != nil {
+			t.Fatal(tc, err)
+		}
+		gotFrames, err := picsetgo.DecodeAnimation(out, picsetgo.DecodeLimits{})
+		if err != nil || len(gotFrames.Frames) != len(src.Frames) {
+			t.Fatal(tc, err)
+		}
+		for i, frame := range src.Frames {
+			report, err := picsetgo.ComparePixels(t.Context(), &picsetgo.Image{Image: frame.Image}, &picsetgo.Image{Image: gotFrames.Frames[i].Image})
+			if err != nil || report.Status != picsetgo.PixelsIdentical {
+				t.Fatal(tc, i, report, err)
+			}
+		}
+		key := tc.format
+		if key == "apng" {
+			key = "png"
+		}
+		m, err := reg.Read(t.Context(), key, bytes.NewReader(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := m.Animation
+		if a == nil || a.FrameCount != 5 || *a.LoopCount != 3 {
+			t.Fatal(tc, a)
+		}
+		for i, f := range a.FrameMetadata {
+			o := a.FrameOffsets[i]
+			got := image.Rect(o.X, o.Y, o.X+f.Width, o.Y+f.Height)
+			want := image.Rect(5, 3, 6, 4)
+			switch i {
+			case 0:
+				want = image.Rect(0, 0, 19, 13)
+			case 3:
+				want = image.Rect(0, 0, 1, 1)
+			case 4:
+				want = image.Rect(18, 12, 19, 13)
+			}
+			if key == "webp" {
+				want.Min.X &^= 1
+				want.Min.Y &^= 1
+			}
+			if got != want || a.FrameDurations[i] != float64(10*(i+1)) {
+				t.Errorf("%+v frame %d got %v at %v ms, want %v", tc, i, got, a.FrameDurations[i], want)
+			}
+		}
+	}
+}
+
+func TestLossyWebPRepeatedFrame(t *testing.T) {
+	a := image.NewNRGBA(image.Rect(0, 0, 32, 28))
+	for i := range a.Pix {
+		a.Pix[i] = byte(i * 29)
+	}
+	b := image.NewNRGBA(a.Rect)
+	copy(b.Pix, a.Pix)
+	b.SetNRGBA(7, 13, color.NRGBA{G: 255, A: 80})
+	src := &picsetgo.Image{Image: a, Frames: []picsetgo.AnimationFrame{{Image: a}, {Image: b}, {Image: b}}}
+	data, err := picsetgo.EncodeBytes(src, "webp", &picsetgo.EncodeOptions{FormatOptions: &webp.EncodeOptions{Quality: 80}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := picsetgo.DecodeAnimation(data, picsetgo.DecodeLimits{})
+	if err != nil || len(got.Frames) != 3 {
+		t.Fatal(err)
+	}
+	prev := got.Frames[1].Image.(*image.NRGBA)
+	last := got.Frames[2].Image.(*image.NRGBA)
+	if !bytes.Equal(prev.Pix, last.Pix) {
+		t.Error("repeated frame changed")
+	}
+	if prev.NRGBAAt(7, 13).A != 80 || prev.NRGBAAt(3, 3) != got.Frames[0].Image.(*image.NRGBA).NRGBAAt(3, 3) {
+		t.Error("wrong lossy patch")
+	}
+}
+
+func TestAPNGPaletteChanges(t *testing.T) {
+	// Equal index data can display different colors when the palette changes.
+	frames := make([]picsetgo.AnimationFrame, 2)
+	for i := range frames {
+		p := image.NewPaletted(image.Rect(0, 0, 9, 7), color.Palette{
+			color.RGBA{A: 255}, nil, color.NRGBA{R: byte(i + 1), G: 77, A: 0},
+		})
+		p.SetColorIndex(3, 4, 2)
+		frames[i] = picsetgo.AnimationFrame{Image: p, Delay: 5}
+	}
+	src := &picsetgo.Image{Image: frames[0].Image, Frames: frames}
+	data, err := picsetgo.EncodeBytes(src, "apng", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := picsetgo.DecodeAnimation(data, picsetgo.DecodeLimits{})
+	if err != nil || len(got.Frames) != 2 {
+		t.Fatal(err)
+	}
+	for i, frame := range got.Frames {
+		if frame.Image.At(3, 4) != frames[i].Image.At(3, 4) {
+			t.Fatalf("frame %d got %#v, want %#v", i, frame.Image.At(3, 4), frames[i].Image.At(3, 4))
+		}
+	}
+}

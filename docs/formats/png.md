@@ -23,14 +23,19 @@ picsetgo -entry 1 -o frame.png animation.png
 The PNG encoder writes a still image. Use [the export API](../go.md#shared-export-api) to set compression. The [animation metadata guide](../metadata/animation.md) covers APNG playback changes.
 
 For opaque `*image.NRGBA64` and `*image.RGBA64` stills, the encoder reads
-16-bit RGB directly from the source buffer. Images with transparency use
-the standard Go PNG encoder's alpha conversion.
+16-bit RGB directly from the source buffer. It writes transparent images
+row by row, retaining all 16 bits of straight RGBA, including RGB under
+zero alpha in `*image.NRGBA64`. It converts premultiplied `*image.RGBA64`
+samples to straight alpha at 16-bit precision.
 
 ## APNG export
 
 The built-in `apng` encoder accepts the same compression options as `png`.
-It writes displayed frames as full RGBA canvases with source blending.
-The first frame doubles as the default image. An input without frames
+The first frame fills the canvas and doubles as the default image. Later
+frames replace the rectangle enclosing the changes, including pixels
+that become transparent. Repeated frames replace one pixel to keep
+their own timing. The encoder reuses row buffers and the compressor
+across frames. An input without frames
 produces a regular PNG. `picsetgo.DecodeAnimation` reads playback, excluding
 a separate poster. Both variants use the `png` metadata adapter.
 

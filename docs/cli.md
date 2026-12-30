@@ -50,6 +50,8 @@ For lossless stills and animations, `-webp-low-memory` reduces encoder
 memory use and can increase file size. It requires `-webp-quality 0` or
 omitting the quality flag.
 The default `-animation auto` keeps playback when the target supports it.
+APNG and animated WebP can store changed rectangles automatically.
+Use `-metadata-json` to inspect the saved frame sizes and offsets.
 For a separate APNG poster, use `-entry 0` to export the poster alone.
 
 ## Compare metadata

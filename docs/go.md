@@ -159,6 +159,8 @@ Use `"webp"` for lossless 8-bit output. Pass
 memory use with potentially larger files. See [WebP options](formats/webp.md)
 for lossy color. `DecodeAnimation` skips a separate APNG poster. Ordinary
 `Decode` returns the default PNG image and all frames of animated WebP.
+Both animation encoders can store partial frames automatically.
+`DecodeAnimation` still returns full displayed canvases.
 For large files, [open a collection](collections.md) to read individual frames.
 
 For a custom animation, set `Image.Image` to the first image and populate

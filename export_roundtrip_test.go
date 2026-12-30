@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/gif"
 	"image/png"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
@@ -231,6 +232,27 @@ func TestPNG16MatchesStandardEncoder(t *testing.T) {
 					t.Fatalf("%T opaque=%t level=%d: output or source changed: %v", img, opaque, level, err)
 				}
 			}
+		}
+	}
+}
+
+func TestPNG16AlphaMultiChunk(t *testing.T) {
+	// Incompressible rows span several IDATs and exercise all low bits.
+	src := image.NewNRGBA64(image.Rect(0, 0, 131, 97))
+	rng := rand.New(rand.NewPCG(1234, 5678))
+	for i := range src.Pix {
+		src.Pix[i] = byte(rng.Uint32())
+	}
+	img := &Image{Image: src}
+	for _, level := range []png.CompressionLevel{png.DefaultCompression, png.NoCompression, png.BestSpeed, png.BestCompression} {
+		var want bytes.Buffer
+		enc := png.Encoder{CompressionLevel: level}
+		if err := enc.Encode(&want, src); err != nil {
+			t.Fatal(err)
+		}
+		data, err := EncodeBytes(img, "png", &EncodeOptions{FormatOptions: &PNGOptions{CompressionLevel: level}})
+		if err != nil || !bytes.Equal(data, want.Bytes()) {
+			t.Fatalf("level %v: encoded bytes differ: %v", level, err)
 		}
 	}
 }

@@ -40,9 +40,12 @@ var samples = []sample{
 		options: &picsetgo.EncodeOptions{FormatOptions: &webp.EncodeOptions{Quality: 80}}},
 	{name: "png-alpha-1080p", format: "png", size: image.Pt(1920, 1080), source: alpha},
 	{name: "png-16bit", format: "png", size: image.Pt(512, 384), source: highDepth},
+	{name: "png-16bit-alpha", format: "png", size: image.Pt(512, 384), source: highDepthAlpha},
 	{name: "tiff-16bit", format: "tiff", size: image.Pt(512, 384), source: highDepth},
 	{name: "gif-animation", format: "gif", size: image.Pt(256, 160), frames: 4, source: animation},
 	{name: "apng-animation", format: "apng", size: image.Pt(256, 160), frames: 4, source: animation},
+	{name: "apng-local", format: "apng", size: image.Pt(256, 160), frames: 4, source: localChanges},
+	{name: "webp-local", format: "webp", size: image.Pt(256, 160), frames: 4, source: localChanges},
 	{name: "webp-animation", format: "webp", size: image.Pt(256, 160), frames: 4, source: animation},
 	{name: "webp-animation-low-memory", format: "webp", size: image.Pt(256, 160), frames: 4, source: animation,
 		options: &picsetgo.EncodeOptions{FormatOptions: &webp.EncodeOptions{LowMemory: true}}},
@@ -95,6 +98,35 @@ func highDepth(testing.TB) *picsetgo.Image {
 		}
 	}
 	return &picsetgo.Image{Image: img}
+}
+
+func highDepthAlpha(t testing.TB) *picsetgo.Image {
+	src := highDepth(t)
+	img := src.Image.(*image.NRGBA64)
+	for y := range img.Rect.Dy() {
+		for x := range img.Rect.Dx() {
+			c := img.NRGBA64At(x, y)
+			c.A = uint16((x + y) * 73)
+			img.SetNRGBA64(x, y, c)
+		}
+	}
+	return src
+}
+
+func localChanges(testing.TB) *picsetgo.Image {
+	frames := make([]picsetgo.AnimationFrame, 4)
+	for i := range frames {
+		img := image.NewNRGBA(image.Rect(0, 0, 256, 160))
+		for y := range img.Rect.Dy() {
+			for x := range img.Rect.Dx() {
+				img.SetNRGBA(x, y, color.NRGBA{R: byte(x), G: byte(y), B: byte(x ^ y), A: 255})
+			}
+		}
+		r := image.Rect(31, 51, 55, 75).Add(image.Pt(8*i, 0))
+		draw.Draw(img, r, image.Transparent, image.Point{}, draw.Src)
+		frames[i] = picsetgo.AnimationFrame{Image: img, Delay: 10}
+	}
+	return &picsetgo.Image{Image: frames[0].Image, Frames: frames}
 }
 
 func animation(testing.TB) *picsetgo.Image {

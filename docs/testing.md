@@ -53,7 +53,8 @@ preparation happen before timing starts.
 
 JPEG, PNG and all WebP settings share a 570 × 375 photo. The 1080p
 cases use the same transparent image for JPEG compositing over white and
-PNG export with alpha. Other cases cover opaque 16-bit PNG and TIFF, and four-frame GIF,
+PNG export with alpha. Other cases cover opaque and transparent 16-bit PNG,
+opaque 16-bit TIFF and four-frame GIF,
 APNG and WebP animations. Loading and previews also cover Nikon NEF, AVIF,
 DDS, ILBM and Koala. The regular Go tests check the sample dimensions,
 formats, frame counts and preview bounds.
@@ -66,6 +67,11 @@ the encoded bytes with Go's standard encoders, including strided subimages.
 Use `make benchmark-encode BENCH_FILTER='^webp-(lossless|animation)'`
 to compare the default and low-memory lossless searches on the same
 photo and animation. Compare `encoded-B/op` as well as time and allocations.
+
+Run `make benchmark-encode BENCH_FILTER='(apng|webp-local|webp-animation|png-16bit)'`
+to check animation and 16-bit PNG export. The `-local` cases move a
+transparent square across a fixed background. The `-animation` cases
+change pixels across most of the canvas.
 
 The Make targets set `GOMAXPROCS=1` with `-cpu=1` and a target time
 of 300 ms per case. Use `BENCHTIME=1x` for a quick smoke test. To compare

@@ -40,8 +40,15 @@ The encoder uses
 
 ## Animated WebP
 
-The same options apply to each frame. The encoder stores full displayed
-canvases, replacing all pixels including transparent areas. It rounds
+The same options apply to each frame. The first frame fills the canvas.
+Later frames can replace just the changed rectangle, including areas
+cleared to transparent. WebP requires even offsets, so the rectangle may
+extend one pixel to the left or top. The encoder keeps a full frame when
+cropping saves less than one eighth of the area or the image lacks
+`SubImage`. Repeated frames retain their timing. Lossy compression operates
+on each stored rectangle, so colors near its edges may vary.
+
+The encoder rounds
 cumulative playback times to milliseconds to limit drift. It rejects frame
 durations above 16,777,215 ms after rounding and play counts above 65,535.
 A play count of zero repeats forever. The encoder buffers compressed

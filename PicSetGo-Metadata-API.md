@@ -131,6 +131,8 @@ Mit `metadata.Diff(vorher, nachher)` lassen sich normalisierte Felder, Bildzeite
 
 Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne Neukodierung ändern. Schleifenzähler sind bei GIF, APNG und animiertem WebP bearbeitbar. Bildnamen stammen beispielsweise aus den `NAME`-Chunks von IFF ANIM.
 
+Beim Export von APNG und animiertem WebP können Folgeframes nur den geänderten Bereich enthalten. Die Framegröße und der Versatz beschreiben den gespeicherten Ausschnitt. Die Größe der Leinwand bleibt gleich.
+
 ## 6. Dokumente und mehrseitige Bilder 🟡
 
 - ✅ [JPEG-LS](docs/formats/jpegls.md) liefert die Kommentare vor dem ersten Scan, die Bittiefe, die Kanalzahl und den NEAR-Wert in `Technical.Compression`.

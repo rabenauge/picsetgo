@@ -22,6 +22,8 @@
 // Use [DecodeAnimation] for all APNG frames. [Decode] reads the default
 // PNG image and loads all frames for animated WebP. Use "apng" or "webp"
 // with [Encode] to preserve playback, or "png" for a still.
+// Both animation encoders can store changed rectangles. [DecodeAnimation]
+// reconstructs each displayed canvas.
 // Import formats/webp to export still and animated WebP losslessly by default,
 // or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
 // Set webp.EncodeOptions.LowMemory for a streaming lossless search that

@@ -101,6 +101,8 @@ Indices start at zero. The third command saves the third displayed frame,
 including pixels carried over from earlier frames. The next commands export
 the entire animation as APNG and lossless WebP, verify the WebP pixels
 and [compare playback and metadata](docs/metadata/api.md#compare-two-files).
+APNG and animated WebP can store small changes as partial frames.
+Repeated frames keep their own durations.
 For [lossless WebP](docs/formats/webp.md#writing), add `-webp-low-memory` to
 reduce encoder memory use at the cost of potentially larger files.
 

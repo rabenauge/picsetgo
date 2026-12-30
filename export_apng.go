@@ -1,14 +1,13 @@
 package picsetgo
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
-	"hash/crc32"
 	"image"
-	"image/color"
 	"io"
 	"math"
+
+	"github.com/rabenauge/picsetgo/internal/framearea"
 )
 
 type apngEncoder struct{}
@@ -18,25 +17,6 @@ func (apngEncoder) FormatInfo() ExportFormatInfo {
 		FormatInfo:        FormatInfo{Format: "apng", Description: "Animated PNG", Extensions: []string{".apng"}, MimeTypes: []string{"image/apng"}},
 		SupportsAnimation: true, SupportsTransparency: true, SupportsPartialAlpha: true, MaxBitDepth: 16,
 	}
-}
-
-// All frames share one IHDR. Force straight RGBA even when an individual
-// frame happens to be opaque, paletted or grayscale.
-type apngRaster struct {
-	image.Image
-	model color.Model
-}
-
-func (r apngRaster) Opaque() bool            { return false }
-func (r apngRaster) ColorModel() color.Model { return r.model }
-func (r apngRaster) At(x, y int) color.Color {
-	c := r.Image.At(x, y)
-	if r.model == color.NRGBA64Model {
-		if v, ok := c.(color.NRGBA); ok {
-			return expandPixel(v)
-		}
-	}
-	return c
 }
 
 func (apngEncoder) Encode(w io.Writer, img *Image, options any) error {
@@ -50,10 +30,10 @@ func (apngEncoder) Encode(w io.Writer, img *Image, options any) error {
 	if p.Plays > math.MaxInt32 {
 		return fmt.Errorf("APNG play count exceeds %d", math.MaxInt32)
 	}
-	model := color.NRGBAModel
+	bpp := 4
 	for i, f := range img.Frames {
 		if pixelInfo(&Image{Image: f.Image}).SampleBits > 8 {
-			model = color.NRGBA64Model
+			bpp = 8
 		}
 		t := p.Timing[i]
 		a, b := t.Ticks, t.TimeBase
@@ -67,75 +47,45 @@ func (apngEncoder) Encode(w io.Writer, img *Image, options any) error {
 		}
 		p.Timing[i] = t
 	}
+	level, err := pngCompression(options)
+	if err != nil {
+		return err
+	}
+	var stream pngStream
+	if err := stream.start(w, p.Size, bpp, level); err != nil {
+		return err
+	}
 	be := binary.BigEndian
-	var seq uint32
-	var buf bytes.Buffer
+	var control [8]byte
+	be.PutUint32(control[:], uint32(len(p.Timing)))
+	be.PutUint32(control[4:], p.Plays)
+	if err := pngChunk(w, "acTL", control[:]); err != nil {
+		return err
+	}
+
+	areas := framearea.Tracker{Reused: img.Format == "gif"}
 	err = p.ForEach(func(i int, pixels image.Image) error {
-		buf.Reset()
-		if err := (pngEncoder{}).Encode(&buf, &Image{Image: apngRaster{pixels, model}}, options); err != nil {
-			return err
-		}
-		data := buf.Bytes()
-		if i == 0 {
-			// Keep the PNG signature and IHDR. IDAT is the first displayed frame.
-			if _, err := w.Write(data[:33]); err != nil {
-				return err
-			}
-			control := be.AppendUint32(nil, uint32(len(p.Timing)))
-			if err := pngChunk(w, "acTL", be.AppendUint32(control, p.Plays)); err != nil {
-				return err
-			}
+		r := areas.Next(pixels)
+		if r.Empty() {
+			// Preserve duplicate frames and their exact durations.
+			r = image.Rect(0, 0, 1, 1)
 		}
 		var ctl [26]byte
-		be.PutUint32(ctl[:], seq)
-		seq++
-		copy(ctl[4:12], data[16:24])
+		stream.sequence(ctl[:])
+		be.PutUint32(ctl[4:], uint32(r.Dx()))
+		be.PutUint32(ctl[8:], uint32(r.Dy()))
+		be.PutUint32(ctl[12:], uint32(r.Min.X))
+		be.PutUint32(ctl[16:], uint32(r.Min.Y))
 		be.PutUint16(ctl[20:], uint16(p.Timing[i].Ticks))
 		be.PutUint16(ctl[22:], uint16(p.Timing[i].TimeBase))
-		// Full-canvas SOURCE blending also replaces previously opaque pixels.
+		// NONE disposal keeps the canvas. SOURCE replaces even transparent pixels.
 		if err := pngChunk(w, "fcTL", ctl[:]); err != nil {
 			return err
 		}
-		for data = data[33:]; len(data) > 0; {
-			n := int(be.Uint32(data))
-			if string(data[4:8]) == "IDAT" {
-				if i == 0 {
-					if _, err := w.Write(data[:n+12]); err != nil {
-						return err
-					}
-				} else {
-					// Reuse the type bytes in the scratch buffer for the fdAT sequence.
-					be.PutUint32(data[4:], seq)
-					seq++
-					if err := pngChunk(w, "fdAT", data[4:8+n]); err != nil {
-						return err
-					}
-				}
-			}
-			data = data[n+12:]
-		}
-		return nil
+		return stream.frame(pixels, r.Add(pixels.Bounds().Min))
 	})
 	if err != nil {
 		return err
 	}
 	return pngChunk(w, "IEND", nil)
-}
-
-func pngChunk(w io.Writer, kind string, data []byte) error {
-	var head [8]byte
-	binary.BigEndian.PutUint32(head[:], uint32(len(data)))
-	copy(head[4:], kind)
-	sum := crc32.Update(crc32.ChecksumIEEE(head[4:]), crc32.IEEETable, data)
-	if _, err := w.Write(head[:]); err != nil {
-		return err
-	}
-	if len(data) > 0 {
-		if _, err := w.Write(data); err != nil {
-			return err
-		}
-	}
-	binary.BigEndian.PutUint32(head[:], sum)
-	_, err := w.Write(head[:4])
-	return err
 }

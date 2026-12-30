@@ -403,6 +403,9 @@ and [GNF](formats/textures/gnf.md#export) export tables list the supported compr
 
 For instance, `picsetgoExport("jpeg", 85)` uses the open source. Use the open/export pair to control quality.
 
+APNG and animated WebP automatically use partial frames for localized
+changes. Each playback step keeps its duration, including repeated frames.
+
 The special value `"auto"` selects APNG for APNG and animated WebP, GIF for other multi-frame images and PNG otherwise. Both `"apng"` and `"webp"` export complete animations in the default view. Selecting an individual entry exports that frame. APNG and animated WebP input use a 128 MiB decoded raster budget in the browser. An explicit still-image format exports the primary image and drops animation. Some [native encoders](exports.md) impose additional size, palette or transparency constraints. Inspect errors even when the encoder is listed.
 
 ## Metadata transfer
