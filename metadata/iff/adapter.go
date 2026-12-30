@@ -77,13 +77,19 @@ func (a Adapter) ValidatePatch(p metadata.Patch) error {
 }
 
 func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, error) {
-	d, err := parse(ctx, src)
+	d, err := parseFORM(ctx, src, true)
 	if err != nil {
 		return nil, err
 	}
 	m := &metadata.Metadata{Technical: &metadata.TechnicalMetadata{ByteOrder: "big", FileSize: int64(d.size)}, Format: "iff", Variant: strings.TrimRight(string(d.root.header[8:12]), " "), Fields: metadata.Fields{}}
 	if err := readFields(ctx, m, &d.root, m.Fields, nil); err != nil {
 		return nil, err
+	}
+	if m.Variant == "RGFX" || m.Variant == "IMAG" {
+		if err := readPicture(ctx, m, &d.root); err != nil {
+			return nil, err
+		}
+		return m.WithDetails(), ctx.Err()
 	}
 	if err := readRetro(ctx, m); err != nil {
 		return nil, err
@@ -145,7 +151,11 @@ func readFields(ctx context.Context, m *metadata.Metadata, g *group, fields meta
 		case "TEXT":
 			// Retain unmapped text in Native.
 		default:
-			recordComponent(m, c, frame)
+			if m.Variant == "RGFX" || m.Variant == "IMAG" {
+				recordPictureComponent(m, c)
+			} else {
+				recordComponent(m, c, frame)
+			}
 			continue
 		}
 		m.Native = append(m.Native, metadata.NativeBlock{Standard: "IFF", Name: id, Data: bytes.Clone(data), Frame: frame})

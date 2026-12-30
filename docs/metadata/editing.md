@@ -135,3 +135,29 @@ err := registry.Update(ctx, "png", src, dst, patch)
 streams to the writer. Use a separate destination and discard partial output
 if writing fails. Callers can distinguish unsupported operations and invalid
 patches with `errors.Is`.
+
+## Native colors and screen attributes
+
+These operations can change displayed colors. They leave the encoded bitmap
+or bitplanes and unrelated metadata untouched. Ordinary field transfers and
+privacy cleanup never invoke them. Supply one JSON patch per input and
+write to a separate destination.
+
+```sh
+printf '%s\n' '{"colorRegisters":[{"index":1,"value":16711680}]}' > palette.json
+picsetgo -native-metadata palette.json -o recolored.iff original.iff
+printf '%s\n' '{"attributes":[{"index":0,"value":71}]}' > cell.json
+picsetgo -native-metadata cell.json -o changed.scr screen.scr
+```
+
+| Input | Go writer | JSON properties |
+| --- | --- | --- |
+| [ILBM, ACBM, PBM and ANIM](../formats/retro/amiga.md) | `iff.RewritePalette` | `colorRegisters` with packed RGB values or a complete `palette`. Optional zero-based ANIM `frame` with its own CMAP. |
+| [DEGAS and NEOchrome](../formats/retro/atari.md) | `retro.RewriteAtari` | `colorRegisters` with full native 16-bit words or the complete visible `palette` on the ST color grid. |
+| [Art Studio, Doodle and Koala](../formats/retro/c64.md) | `retro.RewriteScreen` | `screen` cells. Where stored, `loadAddress`, `borderColor`, `backgroundColor` and `colorRAM`. |
+| [ZX Spectrum SCR](../formats/retro/zx-spectrum.md) | `retro.RewriteScreen` | `attributes` cells, including ink, paper, brightness and flash bits. |
+
+Cell and register lists require explicit zero-based `index` and `value`.
+Missing components, out-of-range values and repeated indices fail before
+output. No component is inserted or resized. Atari 8-bit Graphics 0 has no
+stored palette. Native patches are unavailable for that layout.

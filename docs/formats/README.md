@@ -70,6 +70,7 @@ Run `picsetgo -format-capabilities all` to check the codecs and adapters in your
 | [ktx1](textures/ktx1-vtf-bti.md) | Yes | - | - | Yes | Yes |
 | [ktx2](textures/ktx2.md) | Yes | Yes | Yes | Yes | Yes |
 | [macpaint](retro/macpaint.md) | Yes | - | - | Yes | - |
+| [mayaiff](retro/amiga.md) | - | - | - | Yes | - |
 | [mpo](mpo.md) | Yes | - | Yes | Yes | Yes |
 | [neochrome](retro/atari.md) | Yes | - | - | Yes | - |
 | [netpbm](netpbm.md) | Yes | - | - | Yes | - |

@@ -44,6 +44,12 @@ type document struct {
 }
 
 func parse(ctx context.Context, src io.Reader) (*document, error) {
+	return parseFORM(ctx, src, false)
+}
+
+// Additional FORM types are only accepted for inspection. Keep every
+// rewriting path, including sanitization, on the editable subset.
+func parseFORM(ctx context.Context, src io.Reader, inspect bool) (*document, error) {
 	data, err := streamio.ReadAll(ctx, src)
 	if err != nil {
 		return nil, err
@@ -53,6 +59,10 @@ func parse(ctx context.Context, src io.Reader) (*document, error) {
 	}
 	switch string(data[8:12]) {
 	case "ILBM", "ACBM", "PBM ", "ANIM", "RGB8", "RGBN", "DEEP":
+	case "RGFX", "IMAG":
+		if !inspect {
+			return nil, fmt.Errorf("%w: read-only IFF FORM %q", metadata.ErrUnsupported, data[8:12])
+		}
 	default:
 		return nil, fmt.Errorf("%w: IFF FORM %q", metadata.ErrUnsupported, data[8:12])
 	}

@@ -23,16 +23,6 @@ Only offer edits when the format defines a suitable representation.
 | [JPEG 2000](../formats/jpeg2000.md) | Determine which metadata can be written to raw J2K codestreams. JP2 already supports edits. |
 
 
-### Retro graphics and IFF
-
-- [ ] Extend the [IFF adapter](../metadata/reading.md#iff-metadata) to RGFX
-  and IMAG. Handle Maya IFF separately.
-- [ ] Support writing `TEXT` chunks only for FORM types that define their meaning.
-- [ ] Validate native component changes separately from descriptive text.
-  Assess palette and color register edits for Atari DEGAS, NEOchrome,
-  Atari 8-bit Graphics 0, C64 Art Studio, Doodle, Koala and ZX Spectrum SCR
-  according to the data each format actually stores.
-
 ### Interoperability
 
 - [ ] Extend the [RAW reference tests](../testing.md#camera-raw-preview-import)

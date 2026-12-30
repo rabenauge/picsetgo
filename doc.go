@@ -57,7 +57,7 @@
 // The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 69 format keys. Several variants
+// for file detection. The full registry has 70 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //

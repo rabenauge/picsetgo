@@ -81,6 +81,8 @@
 //
 // [Metadata.Document] describes the canvas, pages and layer hierarchy.
 // [SelectPreview] ranks stored thumbnails, previews, icons and mip levels.
+// Native palette and screen edits in [github.com/rabenauge/picsetgo/metadata/iff]
+// and [github.com/rabenauge/picsetgo/metadata/retro] can change displayed colors.
 // A nil [PreviewInfo.Valid] means pixel decoding has not been verified.
 //
 // For camera RAW, [Metadata.Previews] lists embedded images. [PreviewInfo]

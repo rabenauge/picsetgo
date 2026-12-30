@@ -18,6 +18,43 @@ picsetgo -info screen.pi1
 picsetgo -o screen.png screen.neo
 ```
 
+## Edit DEGAS and NEOchrome palettes
+
+Use `metadata/retro.RewriteAtari` to change the palette of an existing
+`degas` or `neochrome` file. The writer validates up to 1 MiB of input and
+copies the original screen, including PackBits packets, animation records
+and unrelated header and trailer bytes. A palette change can alter the
+displayed image even though every pixel index remains the same.
+
+For example, to set register zero to ST red in a DEGAS file, use a reader
+`src` and a separate writer `dst` with the `metadata` and `metadata/retro`
+packages.
+
+```go
+patch := retro.AtariPatch{
+    ColorRegisters: []metadata.ColorRegister{{Index: 0, Value: 0x0700}},
+}
+return retro.RewriteAtari(ctx, "degas", src, dst, patch)
+```
+
+Choose one representation per patch.
+
+- `{"colorRegisters":[{"index":0,"value":1792}]}` replaces one complete
+  16-bit palette word, including its STE and reserved bits. The file stores
+  16 words in all modes. Indices must be unique and in the range 0–15.
+- `{"palette":["#000000ff","#ff0000ff","#00ff00ff","#ffffffff"]}` sets the
+  four visible colors of a medium-resolution screen. Supply the entire
+  `Metadata.Retro.Palette` table in index order, with 16 entries for low
+  resolution or four for medium. This form changes only the ST color bits.
+  Each entry must be opaque `#rrggbbaa`. Exact channel levels are 0, 36, 72,
+  109, 145, 182, 218 and 255. The writer rejects colors that need rounding.
+
+High resolution uses two entries, black and white. DEGAS also accepts white
+followed by black, changing only the polarity bit of register zero. NEOchrome
+high resolution has a fixed black-then-white display. Atari 8-bit Graphics 0
+dumps have no stored palette or color registers, so the writer rejects them.
+The optional 64 padding bytes in a 1024-byte dump are left uninterpreted.
+
 ## Atari ST/STE inspection, decoding and conversion
 
 `formats/atarist` also provides the handoff's separate APIs:

@@ -1,5 +1,11 @@
 package metadata
 
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
+
 // RetroMetadata describes a native graphics mode and its initial state.
 // Platform identifies the system family, Hardware a model or variant and
 // Chipset the graphics hardware. [Metadata.Hardware] retains decoder-specific
@@ -44,6 +50,25 @@ type RetroMetadata struct {
 type ColorRegister struct {
 	Index uint16 `json:"index"`
 	Value uint32 `json:"value"`
+}
+
+// UnmarshalJSON requires both numbers in native register patches. Neither
+// an omitted index nor an omitted value should modify register zero.
+func (r *ColorRegister) UnmarshalJSON(data []byte) error {
+	var wire struct {
+		Index *uint16 `json:"index"`
+		Value *uint32 `json:"value"`
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&wire); err != nil {
+		return err
+	}
+	if wire.Index == nil || wire.Value == nil {
+		return fmt.Errorf("%w: register requires index and value", ErrInvalidPatch)
+	}
+	*r = ColorRegister{Index: *wire.Index, Value: *wire.Value}
+	return nil
 }
 
 // ColorCycle describes a rotation over the inclusive range Low through High.

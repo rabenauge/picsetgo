@@ -1,6 +1,10 @@
 // Package iff reads and losslessly edits metadata in EA IFF ILBM, ACBM,
 // PBM, RGB8, RGBN, DEEP and ANIM files under the registry key "iff".
 //
+// RGFX and CD-i IMAG support metadata inspection only. [MayaAdapter]
+// separately reads the four-byte-aligned Maya FOR4 CIMG container
+// under "mayaiff". These readers do not decode or validate pixels.
+//
 // # Display and animation
 //
 // [Adapter] inspects chunks without decoding pixels. [metadata.RetroMetadata]
@@ -31,6 +35,10 @@
 // 1,048,576 records across scanline rows, register changes and DRNG cells.
 //
 // # Editing
+//
+// [RewritePalette] changes existing CMAP colors in ILBM, ACBM, PBM and
+// ANIM. Use [PalettePatch] for a same-length palette or individual RGB
+// registers. It preserves pixel indices and other native declarations.
 //
 // Global text refers to the outer FORM. Zero-based frame indices select
 // direct ILBM FORM children of an ANIM. NAME, AUTH and (c) hold one title,

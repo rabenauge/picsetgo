@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) · [Format support](../README.md)
 
-<!-- formats: iff ilbm acbm pbm rgb8 rgbn deep anim -->
+<!-- formats: iff ilbm acbm pbm rgb8 rgbn deep anim mayaiff -->
 
 ## Input
 
@@ -82,6 +82,63 @@ The default ILBM export preserves cycle chunks and the registers they use,
 including colors absent from the first frame. HAM6 and HAM8 stills retain
 their original pixel commands and base palette. Rendered cycle previews have
 a minimum delay of 20 ms and a limit of 120 frames.
+
+## Editing stored palette colors
+
+`metadata/iff.RewritePalette` edits an existing `CMAP` in ILBM, ACBM, PBM
+or ANIM. Each color consists of three bytes, one per RGB component.
+The following example changes register 1 to red and writes the result to
+a separate stream.
+
+```go
+patch := iff.PalettePatch{
+    ColorRegisters: []metadata.ColorRegister{{Index: 1, Value: 0xff0000}},
+}
+return iff.RewritePalette(ctx, src, dst, patch)
+```
+
+The same patch in JSON uses a decimal RGB value.
+
+```json
+{"colorRegisters":[{"index":1,"value":16711680}]}
+```
+
+Alternatively, supply `palette` as a list of `#rrggbb` or `#rrggbbff` colors
+with exactly one value for each stored entry. The selected scope must
+contain a single `CMAP` with 1 to 256 colors. Each register index can
+appear once. Omit `frame` for the outer FORM or specify a zero-based
+direct ILBM frame of ANIM. A frame inheriting its palette has no local
+`CMAP` to edit.
+
+The editor preserves bitplanes, transparency declarations, cycles, scanline
+overrides, animation deltas, padding and unrelated chunks. Changing a
+base register can affect subsequent frames or many pixels, including HAM
+runs and EHB colors. Scanline overrides can still replace the edited color.
+See the [EA IFF specification](https://wiki.amigaos.net/wiki/EA_IFF_85_Standard_for_Interchange_Format_Files)
+for the scope of FORM-specific chunks. The adapter retains `TEXT` as native
+data. For a descriptive comment use `ANNO` through the
+[metadata editor](../../metadata/editing.md#edit-iff-metadata).
+
+## Additional read-only metadata
+
+These readers inspect headers without decoding the image. They do not
+provide pixel import, rewriting or sanitization for the following variants.
+
+- The `iff` adapter reads `FORM RGFX`. It reports dimensions, page size,
+  compression, pixel width and color model from `RGHD`, the stored
+  `RCOL` palette and the `RSCM` mode when available. `RBOD` is indexed by
+  offset and size. See [KDE’s RGFX header and palette reader](https://github.com/KDE/kimageformats/blob/master/src/imageformats/chunks.cpp#L3064-L3326).
+- For [CD-i FORM IMAG](https://www.icdia.co.uk/authoring/IFF.docs.pdf#page=21),
+  the `iff` adapter reads `IHDR` dimensions, color model and pixel depth,
+  optional `IPAR` geometry and `PLTE` colors. Register numbers include the
+  palette’s starting offset. The reader indexes the `IDAT` image data.
+- [Maya IFF](https://download.autodesk.com/us/Maya/2009help/files/Maya_Image_File_Format__IFF_Introduction_to_the_image_library.htm)
+  uses a separate `mayaiff` adapter for four-byte-aligned `FOR4 CIMG` images.
+  It reads 24- or 32-byte `TBHD` headers, reports dimensions, RGB or RGBA
+  channel depths and compression when known, and retains top-level `HIST`,
+  `VERS`, `CLPZ` and `ESXY` payloads. Native data is limited to 16 MiB.
+  Seekable inputs skip tile groups. See also the
+  [TBHD layout](https://github.com/KDE/kimageformats/blob/master/src/imageformats/chunks.cpp#L1757-L1878).
 
 ## Amiga ILBM export
 

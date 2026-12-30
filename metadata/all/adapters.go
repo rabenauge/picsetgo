@@ -40,7 +40,7 @@ import (
 
 var adapters = []metadata.CapabilityProvider{
 	amigaicon.Adapter{}, bmp.Adapter{}, ico.Adapter{}, ico.Adapter{Cursor: true}, icns.Adapter{},
-	iff.Adapter{}, png.Adapter{}, jpeg.Adapter{}, mpo.Adapter{}, webp.Adapter{}, tiff.Adapter{},
+	iff.Adapter{}, iff.MayaAdapter{}, png.Adapter{}, jpeg.Adapter{}, mpo.Adapter{}, webp.Adapter{}, tiff.Adapter{},
 	layered.Adapter{Format: "krita"}, layered.Adapter{Format: "openraster"}, psd.Adapter{}, tga.Adapter{}, gif.Adapter{}, ani.Adapter{}, openexr.Adapter{}, radiance.Adapter{}, netpbm.Adapter{},
 	cameraraw.Adapter{}, dcx.Adapter{}, jpegls.Adapter{}, sct.Adapter{}, pxr.Adapter{}, ser.Adapter{}, xisf.Adapter{}, fits.Adapter{}, ktx.Adapter{}, ktx.Adapter{Version: ktx.Version2}, dds.Adapter{},
 	heif.Adapter{}, heif.Adapter{Format: "heic"}, heif.Adapter{Format: "heif"},

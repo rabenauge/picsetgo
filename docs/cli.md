@@ -243,3 +243,6 @@ Use `picsetgo -embedded thumbnail:160x120 -o small.png photo.jpg` or
 `thumbnail`, `preview`, `icon`, `mipmap` or `any`. Omit the size to select the
 smallest matching [collection entry](collections.md#embedded-images).
 Use `-metadata-json` for document, layer and stored preview information.
+
+For Amiga and Atari palettes, C64 and ZX Spectrum screen attributes use
+`-native-metadata changes.json -o copy input`. See [native patch examples](metadata/editing.md#native-colors-and-screen-attributes).

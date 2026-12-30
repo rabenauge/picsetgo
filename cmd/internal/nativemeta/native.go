@@ -9,6 +9,8 @@ import (
 	"io"
 
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/iff"
+	"github.com/rabenauge/picsetgo/metadata/retro"
 	"github.com/rabenauge/picsetgo/metadata/texture"
 )
 
@@ -30,6 +32,24 @@ func decode(data []byte, patch any) error {
 // Rewrite validates a format-specific JSON patch before writing any bytes.
 func Rewrite(ctx context.Context, key string, src io.Reader, dst io.Writer, data []byte) error {
 	switch key {
+	case "iff":
+		var patch iff.PalettePatch
+		if err := decode(data, &patch); err != nil {
+			return err
+		}
+		return iff.RewritePalette(ctx, src, dst, patch)
+	case "degas", "neochrome":
+		var patch retro.AtariPatch
+		if err := decode(data, &patch); err != nil {
+			return err
+		}
+		return retro.RewriteAtari(ctx, key, src, dst, patch)
+	case "artstudio", "koala", "doodle", "zxspectrum-scr":
+		var patch retro.ScreenPatch
+		if err := decode(data, &patch); err != nil {
+			return err
+		}
+		return retro.RewriteScreen(ctx, key, src, dst, patch)
 	case "pvr":
 		var changes []texture.PVRChange
 		if err := decode(data, &changes); err != nil {

@@ -600,3 +600,10 @@ Use the converter's **Apply EXIF orientation** checkbox or pass
 For `picsetgoConvert`, include it in the transfer options alongside `policy`.
 It affects the preview and single exports. The default, ZIP export and
 metadata-only operations keep stored pixels. See [display orientation](previews.md#exif-display-orientation).
+
+### Native screen changes
+
+Use `picsetgoNativeMetadata(bytes, JSON.stringify(patch))` for the
+[same patches as the CLI](metadata/editing.md#native-colors-and-screen-attributes).
+For example, `{attributes: [{index: 0, value: 71}]}` changes the first ZX
+Spectrum cell. The returned bytes contain a separate file.

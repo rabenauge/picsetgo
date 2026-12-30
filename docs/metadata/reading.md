@@ -126,7 +126,7 @@ system family, model and graphics hardware. `DisplayMode`, `ModeID` and
 Register numbers can be sparse. Keep them separate from palette indices.
 Pixel aspect ratio and interlace belong to `Metadata.Technical`.
 
-The read-only [screen adapters](../../metadata/retro/adapter.go) also report
+The [screen adapters](../../metadata/retro/adapter.go) also report
 native graphics information without rendering the image.
 
 | Keys | Information |
@@ -215,7 +215,7 @@ The reader can identify Huffman and JPEG compression even though the
 
 Malformed optional chunks can produce warnings while their original
 bytes remain available in `Native`. See the [IFF regression tests](../testing.md#iff-retro-metadata).
-Retro details are read-only and excluded from metadata transfers.
+Retro details are excluded from metadata transfers. Use [native patches](editing.md#native-colors-and-screen-attributes) to edit supported color and attribute components.
 See [editing IFF metadata](editing.md#edit-iff-metadata) for text, pixel
 aspect ratio and animation timing.
 

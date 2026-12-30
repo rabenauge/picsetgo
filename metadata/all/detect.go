@@ -110,9 +110,13 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 	}
 	if len(h) >= 12 {
 		switch h[:4] {
+		case "FOR4":
+			if h[8:12] == "CIMG" {
+				return "mayaiff", nil
+			}
 		case "FORM":
 			switch h[8:12] {
-			case "ILBM", "ACBM", "PBM ", "ANIM", "RGB8", "RGBN", "DEEP":
+			case "ILBM", "ACBM", "PBM ", "ANIM", "RGB8", "RGBN", "DEEP", "RGFX", "IMAG":
 				return "iff", nil
 			}
 		case "RIFF":

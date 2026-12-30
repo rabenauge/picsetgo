@@ -16,7 +16,8 @@ import (
 	"github.com/rabenauge/picsetgo/metadata/internal/streamio"
 )
 
-// Adapter selects a read-only screen layout by registry key.
+// Adapter reads screen layouts by registry key. [RewriteAtari] and
+// [RewriteScreen] provide separate, format-specific component edits.
 type Adapter struct{ Format string }
 
 func (a Adapter) Capabilities() metadata.Capabilities {
