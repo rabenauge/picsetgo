@@ -305,8 +305,14 @@ uses a separate 570 × 375 photo. Run these commands in Bash.
 ```sh
 go test ./internal/decodercompare -run '^$' -bench '^BenchmarkPhoto$/(jp2|j2k|jpeg|webp|tiff|tga|png)$' -benchmem -cpu=1 -count=5
 make benchmark-decode BENCH_FILTER='^(jpeg-q85|jp2-photo|j2k-photo|png-photo|webp-lossless|tga-photo)$' BENCHCOUNT=5
-go test ./internal/jpeg420 ./internal/pngimage ./formats/{jpeg,jpeg2000,webp,tiff,tga,xpm}
+go test ./internal/{jpeg420,vp8l,basiscodec,pngimage} ./formats/{jpeg,jpeg2000,webp,basis,ktx2,tiff,tga,xpm}
 ```
+
+The [JPEG Huffman tests](../internal/jpeg420/huffman_test.go) cover
+incomplete tables and the reserved all-ones code. [Lossless WebP](../internal/vp8l/huffman_test.go)
+and [Basis Universal ETC1S](../internal/basiscodec/etc1s_test.go) check
+invalid lengths and require complete trees for multiple symbols. For a
+single symbol, VP8L consumes zero bits and ETC1S reads the declared length.
 
 The [JPEG tests](../internal/jpeg420/decode_test.go) compare Y, Cb and Cr
 planes with Go's decoder, including partial edge blocks. The

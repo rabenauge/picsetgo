@@ -73,3 +73,25 @@ func TestETC1SLongRuns(t *testing.T) {
 		t.Fatalf("decoded RGBA digest %s", got)
 	}
 }
+
+func TestSingleSymbolConsumesDeclaredBits(t *testing.T) {
+	r := etcBits{data: []byte{0b1000}}
+	table := r.buildHuffman(&etcHuffman{}, []byte{0, 3})
+	if got := r.symbol(table); got != 1 || r.read(1) != 1 || r.err != nil {
+		t.Fatalf("single symbol %d: %v", got, r.err)
+	}
+}
+
+func TestETC1SHuffmanLengths(t *testing.T) {
+	for _, lengths := range [][]byte{nil, {0, 0}, {1, 1, 2}, {2, 2}, {17}, {255}} {
+		var r etcBits
+		if r.buildHuffman(&etcHuffman{}, lengths) != nil || r.err != errETCTable {
+			t.Errorf("lengths %v: %v", lengths, r.err)
+		}
+	}
+	r := etcBits{data: []byte{0, 0}}
+	table := r.buildHuffman(&etcHuffman{}, []byte{0, 16})
+	if r.symbol(table) != 1 || r.err != nil || len(r.data) != 0 || r.n != 0 {
+		t.Fatalf("sixteen-bit symbol: %+v", r)
+	}
+}

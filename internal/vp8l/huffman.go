@@ -94,70 +94,40 @@ func (h *hTree) insert(symbol uint32, code uint32, codeLength uint32) error {
 	return nil
 }
 
-// codeLengthsToCodes returns the canonical Huffman codes implied by the
-// sequence of code lengths.
-func codeLengthsToCodes(codeLengths []uint32) ([]uint32, error) {
-	maxCodeLength := uint32(0)
-	for _, cl := range codeLengths {
-		if maxCodeLength < cl {
-			maxCodeLength = cl
-		}
-	}
-	const maxAllowedCodeLength = 15
-	if len(codeLengths) == 0 || maxCodeLength > maxAllowedCodeLength {
-		return nil, errInvalidHuffmanTree
-	}
-	histogram := [maxAllowedCodeLength + 1]uint32{}
-	for _, cl := range codeLengths {
-		histogram[cl]++
-	}
-	currCode, nextCodes := uint32(0), [maxAllowedCodeLength + 1]uint32{}
-	for cl := 1; cl < len(nextCodes); cl++ {
-		currCode = (currCode + histogram[cl-1]) << 1
-		nextCodes[cl] = currCode
-	}
-	codes := make([]uint32, len(codeLengths))
-	for symbol, cl := range codeLengths {
-		if cl > 0 {
-			codes[symbol] = nextCodes[cl]
-			nextCodes[cl]++
-		}
-	}
-	return codes, nil
-}
-
-// build builds a canonical Huffman tree from the given code lengths.
-func (h *hTree) build(codeLengths []uint32) error {
-	// Calculate the number of symbols.
-	var nSymbols, lastSymbol uint32
-	for symbol, cl := range codeLengths {
-		if cl != 0 {
-			nSymbols++
-			lastSymbol = uint32(symbol)
-		}
-	}
-	if nSymbols == 0 {
-		return errInvalidHuffmanTree
-	}
-	h.nodes = make([]hNode, 1, 2*nSymbols-1)
-	// Handle the trivial case.
-	if nSymbols == 1 {
-		if len(codeLengths) <= int(lastSymbol) {
+// build assigns canonical codes in symbol order. A single symbol
+// consumes no bits in VP8L, regardless of its declared length.
+func (h *hTree) build(lengths []byte) error {
+	var counts, next [16]uint32
+	for _, n := range lengths {
+		if n > 15 {
 			return errInvalidHuffmanTree
 		}
-		return h.insert(lastSymbol, 0, 0)
+		counts[n]++
 	}
-	// Handle the non-trivial case.
-	codes, err := codeLengthsToCodes(codeLengths)
-	if err != nil {
-		return err
+	// Zero lengths omit symbols. Each additional bit doubles the
+	// remaining code space. Multiple symbols must fill it exactly.
+	used := len(lengths) - int(counts[0])
+	var code uint32
+	for n := 1; n <= 15; n++ {
+		code <<= 1
+		next[n] = code
+		code += counts[n]
 	}
-	for symbol, cl := range codeLengths {
-		if cl > 0 {
-			if err := h.insert(uint32(symbol), codes[symbol], cl); err != nil {
-				return err
-			}
+	if used == 0 || (used > 1 && code != 1<<15) {
+		return errInvalidHuffmanTree
+	}
+	h.nodes = make([]hNode, 1, 2*used-1)
+	for symbol, n := range lengths {
+		if n == 0 {
+			continue
 		}
+		if used == 1 {
+			return h.insert(uint32(symbol), 0, 0)
+		}
+		if err := h.insert(uint32(symbol), next[n], uint32(n)); err != nil {
+			return err
+		}
+		next[n]++
 	}
 	return nil
 }

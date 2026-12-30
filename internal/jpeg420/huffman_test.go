@@ -31,3 +31,30 @@ func TestFillStopsAtMarker(t *testing.T) {
 		}
 	}
 }
+
+func TestReservedHuffmanCode(t *testing.T) {
+	// A complete tree would assign the reserved all-ones code.
+	for _, count := range []byte{1, 2, 3} {
+		var d decoder
+		p := make([]byte, 17+int(count))
+		p[1] = count
+		if d.huffmanTables(p) != (count == 1) {
+			t.Errorf("unexpected result for %d one-bit codes", count)
+		}
+	}
+}
+
+func TestIncompleteHuffmanTable(t *testing.T) {
+	// Code 0 and the sixteen-bit code 1000... leave unused code space.
+	var d decoder
+	var p [19]byte
+	p[1], p[16], p[17], p[18] = 1, 1, 5, 7
+	if !d.huffmanTables(p[:]) {
+		t.Fatal("rejected incomplete JPEG table")
+	}
+	s := bits{data: []byte{0x40, 0, 0, 0}}
+	h := &d.tables[0].dc
+	if s.symbol(h) != 5 || s.symbol(h) != 7 || s.n != 15 {
+		t.Fatal("wrong canonical symbols or bit count")
+	}
+}

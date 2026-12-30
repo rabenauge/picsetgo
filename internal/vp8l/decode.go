@@ -166,7 +166,7 @@ var (
 
 // decodeCodeLengths decodes a Huffman tree's code lengths which are themselves
 // encoded via a Huffman tree, specified in section 5.2.2.
-func (d *decoder) decodeCodeLengths(dst []uint32, codeLengthCodeLengths []uint32) error {
+func (d *decoder) decodeCodeLengths(dst, codeLengthCodeLengths []byte) error {
 	h := hTree{}
 	if err := h.build(codeLengthCodeLengths); err != nil {
 		return err
@@ -195,7 +195,7 @@ func (d *decoder) decodeCodeLengths(dst []uint32, codeLengthCodeLengths []uint32
 
 	// The spec says that "if code 16 [meaning repeat] is used before
 	// a non-zero value has been emitted, a value of 8 is repeated."
-	prevCodeLength := uint32(8)
+	prevCodeLength := byte(8)
 
 	for symbol := 0; symbol < len(dst); {
 		if maxSymbol == 0 {
@@ -207,10 +207,10 @@ func (d *decoder) decodeCodeLengths(dst []uint32, codeLengthCodeLengths []uint32
 			return err
 		}
 		if codeLength < repeatsCodeLength {
-			dst[symbol] = codeLength
+			dst[symbol] = byte(codeLength)
 			symbol++
 			if codeLength != 0 {
-				prevCodeLength = codeLength
+				prevCodeLength = byte(codeLength)
 			}
 			continue
 		}
@@ -225,7 +225,7 @@ func (d *decoder) decodeCodeLengths(dst []uint32, codeLengthCodeLengths []uint32
 		}
 		// A code length of 16 repeats the previous non-zero code.
 		// A code length of 17 or 18 repeats zeroes.
-		cl := uint32(0)
+		cl := byte(0)
 		if codeLength == 16 {
 			cl = prevCodeLength
 		}
@@ -280,14 +280,15 @@ func (d *decoder) decodeHuffmanTree(h *hTree, alphabetSize uint32) error {
 	if int(nCodes) > len(codeLengthCodeOrder) {
 		return errInvalidHuffmanTree
 	}
-	codeLengthCodeLengths := [len(codeLengthCodeOrder)]uint32{}
+	codeLengthCodeLengths := [len(codeLengthCodeOrder)]byte{}
 	for i := uint32(0); i < nCodes; i++ {
-		codeLengthCodeLengths[codeLengthCodeOrder[i]], err = d.read(3)
+		length, err := d.read(3)
 		if err != nil {
 			return err
 		}
+		codeLengthCodeLengths[codeLengthCodeOrder[i]] = byte(length)
 	}
-	codeLengths := make([]uint32, alphabetSize)
+	codeLengths := make([]byte, alphabetSize)
 	if err = d.decodeCodeLengths(codeLengths, codeLengthCodeLengths[:]); err != nil {
 		return err
 	}

@@ -61,9 +61,12 @@ type etcHuffman struct {
 
 var errETCTable = errors.New("invalid ETC1S Huffman table")
 
-func (r *etcBits) buildHuffman(lengths []byte) *etcHuffman {
-	t := new(etcHuffman)
+func (r *etcBits) buildHuffman(t *etcHuffman, lengths []byte) *etcHuffman {
 	for _, n := range lengths {
+		if n > 16 {
+			r.err = errETCTable
+			return nil
+		}
 		if n > 0 {
 			t.count[n]++
 			t.maxBits = max(t.maxBits, int(n))
@@ -125,7 +128,9 @@ func (r *etcBits) table() *etcHuffman {
 	for _, sym := range etcLengthOrder[:n] {
 		prefix[sym] = byte(r.read(3))
 	}
-	lengthTable := r.buildHuffman(prefix[:])
+	// Keep the temporary length table on the stack. Only the final
+	// symbol table needs to outlive this call.
+	lengthTable := r.buildHuffman(&etcHuffman{}, prefix[:])
 	lengths := make([]byte, count)
 	for pos := 0; pos < count && r.err == nil; {
 		sym := r.symbol(lengthTable)
@@ -157,7 +162,7 @@ func (r *etcBits) table() *etcHuffman {
 	if r.err != nil {
 		return nil
 	}
-	return r.buildHuffman(lengths)
+	return r.buildHuffman(&etcHuffman{}, lengths)
 }
 
 func (r *etcBits) requiredTable() *etcHuffman {

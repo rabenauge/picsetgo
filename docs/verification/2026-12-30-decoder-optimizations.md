@@ -68,3 +68,27 @@ in the [comparison corpus](2026-12-30-decoder-5fc49cc.tsv).
 Full-resolution output hashes matched for every timed input and all
 12 large files. Additional checks matched 129 comparison entries and
 430 image files from the repository and Go test data. These sets overlap.
+
+## Huffman table allocation
+
+A separate run compared `d005985`, an experimental shared Huffman builder
+and the retained format-specific implementations. It used the same host,
+CPU and in-memory timing loop with default Go build tags. Six rounds
+covered all six possible build orders. All decoded pixel hashes matched.
+
+| Image | Baseline (ms) | Shared (ms) | Format-specific (ms) | Allocations, baseline → shared → format-specific |
+|---|---:|---:|---:|---:|
+| JPEG baseline, 1920 × 1080 | 5.725 | 5.704 | 5.465 | 16 → 16 → 16 |
+| JPEG progressive, 3840 × 2160 | 91.317 | 91.910 | 89.857 | 19 → 19 → 19 |
+| WebP lossless, 1920 × 1080 | 18.083 | 18.127 | 18.343 | 38 → 32 → 32 |
+| WebP lossless, 3840 × 2160 | 143.353 | 140.076 | 139.426 | 602 → 400 → 400 |
+| ETC1S `etc1s.basis`, 13 × 9 | 0.01271 | 0.01220 | 0.01200 | 52 → 44 → 44 |
+| ETC1S `etc1s-rgba.ktx2`, 12 × 8 | 0.01184 | 0.01146 | 0.01132 | 102 → 94 → 94 |
+
+The format-specific implementations kept all measured allocation savings.
+[VP8L](../../internal/vp8l/huffman.go) stores lengths as bytes and assigns
+codes directly, saving 429,888 allocated bytes per 4K decode.
+[ETC1S](../../internal/basiscodec/etc_entropy.go) builds the temporary
+length table on the stack. The two tiny ETC1S fixtures emphasize setup
+costs. Treat small timing differences cautiously. Even the JPEG control
+varied despite identical decoder source in the baseline and final builds.
