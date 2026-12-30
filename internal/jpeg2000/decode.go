@@ -32,7 +32,7 @@ func Inspect(data []byte) (Header, error) {
 	if _, err := imagelimit.Bytes(len(data)); err != nil {
 		return Header{}, err
 	}
-	m, err := codec.DecodeMetadata(bytes.NewReader(data))
+	m, err := Metadata(data)
 	if err != nil {
 		return Header{}, err
 	}

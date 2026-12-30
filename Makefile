@@ -14,7 +14,7 @@ WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-
 
 .DEFAULT_GOAL := build
 .PHONY: metadata-interop metadata-check help build test clean install wasm serve docs docs-check
-.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders
+.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata benchmark-decoders benchmark-large benchmark-encoders benchmark-images profile-jpeg2000
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
@@ -24,6 +24,9 @@ help:
 	  '  benchmark          Run image I/O and metadata benchmarks (BENCHTIME=300ms BENCHCOUNT=1)' \
 	  '  benchmark-decode   Benchmark loading images (optional BENCH_FILTER=jpeg)' \
 	  '  benchmark-decoders Compare decoding with ImageMagick, libvips and Qt' \
+	  '  benchmark-large    Decode 4K, 12 MP and 24 MP files and large textures' \
+	  '  profile-jpeg2000   Collect a local CPU profile for Go PGO builds' \
+	  '  benchmark-encoders Compare encoding with ImageMagick, libvips and Qt' \
 	  '  benchmark-encode   Benchmark saving images' \
 	  '  benchmark-preview  Benchmark bounded previews' \
 	  '  benchmark-metadata Benchmark metadata reads, rewrites, cleanup and XMP' \
@@ -52,6 +55,25 @@ build:
 
 test:
 	"$(GO)" test ./...
+
+LARGE_DIR ?= build/benchmarks/large
+benchmark-images:
+	@test -f "$(LARGE_DIR)/SHA256SUMS" || bash scripts/large-images.sh "$(LARGE_DIR)"
+	@cd "$(LARGE_DIR)" && sha256sum --quiet -c SHA256SUMS
+
+benchmark-large: benchmark-images
+	PICSETGO_LARGE="$(abspath $(LARGE_DIR))" "$(GO)" test ./internal/decodercompare -run '^$$' \
+	    -bench '^BenchmarkLarge$$/$(BENCH_FILTER)' -benchmem -cpu=1 -count=$(BENCHCOUNT) -benchtime=$(BENCHTIME)
+
+profile-jpeg2000: benchmark-images
+	@mkdir -p build/benchmarks
+	"$(GO)" test -pgo=off -c -o build/benchmarks/profile-decoder ./internal/decodercompare
+	PICSETGO_LARGE="$(abspath $(LARGE_DIR))" build/benchmarks/profile-decoder -test.run='^$$' \
+	    -test.bench='^BenchmarkLarge$$/^photo-4k\.jp2$$' -test.cpu=1 -test.benchtime=1x \
+	    -test.cpuprofile=build/benchmarks/jpeg2000.pprof
+
+benchmark-encoders: benchmark-images
+	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-encoders.sh "$(LARGE_DIR)"
 
 benchmark-decoders:
 	GO="$(GO)" CXX="$(CXX)" bash scripts/compare-decoders.sh

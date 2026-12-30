@@ -216,6 +216,8 @@ JPEG and 16-bit PNG export. Run `make benchmark-baseline` before a change
 and `make benchmark-compare` afterwards for a Markdown report.
 Run [`make benchmark-decoders`](docs/testing.md#decoder-performance)
 to [compare decoding with ImageMagick, libvips and Qt](docs/verification/2026-12-30-decoder-comparison.md).
+Use [`make benchmark-large` and `make benchmark-encoders`](docs/testing.md#large-images-and-encoders)
+for [large photos, textures and encoder speed, size and quality](docs/verification/2026-12-30-large-images.md).
 
 **Authors** Bodo Hinüber and Thomas Titus Grothaus
 

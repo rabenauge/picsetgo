@@ -12,6 +12,10 @@ import (
 )
 
 func rgbFixture(t *testing.T, first byte, adjust int, corrupt bool) []byte {
+	return truecolorFixture(t, first, adjust, corrupt, 2, false)
+}
+
+func truecolorFixture(t *testing.T, first byte, adjust int, corrupt bool, kind byte, metadata bool) []byte {
 	t.Helper()
 	const w, h = 259, 257
 	var result bytes.Buffer
@@ -25,13 +29,25 @@ func rgbFixture(t *testing.T, first byte, adjust int, corrupt bool) []byte {
 	}
 	header := binary.BigEndian.AppendUint32(nil, w)
 	header = binary.BigEndian.AppendUint32(header, h)
-	chunk("IHDR", append(header, 8, 2, 0, 0, 0))
-	b := make([]byte, h*(1+w*3)+adjust)
+	chunk("IHDR", append(header, 8, kind, 0, 0, 0))
+	channels := 3
+	if kind == 6 {
+		channels = 4
+	}
+	b := make([]byte, h*(1+w*channels)+adjust)
 	rand.NewChaCha8([32]byte{2}).Read(b)
 	for i := range h {
-		b[i*(1+w*3)] = (byte(i) + first) % 5
+		b[i*(1+w*channels)] = (byte(i) + first) % 5
 	}
 	b[0] = first
+	if metadata {
+		chunk("tEXt", []byte("Description\x00fixture"))
+		if kind == 2 {
+			chunk("tRNS", []byte{0, b[1], 0, b[2], 0, b[3]})
+		} else {
+			b[4] = 0
+		}
+	}
 	var compressed bytes.Buffer
 	z := zlib.NewWriter(&compressed)
 	if _, err := z.Write(b); err != nil {
@@ -48,6 +64,9 @@ func rgbFixture(t *testing.T, first byte, adjust int, corrupt bool) []byte {
 	for _, n := range []int{1, 79, 8193, len(p) - 1 - 79 - 8193 - 2, 2} {
 		chunk("IDAT", p[:n])
 		p = p[n:]
+	}
+	if metadata {
+		chunk("tEXt", []byte("Comment\x00trailer"))
 	}
 	chunk("IEND", nil)
 	return result.Bytes()
@@ -67,6 +86,52 @@ func TestRGBFilters(t *testing.T) {
 		if !bytes.Equal(got.(*image.RGBA).Pix, want.(*image.RGBA).Pix) {
 			t.Fatalf("pixel mismatch for filter %d", first)
 		}
+	}
+}
+
+func TestTruecolorTransparency(t *testing.T) {
+	for _, kind := range []byte{2, 6} {
+		for first := range byte(5) {
+			data := truecolorFixture(t, first, 0, false, kind, true)
+			want, err := png.Decode(bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := decodeRGB(data)
+			if got == nil || err != nil || !bytes.Equal(got.(*image.NRGBA).Pix, want.(*image.NRGBA).Pix) || got.(*image.NRGBA).Pix[3] != 0 {
+				t.Fatalf("type %d filter %d: %v", kind, first, err)
+			}
+			data[bytes.Index(data, []byte("trailer"))] ^= 1
+			if got, _ := decodeRGB(data); got != nil {
+				t.Fatal("ignored metadata CRC")
+			}
+		}
+	}
+}
+
+func TestImageDataFallback(t *testing.T) {
+	chunk := func(kind string, body ...byte) []byte {
+		p := binary.BigEndian.AppendUint32(nil, uint32(len(body)))
+		p = append(p, kind...)
+		p = append(p, body...)
+		return binary.BigEndian.AppendUint32(p, crc32.ChecksumIEEE(p[4:]))
+	}
+	idat := chunk("IDAT", 3)
+	key := chunk("tRNS", 0, 1, 0, 2, 0, 3)
+	for _, chunks := range [][][]byte{
+		{chunk("acTL", 1), idat},
+		{idat, chunk("tEXt", 1), idat},
+		{key, key, idat},
+		{idat, key},
+		{chunk("tRNS", 1), idat},
+		{idat, []byte{255}},
+	} {
+		if data, _ := imageData(bytes.Join(chunks, nil), false); data != nil {
+			t.Fatalf("accepted unsupported chunk sequence %x", chunks)
+		}
+	}
+	if data, _ := imageData(append(key, idat...), true); data != nil {
+		t.Fatal("accepted tRNS with alpha")
 	}
 }
 

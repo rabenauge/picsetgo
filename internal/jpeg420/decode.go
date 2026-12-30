@@ -1,4 +1,4 @@
-// Package jpeg420 accelerates common single-scan baseline JPEGs with
+// Package jpeg420 accelerates common baseline and progressive JPEGs with
 // 4:2:0 sampling. Other encodings use image/jpeg in the caller.
 package jpeg420
 
@@ -14,8 +14,9 @@ type table struct {
 }
 
 type decoder struct {
-	tables [2]table
-	scan   bits
+	tables      [2]table
+	scan        bits
+	progressive bool
 }
 
 // Decode requires a config from image/jpeg and a checked padded plane budget.
@@ -30,6 +31,9 @@ func Decode(data []byte, cfg image.Config) *image.YCbCr {
 		return nil
 	}
 	w, h := (cfg.Width+15)&^15, (cfg.Height+15)&^15
+	if d.progressive {
+		return d.progressiveImage(cfg, w, h)
+	}
 	dst := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
 	var ydc, cbdc, crdc int32
 	for y := 0; y < h; y += 16 {
@@ -82,16 +86,23 @@ func (d *decoder) header(data []byte, cfg image.Config) bool {
 			if !d.huffmanTables(p) {
 				return false
 			}
-		case 0xc0: // SOF0, 8-bit Y/Cb/Cr with 2x2, 1x1, 1x1 blocks
+		case 0xc0, 0xc2: // SOF0 or SOF2, 8-bit Y/Cb/Cr with 2x2, 1x1, 1x1 blocks
 			if frame || len(p) != 15 || p[0] != 8 || int(binary.BigEndian.Uint16(p[1:])) != cfg.Height ||
 				int(binary.BigEndian.Uint16(p[3:])) != cfg.Width ||
 				string(p[5:]) != "\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01" {
 				return false
 			}
 			frame = true
+			d.progressive = marker == 0xc2
 		case 0xda: // SOS
-			if !frame || !quant[0] || !quant[1] ||
-				string(p) != "\x03\x01\x00\x02\x11\x03\x11\x00\x3f\x00" {
+			if !frame || !quant[0] || !quant[1] {
+				return false
+			}
+			if d.progressive {
+				d.scan.data = data
+				return string(p) == "\x03\x01\x00\x02\x10\x03\x10\x00\x00\x01" && d.tables[0].dc.values != nil && d.tables[1].dc.values != nil
+			}
+			if string(p) != "\x03\x01\x00\x02\x11\x03\x11\x00\x3f\x00" {
 				return false
 			}
 			for i := range d.tables {
@@ -153,6 +164,11 @@ func (d *decoder) block(id int, dc *int32, dst []byte, stride int) bool {
 	if d.scan.n < 0 {
 		return false
 	}
+	writeBlock(&b, rows, dst, stride)
+	return true
+}
+
+func writeBlock(b *block, rows int, dst []byte, stride int) {
 	if rows == 0 {
 		// Match the fixed-point rounding in idctRows and idctCols.
 		v := clip(((b[0] << 17) + (1 << 19)) >> 20)
@@ -160,17 +176,16 @@ func (d *decoder) block(id int, dc *int32, dst []byte, stride int) bool {
 		for i := range 8 {
 			binary.LittleEndian.PutUint64(dst[i*stride:], row)
 		}
-		return true
+		return
 	}
-	idctRows(&b, rows)
-	idctCols(&b)
+	idctRows(b, rows)
+	idctCols(b)
 	for i := range 8 {
 		row := dst[i*stride:][:8]
 		for j := range 8 {
 			row[j] = clip(b[8*i+j])
 		}
 	}
-	return true
 }
 
 func clip(v int32) byte { return byte(min(255, max(0, v+128))) }

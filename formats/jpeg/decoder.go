@@ -1,4 +1,4 @@
-// Package jpeg imports and exports JPEG images, with a specialized baseline 4:2:0 reader.
+// Package jpeg imports and exports JPEG images, with specialized baseline and progressive 4:2:0 readers.
 // For EXIF, XMP, IPTC and comment edits that preserve JPEG scans, see
 // [github.com/rabenauge/picsetgo/metadata/jpeg].
 package jpeg

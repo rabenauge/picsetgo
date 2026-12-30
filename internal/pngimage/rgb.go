@@ -10,29 +10,22 @@ import (
 	"github.com/klauspost/compress/zlib"
 )
 
-// decodeRGB handles large non-interlaced RGB8 files containing only IHDR,
-// IDAT and IEND. FitsHeader has already checked the dimensions and budget.
-// Leave every other layout (in particular tRNS) to image/png.
+// decodeRGB handles large non-interlaced RGB8 and RGBA8 rasters.
+// FitsHeader has already checked the dimensions and budget.
 func decodeRGB(data []byte) (image.Image, error) {
 	w := int(binary.BigEndian.Uint32(data[16:]))
 	h := int(binary.BigEndian.Uint32(data[20:]))
-	if len(data) < 58 || w*h < 64*1024 || string(data[24:29]) != "\x08\x02\x00\x00\x00" ||
+	if len(data) < 58 || w*h < 64*1024 || data[24] != 8 || (data[25] != 2 && data[25] != 6) || string(data[26:29]) != "\x00\x00\x00" ||
 		string(data[len(data)-12:]) != "\x00\x00\x00\x00IEND\xaeB\x60\x82" {
 		return nil, nil
 	}
 	if crc32.ChecksumIEEE(data[12:29]) != binary.BigEndian.Uint32(data[29:]) {
 		return nil, nil
 	}
-	chunks := data[33 : len(data)-12]
-	for p := chunks; len(p) > 0; {
-		if len(p) < 12 || string(p[4:8]) != "IDAT" {
-			return nil, nil
-		}
-		n := int(binary.BigEndian.Uint32(p))
-		if n <= 0 || n > len(p)-12 || crc32.ChecksumIEEE(p[4:8+n]) != binary.BigEndian.Uint32(p[8+n:]) {
-			return nil, nil
-		}
-		p = p[12+n:]
+	alpha := data[25] == 6
+	chunks, key := imageData(data[33:len(data)-12], alpha)
+	if chunks == nil {
+		return nil, nil
 	}
 	stream := &idatReader{chunks: chunks}
 	r, err := zlib.NewReader(stream)
@@ -40,16 +33,42 @@ func decodeRGB(data []byte) (image.Image, error) {
 		return nil, err
 	}
 	defer r.Close()
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	line := make([]byte, 1+w*3)
-	prev := out.Pix[:out.Stride] // Initially zero, including on the first row.
+	var out image.Image
+	var pix []byte
+	rect := image.Rect(0, 0, w, h)
+	if alpha || key != nil {
+		dst := image.NewNRGBA(rect)
+		out, pix = dst, dst.Pix
+	} else {
+		dst := image.NewRGBA(rect)
+		out, pix = dst, dst.Pix
+	}
+	channels := 3
+	if alpha {
+		channels = 4
+	}
+	line := make([]byte, 1+w*channels)
+	prev := pix[:w*4] // Zero on the first row.
 	for y := range h {
 		if _, err := io.ReadFull(r, line); err != nil {
 			return nil, png.FormatError(err.Error())
 		}
-		dst := out.Pix[y*out.Stride:][:out.Stride]
-		if !expandRGB(dst, prev, line[1:], line[0]) {
-			return nil, png.FormatError("bad filter type")
+		dst := pix[y*w*4:][:w*4]
+		if alpha {
+			if !expandRGBA(dst, prev, line[1:], line[0]) {
+				return nil, png.FormatError("bad filter type")
+			}
+		} else {
+			if !expandRGB(dst, prev, line[1:], line[0]) {
+				return nil, png.FormatError("bad filter type")
+			}
+			if key != nil {
+				for i := 0; i < len(dst); i += 4 {
+					if dst[i] == key[1] && dst[i+1] == key[3] && dst[i+2] == key[5] {
+						dst[i+3] = 0
+					}
+				}
+			}
 		}
 		prev = dst
 	}
@@ -62,6 +81,85 @@ func decodeRGB(data []byte) (image.Image, error) {
 		return nil, png.FormatError("too much pixel data")
 	}
 	return out, nil
+}
+
+// imageData selects a run of consecutive IDAT chunks. Check every CRC,
+// including metadata that does not affect the raster. Leave APNG, unknown
+// layouts, invalid ordering and malformed lengths to image/png.
+func imageData(chunks []byte, alpha bool) (idat, key []byte) {
+	start, end := -1, 0
+	for pos := 0; pos < len(chunks); {
+		p := chunks[pos:]
+		if len(p) < 12 {
+			return nil, nil
+		}
+		n := int(binary.BigEndian.Uint32(p))
+		if n < 0 || n > len(p)-12 || crc32.ChecksumIEEE(p[4:8+n]) != binary.BigEndian.Uint32(p[8+n:]) {
+			return nil, nil
+		}
+		switch string(p[4:8]) {
+		case "IDAT":
+			if n == 0 || (start >= 0 && pos != end) {
+				return nil, nil
+			}
+			if start < 0 {
+				start = pos
+			}
+			end = pos + n + 12
+		case "tRNS":
+			if alpha || key != nil || start >= 0 || n != 6 {
+				return nil, nil
+			}
+			key = p[8:14]
+		case "tEXt", "iTXt", "zTXt", "pHYs", "tIME", "eXIf", "iCCP", "sRGB", "gAMA", "cHRM", "bKGD", "sBIT":
+		default:
+			return nil, nil
+		}
+		pos += n + 12
+	}
+	if start < 0 {
+		return nil, nil
+	}
+	return chunks[start:end], key
+}
+
+func expandRGBA(dst, prev, src []byte, filter byte) bool {
+	switch filter {
+	case 0:
+		copy(dst, src)
+	case 1:
+		copy(dst[:4], src[:4])
+		for i := 4; i < len(src); i++ {
+			dst[i] = src[i] + dst[i-4]
+		}
+	case 2:
+		for i, v := range src {
+			dst[i] = v + prev[i]
+		}
+	case 3:
+		for i := range 4 {
+			dst[i] = src[i] + prev[i]/2
+		}
+		for i := 4; i < len(src); i++ {
+			dst[i] = src[i] + avg(dst[i-4], prev[i])
+		}
+	case 4:
+		var r, g, b, a, ur, ug, ub, ua byte
+		for i := 0; i+3 < len(src); i += 4 {
+			_ = prev[i+3]
+			pr, pg, pb, pa := prev[i], prev[i+1], prev[i+2], prev[i+3]
+			r = src[i] + paeth(r, pr, ur)
+			g = src[i+1] + paeth(g, pg, ug)
+			b = src[i+2] + paeth(b, pb, ub)
+			a = src[i+3] + paeth(a, pa, ua)
+			ur, ug, ub, ua = pr, pg, pb, pa
+			_ = dst[i+3]
+			dst[i], dst[i+1], dst[i+2], dst[i+3] = r, g, b, a
+		}
+	default:
+		return false
+	}
+	return true
 }
 
 // idatReader joins validated chunks without copying compressed bytes. ReadByte

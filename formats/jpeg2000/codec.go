@@ -75,7 +75,7 @@ func DecodeCodestream(data []byte, space ColorSpace) (*picsetgo.Image, error) {
 func (f format) ImageConfig(data []byte) (image.Config, error) {
 	// Inspect dimensions independently of the color model so callers
 	// can enforce pixel limits even for a variant that needs a fallback.
-	meta, err := codec.DecodeMetadata(bytes.NewReader(data))
+	meta, err := jpeg2000.Metadata(data)
 	if err != nil {
 		return image.Config{}, err
 	}

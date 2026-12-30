@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/jpeg"
 	"math/rand/v2"
+	"os"
 	"testing"
 )
 
@@ -56,6 +57,36 @@ func TestBaselineMatchesGo(t *testing.T) {
 	}
 }
 
+func TestProgressive(t *testing.T) {
+	data, err := os.ReadFile("testdata/progressive.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Decode(data, cfg)
+	if got == nil {
+		t.Fatal("missed ten-scan 4:2:0 JPEG")
+	}
+	comparePlanes(t, data, got)
+	for _, spec := range progression {
+		p := bytes.Clone(data)
+		i := bytes.Index(p, []byte(spec))
+		if i < 0 || Decode(p[:i], cfg) != nil {
+			t.Fatal("missing or truncated scan")
+		}
+		p[i+len(spec)-1] ^= 1
+		if Decode(p, cfg) != nil {
+			t.Fatal("accepted different scan progression")
+		}
+	}
+	if Decode(data[:len(data)-1], cfg) != nil {
+		t.Fatal("missing end marker")
+	}
+}
+
 func TestFallback(t *testing.T) {
 	src := image.NewRGBA(image.Rect(0, 0, 256, 256))
 	data, cfg := encode(t, src, 85)
@@ -76,6 +107,26 @@ func TestFallback(t *testing.T) {
 	if Decode(data, cfg) != nil {
 		t.Fatal("ignored dimensions used for limits")
 	}
+}
+
+func FuzzProgressive(f *testing.F) {
+	data, err := os.ReadFile("testdata/progressive.jpg")
+	if err != nil {
+		f.Fatal(err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(uint16(730), []byte{0x0})
+	f.Add(uint16(2258), []byte{0xff, 0})
+	f.Fuzz(func(t *testing.T, offset uint16, change []byte) {
+		p := bytes.Clone(data)
+		copy(p[int(offset)%len(p):], change)
+		if img := Decode(p, cfg); img != nil {
+			comparePlanes(t, p, img)
+		}
+	})
 }
 
 func FuzzBaseline(f *testing.F) {

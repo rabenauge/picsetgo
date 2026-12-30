@@ -169,6 +169,55 @@ file size and mean squared error over 8-bit RGB channels. The error
 fell from 240.67 to 33.61 on this photo. See also the
 [AVIF and JPEG XL checks](verification/2026-12-30-export-codecs.md).
 
+## Large images and encoders
+
+The [large image comparison](verification/2026-12-30-large-images.md)
+uses local files. The [generator](../scripts/large-images.sh) needs Bash,
+`sha256sum`, ImageMagick 7 with JPEG, JPEG 2000, WebP, PNG and DDS support,
+and a trusted landscape photo of at least 6000 × 4000 pixels. It defaults
+to `/usr/share/digikam/about/images/body-background.jpg`. Use a dedicated
+directory for each source. A cached directory with a SHA256SUMS file is
+verified and reused even if `BENCH_PHOTO` changes.
+
+```sh
+export BENCH_PHOTO=/path/to/landscape.jpg
+make benchmark-images
+make benchmark-large BENCHTIME=1x BENCHCOUNT=3
+make benchmark-large BENCH_FILTER=progressive
+PICSETGO_LARGE="$PWD/build/benchmarks/large" go test -count=1 -v ./internal/decodercompare -run '^TestLargePixels$'
+make benchmark-encoders ENCODER_RUNS=3
+```
+
+Set `LARGE_DIR` to change the cache location. Save the verbose test output
+from each build to compare input hashes and full decoded plane hashes.
+The generated files stay local. Normal Go tests require no large photo.
+
+For a JPEG 2000-heavy workload, try Go profile-guided optimization (PGO).
+The optional profile target records a single full JP2 decode, including
+the entropy and inverse wavelet code in the codec dependency. Compare the
+result on raw J2K and your own workload before selecting a build.
+
+```sh
+make profile-jpeg2000
+profile="$PWD/build/benchmarks/jpeg2000.pprof"
+go tool pprof -top build/benchmarks/profile-decoder "$profile"
+make benchmark-large BENCH_FILTER=j2k BENCHCOUNT=3 BENCHTIME=1x
+GOFLAGS="-pgo=$profile" make benchmark-large BENCH_FILTER=j2k BENCHCOUNT=3 BENCHTIME=1x
+go build -pgo="$profile" -o build/benchmarks/picsetgo-jp2 ./cmd/picsetgo
+```
+
+The profile is local and specific to the workload. Ordinary builds are
+unchanged. Regenerate it when the workload or the codec changes.
+
+The encoder comparison also requires a C++17 compiler, `pkg-config`,
+Qt 6 Gui, libvips and ImageMagick 7 MagickWand development files and
+JPEG, PNG and WebP writers. It writes `build/benchmarks/encoder-comparison.md`.
+Choose an odd `ENCODER_RUNS` from 1 to 999. For a single CPU on Linux,
+prefix the make command with `taskset -c 3` or another available CPU.
+The [driver](../internal/encodercompare/main.go) measures encoding into
+memory, checks the dimensions and reports RGB PSNR and counts of changed
+alpha and hidden RGB pixels. See the report for the exact inputs and modes.
+
 ## Decoder performance
 
 The [decoder comparison](verification/2026-12-30-decoder-comparison.md)
@@ -180,7 +229,7 @@ loader identifiers and validation results.
 The optional comparison requires Bash, Go, Python 3, a C++17 compiler,
 `pkg-config` and development packages for Qt 6 Gui, libvips and
 ImageMagick 7 MagickWand. Install the Qt and libvips format plugins
-you want to measure. These packages are only needed for this target.
+you want to measure. Ordinary Go benchmarks do not need these packages.
 From the repository root run
 
 ```sh
@@ -226,7 +275,10 @@ go test ./internal/jpeg420 ./internal/pngimage ./formats/{jpeg,jpeg2000,webp,tga
 The [JPEG tests](../internal/jpeg420/decode_test.go) compare Y, Cb and Cr
 planes with Go's decoder, including partial edge blocks. The
 [PNG tests](../internal/pngimage/rgb_test.go) compare all five filters
-and exercise split chunks, checksums and invalid scanline lengths.
+and exercise split chunks, transparency, checksums and invalid scanline
+lengths. The [VP8L tests](../internal/vp8l/decode_test.go) compare lossless
+pixels with `golang.org/x/image/vp8l`. The [JPEG 2000 checks](../internal/jpeg2000/metadata_test.go)
+compare partial and full header reads.
 
 ### Measurement and validation
 

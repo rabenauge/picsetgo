@@ -1,0 +1,251 @@
+package jpeg420
+
+import (
+	"bytes"
+	"encoding/binary"
+	"image"
+	mbits "math/bits"
+)
+
+// Common ten-scan progression emitted by libjpeg. The initial DC scan is
+// checked in header. Validate the rest before allocating coefficient planes.
+var progression = [...]string{
+	"\x01\x01\x00\x01\x05\x02",                 // Y, frequencies 1..5
+	"\x01\x03\x01\x01\x3f\x01",                 // Cr
+	"\x01\x02\x01\x01\x3f\x01",                 // Cb
+	"\x01\x01\x00\x06\x3f\x02",                 // Y, frequencies 6..63
+	"\x01\x01\x00\x01\x3f\x21",                 // Y refinement
+	"\x03\x01\x00\x02\x00\x03\x00\x00\x00\x10", // DC refinement
+	"\x01\x03\x01\x01\x3f\x10",
+	"\x01\x02\x01\x01\x3f\x10",
+	"\x01\x01\x00\x01\x3f\x10",
+}
+
+type scanData struct{ data, table []byte }
+
+func splitScans(data []byte, scans *[10]scanData) bool {
+	for i := range scans {
+		if i > 0 {
+			spec := progression[i-1]
+			if len(spec) == 6 {
+				if len(data) < 5 || string(data[:2]) != "\xff\xc4" || data[4] != 0x10+spec[2] {
+					return false
+				}
+				n := int(binary.BigEndian.Uint16(data[2:]))
+				if n < 19 || n > len(data)-2 {
+					return false
+				}
+				scans[i].table = data[4 : n+2]
+				data = data[n+2:]
+			}
+			if len(data) < 4+len(spec) || string(data[:2]) != "\xff\xda" || int(binary.BigEndian.Uint16(data[2:])) != len(spec)+2 || string(data[4:4+len(spec)]) != spec {
+				return false
+			}
+			data = data[4+len(spec):]
+		}
+		scans[i].data = data
+		for {
+			j := bytes.IndexByte(data, 0xff)
+			if j < 0 || j+1 == len(data) {
+				return false
+			}
+			data = data[j:]
+			if data[1] != 0 {
+				break
+			}
+			data = data[2:]
+		}
+	}
+	return string(data[:2]) == "\xff\xd9"
+}
+
+// Store quantized values in scan order. The bitmap skips zero AC terms
+// during refinement runs and the final inverse transform.
+type coefficients struct {
+	v    [64]int16
+	used uint64
+}
+
+func (d *decoder) progressiveImage(cfg image.Config, w, h int) *image.YCbCr {
+	var scans [10]scanData
+	if !splitScans(d.scan.data, &scans) {
+		return nil
+	}
+	n := w / 16 * (h / 16)
+	planes := [3][]coefficients{make([]coefficients, 4*n), make([]coefficients, n), make([]coefficients, n)}
+	for i, scan := range scans {
+		d.scan = bits{data: scan.data}
+		if i == 0 || i == 6 {
+			if !d.dcScan(planes, w/16, i == 6) {
+				return nil
+			}
+		} else {
+			spec := progression[i-1]
+			id := spec[1] - 1
+			t := &d.tables[spec[2]]
+			t.ac = huffman{}
+			if !d.huffmanTables(scan.table) {
+				return nil
+			}
+			step := 8
+			if id != 0 {
+				step = 16
+			}
+			eob := 0
+			for y := 0; y < cfg.Height; y += step {
+				line := planes[id][(y/step)*(w/step):]
+				for x := 0; x < cfg.Width; x += step {
+					if !line[x/step].acScan(&d.scan, &t.ac, spec, &eob) {
+						return nil
+					}
+				}
+			}
+			if eob != 0 {
+				return nil
+			}
+		}
+		if d.scan.n < 0 || d.scan.n > 7 || len(d.scan.data) < 2 || d.scan.data[0] != 255 || d.scan.data[1] == 0 {
+			return nil
+		}
+	}
+	dst := image.NewYCbCr(image.Rect(0, 0, w, h), image.YCbCrSubsampleRatio420)
+	for id, p := range [][]byte{dst.Y, dst.Cb, dst.Cr} {
+		stride, width, height := w, cfg.Width, cfg.Height
+		if id != 0 {
+			stride, width, height = w/2, (cfg.Width+1)/2, (cfg.Height+1)/2
+		}
+		q := &d.tables[min(id, 1)].quant
+		for y := 0; y < height; y += 8 {
+			for x := 0; x < width; x += 8 {
+				c := &planes[id][y/8*(stride/8)+x/8]
+				var b block
+				b[0] = int32(c.v[0]) * int32(q[0])
+				rows := 0
+				for mask := c.used; mask != 0; mask &= mask - 1 {
+					k := mbits.TrailingZeros64(mask)
+					j := zigzag[k]
+					b[j] = int32(c.v[k]) * int32(q[k])
+					rows = max(rows, int(j)/8+1)
+				}
+				writeBlock(&b, rows, p[y*stride+x:], stride)
+			}
+		}
+	}
+	dst.Rect = image.Rect(0, 0, cfg.Width, cfg.Height)
+	return dst
+}
+
+// DC scans are interleaved and include padding blocks at the image edges.
+func (d *decoder) dcScan(planes [3][]coefficients, cols int, refine bool) bool {
+	var dc [3]int32
+	for i := range planes[1] {
+		y := i/cols*4*cols + i%cols*2
+		for k, id := range [...]int{0, 0, 0, 0, 1, 2} {
+			j := i
+			if id == 0 {
+				j = y + (k/2)*2*cols + k%2
+			}
+			v := &planes[id][j].v[0]
+			if refine {
+				*v |= int16(d.scan.take(1))
+			} else {
+				size := d.scan.symbol(&d.tables[min(id, 1)].dc)
+				if size > 11 {
+					return false
+				}
+				dc[id] += d.scan.extend(size)
+				if dc[id] < -16384 || dc[id] > 16383 {
+					return false
+				}
+				*v = int16(dc[id] * 2)
+			}
+		}
+		if d.scan.n < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *bits) take(n byte) int {
+	if n == 0 || s.n < 0 {
+		return 0
+	}
+	if s.n < int(n) {
+		s.fill()
+	}
+	v := s.word >> (32 - n)
+	s.word <<= n
+	s.n -= int(n)
+	return int(v)
+}
+
+func (c *coefficients) refine(s *bits, k int, delta int16) {
+	if s.take(1) != 0 {
+		if c.v[k] < 0 {
+			delta = -delta
+		}
+		c.v[k] += delta
+	}
+}
+
+func (c *coefficients) acScan(s *bits, h *huffman, spec string, eob *int) bool {
+	k, end := int(spec[3]), int(spec[4])
+	refine, shift := spec[5] >= 16, spec[5]&15
+	delta := int16(1) << shift
+	for *eob == 0 && k <= end {
+		rs := s.symbol(h)
+		run, size := int(rs>>4), rs&15
+		if size == 0 && run != 15 {
+			*eob = 1<<run + s.take(byte(run))
+			break
+		}
+		if !refine {
+			k += run
+			if k > end || size > 10 {
+				return false
+			}
+			if size != 0 {
+				c.v[k] = int16(s.extend(size) << shift)
+				c.used |= 1 << k
+			}
+		} else {
+			if size > 1 {
+				return false
+			}
+			v := delta
+			if size == 1 && s.take(1) == 0 {
+				v = -v
+			}
+			// Only zeros count toward the run. Existing coefficients consume
+			// refinement bits even when no new coefficient is introduced.
+			for ; k <= end; k++ {
+				if c.v[k] != 0 {
+					c.refine(s, k, delta)
+				} else if run == 0 {
+					break
+				} else {
+					run--
+				}
+			}
+			if k > end {
+				return false
+			}
+			if size == 1 {
+				c.v[k] = v
+				c.used |= 1 << k
+			}
+		}
+		k++
+	}
+	if *eob != 0 {
+		*eob--
+		if refine {
+			// All refinement scans in this progression end at coefficient 63.
+			for mask := c.used & (^uint64(0) << k); mask != 0; mask &= mask - 1 {
+				c.refine(s, mbits.TrailingZeros64(mask), delta)
+			}
+		}
+	}
+	return s.n >= 0
+}

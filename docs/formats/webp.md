@@ -6,14 +6,17 @@
 
 | Operation | Support |
 | --- | --- |
-| Input | Still images and displayed animation frames (`.webp`), with frame decoding by [`golang.org/x/image/webp`](https://pkg.go.dev/golang.org/x/image/webp) |
+| Input | Still images and displayed animation frames (`.webp`), including frame decoding by [`golang.org/x/image/webp`](https://pkg.go.dev/golang.org/x/image/webp) |
 | Output | WebP (`.webp`) lossless or lossy stills and animations with transparency |
 | Image collections | For animated WebP, select a frame to decode its displayed canvas. `picsetgo.Decode` loads the complete animation. See [entry selection](../collections.md). |
 
 PicSetGo recognizes the RIFF WebP signature before text format probes.
 A single VP8L chunk with matching RIFF and chunk lengths goes directly to
-`golang.org/x/image/vp8l` after dimension and memory checks. The payload
-excludes the RIFF padding byte. Extended files use the WebP container reader.
+a [specialized decoder](../../internal/vp8l/decode.go) after dimension and
+memory checks. It is based on `golang.org/x/image/vp8l` v0.49.0
+([license](../../internal/vp8l/LICENSE)) and combines short Huffman codes
+and selected inverse transforms. The payload excludes the RIFF padding
+byte. Extended files use the WebP container reader.
 
 ## Writing
 

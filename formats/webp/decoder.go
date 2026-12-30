@@ -13,6 +13,7 @@ import (
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/collectionindex"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	fastvp8l "github.com/rabenauge/picsetgo/internal/vp8l"
 	playback "github.com/rabenauge/picsetgo/metadata/webp"
 	"golang.org/x/image/vp8l"
 	stdwebp "golang.org/x/image/webp"
@@ -92,8 +93,8 @@ func (d Decoder) DecodeLimited(data []byte, limits picsetgo.DecodeLimits) (*pics
 	}
 	var img image.Image
 	if payload := simpleLossless(data); payload != nil {
-		// bytes.Reader implements ReadByte, avoiding the buffered RIFF reader.
-		img, err = vp8l.Decode(bytes.NewReader(payload))
+		// ImageConfig has already validated the five-byte VP8L header.
+		img, err = fastvp8l.Decode(payload[5:], config.Width, config.Height)
 	} else {
 		img, err = stdwebp.Decode(bytes.NewReader(data))
 	}
