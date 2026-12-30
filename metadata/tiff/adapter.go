@@ -92,8 +92,10 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 	}
 	page := &d.pages[a.Page]
 	tech := d.technical(page)
-	return (&metadata.Metadata{HDR: d.samples(page, tech), Color: d.color(page), Technical: tech, Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
-		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, FieldSources: m.origins(), Native: m.native, Warnings: m.warnings}).WithDetails(), nil
+	result := (&metadata.Metadata{HDR: d.samples(page, tech), Color: d.color(page), Technical: tech, Format: "tiff", Variant: variant, Width: page.width, Height: page.height,
+		PageIndex: &a.Page, PageCount: len(d.pages), Fields: m.fields, FieldSources: m.origins(), Native: m.native, Warnings: m.warnings}).WithDetails()
+	d.inspectDocument(ctx, result, page)
+	return result, ctx.Err()
 }
 
 func (a Adapter) Rewrite(ctx context.Context, src io.Reader, dst io.Writer, p metadata.Patch) error {

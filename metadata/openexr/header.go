@@ -37,7 +37,7 @@ type partHeader struct {
 	start, end    int
 	width, height int
 	minY          int64
-	kind          string
+	name, kind    string
 	tiled, deep   bool
 	compression   byte
 	tiles         []byte
@@ -108,7 +108,7 @@ func readHeader(ctx context.Context, src io.Reader) (*header, error) {
 	h := &header{flags: version &^ 255}
 	partNames := make(map[string]bool)
 	for {
-		p, name, err := r.part(h)
+		p, err := r.part(h)
 		if err != nil {
 			return nil, fmt.Errorf("OpenEXR part %d: %w", len(h.parts), err)
 		}
@@ -122,10 +122,10 @@ func readHeader(ctx context.Context, src io.Reader) (*header, error) {
 			return nil, fmt.Errorf("%w: too many OpenEXR parts", metadata.ErrUnsupported)
 		}
 		if h.flags&flagMulti != 0 {
-			if partNames[name] {
-				return nil, fmt.Errorf("duplicate OpenEXR part name %q", name)
+			if partNames[p.name] {
+				return nil, fmt.Errorf("duplicate OpenEXR part name %q", p.name)
 			}
-			partNames[name] = true
+			partNames[p.name] = true
 		}
 		h.parts = append(h.parts, p)
 		if h.flags&flagMulti == 0 {
@@ -136,46 +136,46 @@ func readHeader(ctx context.Context, src io.Reader) (*header, error) {
 	return h, ctx.Err()
 }
 
-func (r *headerReader) part(h *header) (partHeader, string, error) {
+func (r *headerReader) part(h *header) (partHeader, error) {
 	p := partHeader{start: r.offset}
 	names := make(map[string]attribute)
 	for {
 		start := r.offset
 		name, err := r.name()
 		if err != nil {
-			return p, "", err
+			return p, err
 		}
 		if name == "" {
 			p.end = start
 			break
 		}
 		if _, exists := names[name]; exists {
-			return p, "", fmt.Errorf("duplicate attribute %q", name)
+			return p, fmt.Errorf("duplicate attribute %q", name)
 		}
 		if h.attrCount == maxAttributes {
-			return p, "", fmt.Errorf("%w: too many OpenEXR attributes", metadata.ErrUnsupported)
+			return p, fmt.Errorf("%w: too many OpenEXR attributes", metadata.ErrUnsupported)
 		}
 		kind, err := r.name()
 		if err != nil {
-			return p, "", err
+			return p, err
 		}
 		if kind == "" {
-			return p, "", fmt.Errorf("missing type for %q", name)
+			return p, fmt.Errorf("missing type for %q", name)
 		}
 		var size [4]byte
 		if err := r.read(size[:]); err != nil {
-			return p, "", err
+			return p, err
 		}
 		n := little.Uint32(size[:])
 		if n > math.MaxInt32 {
-			return p, "", fmt.Errorf("negative size for %q", name)
+			return p, fmt.Errorf("negative size for %q", name)
 		}
 		if n > uint32(maxHeaderBytes-r.offset) {
-			return p, "", fmt.Errorf("%w: OpenEXR attribute %q exceeds header limit", metadata.ErrUnsupported, name)
+			return p, fmt.Errorf("%w: OpenEXR attribute %q exceeds header limit", metadata.ErrUnsupported, name)
 		}
 		value := make([]byte, int(n))
 		if err := r.read(value); err != nil {
-			return p, "", err
+			return p, err
 		}
 		a := attribute{name: name, kind: kind, value: value, start: start, end: r.offset}
 		p.attrs = append(p.attrs, a)
@@ -183,12 +183,15 @@ func (r *headerReader) part(h *header) (partHeader, string, error) {
 		h.attrCount++
 	}
 	if len(p.attrs) == 0 {
-		return p, "", nil
+		return p, nil
 	}
 	if err := p.classify(h.flags, names); err != nil {
-		return p, "", err
+		return p, err
 	}
-	return p, string(names["name"].value), nil
+	if a := names["name"]; a.kind == "string" {
+		p.name = string(a.value)
+	}
+	return p, nil
 }
 
 func dimensions(window []byte) (width, height int64) {

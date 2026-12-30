@@ -37,7 +37,8 @@ func exportPage(path string, index int, dst io.Writer) error {
 | [CTPK](formats/textures/3ds.md) | Named 3DS textures in directory order, each followed by its mip levels |
 | [BNTX](formats/textures/bntx.md) | Named textures in directory order, then each layer or cube face and its mip levels |
 | TPL, DDS, KTX2, Basis and BLP | Base `texture` and available `mipLevel` entries per supported texture |
-| OpenRaster | Composite `image` followed by PNG-backed `layer` entries |
+| OpenRaster | Composite `image`, PNG-backed `layer` entries and an optional thumbnail |
+| Krita | Saved image and an optional thumbnail |
 | [JPEG](formats/jpeg.md#ultra-hdr) | Primary `image`, EXIF `preview` entries, then the Ultra HDR `gainMap` if present |
 | PSD/PSB | Primary `image` and supported embedded `preview` entries |
 | Camera RAW | Embedded `preview` images in decoder preference order |
@@ -104,3 +105,13 @@ err := c.UpdateMetadata(1, dst, patch)
 ```
 
 Use the [metadata package](metadata/api.md) for field names and operations. A collection index selects the displayed entry. A native playback index can differ when a file has a separate poster.
+
+## Embedded images
+
+Use `c.SelectPreview(metadata.PreviewIcon, 32, 32)` for a collection entry
+or `c.DecodeEmbedded(metadata.PreviewIcon, 32, 32, limits)` for pixels and
+a verified descriptor. The smallest stored area covering both dimensions
+wins. If none covers both, the largest wins. Ties keep entry order.
+Sizes precede orientation. Zero dimensions and the empty type are wildcards.
+Roles are `thumbnail`, `preview`, `icon` and `mipmap`. The main image and
+gain maps are excluded. This does not resize or generate a thumbnail.

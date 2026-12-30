@@ -76,6 +76,10 @@
 // zero-based and [Metadata.PageCount] gives the total when available.
 // Where supported, privacy cleanup covers the entire document.
 //
+// [Metadata.Document] describes the canvas, pages and layer hierarchy.
+// [SelectPreview] ranks stored thumbnails, previews, icons and mip levels.
+// A nil [PreviewInfo.Valid] means pixel decoding has not been verified.
+//
 // For camera RAW, [Metadata.Previews] lists embedded images. [PreviewInfo]
 // reports dimensions, orientation and a byte range when available. Sensor
 // dimensions can differ from every preview. A recognized file can supply

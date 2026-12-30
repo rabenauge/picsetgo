@@ -1,6 +1,7 @@
 package krita
 
 import (
+	"archive/zip"
 	"bytes"
 	"fmt"
 	"image"
@@ -66,6 +67,10 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	if err != nil {
 		return image.Config{}, err
 	}
+	return projectionConfig(z)
+}
+
+func projectionConfig(z *zip.Reader) (image.Config, error) {
 	file, err := projectionFile(z)
 	if err != nil {
 		return image.Config{}, err

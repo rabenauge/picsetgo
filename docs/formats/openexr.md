@@ -78,9 +78,19 @@ and bundled notices) and [go-jpeg2000](../licenses/go-jpeg2000-LICENSE)
 
 OpenEXR defaults to the first image part. Register `openexr.Adapter{Part: 1}`
 to select the second part. The result reports the data-window dimensions,
-the part type, the selected `PageIndex` and the total `PageCount`. Each
-`Native` block contains the complete serialized header attribute, including
-its name, type, length and payload. Read stops at the end of the headers,
+the part type, the selected `PageIndex` and the total `PageCount`.
+`Document` gives the display-window dimensions and available print resolution
+in pixels per inch. `Document.PageNames` lists names in part order, with an
+empty string for an unnamed part.
+
+`Previews` lists the selected part's embedded `preview` attributes and the
+lower mipmap and ripmap levels declared by tiled headers. An embedded preview
+sets `Document.HasThumbnail`. Its byte range covers the RGBA8 samples.
+Malformed previews remain in `Native` with a warning. Pixel validity stays
+unknown because inspection reads only the headers.
+
+Each `Native` block contains the complete serialized header attribute,
+including its name, type, length and payload. Read stops at the end of the headers,
 which have a combined 16 MiB limit. Set `metadata.Comments` or `openexr.Owner`
 to an empty string for a present empty value, or use `Remove` to delete the
 attribute. Edits validate the chunk offset tables and chunk headers.

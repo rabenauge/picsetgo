@@ -195,3 +195,34 @@ func TestKritaRejectsBadProjectionChecksum(t *testing.T) {
 		t.Fatalf("seekable DecodeReader = %v, %v, want ZIP checksum error", img, err)
 	}
 }
+
+func TestKritaThumbnailEntry(t *testing.T) {
+	mime := member{name: "mimetype", data: []byte(kritaMediaType)}
+	canvas := member{name: "mergedimage.png", data: projection(t, image.NewGray(image.Rect(0, 0, 9, 7)))}
+	thumb := member{name: "preview.png", method: zip.Deflate, data: projection(t, image.NewRGBA64(image.Rect(0, 0, 3, 2)))}
+	c, err := picsetgo.OpenCollectionBytes(archive(t, mime, canvas, thumb))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	entries := c.Entries()
+	if len(entries) != 2 || entries[0].Kind != picsetgo.EntryImage || entries[0].Width != 9 || entries[1].Kind != picsetgo.EntryPreview || entries[1].Name != "thumbnail" || entries[1].Width != 3 {
+		t.Fatalf("entries = %+v", entries)
+	}
+	if _, err := c.DecodeWithLimits(1, picsetgo.DecodeLimits{MaxDecodedBytes: 24}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatalf("expected 16-bit decode limit, got %v", err)
+	}
+	img, err := c.Decode(1)
+	if err != nil || img.Bounds().Size() != image.Pt(3, 2) {
+		t.Fatalf("thumbnail = %v, %v", img, err)
+	}
+	thumb.data = []byte("bad thumbnail")
+	c2, err := picsetgo.OpenCollectionBytes(archive(t, mime, canvas, thumb))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c2.Close()
+	if c2.Len() != 1 {
+		t.Fatalf("entries = %+v", c2.Entries())
+	}
+}

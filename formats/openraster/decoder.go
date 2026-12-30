@@ -16,6 +16,7 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
+	"github.com/rabenauge/picsetgo/internal/zippreview"
 )
 
 // Decoder reads PNG-backed OpenRaster documents and their rendered canvas.
@@ -30,7 +31,7 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 		MaxBitDepth: 16, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
 		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
-		SupportsEmbeddedPreview: new(false),
+		SupportsEmbeddedPreview: new(true),
 	}
 }
 
@@ -386,5 +387,5 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 	if err := walk(doc.Roots[0].Nodes, 0, 0, 0); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return zippreview.AppendThumbnail(out, members[thumbnailName], format), nil
 }

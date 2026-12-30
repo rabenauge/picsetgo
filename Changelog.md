@@ -5,6 +5,7 @@
 Planned for `0.6.4`.
 
 - Read and write APNG and animated WebP, including partial frames.
+- Inspect document layers and select embedded previews by type and size.
 - Compare metadata, import and export JSON sidecars and process directories.
 - Improve GIF palettes and compression, and preserve straight color during 16-bit AVIF conversion.
 - Compare image I/O benchmarks and reduce allocations in previews and JPEG, APNG and PNG export.

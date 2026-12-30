@@ -126,6 +126,7 @@ func (a Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, e
 			}
 		}
 	}
+	h.document(m, p)
 	return m.WithDetails(), ctx.Err()
 }
 

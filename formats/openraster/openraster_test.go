@@ -241,3 +241,24 @@ func TestClippedLayerMatchesDrawMask(t *testing.T) {
 		}
 	}
 }
+
+func TestThumbnailFollowsLayers(t *testing.T) {
+	const stack = `<image w="8" h="6"><stack><layer src="red.png"/></stack></image>`
+	b := makeFixture(t, stack, fixtureMember{"red.png", pngFixture(t, 8, 6, color.NRGBA64{})}, fixtureMember{thumbnailName, pngFixture(t, 4, 3, color.NRGBA64{R: 0xfedc, A: 0xffff})})
+	c, err := picsetgo.OpenCollectionBytes(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	entries := c.Entries()
+	if len(entries) != 3 || entries[1].Kind != picsetgo.EntryLayer || entries[2].Kind != picsetgo.EntryPreview || entries[2].Name != "thumbnail" || entries[2].Height != 3 {
+		t.Fatalf("entries = %+v", entries)
+	}
+	if _, err := c.DecodeWithLimits(2, picsetgo.DecodeLimits{MaxPixels: 10}); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+		t.Fatalf("expected pixel limit, got %v", err)
+	}
+	img, err := c.Decode(2)
+	if err != nil || img.Bounds().Size() != image.Pt(4, 3) {
+		t.Fatalf("thumbnail = %v, %v", img, err)
+	}
+}

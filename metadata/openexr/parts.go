@@ -26,12 +26,7 @@ func Parts(data []byte) ([]Part, error) {
 	}
 	out := make([]Part, len(h.parts))
 	for i, p := range h.parts {
-		out[i] = Part{Width: p.width, Height: p.height, data: data, header: h, index: i}
-		for _, a := range p.attrs {
-			if a.name == "name" {
-				out[i].Name = string(a.value)
-			}
-		}
+		out[i] = Part{Name: p.name, Width: p.width, Height: p.height, data: data, header: h, index: i}
 	}
 	return out, nil
 }

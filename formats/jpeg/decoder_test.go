@@ -12,6 +12,8 @@ import (
 
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/formats/jpeg"
+	"github.com/rabenauge/picsetgo/metadata"
+	jpegmeta "github.com/rabenauge/picsetgo/metadata/jpeg"
 )
 
 func TestImportJPEGBySignature(t *testing.T) {
@@ -179,6 +181,19 @@ func TestCollectionEXIFThumbnail(t *testing.T) {
 	c, err := picsetgo.OpenCollectionBytes(data)
 	if err != nil || c.Len() != 2 {
 		t.Fatalf("thumbnail: %v", err)
+	}
+	defer c.Close()
+	m, err := (jpegmeta.Adapter{}).Read(t.Context(), bytes.NewReader(data))
+	if err != nil || len(m.Previews) != 1 {
+		t.Fatalf("preview read: %+v, %v", m, err)
+	}
+	p := m.Previews[0]
+	if p.Valid != nil || p.Offset == nil || p.Type != metadata.PreviewThumbnail || !bytes.Equal(data[*p.Offset:*p.Offset+p.Size], buf.Bytes()) {
+		t.Fatalf("bad preview: %+v", p)
+	}
+	_, verified, err := c.DecodeEmbedded(metadata.PreviewThumbnail, 8, 8, picsetgo.DecodeLimits{})
+	if err != nil || verified.Valid == nil || !*verified.Valid {
+		t.Fatalf("decode: %+v, %v", verified, err)
 	}
 	if _, err = c.Decode(1); err != nil {
 		t.Fatal(err)

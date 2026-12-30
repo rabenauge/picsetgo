@@ -7,7 +7,7 @@
 | Operation | Support |
 | --- | --- |
 | Input | Adobe Photoshop saved composite images (`.psd`, `.psb`) |
-| Image collections | Entry zero is the saved composite. A supported thumbnail is a separate preview. Individual PSD layers are unavailable. See [entry selection](../collections.md). |
+| Image collections | Entry zero is the saved composite. A supported thumbnail is a separate preview. Layer metadata is readable, but individual layer pixels are unavailable. See [entry selection](../collections.md). |
 
 ## Reading a saved composite
 
@@ -87,7 +87,25 @@ are outside the composite importer. See [PSD tests and measurements](../testing.
 ## Metadata
 
 Use the registry key `"psd"` for both Photoshop variants. A read reports
-`Variant` as `"PSD"` or `"PSB"`. The editable fields are title, description,
+`Variant` as `"PSD"` or `"PSB"`. `Metadata.Document` includes canvas dimensions,
+available print resolution in DPI, saved composite presence and thumbnail
+resource presence. `Metadata.Previews` lists thumbnail resources with valid
+headers in file order. Each entry describes the original JPEG or padded
+RGB/BGR payload, including its byte offset and size. `Valid` stays unset
+because inspection skips pixel decoding. A damaged thumbnail header produces
+a warning and the resource still counts toward `HasThumbnail`.
+
+`Document.Layers` follows the Layers panel from top to bottom. Groups precede
+their children. `Depth` starts at zero and `LayerCount` excludes groups and
+hidden section dividers. Each entry gives the Unicode name when present
+(otherwise the legacy Mac Roman name), local visibility, opacity from 0 to 1
+and the four-byte Photoshop blend key, including any trailing spaces.
+Inspection skips channel pixels, masks and effects. It accepts up to 65,536
+layer tags and 16 MiB of encoded names, with 64 KiB per name. Malformed or
+oversized layer records produce a warning and leave the hierarchy and count
+unset. Layer names remain in the file after resource cleanup.
+
+The editable fields are title, description,
 authors and keywords. If XMP and IPTC disagree about a field,
 the adapter reports a warning and uses the XMP value as the starting point
 for edits. It updates existing IPTC digests when the IIM data changes.

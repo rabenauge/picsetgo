@@ -12,6 +12,8 @@
 // Set [PreviewOptions.AutoOrient] to apply EXIF rotation and mirroring to
 // JPEG, MPO, TIFF, PNG and WebP previews. Use [Image.AutoOrient] after
 // decoding for exports.
+// [Collection.SelectPreview] finds an embedded image by type and size.
+// [Collection.DecodeEmbedded] verifies it under caller-supplied limits.
 // Both full decoders return an [Image] with pixel data and, when available, metadata,
 // animation frames and decoding warnings. [RegisteredFormatInfos] lists
 // the decoders linked into your program.
@@ -55,7 +57,7 @@
 // The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
-// for file detection. The full registry has 62 format keys. Several variants
+// for file detection. The full registry has 64 format keys. Several variants
 // can share one key, such as PSD and PSB under "psd". Use registry.Formats
 // and registry.Capabilities to check the adapters included in your build.
 //

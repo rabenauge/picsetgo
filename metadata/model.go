@@ -93,13 +93,15 @@ type CameraMetadata struct {
 // PreviewInfo describes a stored preview inspected without decoding pixels.
 // Offset and Size identify its unchanged byte range when it occupies one.
 type PreviewInfo struct {
-	Format      string `json:"format,omitempty"`
-	Source      string `json:"source,omitempty"`
-	Width       int    `json:"width,omitempty"`
-	Height      int    `json:"height,omitempty"`
-	Orientation int    `json:"orientation,omitempty"`
-	Offset      *int64 `json:"offset,omitempty"` // Relative to the start of the image container.
-	Size        int64  `json:"size,omitempty"`
+	Type        PreviewType `json:"type,omitempty"`
+	Valid       *bool       `json:"valid,omitempty"` // Nil until checked by decoding.
+	Format      string      `json:"format,omitempty"`
+	Source      string      `json:"source,omitempty"`
+	Width       int         `json:"width,omitempty"`
+	Height      int         `json:"height,omitempty"`
+	Orientation int         `json:"orientation,omitempty"`
+	Offset      *int64      `json:"offset,omitempty"` // Relative to the start of the image container.
+	Size        int64       `json:"size,omitempty"`
 }
 
 // TextureLevel holds the texel dimensions of one mipmap level.
@@ -172,6 +174,7 @@ type TextureMetadata struct {
 // Unknown dimensions are zero and omitted from JSON. Native retains original
 // payloads. DecoderFields holds decoder-specific information as a JSON object.
 type Metadata struct {
+	Document       *DocumentMetadata    `json:"document,omitempty"`
 	PXR            *PXRMetadata         `json:"pxr,omitempty"`
 	SER            *SERMetadata         `json:"ser,omitempty"`
 	XISF           *XISFMetadata        `json:"xisf,omitempty"`

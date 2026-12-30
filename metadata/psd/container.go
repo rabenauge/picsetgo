@@ -19,10 +19,11 @@ import (
 const maxResourceBlocks = 65536
 
 type resource struct {
-	sig  string
-	id   uint16
-	data []byte
-	raw  []byte // Includes Pascal name, size and original padding.
+	sig    string
+	id     uint16
+	offset int // Payload start within the document.
+	data   []byte
+	raw    []byte // Includes Pascal name, size and original padding.
 }
 
 type document struct {
@@ -30,6 +31,7 @@ type document struct {
 	variant       string
 	width, height int
 	resources     []resource
+	layerMask     []byte
 	before, after []byte // Original bytes surrounding the length-prefixed resource section.
 }
 
@@ -108,13 +110,15 @@ func parseDocument(ctx context.Context, data []byte) (*document, error) {
 				return nil, err
 			}
 		}
-		d.resources = append(d.resources, resource{sig: sig, id: id, data: payload, raw: blocks[:blockEnd:blockEnd]})
+		offset := len(data) - len(after) - len(blocks) + start
+		d.resources = append(d.resources, resource{sig: sig, id: id, offset: offset, data: payload, raw: blocks[:blockEnd:blockEnd]})
 		blocks = blocks[blockEnd:]
 	}
-	_, composite, err := section(after, d.variant == "PSB")
+	layerMask, composite, err := section(after, d.variant == "PSB")
 	if err != nil {
 		return nil, fmt.Errorf("psd: layer and mask data: %w", err)
 	}
+	d.layerMask = layerMask
 	if hasComposite {
 		if len(composite) >= 2 {
 			d.compression = map[uint16]string{0: "None", 1: "RLE", 2: "ZIP", 3: "ZIP prediction"}[be.Uint16(composite)]

@@ -104,35 +104,43 @@ func parseDocument(ctx context.Context, data []byte) (*document, error) {
 			return nil, errors.New("tiff: directory limit exceeded")
 		}
 		seen[off] = true
-		raw, n, err := d.table(off)
+		p, err := d.readDirectory(ctx, off, &d.entryCount, &remainingChecks)
 		if err != nil {
 			return nil, err
-		}
-		if n > maxDirectoryEntries-d.entryCount {
-			return nil, errors.New("tiff: entry limit exceeded")
-		}
-		d.entryCount += n
-		p := directory{offset: off, raw: raw, next: d.pointer(raw[len(raw)-d.pointerSize:]), entries: make([]entry, 0, n)}
-		for i := range n {
-			if i%1024 == 0 {
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-			}
-			pos := d.countSize + i*d.entrySize
-			e, err := d.readEntry(raw[pos : pos+d.entrySize])
-			if err != nil {
-				return nil, fmt.Errorf("tiff: directory at %d: %w", off, err)
-			}
-			p.entries = append(p.entries, e)
-		}
-		if err := d.validateReferences(ctx, &p, &remainingChecks); err != nil {
-			return nil, fmt.Errorf("tiff: directory at %d: %w", off, err)
 		}
 		d.pages = append(d.pages, p)
 		off = p.next
 	}
 	return d, nil
+}
+
+func (d *document) readDirectory(ctx context.Context, off uint64, entryCount, remainingChecks *int) (directory, error) {
+	raw, n, err := d.table(off)
+	if err != nil {
+		return directory{}, err
+	}
+	if n > maxDirectoryEntries-*entryCount {
+		return directory{}, errors.New("tiff: entry limit exceeded")
+	}
+	*entryCount += n
+	p := directory{offset: off, raw: raw, next: d.pointer(raw[len(raw)-d.pointerSize:]), entries: make([]entry, 0, n)}
+	for i := range n {
+		if i%1024 == 0 {
+			if err := ctx.Err(); err != nil {
+				return directory{}, err
+			}
+		}
+		pos := d.countSize + i*d.entrySize
+		e, err := d.readEntry(raw[pos : pos+d.entrySize])
+		if err != nil {
+			return directory{}, fmt.Errorf("tiff: directory at %d: %w", off, err)
+		}
+		p.entries = append(p.entries, e)
+	}
+	if err := d.validateReferences(ctx, &p, remainingChecks); err != nil {
+		return directory{}, fmt.Errorf("tiff: directory at %d: %w", off, err)
+	}
+	return p, nil
 }
 
 // table checks the whole directory span before converting the count to int.

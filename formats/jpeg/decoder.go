@@ -6,7 +6,7 @@ package jpeg
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
+
 	"errors"
 	"image"
 	stdjpeg "image/jpeg"
@@ -202,7 +202,7 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 		if marker != 0xe1 || !bytes.HasPrefix(p, []byte("Exif\x00\x00")) {
 			continue
 		}
-		b := thumbnailJPEG(p[6:])
+		b, _ := exiforient.ThumbnailJPEG(p[6:])
 		if b == nil {
 			continue
 		}
@@ -226,51 +226,4 @@ func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, err
 		}})
 	}
 	return out, nil
-}
-
-func thumbnailJPEG(b []byte) []byte {
-	if len(b) < 8 {
-		return nil
-	}
-	var order binary.ByteOrder
-	switch string(b[:4]) {
-	case "II\x2a\x00":
-		order = binary.LittleEndian
-	case "MM\x00\x2a":
-		order = binary.BigEndian
-	default:
-		return nil
-	}
-	off := order.Uint32(b[4:])
-	for i := range 2 {
-		if off < 8 || off > uint32(len(b)-6) {
-			return nil
-		}
-		count := uint32(order.Uint16(b[off:]))
-		end := off + 2 + count*12
-		if end > uint32(len(b)-4) {
-			return nil
-		}
-		if i == 0 {
-			off = order.Uint32(b[end:])
-			continue
-		}
-		var start, size uint32
-		for j := off + 2; j < end; j += 12 {
-			row := b[j:]
-			if order.Uint16(row[2:]) != 4 || order.Uint32(row[4:]) != 1 {
-				continue
-			}
-			switch order.Uint16(row) {
-			case 513:
-				start = order.Uint32(row[8:])
-			case 514:
-				size = order.Uint32(row[8:])
-			}
-		}
-		if start >= 8 && uint64(start)+uint64(size) <= uint64(len(b)) {
-			return b[start : start+size]
-		}
-	}
-	return nil
 }

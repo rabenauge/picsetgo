@@ -49,7 +49,7 @@ func InspectMetadata(ctx context.Context, r io.Reader, family string) (Inspectio
 		if orientation == 0 {
 			orientation = c.orientation
 		}
-		p := metadata.PreviewInfo{
+		p := metadata.PreviewInfo{Type: metadata.PreviewImage,
 			Format: c.kind, Source: c.origin, Width: c.config.Width, Height: c.config.Height,
 			Orientation: orientation,
 		}

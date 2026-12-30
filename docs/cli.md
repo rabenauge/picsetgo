@@ -223,3 +223,11 @@ picsetgo -auto-orient -o upright.png photo.jpg
 picsetgo -entry 1 -auto-orient -o page.png scan.tiff
 picsetgo -entry 1 -auto-orient -o view.png stereo.mpo
 ```
+
+### Stored thumbnails and previews
+
+Use `picsetgo -embedded thumbnail:160x120 -o small.png photo.jpg` or
+`picsetgo -embedded mipmap:64x64 -o level.png texture.dds`. Select one of
+`thumbnail`, `preview`, `icon`, `mipmap` or `any`. Omit the size to select the
+smallest matching [collection entry](collections.md#embedded-images).
+Use `-metadata-json` for document, layer and stored preview information.

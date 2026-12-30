@@ -283,6 +283,14 @@ func (m *Metadata) WithDetails() *Metadata {
 		return nil
 	}
 	m.resolveSources()
+	if t := m.Texture; t != nil && len(m.Previews) == 0 {
+		for i, level := range t.MipmapLevels {
+			if i == 0 {
+				continue
+			}
+			m.Previews = append(m.Previews, PreviewInfo{Type: PreviewMipmap, Format: m.Format, Source: "level " + strconv.Itoa(i), Width: int(level.Width), Height: int(level.Height)})
+		}
+	}
 	first := func(f Field) string {
 		if len(m.Fields[f]) > 0 {
 			return m.Fields[f][0]

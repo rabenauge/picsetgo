@@ -181,12 +181,28 @@ func (Adapter) Read(ctx context.Context, src io.Reader) (*metadata.Metadata, err
 	tech.SetChannels(int(be.Uint16(d.before[12:])), int(be.Uint16(d.before[22:])))
 	tech.ColorModel = d.colorModel()
 	result := &metadata.Metadata{Technical: tech, Format: "psd", Variant: d.variant, Width: d.width, Height: d.height, Fields: m.fields, Warnings: m.warnings}
+	if err := d.inspectLayers(ctx, result); err != nil {
+		return nil, err
+	}
 	nativeIndex := make(map[uint16][]int)
+	badThumbnail := false
 	for _, r := range d.resources {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if name, ok := resourceNames[r.id]; ok && r.sig == "8BIM" {
+		if r.sig != "8BIM" {
+			continue
+		}
+		if r.id == 1033 || r.id == 1036 {
+			*result.Document.HasThumbnail = true
+			if p, ok := r.thumbnail(); ok {
+				result.Previews = append(result.Previews, p)
+			} else if !badThumbnail {
+				result.Warnings = append(result.Warnings, "PSD: ignored invalid thumbnail header")
+				badThumbnail = true
+			}
+		}
+		if name, ok := resourceNames[r.id]; ok {
 			nativeIndex[r.id] = append(nativeIndex[r.id], len(result.Native))
 			result.Native = append(result.Native, metadata.NativeBlock{Standard: name.standard, Name: name.name, Data: bytes.Clone(r.data)})
 		}

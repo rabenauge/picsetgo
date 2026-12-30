@@ -20,20 +20,7 @@ type chunkLayout struct {
 func (p partHeader) chunkLayout() (chunkLayout, error) {
 	var l chunkLayout
 	if p.tiled {
-		mode, rounding := p.tiles[8]&15, uint64(p.tiles[8]>>4)
-		l.xTiles = levelTiles(uint64(p.width), uint64(little.Uint32(p.tiles)), rounding, mode != 0)
-		l.yTiles = levelTiles(uint64(p.height), uint64(little.Uint32(p.tiles[4:])), rounding, mode != 0)
-		l.mipmap = mode == 1
-		if l.mipmap {
-			// A mipmap continues shrinking the larger axis after the smaller
-			// one has reached one pixel (and one tile).
-			for len(l.xTiles) < len(l.yTiles) {
-				l.xTiles = append(l.xTiles, 1)
-			}
-			for len(l.yTiles) < len(l.xTiles) {
-				l.yTiles = append(l.yTiles, 1)
-			}
-		}
+		l = p.tileLayout(uint64(little.Uint32(p.tiles)), uint64(little.Uint32(p.tiles[4:])))
 		for lx, ly := range l.levelPairs() {
 			count := uint64(l.xTiles[lx]) * uint64(l.yTiles[ly])
 			if count > uint64(maxChunks-l.count) {
@@ -55,6 +42,25 @@ func (p partHeader) chunkLayout() (chunkLayout, error) {
 		return l, fmt.Errorf("OpenEXR chunk count %d does not match layout (%d)", p.explicitCount, l.count)
 	}
 	return l, nil
+}
+
+func (p partHeader) tileLayout(tileW, tileH uint64) chunkLayout {
+	var l chunkLayout
+	mode, rounding := p.tiles[8]&15, uint64(p.tiles[8]>>4)
+	l.xTiles = levelTiles(uint64(p.width), tileW, rounding, mode != 0)
+	l.yTiles = levelTiles(uint64(p.height), tileH, rounding, mode != 0)
+	l.mipmap = mode == 1
+	if l.mipmap {
+		// A mipmap continues shrinking the larger axis after the smaller
+		// one has reached one pixel (and one tile).
+		for len(l.xTiles) < len(l.yTiles) {
+			l.xTiles = append(l.xTiles, 1)
+		}
+		for len(l.yTiles) < len(l.xTiles) {
+			l.yTiles = append(l.yTiles, 1)
+		}
+	}
+	return l
 }
 
 func levelTiles(size, tile, rounding uint64, multiple bool) []uint32 {

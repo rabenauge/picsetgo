@@ -45,6 +45,22 @@ func listCollection(_ js.Value, args []js.Value) any {
 	return map[string]any{"entries": jsJSON(collection.Entries())}
 }
 
+func findPreview(_ js.Value, args []js.Value) any {
+	if collection == nil || len(args) != 3 || args[0].Type() != js.TypeString {
+		return failure("expected an open collection, type, width and height")
+	}
+	for _, v := range args[1:] {
+		if v.Type() != js.TypeNumber || v.Float() < 0 || v.Float() > math.MaxInt32 || math.Trunc(v.Float()) != v.Float() {
+			return failure("invalid preview dimensions")
+		}
+	}
+	entry, err := collection.SelectPreview(metadata.PreviewType(args[0].String()), args[1].Int(), args[2].Int())
+	if err != nil {
+		return failure(err.Error())
+	}
+	return map[string]any{"entry": jsJSON(entry)}
+}
+
 func entryIndex(args []js.Value) (int, error) {
 	if collection == nil {
 		return 0, errors.New("Open a collection first.")

@@ -17,6 +17,7 @@ import (
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
 	"github.com/rabenauge/picsetgo/internal/pngimage"
+	"github.com/rabenauge/picsetgo/internal/zippreview"
 )
 
 const (
@@ -40,8 +41,8 @@ func (Decoder) DecoderFeatures() picsetgo.DecoderFeatures {
 	return picsetgo.DecoderFeatures{
 		MaxBitDepth: 16, SupportsTransparency: new(true),
 		SupportsAnimation: new(false), SupportsHDR: new(false),
-		SupportsMipmaps: new(false), SupportsMultipleImages: new(false),
-		SupportsEmbeddedPreview: new(false),
+		SupportsMipmaps: new(false), SupportsMultipleImages: new(true),
+		SupportsEmbeddedPreview: new(true),
 	}
 }
 
@@ -274,4 +275,23 @@ func (Decoder) PreviewCanvas(data []byte) (*zip.File, image.Point, error) {
 	}
 	f, err := projectionFile(z)
 	return f, image.Point{}, err
+}
+
+// CollectionEntries keeps the saved canvas first and exposes the optional
+// preview.png independently of the layer data.
+func (d Decoder) CollectionEntries(data []byte) ([]picsetgo.CollectionEntry, error) {
+	z, err := openKritaArchive(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := projectionConfig(z)
+	if err != nil {
+		return nil, err
+	}
+	out := []picsetgo.CollectionEntry{{Info: picsetgo.EntryInfo{Kind: picsetgo.EntryImage, Width: cfg.Width, Height: cfg.Height}}}
+	thumb, err := archiveMember(z, "preview.png")
+	if err != nil {
+		return out, nil
+	}
+	return zippreview.AppendThumbnail(out, thumb, d.Format()), nil
 }

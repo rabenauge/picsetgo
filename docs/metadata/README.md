@@ -9,7 +9,7 @@
 Read and edit metadata in the original container, or choose what to carry over when converting to another format. An ordinary metadata rewrite preserves the encoded image data. Removing an active field can leave old bytes in the file. Use [privacy cleanup](privacy.md) when those bytes matter.
 
 <!-- metadata-counts -->
-The full registry has **62** metadata format keys. Of these,
+The full registry has **64** metadata format keys. Of these,
 **22** support edits that preserve encoded pixels, **18** support privacy
 cleanup and **9** support ICC profile edits.
 <!-- /metadata-counts -->

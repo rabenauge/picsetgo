@@ -8,7 +8,7 @@
 | --- | --- |
 | Input | OpenRaster layered image import (`.ora`) |
 | Output | OpenRaster editable raster-layer documents (`.ora`) |
-| Image collections | The composite comes first, followed by PNG-backed layers. Each layer has a name, dimensions and canvas offsets. See [entry selection](../collections.md). |
+| Image collections | The composite comes first, followed by PNG-backed layers and an optional thumbnail. Each layer has a name, dimensions and canvas offsets. See [entry selection](../collections.md). |
 
 ## Reading and writing
 
@@ -34,3 +34,19 @@ Import `formats/openraster` or `formats/all` to register the codec as
 `openraster`. In Go, the decoded `*openraster.Document` is stored in the
 image's `Hardware` field and the rendered canvas in `Image`. Update the
 canvas as well when editing a layer programmatically.
+
+## Document metadata
+
+`picsetgo -metadata-json artwork.ora` reads `stack.xml` without opening the
+layer images. The `document` section reports canvas size, declared resolution
+in pixels per inch and the presence of a saved canvas and thumbnail. The
+layer list includes groups in document order with nesting depth, local
+visibility, opacity from 0 to 1 and the OpenRaster blend mode. The layer
+count excludes groups.
+
+The [metadata reader](../metadata/reading.md) retains the original XML
+and checks the headers of `Thumbnails/thumbnail.png` and `mergedimage.png`
+when present. Reading metadata does not validate pixels. A thumbnail with
+a readable PNG header can be selected as the final `preview` entry, subject
+to a 16 MiB limit on both the compressed and expanded ZIP member. Metadata
+inspection is read-only and accepts up to 4 MiB of XML.

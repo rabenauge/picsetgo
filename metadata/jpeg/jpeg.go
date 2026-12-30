@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"image/jpeg"
 	"io"
 	"maps"
 	"math"
@@ -86,6 +87,15 @@ func (Adapter) Read(ctx context.Context, r io.Reader) (*metadata.Metadata, error
 	}
 	remaining := maxNativeBytes
 	for _, s := range d.segments {
+		if s.kind == "EXIF" && len(s.payload) >= 6 {
+			packet := s.payload[6:]
+			if thumb, start := exiforient.ThumbnailJPEG(packet); len(thumb) > 0 {
+				if cfg, err := jpeg.DecodeConfig(bytes.NewReader(thumb)); err == nil {
+					offset := int64(s.end - len(packet) + start)
+					m.Previews = append(m.Previews, metadata.PreviewInfo{Type: metadata.PreviewThumbnail, Format: "jpeg", Source: "EXIF IFD1", Width: cfg.Width, Height: cfg.Height, Offset: &offset, Size: int64(len(thumb))})
+				}
+			}
+		}
 		remaining -= len(s.payload)
 		name := s.kind
 		if s.id != 0xfe {

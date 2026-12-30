@@ -235,3 +235,21 @@ titles, present := m.Fields[metadata.Title] // A present title may be empty.
 The snapshot includes decoder fields, public hardware details and warnings.
 For IFF text already exposed by the decoder, it also includes native payload
 bytes. The original image retains its hardware object for subsequent exports.
+
+## Documents and stored previews
+
+`Metadata.Document` describes the selected canvas in pixels, available
+resolution in pixels per inch and optional composite and thumbnail flags.
+TIFF and OpenEXR list page or part names in file order. PSD/PSB, Krita and
+OpenRaster expose a flattened layer tree. Depth zero is the root level.
+Groups do not contribute to the layer count. Visibility is local, opacity is
+between 0 and 1 and blend modes keep their native names. Missing optional
+properties are unknown. This API does not change layers.
+
+`Metadata.Previews` describes stored images, including JPEG EXIF thumbnails,
+Camera RAW previews and lower texture levels. A range is present only for
+contiguous data. A missing `valid` means the pixels were not verified.
+`metadata.SelectPreview(m.Previews, metadata.PreviewThumbnail, 128, 96)`
+returns a list index. Metadata can include header-only representations such
+as TIFF SubIFDs and OpenEXR preview attributes. For an independently
+decodable entry use [collection selection](../collections.md#embedded-images).

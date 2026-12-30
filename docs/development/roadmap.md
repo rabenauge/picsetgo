@@ -12,28 +12,6 @@ These are open tasks beyond the current [metadata API](../metadata/api.md).
 They have no assigned release dates. The [adapter reference](../metadata/adapters.md)
 describes current support.
 
-### Embedded previews
-
-- [ ] Extend `Metadata.Previews` beyond Camera RAW. List embedded thumbnails,
-  previews, mipmaps and icons consistently across supported containers.
-- [ ] Report the kind of each preview and distinguish verified previews
-  from entries known only from their headers. Proposed fields are
-  `PreviewType` and `PreviewValid`.
-- [ ] Provide a common way to select an embedded image by type and size.
-  Build on [collection entries](../collections.md) and
-  [bounded decoding](../previews.md).
-
-### Documents and layers
-
-- [ ] Add a shared `Metadata.Document` group for PSD/PSB, Krita, OpenRaster,
-  TIFF/BigTIFF and OpenEXR where applicable. Proposed fields include
-  `DocumentWidth`, `DocumentHeight`, `DocumentResolution`, `HasComposite`
-  and `HasThumbnail`.
-- [ ] Expose `PageNames` alongside the existing page index and count.
-- [ ] Report layer structure through `LayerCount`, `LayerNames` and
-  `LayerGroups`. Include `LayerVisibility`, `LayerOpacity` and
-  `LayerBlendMode`. Keep inspection independent of layer editing.
-
 ### Metadata writers
 
 For each writer, preserve the encoded image data and unrelated metadata.

@@ -3,7 +3,10 @@
 //
 // [Adapter] selects a zero-based main-chain page with Page. It reports page
 // count, image properties, descriptive fields, camera and GPS tags and rights
-// information. Reads prefer XMP over matching native tags. Edits update
+// information. Document lists names in main directory order, with the
+// selected page's dimensions and print resolution. Previews includes
+// reduced-resolution pages and direct SubIFDs of the selected page.
+// Reads prefer XMP over matching native tags. Edits update
 // existing copies. NewFieldStandard defaults to "XMP". Select "TIFF" for
 // new fields with native tags and observe their narrower encoding limits.
 // ICC profile changes apply to the selected page.

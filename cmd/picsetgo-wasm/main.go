@@ -394,6 +394,7 @@ func registerFunctions() {
 	global.Set("picsetgoICC", js.FuncOf(profileAction))
 	global.Set("picsetgoMaxICCBytes", metadata.MaxICCSize)
 	global.Set("picsetgoOpen", js.FuncOf(openImage))
+	global.Set("picsetgoFindPreview", js.FuncOf(findPreview))
 	global.Set("picsetgoCollection", js.FuncOf(listCollection))
 	global.Set("picsetgoSelectEntry", js.FuncOf(selectEntry))
 	global.Set("picsetgoEntryMetadata", js.FuncOf(inspectEntry))

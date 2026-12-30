@@ -65,6 +65,18 @@ Metadata edits keep the original variant and byte order.
 The adapter defaults to the first page. Register `tiff.Adapter{Page: 1}` to read or edit
 the second page. The result includes its zero-based `PageIndex`, the total
 `PageCount` in the main directory chain and the selected page's dimensions.
+`Document` reports that page's dimensions and available print resolution in
+pixels per inch. `Document.PageNames` follows main directory order, with
+empty strings for missing or unreadable PageName tags. Page names have a
+combined 16 MiB inspection limit.
+
+`Previews` lists explicitly marked reduced-resolution images from the main
+chain and the selected page's direct SubIFDs. These entries set
+`Document.HasThumbnail`. Transparency masks and nested SubIFDs are excluded.
+Reduced pages still count toward `PageCount`. When a JPEG interchange stream
+has a declared byte range, the entry includes its offset and size.
+Reading these declarations leaves pixel validity unknown.
+
 DocumentName, PageName, ICC, IPTC and Photoshop resource tags are available
 as raw blocks in `Native`. When ImageDescription contains an OME-XML or ImageJ
 stack header, the adapter preserves it as native data and uses XMP for captions

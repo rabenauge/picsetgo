@@ -8,11 +8,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/rabenauge/picsetgo/metadata"
 	"image/jpeg"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rabenauge/picsetgo"
@@ -160,6 +162,7 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 	pixelJSON := flags.Bool("pixel-report-json", false, "compare decoded output pixels and write a JSON report to stdout")
 	strictPixels := flags.Bool("strict-pixels", false, "require a verified pixel match before writing the output")
 	autoOrient := flags.Bool("auto-orient", false, "apply EXIF orientation to the preview or exported pixels")
+	embedded := flags.String("embedded", "", "select thumbnail, preview, icon, mipmap or any, optionally followed by :WIDTHxHEIGHT")
 	entry := flags.Int("entry", -1, "zero-based collection entry to inspect or export")
 	exportAll := flags.Bool("export-all", false, "export all entries to a ZIP file with -o")
 	diff := flags.Bool("metadata-diff", false, "compare normalized metadata of two files")
@@ -230,8 +233,15 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "error: -auto-orient requires image decoding or a single export")
 		return 2
 	}
+	if *embedded != "" {
+		if selected || *list || *exportAll {
+			fmt.Fprintln(stderr, "error: conflicting collection selectors")
+			return 2
+		}
+		selected = true
+	}
 	if selected || *list || *exportAll {
-		invalidSelection := selected && (*entry < 0 || *list || *exportAll) || *list && flags.NFlag() != 1
+		invalidSelection := selected && (*entry < 0 && *embedded == "" || *list || *exportAll) || *list && flags.NFlag() != 1
 		incompatible := conflict != "" || meta.capabilities != "" || meta.profile.active() || meta.bulk.active() || meta.format != ""
 		invalidArchive := *exportAll && (*infoJSON || *infoOnly || preview || *outPath == "" || meta.active() || meta.transfer.Policy != "" || len(meta.transfer.Fields) > 0)
 		if flags.NArg() != 1 || invalidSelection || incompatible || invalidArchive {
@@ -253,6 +263,29 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		if selected {
+			if *embedded != "" {
+				kind, size, hasSize := strings.Cut(*embedded, ":")
+				if kind == "any" {
+					kind = ""
+				}
+				var w, h int
+				if hasSize {
+					x, y, ok := strings.Cut(size, "x")
+					var ex, ey error
+					w, ex = strconv.Atoi(x)
+					h, ey = strconv.Atoi(y)
+					if !ok || ex != nil || ey != nil || w <= 0 || h <= 0 {
+						fmt.Fprintln(stderr, "error: expected WIDTHxHEIGHT")
+						return 2
+					}
+				}
+				e, err := collection.SelectPreview(metadata.PreviewType(kind), w, h)
+				if err != nil {
+					fmt.Fprintln(stderr, "error:", err)
+					return 1
+				}
+				*entry = e.Index
+			}
 			info, err := collection.Info(*entry)
 			if err != nil {
 				fmt.Fprintln(stderr, "error:", err)

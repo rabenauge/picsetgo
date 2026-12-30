@@ -55,6 +55,7 @@ metadata_adapters() {
                     *) key=$name ;;
                 esac
                 pkg=retro; entry="retro.Adapter{Format:\"$key\"}" ;;
+            krita|openraster) pkg=layered; entry="layered.Adapter{Format:\"$name\"}" ;;
             gtx) pkg=texture; entry='texture.GTXAdapter{}' ;;
             xtx) pkg=texture; entry='texture.XTXAdapter{}' ;;
             gxt) pkg=texture; entry='texture.GXTAdapter{}' ;;

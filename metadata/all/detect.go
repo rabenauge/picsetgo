@@ -18,6 +18,7 @@ import (
 	"github.com/rabenauge/picsetgo/internal/pxrfile"
 	"github.com/rabenauge/picsetgo/internal/sctfile"
 	"github.com/rabenauge/picsetgo/metadata"
+	"github.com/rabenauge/picsetgo/metadata/layered"
 	"github.com/rabenauge/picsetgo/metadata/retro"
 )
 
@@ -71,6 +72,11 @@ func Detect(ctx context.Context, src io.ReaderAt, size int64) (string, error) {
 		return "fits", nil
 	}
 	h := string(b)
+	if strings.HasPrefix(h, "PK\x03\x04") {
+		if format := layered.Detect(src, size); format != "" {
+			return format, nil
+		}
+	}
 	if strings.HasPrefix(h, "\xff\xd8\xff") && jlsfile.Probe(io.NewSectionReader(src, 0, size)) {
 		return "jpegls", nil
 	}

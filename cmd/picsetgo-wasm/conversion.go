@@ -19,31 +19,33 @@ import (
 // Use the same view for both sides of the comparison. Never serialize
 // native packets, embedded profiles or per-frame pixel data.
 type normalizedMetadata struct {
-	PXR              *metadata.PXRMetadata     `json:"pxr,omitempty"`
-	SER              *metadata.SERMetadata     `json:"ser,omitempty"`
-	XISF             *metadata.XISFMetadata    `json:"xisf,omitempty"`
-	FITS             *metadata.FITSMetadata    `json:"fits,omitempty"`
-	Texture          *metadata.TextureMetadata `json:"texture,omitempty"`
-	MPF              *metadata.MPImage         `json:"mpf,omitempty"`
-	PageIndex        *int                      `json:"pageIndex,omitempty"`
-	PageCount        int                       `json:"pageCount,omitempty"`
-	Fields           metadata.Fields           `json:"fields"`
-	FrameFields      []metadata.Fields         `json:"frameFields,omitempty"`
-	DPI              *metadata.Resolution      `json:"dpi,omitempty"`
-	PreviewCount     int                       `json:"previewCount"`
-	FrameCount       int                       `json:"frameCount,omitempty"`
-	FrameDurations   []float64                 `json:"frameDurations,omitempty"`
-	LoopCount        *uint32                   `json:"loopCount,omitempty"`
-	LoopMode         string                    `json:"loopMode,omitempty"`
-	ICCProfileSize   int                       `json:"iccProfileSize"`
-	ICCProfileName   string                    `json:"iccProfileName,omitempty"`
-	ICCColorSpace    string                    `json:"iccColorSpace,omitempty"`
-	ColorPrimaries   string                    `json:"colorPrimaries,omitempty"`
-	TransferFunction string                    `json:"transferFunction,omitempty"`
+	PXR              *metadata.PXRMetadata      `json:"pxr,omitempty"`
+	SER              *metadata.SERMetadata      `json:"ser,omitempty"`
+	XISF             *metadata.XISFMetadata     `json:"xisf,omitempty"`
+	FITS             *metadata.FITSMetadata     `json:"fits,omitempty"`
+	Texture          *metadata.TextureMetadata  `json:"texture,omitempty"`
+	MPF              *metadata.MPImage          `json:"mpf,omitempty"`
+	PageIndex        *int                       `json:"pageIndex,omitempty"`
+	PageCount        int                        `json:"pageCount,omitempty"`
+	Fields           metadata.Fields            `json:"fields"`
+	FrameFields      []metadata.Fields          `json:"frameFields,omitempty"`
+	DPI              *metadata.Resolution       `json:"dpi,omitempty"`
+	Document         *metadata.DocumentMetadata `json:"document,omitempty"`
+	Previews         []metadata.PreviewInfo     `json:"previews,omitempty"`
+	PreviewCount     int                        `json:"previewCount"`
+	FrameCount       int                        `json:"frameCount,omitempty"`
+	FrameDurations   []float64                  `json:"frameDurations,omitempty"`
+	LoopCount        *uint32                    `json:"loopCount,omitempty"`
+	LoopMode         string                     `json:"loopMode,omitempty"`
+	ICCProfileSize   int                        `json:"iccProfileSize"`
+	ICCProfileName   string                     `json:"iccProfileName,omitempty"`
+	ICCColorSpace    string                     `json:"iccColorSpace,omitempty"`
+	ColorPrimaries   string                     `json:"colorPrimaries,omitempty"`
+	TransferFunction string                     `json:"transferFunction,omitempty"`
 }
 
 func normalized(m *metadata.Metadata) *normalizedMetadata {
-	n := &normalizedMetadata{PXR: m.PXR, SER: m.SER, XISF: m.XISF, FITS: m.FITS, MPF: m.MPF, PageIndex: m.PageIndex, PageCount: m.PageCount, Fields: m.Fields, FrameFields: m.FrameFields, PreviewCount: len(m.Previews)}
+	n := &normalizedMetadata{PXR: m.PXR, SER: m.SER, XISF: m.XISF, FITS: m.FITS, MPF: m.MPF, PageIndex: m.PageIndex, PageCount: m.PageCount, Fields: m.Fields, FrameFields: m.FrameFields, Document: m.Document, Previews: m.Previews, PreviewCount: len(m.Previews)}
 	if m.Texture != nil {
 		t := *m.Texture
 		t.KeyValueMetadata = nil
