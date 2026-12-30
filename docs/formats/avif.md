@@ -79,7 +79,10 @@ codec settings are available through the Go API.
 
 Output is an 8-bit still image with partial-alpha support, using grayscale for
 `*image.Gray` and YCbCr 4:2:0 for color. Higher-precision sources are reduced to
-8 bits. `Lossless: true` selects the lowest quantizer for color and alpha, but
+8 bits. For `*image.NRGBA64`, the high byte of each straight channel
+is retained before color conversion, even at zero alpha. See the
+[8-bit and 16-bit round trips](../verification/2026-12-30-export-codecs.md).
+`Lossless: true` selects the lowest quantizer for color and alpha, but
 RGB conversion and chroma subsampling still apply; it does not promise an exact
 RGB roundtrip. Use PNG when exact RGB or 16-bit output is required. Source
 metadata is not embedded. The common animation modes apply: `auto`/`first`

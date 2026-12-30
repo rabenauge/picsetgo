@@ -572,3 +572,24 @@ func TestAnimationDiffBridge(t *testing.T) {
 	}
 	binaryResult(t, g.Call("picsetgoExport", "apng", -2, opts))
 }
+
+func TestMetadataJSONBridge(t *testing.T) {
+	registerFunctions()
+	g := js.Global()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, 3, 2))); err != nil {
+		t.Fatal(err)
+	}
+	input := g.Get("Uint8Array").New(buf.Len())
+	js.CopyBytesToJS(input, buf.Bytes())
+	out := g.Call("picsetgoImportMetadataJSON", input, `{"version":1,"fields":{"title":["Küste"]}}`)
+	binaryResult(t, out)
+	backup := g.Call("picsetgoExportMetadataJSON", out.Get("bytes"))
+	if backup.Get("format").String() != "png" || !strings.Contains(backup.Get("json").String(), "Küste") {
+		t.Fatal(backup)
+	}
+	binaryResult(t, g.Call("picsetgoImportMetadataJSON", input, backup.Get("json")))
+	if g.Call("picsetgoImportMetadataJSON", input, "{}").Get("error").IsUndefined() {
+		t.Fatal("accepted invalid JSON")
+	}
+}

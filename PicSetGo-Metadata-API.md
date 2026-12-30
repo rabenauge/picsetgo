@@ -4,7 +4,7 @@
 
 Eigenständiges, optional nutzbares Subsystem zum Lesen, Bearbeiten, Hinzufügen, Entfernen und Übertragen von Metadaten moderner, professioneller, historischer und hardwarespezifischer Grafikformate. Metadatenänderungen sollen möglichst ohne Pixeldekodierung und grundsätzlich ohne stillschweigende Neukompression erfolgen.
 
-**Umsetzungsstand vom 26.12.2026**
+**Umsetzungsstand vom 30.12.2026 für die geplante Version 0.6.4**
 
 ✅ Umgesetzt · 🟡 Teilweise umgesetzt · ⬜ Offen
 
@@ -35,7 +35,7 @@ Die Metadaten-API fasst mehrere Bildformate unter einem Schlüssel zusammen. So 
 | Validate | Gültigkeit prüfen | ✅ |
 | Capabilities | Lese- und Schreibfähigkeiten abfragen | ✅ |
 | Raw | Originale Metadatenblöcke zugänglich machen | ✅ `Metadata.Native` |
-| JSON | Maschinenlesbare Ausgabe | ✅ |
+| JSON | Maschinenlesbare Berichte sowie Export und Import normalisierter Felder | ✅ |
 
 ## 2. Allgemeine und beschreibende Metadaten ✅
 
@@ -131,7 +131,7 @@ Mit `metadata.Diff(vorher, nachher)` lassen sich normalisierte Felder, Bildzeite
 
 Die Bilddauer lässt sich bei GIF, ANI, IFF ANIM, APNG und animiertem WebP ohne Neukodierung ändern. Schleifenzähler sind bei GIF, APNG und animiertem WebP bearbeitbar. Bildnamen stammen beispielsweise aus den `NAME`-Chunks von IFF ANIM.
 
-Beim Export von APNG und animiertem WebP können Folgeframes nur den geänderten Bereich enthalten. Die Framegröße und der Versatz beschreiben den gespeicherten Ausschnitt. Die Größe der Leinwand bleibt gleich.
+Bei APNG, animiertem WebP und [geeigneten GIF-Animationen](docs/formats/gif.md#export-palettes-and-frame-sizes) können Folgeframes nur den geänderten Bereich enthalten. Die Framegröße und der Versatz beschreiben den gespeicherten Ausschnitt. Die Größe der Leinwand bleibt gleich.
 
 ## 6. Dokumente und mehrseitige Bilder 🟡
 
@@ -176,7 +176,7 @@ Relevant für PSD, PSB, Krita, OpenRaster, TIFF und OpenEXR. Ebenenbearbeitung v
 | NativeFlags | Formatspezifische Flags | ✅ |
 | KeyValueMetadata | Native Schlüssel-Wert-Metadaten | ✅ |
 
-`Metadata.Texture` deckt alle 19 Formatschlüssel ab. Geometrie und Array-Eigenschaft stehen in `Type` und `IsArray`. Standardmäßig beziehen sich die Detailangaben auf die erste Textur. Die Leser melden verlässliche Headerangaben auch für Varianten, deren Pixel der Decoder nicht unterstützt.
+Die vollständige Version liefert für 26 Formatschlüssel [Texturmetadaten](docs/metadata/textures.md) in `Metadata.Texture`. Geometrie und Array-Eigenschaft stehen in `Type` und `IsArray`. Standardmäßig beziehen sich die Detailangaben auf die erste Textur. Die Leser melden verlässliche Headerangaben auch für Varianten, deren Pixel der Decoder nicht unterstützt.
 
 - ✅ DDS, KTX1 und KTX2 unterstützen zusätzlich ausgewählte Änderungen.
 - ✅ [PlayStation Vita GXT](docs/formats/textures/gxt.md) liefert pro Textur Pixelformat, Kanalreihenfolge, Kompression und Mip-Stufen. Bei P4 und P8 beziehen sich die Palettenangaben auf die jeweilige Gruppe mit 16 oder 256 Farben pro Palette. `NativeFlags` enthält den Palettenindex. `Collection.Metadata(i)` liest den Deskriptor der ausgewählten Textur. Der Adapter bietet nur Lesezugriff.
@@ -476,7 +476,14 @@ return r.Validate("png", plan.Patch)
 
 ## 19. CLI-Unterstützung ✅
 
-Die folgenden Befehle sind verfügbar. **Änderungen ersetzen die Eingabedatei, wenn kein separates Ziel mit `-o` angegeben wird.**
+**Bei Einzeldateien ersetzen Änderungen ohne `-o` die Eingabe.** Beim Schreiben im Stapel ist ein separates Ausgabeverzeichnis außerhalb des Eingabebaums Pflicht. Vorhandene Ergebnisse bleiben erhalten. Mit `-metadata-batch -metadata-json` liefert die CLI pro Datei eine JSON-Zeile mit Pfad und Metadaten oder einer Fehlermeldung.
+
+`metadata.ExportJSON` und `metadata.ImportJSON` sichern und übertragen normalisierte Felder. Im Browser heißen die Funktionen `picsetgoExportMetadataJSON` und `picsetgoImportMetadataJSON`. Fehlende Felder bleiben beim Import unverändert. Die [JSON-Dateien](docs/metadata/sidecars.md) können personenbezogene Daten enthalten. Native Blöcke, ICC-Profile und Wiedergabesteuerung bleiben außen vor.
+
+```sh
+picsetgo -metadata-batch -recursive -metadata-glob '*.png' -export-metadata-json -o backup bilder
+picsetgo -metadata-batch -recursive -metadata-glob '*.png' -import-metadata-json backup -o kopien bilder
+```
 
 ```sh
 picsetgo -metadata picture.jpg

@@ -157,9 +157,13 @@ func updateEntry(_ js.Value, args []js.Value) any {
 		return failure(err.Error())
 	}
 	info, _ := collection.Info(i)
-	ext, mime := "."+info.Format, "application/octet-stream"
+	return metadataOutput(dst.Bytes(), info.Format)
+}
+
+func metadataOutput(data []byte, format string) any {
+	ext, mime := "."+format, "application/octet-stream"
 	for _, f := range picsetgo.RegisteredFormatInfos() {
-		if f.Format == info.Format {
+		if f.Format == format {
 			if len(f.Extensions) > 0 {
 				ext = f.Extensions[0]
 			}
@@ -169,5 +173,5 @@ func updateEntry(_ js.Value, args []js.Value) any {
 			break
 		}
 	}
-	return binaryOutput(dst.Bytes(), info.Format, ext, mime)
+	return binaryOutput(data, format, ext, mime)
 }

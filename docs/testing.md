@@ -51,7 +51,7 @@ size, even when a preview reads only part of it. Allocation totals do not
 measure peak memory. File reads, decompression of test fixtures and input
 preparation happen before timing starts.
 
-JPEG, PNG and all WebP settings share a 570 × 375 photo. The 1080p
+JPEG, PNG, GIF and all WebP photo settings share a 570 × 375 photo. The 1080p
 cases use the same transparent image for JPEG compositing over white and
 PNG export with alpha. Other cases cover opaque and transparent 16-bit PNG,
 opaque 16-bit TIFF and four-frame GIF,
@@ -70,7 +70,7 @@ photo and animation. Compare `encoded-B/op` as well as time and allocations.
 
 Run `make benchmark-encode BENCH_FILTER='(apng|webp-local|webp-animation|png-16bit)'`
 to check animation and 16-bit PNG export. The `-local` cases move a
-transparent square across a fixed background. The `-animation` cases
+square across a fixed background. The GIF square is opaque. The `-animation` cases
 change pixels across most of the canvas.
 
 The Make targets set `GOMAXPROCS=1` with `-cpu=1` and a target time
@@ -87,6 +87,59 @@ benchstat before.txt after.txt
 `BENCH_FILTER` is a regular expression matched against case names.
 For generated inputs, encoder changes can also change the bytes measured
 by the loading and preview benchmarks. Check output sizes alongside timings.
+
+## Benchmark comparisons
+
+```sh
+make benchmark-baseline BENCH_FILTER=gif
+# Change the encoder, keeping the same host, Go version and benchmark settings.
+make benchmark-compare BENCH_FILTER=gif
+make benchmark-report
+```
+
+Omit the filter on both measurements to cover the full suite. The first
+two commands run each case three times by default. Change `BENCHCOUNT`
+or `BENCHTIME` on both commands for longer samples. The files
+`baseline.txt`, `current.txt` and `report.md` live in
+`BENCH_DIR` (default `build/benchmarks`). Give separate comparisons
+different directories. The report target reuses saved data without timing
+anything. The tool rejects incomplete runs and mismatched OS, architecture
+or CPU descriptions.
+
+The table compares medians. An increase above a limit is a regression.
+
+| Variable | Measured value | Default increase allowed |
+| --- | --- | ---: |
+| `BENCH_TIME_PCT` | Nanoseconds per operation | 15% |
+| `BENCH_BYTES_PCT` | Allocated bytes | 5% |
+| `BENCH_ALLOCS_PCT` | Allocation count | 5% |
+| `BENCH_SIZE_PCT` | Encoded bytes | 5% |
+
+`benchmark-compare` fails after writing the report if any case has
+regressed or disappeared. New cases are listed separately. Use
+`BENCH_CHECK=false` for an informational comparison or
+`make benchmark-report BENCH_CHECK=true BENCH_TIME_PCT=20`
+to recheck a saved run. Repeat noisy timing results on an idle host.
+The manual [GitHub Actions workflow](../.github/workflows/benchmarks.yml)
+measures a reference revision and the selected revision on one runner
+and publishes the table in the job summary.
+
+### GIF measurements for 0.6.4
+
+Three 250 ms runs per encoder case on an AMD Ryzen 7 7730U with Go 1.27.5,
+Linux amd64, one CPU. The same fixtures were run with the previous and
+updated GIF encoders. Results describe this machine and these inputs.
+
+| Case | Median ms | Allocated bytes | Allocations | GIF bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Photo | 118.25 → 8.92 | 582,400 → 575,753 | 20 → 21 | 85,295 → 71,401 |
+| Moving square | 8.34 → 3.42 | 1,779,511 → 467,240 | 327,717 → 32 | 1,489 → 628 |
+| Full animation | 0.84 → 0.78 | 648,496 → 320,200 | 29 → 14 | 9,412 → 9,376 |
+
+Run `go test ./internal/benchmarks -run TestGIFPhoto -v` to compare
+file size and mean squared error over 8-bit RGB channels. The error
+fell from 240.67 to 33.61 on this photo. See also the
+[AVIF and JPEG XL checks](verification/2026-12-30-export-codecs.md).
 
 ## Decoder performance
 

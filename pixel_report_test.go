@@ -201,3 +201,23 @@ func TestPixelReportRejectsEmptyRaster(t *testing.T) {
 		t.Fatal("empty rasters reported as identical")
 	}
 }
+
+func TestPixelReportGIFCroppedOutput(t *testing.T) {
+	a := image.NewGray(image.Rect(0, 0, 9, 7))
+	b := image.NewGray(a.Rect)
+	b.SetGray(1, 2, color.Gray{Y: 255})
+	src := &p.Image{Format: "png", Image: a, Frames: []p.AnimationFrame{{Image: a, Delay: 1}, {Image: b, Delay: 2}}}
+	data, err := p.EncodeGIF(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.CompareEncodedPixels(t.Context(), src, "gif", data, p.DecodeLimits{})
+	if err != nil || r.Status != p.PixelsIdentical || r.ComparedPixels != 126 || r.GeometryChanges != 0 {
+		t.Fatal(r, err)
+	}
+	b.SetGray(0, 0, color.Gray{Y: 255})
+	r, err = p.CompareEncodedPixels(t.Context(), src, "gif", data, p.DecodeLimits{})
+	if err != nil || r.Status != p.PixelsChanged || r.ChangedPixels != 1 || r.FirstChangedFrame == nil || *r.FirstChangedFrame != 1 {
+		t.Fatal(r, err)
+	}
+}

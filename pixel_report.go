@@ -8,6 +8,8 @@ import (
 	"image/color"
 	"math"
 	"strings"
+
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
 // PixelStatus describes decoded samples, independent of file size, metadata
@@ -34,7 +36,7 @@ type PixelInfo struct {
 }
 
 // PixelReport compares decoded frames in order. CompareEncodedPixels uses
-// the displayed GIF canvases for APNG and animated WebP exports.
+// displayed canvases when converting between GIF and full-frame animations.
 // Channel deltas use straight 16-bit RGBA (0 to 65535). Counts overlap:
 // a pixel with both color and alpha changes contributes once to ChangedPixels.
 // Missing frames and frames with different geometry are reported separately.
@@ -88,15 +90,19 @@ func CompareEncodedPixels(ctx context.Context, src *Image, format string, data [
 		r.Reason = fmt.Sprintf("Expected %s output, decoded %s instead.", format, dst.Format)
 		return r, nil
 	}
-	if src.Format == "gif" && len(src.Frames) > 0 && (format == "apng" || format == "webp") && len(dst.Frames) > 0 {
-		p, e := src.Playback()
-		if e != nil {
-			return r, e
+	var playback *Playback
+	if len(src.Frames) > 0 && len(dst.Frames) > 0 {
+		switch {
+		case src.Format == "gif" && (format == "apng" || format == "webp"):
+			playback, err = src.Playback()
+		case dst.Format == "gif" && src.Format != "gif":
+			playback, err = dst.Playback()
 		}
-		r, err = comparePlayback(ctx, src, dst, p)
-	} else {
-		r, err = ComparePixels(ctx, src, dst)
+		if err != nil {
+			return r, err
+		}
 	}
+	r, err = comparePlayback(ctx, src, dst, playback)
 	r.Output.Format = format
 	return r, err
 }
@@ -164,7 +170,12 @@ func comparePlayback(ctx context.Context, src, dst *Image, p *Playback) (PixelRe
 		if i >= n {
 			return nil
 		}
-		b := pixelFrame(dst, i)
+		var b image.Image
+		if p != nil && p.source == dst {
+			a, b = pixelFrame(src, i), a
+		} else {
+			b = pixelFrame(dst, i)
+		}
 		if nilInterface(a) || nilInterface(b) {
 			return fmt.Errorf("missing pixels for frame %d", i)
 		}
@@ -223,7 +234,7 @@ func (r *PixelReport) compareFrame(ctx context.Context, a, b image.Image) error 
 		}
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			u, v := x+offset.X, y+offset.Y
-			c, d := straightPixel(a, x, y), straightPixel(b, u, v)
+			c, d := rasterconvert.StraightAt(a, x, y), rasterconvert.StraightAt(b, u, v)
 			different := c != d
 			if fa && fb && linearBits(af, x, y) != linearBits(bf, u, v) {
 				r.FloatChanges++
@@ -262,34 +273,6 @@ func linearBits(img floatRaster, x, y int) [4]uint32 {
 }
 
 func channelDelta(a, b uint16) uint16 { return max(a, b) - min(a, b) }
-
-// Avoid an associated-alpha round trip, including at alpha zero.
-func straightPixel(img image.Image, x, y int) color.NRGBA64 {
-	switch p := img.(type) {
-	case *image.NRGBA64:
-		return p.NRGBA64At(x, y)
-	case *image.NRGBA:
-		return expandPixel(p.NRGBAAt(x, y))
-	case *image.Gray, *image.Gray16, *image.RGBA, *image.RGBA64, *image.YCbCr:
-		c := p.(image.RGBA64Image).RGBA64At(x, y)
-		if c.A == 65535 {
-			return color.NRGBA64(c)
-		}
-		if c.A == 0 {
-			return color.NRGBA64{}
-		}
-		return color.NRGBA64Model.Convert(c).(color.NRGBA64)
-	}
-	c := img.At(x, y)
-	if n, ok := c.(color.NRGBA); ok {
-		return expandPixel(n)
-	}
-	return color.NRGBA64Model.Convert(c).(color.NRGBA64)
-}
-
-func expandPixel(c color.NRGBA) color.NRGBA64 {
-	return color.NRGBA64{R: uint16(c.R) * 257, G: uint16(c.G) * 257, B: uint16(c.B) * 257, A: uint16(c.A) * 257}
-}
 
 // String summarizes the comparison without exposing source samples.
 func (r PixelReport) String() string {

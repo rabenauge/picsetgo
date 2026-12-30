@@ -25,8 +25,8 @@ they report unrepresentable input rather than resizing, quantizing colors,
 thresholding alpha or inventing a hardware mode.
 
 Import the formats you need, or use `formats/all` to register all bundled
-decoders and available native encoders. Existing decoder registration,
-`EncodePNG`, `EncodeGIF` and Data URL functions retain their behavior. The CLI discovers registered native encoders too: use `-export-formats-json`
+decoders and available native encoders.
+See [GIF export](formats/gif.md#export-palettes-and-frame-sizes) for automatic palette selection and frame cropping. The CLI discovers registered native encoders too: use `-export-formats-json`
 and `-format doodle`, `-format koala`, `-format artstudio`, `-format ilbm` or `-format anim`. The CLI uses the
 default native profile; use typed `FormatOptions` for custom profiles.
 

@@ -17,6 +17,30 @@ picsetgo -collection motion.gif
 picsetgo -entry 2 -o frame.png motion.gif
 ```
 
+## Export palettes and frame sizes
+
+```sh
+picsetgo -pixel-report -o poster.gif photo.png
+picsetgo -o animation.gif animation.apng
+picsetgo -metadata-json animation.gif
+```
+
+Stills and animation frames reuse existing indexed pixels. Direct-color
+inputs retain up to 256 distinct GIF colors exactly after reduction to
+8-bit channels and binary alpha. Zero alpha maps to one transparent entry
+and other alpha values become opaque. For additional colors, the encoder
+uses deterministic sampling and median cut. Complex photographs can use
+a 128-entry table to reduce compressed size. Small details can lose color.
+Use PNG or APNG for full RGBA.
+
+For APNG, WebP and caller-supplied frames with an empty format key,
+opaque full canvases can store only the changed area after the first frame.
+An identical frame uses one pixel and retains its own playback step. Transparent
+snapshots retain their original bounds. GIF input and retro palette
+animations retain raw frame geometry. [Pixel reports](../pixel-reports.md)
+compare GIF output against full snapshots after compositing.
+See the [benchmark results](../testing.md#benchmark-comparisons).
+
 ## GIF animation playback
 
 The `Frames` returned by `picsetgo.Decode` contain the original partial images
@@ -31,8 +55,9 @@ can contain up to 4,096 frames.
 
 `EncodeGIF` preserves this playback information for decoded GIFs, including
 Background/Previous disposal, the global background and finite or absent loop
-extensions. Nonpositive frame delays retain the existing 10-centisecond
-export default. PNG export uses the first raw frame. For the excess-image-data
+extensions. Negative delays and zero delays default to 10 centiseconds.
+ANI input retains explicit zero delays. GIF export reads `AnimationFrame.Delay`
+and rejects delays above 65,535 centiseconds. PNG export uses the first raw frame. For the excess-image-data
 compatibility fallback, only that first frame is recovered and a warning is
 returned; subsequent animation frames are not recovered.
 

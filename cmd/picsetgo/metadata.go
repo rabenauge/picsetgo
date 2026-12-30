@@ -18,17 +18,19 @@ import (
 )
 
 type metadataOptions struct {
-	entrySource      *metadata.Metadata
-	profile          profileOptions
-	bulk             bulkEdit
-	capabilityFlag   string
-	capabilities     string
-	text, json       bool
-	format, copyFrom string
-	strict           bool
-	patch            metadata.Patch
-	transfer         metadata.ConversionOptions
-	privacy          metadata.Privacy
+	batch, recursive, exportJSON bool
+	pattern, importJSON          string
+	entrySource                  *metadata.Metadata
+	profile                      profileOptions
+	bulk                         bulkEdit
+	capabilityFlag               string
+	capabilities                 string
+	text, json                   bool
+	format, copyFrom             string
+	strict                       bool
+	patch                        metadata.Patch
+	transfer                     metadata.ConversionOptions
+	privacy                      metadata.Privacy
 }
 
 func metadataFlags(fs *flag.FlagSet) *metadataOptions {
@@ -43,6 +45,17 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 			return nil
 		})
 	}
+	fs.BoolVar(&o.batch, "metadata-batch", false, "process a directory of regular files (use -o for a separate output directory)")
+	fs.BoolVar(&o.recursive, "recursive", false, "include subdirectories with -metadata-batch")
+	fs.StringVar(&o.pattern, "metadata-glob", "", "match filenames in a metadata batch (for example *.png)")
+	fs.BoolVar(&o.exportJSON, "export-metadata-json", false, "export normalized fields to stdout or a new JSON sidecar with -o")
+	fs.Func("import-metadata-json", "set normalized fields from a JSON file (edits input unless -o is given)", func(path string) error {
+		if path == "" || o.importJSON != "" {
+			return fmt.Errorf("expected one metadata JSON source")
+		}
+		o.importJSON = path
+		return nil
+	})
 	o.profile.flags(fs)
 	o.bulk.flags(fs)
 	o.conversionFlags(fs)
@@ -109,13 +122,17 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 			fmt.Fprintln(stderr, "error:", err)
 			return 2
 		}
-		if len(o.patch) > 0 || o.copyFrom != "" {
+		if len(o.patch) > 0 || o.copyFrom != "" || o.importJSON != "" {
 			fmt.Fprintln(stderr, "error: use privacy flags separately from metadata edits")
 			return 2
 		}
 	}
-	reading := o.text || o.json
-	editing := o.privacy != 0 || len(o.patch) > 0 || o.copyFrom != ""
+	if o.exportJSON && (o.text || o.json) || o.importJSON != "" && (len(o.patch) > 0 || o.copyFrom != "") || len(o.transfer.Fields) > 0 && o.copyFrom == "" {
+		fmt.Fprintln(stderr, "error: use a single metadata operation and select fields only for -copy-metadata")
+		return 2
+	}
+	reading := o.text || o.json || o.exportJSON
+	editing := o.privacy != 0 || len(o.patch) > 0 || o.copyFrom != "" || o.importJSON != ""
 	if fs.NArg() != 1 || o.text && o.json || reading == editing || o.strict && o.copyFrom == "" {
 		fmt.Fprintln(stderr, "error: specify one input and choose -metadata, -metadata-json or metadata edits (-metadata-strict requires -copy-metadata)")
 		return 2
@@ -126,9 +143,9 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 			return
 		}
 		switch f.Name {
-		case "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict", "metadata-fields":
+		case "export-metadata-json", "import-metadata-json", "metadata-batch", "recursive", "metadata-glob", "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict", "metadata-fields":
 		case "o":
-			if !editing || dst == "" {
+			if (!editing && !o.exportJSON) || dst == "" {
 				conflict = f.Name
 			}
 		default:
@@ -139,17 +156,24 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 		fmt.Fprintf(stderr, "error: -%s cannot be used this way with metadata operations\n", conflict)
 		return 2
 	}
-	if err := o.execute(context.Background(), fs.Arg(0), dst, stdout, stderr); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 1
-	}
-	return 0
+	return o.process(fs.Arg(0), dst, stdout, stderr, nil)
 }
 
-func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout, stderr io.Writer) error {
-	r, err := all.NewRegistry()
-	if err != nil {
-		return err
+func (o *metadataOptions) execute(ctx context.Context, r *metadata.Registry, path, dst string, stdout, stderr io.Writer) error {
+	if o.exportJSON {
+		m, err := r.ReadFile(ctx, o.format, path)
+		if err != nil {
+			return err
+		}
+		data, err := metadata.ExportJSON(m)
+		if err != nil {
+			return err
+		}
+		if dst == "" {
+			_, err = stdout.Write(data)
+			return err
+		}
+		return writeSidecar(dst, data)
 	}
 	if o.text || o.json {
 		m, err := r.ReadFile(ctx, o.format, path)
@@ -170,10 +194,20 @@ func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout,
 		if err := r.SanitizeFile(ctx, o.format, path, dst, o.privacy); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintln(stdout, "wrote", dst)
+		_, err := fmt.Fprintln(stdout, "wrote", dst)
 		return err
 	}
 	patch := o.patch
+	if o.importJSON != "" {
+		if sameFile(dst, o.importJSON) {
+			return fmt.Errorf("refusing to overwrite metadata source %q", o.importJSON)
+		}
+		var err error
+		patch, err = readSidecar(o.importJSON)
+		if err != nil {
+			return err
+		}
+	}
 	format := o.format
 	if o.copyFrom != "" {
 		if sameFile(dst, o.copyFrom) {
@@ -214,7 +248,7 @@ func (o *metadataOptions) execute(ctx context.Context, path, dst string, stdout,
 	if err := r.RewriteFile(ctx, format, path, dst, patch); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(stdout, "wrote", dst)
+	_, err := fmt.Fprintln(stdout, "wrote", dst)
 	return err
 }
 

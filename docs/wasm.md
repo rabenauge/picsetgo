@@ -54,7 +54,7 @@ You only need `picsetgo-worker.js`, `wasm_exec.js` and `picsetgo.wasm` for this 
 
 ### Example – export a PNG
 
-This page lets the user choose a local image and download a PNG using fast compression. It handles one job at a time. For animated input it exports the primary image. Use `format: "auto"` and omit `setting` to keep multiple frames as a GIF.
+This page lets the user choose a local image and download a PNG using fast compression. It handles one job at a time. For animated input it exports the primary image. To keep playback, use `format: "auto"` and omit `setting`. This selects APNG for APNG and animated WebP, GIF for other multi-frame images and PNG for stills.
 
 ```html
 <!doctype html>
@@ -107,7 +107,7 @@ worker.onmessage = ({ data }) => {
         link.href = url;
         link.download = "converted" + result.extension;
         link.hidden = false;
-        finish("PNG ready.");
+        finish(result.format.toUpperCase() + " ready.");
     }
 };
 
@@ -140,6 +140,8 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | `{ type: "open", id, buffer }` with optional `palette` | `{ type: "open", id, result }` with source metadata and a preview or `previewError` |
 | `{ type: "collection", id, buffer }` | Opens and lists entries without rendering. Omit `buffer` to list the current collection. |
 | `{ type: "entry", id, index }` | Selects the entry and returns a PNG preview and source details. |
+| `{ type: "exportMetadataJSON", id, buffer }` | Returns a sidecar string in `result.json`. |
+| `{ type: "importMetadataJSON", id, buffer, json }` | Applies a sidecar string to an encoded image and returns a binary result. |
 | `{ type: "metadataDiff", id, buffer, other }` | Compares two encoded ArrayBuffers and returns the rows in `result`. The open source stays unchanged. |
 | `{ type: "entryMetadata", id, index }` | Returns the descriptor and normalized metadata without changing the selection. |
 | `{ type: "updateEntryMetadata", id, index, patch }` | Takes an array of metadata changes and returns an edited copy in the source format. |
@@ -148,7 +150,7 @@ The [worker script](wasm-example/picsetgo-worker.js) sends `{ type: "ready", for
 | `{ type: "icc", id, action }` with `buffer` for `"set"` | `{ type: "icc", id, action, result }` with a profile or source-format copy |
 | `{ type: "close" }` | No reply. Releases the current source and keeps the worker running. |
 
-Send `ArrayBuffer` values for `buffer` and `palette`. Include them in the transfer list to avoid a copy. Transferring a buffer detaches it from the sender. The reply contains `result.bytes` as a `Uint8Array` when binary output is available.
+Send `ArrayBuffer` values for `buffer`, `other` and `palette`. Send sidecar `json` as a string. Include them in the transfer list to avoid a copy. Transferring a buffer detaches it from the sender. The reply contains `result.bytes` as a `Uint8Array` when binary output is available.
 
 A request failure returns `{ type: "error", id, error }`. You can try another operation. A startup or runtime failure sends `{ type: "fatal", error }` and closes the worker. Handle `worker.onerror` as well, since loading the worker script itself can fail. The supplied protocol has no `convert` or `getMeta` message. Use `open` and read `result.metadata`.
 
@@ -160,6 +162,8 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 
 | Call | Return value and effect |
 | --- | --- |
+| `picsetgoExportMetadataJSON(bytes)` | Returns `{format, json}` with normalized global and frame fields. |
+| `picsetgoImportMetadataJSON(bytes, json)` | Returns a rewritten copy in the original format. |
 | `picsetgoMetadataDiff(before, after)` | Compares two encoded byte arrays without decoding pixels or changing the open source. |
 | `picsetgoOpen(bytes, palette?, options?)` | Replaces the current source, even if opening fails. Returns a binary preview plus `metadata`, or `{ metadata, previewError }` if only inspection succeeds. |
 | `picsetgoExport(format, setting?, transfer?)` | Returns binary output from the current decoded image. Can be repeated with different options. Requires a successful preview. |
@@ -289,7 +293,7 @@ This standalone page needs only `wasm_exec.js` and `picsetgo.wasm`. It uses buff
 <form>
     <label>Image <input type="file" required></label>
     <select aria-label="Operation">
-        <option value="convert">Convert to PNG or GIF</option>
+        <option value="convert">Convert to PNG, APNG or GIF</option>
         <option value="extract">Extract ICC profile</option>
     </select>
     <button disabled>Prepare</button>
@@ -403,8 +407,9 @@ and [GNF](formats/textures/gnf.md#export) export tables list the supported compr
 
 For instance, `picsetgoExport("jpeg", 85)` uses the open source. Use the open/export pair to control quality.
 
-APNG and animated WebP automatically use partial frames for localized
-changes. Each playback step keeps its duration, including repeated frames.
+APNG, animated WebP and [eligible GIF animations](formats/gif.md#export-palettes-and-frame-sizes)
+can store partial frames for localized changes. Repeated frames retain
+separate playback steps. GIF uses centisecond delays.
 
 The special value `"auto"` selects APNG for APNG and animated WebP, GIF for other multi-frame images and PNG otherwise. Both `"apng"` and `"webp"` export complete animations in the default view. Selecting an individual entry exports that frame. APNG and animated WebP input use a 128 MiB decoded raster budget in the browser. An explicit still-image format exports the primary image and drops animation. Some [native encoders](exports.md) impose additional size, palette or transparency constraints. Inspect errors even when the encoder is listed.
 
@@ -466,6 +471,26 @@ is readable. Profile edits in the **ICC profile** panel still download
 separate original-format copies.
 
 ## Metadata
+
+For a browser batch, iterate over the selected files. Each call accepts a
+`Uint8Array` and leaves the open source unchanged. Store the
+[sidecars](metadata/sidecars.md) privately. They can include GPS coordinates.
+
+```js
+for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const backup = picsetgoExportMetadataJSON(bytes);
+    if (backup.error) throw new Error(backup.error);
+    const fields = JSON.parse(backup.json);
+    fields.fields.title = [file.name];
+    const copy = picsetgoImportMetadataJSON(bytes, JSON.stringify(fields));
+    if (copy.error) throw new Error(copy.error);
+    console.log(file.name, copy.bytes.length);
+}
+```
+
+The example requires writable fields on every input. To set only a title,
+pass `JSON.stringify({ version: 1, fields: { title: [file.name] } })`.
 
 `picsetgoMetadataDiff(before, after)` returns [comparison rows](metadata/api.md#compare-two-files)
 or an error object. Exports with a transfer policy also include

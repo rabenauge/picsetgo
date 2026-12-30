@@ -182,6 +182,16 @@ func run(name string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	if meta.batch || meta.exportJSON || meta.importJSON != "" || meta.recursive || meta.pattern != "" {
+		if !meta.batch && (meta.recursive || meta.pattern != "") {
+			fmt.Fprintln(stderr, "error: -recursive and -metadata-glob require -metadata-batch")
+			return 2
+		}
+		if meta.bulk.active() {
+			return meta.runBulk(flags, *outPath, stdout, stderr)
+		}
+		return meta.run(flags, *outPath, stdout, stderr)
+	}
 	if *diff || *diffJSON {
 		return metadataDiff(flags, *diffJSON, stdout, stderr)
 	}

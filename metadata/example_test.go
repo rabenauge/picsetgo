@@ -92,3 +92,26 @@ func ExampleRegistry_MapToFormat() {
 	fmt.Println(m.Fields[metadata.Title], m.Fields[metadata.Rating], m.GPS == nil)
 	// Output: [North Sea] [4] true
 }
+
+func ExampleExportJSON() {
+	// In an application, get m from registry.ReadFile.
+	m := &metadata.Metadata{Fields: metadata.Fields{
+		metadata.Authors: {"Ada", "Sam"},
+		metadata.Title:   {"Harbor"},
+	}}
+	data, err := metadata.ExportJSON(m)
+	if err != nil {
+		panic(err)
+	}
+	patch, err := metadata.ImportJSON(data)
+	if err != nil {
+		panic(err)
+	}
+	// Apply the patch with registry.RewriteFile to keep the original.
+	for _, change := range patch {
+		fmt.Println(change.Op, change.Field, change.Values)
+	}
+	// Output:
+	// set authors [Ada Sam]
+	// set title [Harbor]
+}

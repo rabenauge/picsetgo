@@ -261,3 +261,46 @@ func metadataDiff(_ js.Value, args []js.Value) any {
 	}
 	return jsJSON(metadata.Diff(pair[0], pair[1]))
 }
+
+// metadataJSON works on independent containers without changing the open image.
+func metadataJSON(importing bool) func(js.Value, []js.Value) any {
+	return func(_ js.Value, args []js.Value) any {
+		if importing && (len(args) != 2 || args[1].Type() != js.TypeString) || !importing && len(args) != 1 {
+			return failure("expected encoded bytes and, for import, a JSON string")
+		}
+		data, err := inputBytes(args[0], maxInputBytes)
+		if err != nil {
+			return failure(err.Error())
+		}
+		r, err := registry()
+		if err != nil {
+			return failure(err.Error())
+		}
+		ctx := context.Background()
+		input := bytes.NewReader(data)
+		key, err := all.Detect(ctx, input, int64(len(data)))
+		if err != nil {
+			return failure(err.Error())
+		}
+		if importing {
+			patch, err := metadata.ImportJSON([]byte(args[1].String()))
+			if err != nil {
+				return failure(err.Error())
+			}
+			var dst boundedOutput
+			if err := r.Update(ctx, key, input, &dst, patch); err != nil {
+				return failure(err.Error())
+			}
+			return metadataOutput(dst.Bytes(), key)
+		}
+		m, err := r.Read(ctx, key, input)
+		if err != nil {
+			return failure(err.Error())
+		}
+		raw, err := metadata.ExportJSON(m)
+		if err != nil {
+			return failure(err.Error())
+		}
+		return map[string]any{"json": string(raw), "format": key}
+	}
+}

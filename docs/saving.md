@@ -22,7 +22,7 @@ formats, constraints and usage.
 | Write a truecolor image with optional RLE | [TGA](formats/tga.md#export) |
 | Compress a texture as BC1–BC7 | [DDS](formats/textures/dds.md#export) or [PS4 GNF](formats/textures/gnf.md#export) |
 | Write an RGBA8 texture with mipmaps | [DDS](formats/textures/dds.md#export), [PS4 GNF](formats/textures/gnf.md#export), [Nintendo Switch BNTX](formats/textures/bntx.md#export-a-texture) or [KTX2](formats/textures/ktx2.md) |
-| Set photographic compression quality | [JPEG](formats/jpeg.md#writing) or [WebP](formats/webp.md#writing) |
+| Set photographic compression quality | [JPEG](formats/jpeg.md#writing), [WebP](formats/webp.md#writing) or [AVIF](formats/avif.md) (quality settings in Go) |
 
 Use [pixel loss reports](pixel-reports.md) to compare the actual export with the source or require identical pixels.
 

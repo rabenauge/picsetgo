@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rabenauge/picsetgo/formats/avif"
 	gavif "github.com/gen2brain/gav1d/avif"
+	"github.com/rabenauge/picsetgo/formats/avif"
 
 	"github.com/rabenauge/picsetgo"
 )
@@ -253,5 +253,27 @@ func TestAVIFEncoderOddYCbCrCrop(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestNRGBA64MatchesStraight8BitInput(t *testing.T) {
+	r := image.Rect(3, 5, 20, 22)
+	low, high := image.NewNRGBA(r), image.NewNRGBA64(r)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c := color.NRGBA{R: 201, G: 75, B: 116, A: byte((x - r.Min.X) * 15)}
+			low.SetNRGBA(x, y, c)
+			high.SetNRGBA64(x, y, color.NRGBA64{R: uint16(c.R) * 257, G: uint16(c.G) * 257, B: uint16(c.B) * 257, A: uint16(c.A) * 257})
+		}
+	}
+	encode := func(img image.Image) []byte {
+		data, err := picsetgo.EncodeBytes(&picsetgo.Image{Image: img}, "avif", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	if !bytes.Equal(encode(low), encode(high)) {
+		t.Fatal("16-bit conversion changed straight RGB at low alpha")
 	}
 }

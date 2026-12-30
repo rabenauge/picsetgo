@@ -42,5 +42,7 @@ exports recreate playback from displayed canvases. GIF disposal and offsets
 are applied before encoding. Later frames may store only the changed area.
 Frame dimensions and offsets describe the stored rectangles. The canvas
 dimensions describe the displayed image. APNG keeps exact representable fractions.
-WebP rounds frame boundaries to milliseconds. Compare the saved timelines
+WebP rounds frame boundaries to milliseconds. For [GIF export](../formats/gif.md#export-palettes-and-frame-sizes),
+opaque snapshots can also use smaller rectangles. GIF delays use centiseconds.
+Compare the saved timelines
 with `picsetgo -metadata-diff original.gif output.webp`.

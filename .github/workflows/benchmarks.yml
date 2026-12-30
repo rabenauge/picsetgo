@@ -1,0 +1,39 @@
+name: Compare image benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Reference commit containing internal/benchmarks
+        required: true
+        default: e8a14b05968fb99049250ef65d5a448ec0b796ed
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.baseline }}
+          path: reference
+          persist-credentials: false
+      - name: Measure both revisions on this runner
+        run: |
+          mkdir -p build/benchmarks
+          (cd reference && go test ./internal/benchmarks -run '^$' -bench '^Benchmark(Decode|Encode|Preview)$' -cpu=1 -benchmem -count=3 -benchtime=300ms) > build/benchmarks/baseline.txt
+          make benchmark-compare
+      - name: Show comparison
+        if: always()
+        run: |
+          if test -f build/benchmarks/report.md; then
+            cat build/benchmarks/report.md >> "$GITHUB_STEP_SUMMARY"
+          fi

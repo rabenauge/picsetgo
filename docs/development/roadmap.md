@@ -2,6 +2,10 @@
 
 [Documentation](../README.md) · [Development](README.md)
 
+The next release is **0.6.4**. Its focus is animation export, metadata
+workflows and measurable performance improvements. See the
+[changelog](../../Changelog.md) and [AVIF and JPEG XL checks](../verification/2026-12-30-export-codecs.md).
+
 Planned input format support:
 
 -  SVG (`.svg`)

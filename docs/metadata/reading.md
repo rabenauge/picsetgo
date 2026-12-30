@@ -14,6 +14,10 @@ picsetgo -metadata-json picture.iff
 picsetgo -entry 1 -metadata-json scan.tiff
 ```
 
+To save normalized fields for later import, use `-export-metadata-json`.
+For a JSON Lines inventory, use `-metadata-batch -metadata-json` with a
+directory. See [sidecars and batches](sidecars.md) for examples and limits.
+
 See the [Go API](api.md) for `ReadFile` and the [adapter reference](adapters.md) for supported fields. Use [entry metadata](../collections.md) to inspect a page, part, texture or frame.
 
 - [TIFF and BigTIFF](../formats/tiff.md#metadata) share the `tiff` key.

@@ -138,7 +138,9 @@ source metadata or prevent color quantization; these depend on the encoder.
 `FormatOptions` is nil for encoder defaults or a typed options value documented
 by that encoder. PNG accepts `*picsetgo.PNGOptions` with
 `png.DefaultCompression`, `png.NoCompression`, `png.BestSpeed` or
-`png.BestCompression`. GIF currently accepts only nil. Unsupported options fail
+`png.BestCompression`. GIF currently accepts only nil.
+[Palette selection and frame cropping](formats/gif.md#export-palettes-and-frame-sizes)
+are automatic. Unsupported options fail
 with `ErrInvalidEncodeOptions`, rather than silently being ignored.
 
 ### Convert an animation
@@ -160,13 +162,16 @@ memory use with potentially larger files. See [WebP options](formats/webp.md)
 for lossy color. `DecodeAnimation` skips a separate APNG poster. Ordinary
 `Decode` returns the default PNG image and all frames of animated WebP.
 Both animation encoders can store partial frames automatically.
-`DecodeAnimation` still returns full displayed canvases.
+`DecodeAnimation` returns full displayed canvases for APNG and WebP.
+For GIF, it retains raw frame rectangles. Use `Playback.ForEach` to
+composite them before inspecting displayed pixels.
 For large files, [open a collection](collections.md) to read individual frames.
 
 For a custom animation, set `Image.Image` to the first image and populate
 `Image.Frames` with equally sized canvases. `AnimationFrame.Delay` uses
-centiseconds. Optional `Meta["frameTiming"]` (`[]picsetgo.FrameTiming`, one
-per frame) takes precedence. Each duration is `Ticks / TimeBase` seconds.
+centiseconds. For APNG and animated WebP, optional `Meta["frameTiming"]`
+(`[]picsetgo.FrameTiming`, one per frame) takes precedence. Each duration
+is `Ticks / TimeBase` seconds. GIF export uses `AnimationFrame.Delay`.
 `Meta["plays"]` is a `uint32` counting complete plays, with zero for infinite
 playback. GIF uses its native repeat count. `img.Playback()` and
 `Playback.ForEach` expose displayed frames in order. Copy a canvas before
@@ -313,6 +318,13 @@ Frontend:
 ```ts
 img.src = await GfxService.LoadImage(path)
 ```
+
+## Metadata backups
+
+Use `metadata.ExportJSON` to save normalized fields and `metadata.ImportJSON`
+to create a patch for `registry.RewriteFile`. For multiple files, reuse
+the registry in a `metadata.WalkFiles` callback. See the
+[Go examples](metadata/api.md#json-sidecars-and-directory-walks).
 
 ## Related APIs
 

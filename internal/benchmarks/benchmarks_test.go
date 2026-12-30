@@ -42,6 +42,8 @@ var samples = []sample{
 	{name: "png-16bit", format: "png", size: image.Pt(512, 384), source: highDepth},
 	{name: "png-16bit-alpha", format: "png", size: image.Pt(512, 384), source: highDepthAlpha},
 	{name: "tiff-16bit", format: "tiff", size: image.Pt(512, 384), source: highDepth},
+	{name: "gif-photo", format: "gif", size: image.Pt(570, 375), frames: 1, source: photo},
+	{name: "gif-local", format: "gif", size: image.Pt(256, 160), frames: 4, source: gifLocal},
 	{name: "gif-animation", format: "gif", size: image.Pt(256, 160), frames: 4, source: animation},
 	{name: "apng-animation", format: "apng", size: image.Pt(256, 160), frames: 4, source: animation},
 	{name: "apng-local", format: "apng", size: image.Pt(256, 160), frames: 4, source: localChanges},
@@ -111,6 +113,17 @@ func highDepthAlpha(t testing.TB) *picsetgo.Image {
 		}
 	}
 	return src
+}
+
+func gifLocal(testing.TB) *picsetgo.Image {
+	frames := make([]picsetgo.AnimationFrame, 4)
+	for i := range frames {
+		img := image.NewNRGBA(image.Rect(0, 0, 256, 160))
+		draw.Draw(img, img.Rect, image.White, image.Point{}, draw.Src)
+		draw.Draw(img, image.Rect(31, 51, 55, 75).Add(image.Pt(8*i, 0)), image.Black, image.Point{}, draw.Src)
+		frames[i] = picsetgo.AnimationFrame{Image: img, Delay: 10}
+	}
+	return &picsetgo.Image{Image: frames[0].Image, Frames: frames}
 }
 
 func localChanges(testing.TB) *picsetgo.Image {

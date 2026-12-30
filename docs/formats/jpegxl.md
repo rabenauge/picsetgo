@@ -8,6 +8,10 @@
 | --- | --- |
 | Input | JPEG XL still image import (`.jxl`), including lossless and lossy coding, alpha and 16-bit output |
 
+PicSetGo can decode JPEG XL and [edit metadata](#metadata) in existing files.
+Encoding new JPEG XL images remains under evaluation. See
+[reference round trips and encoder options](../verification/2026-12-30-export-codecs.md#jpeg-xl).
+
 ## CLI example
 
 ```sh

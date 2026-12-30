@@ -256,3 +256,44 @@ func TestPNG16AlphaMultiChunk(t *testing.T) {
 		}
 	}
 }
+
+func TestGIFStillExactAndTransparent(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(-5, 3, 7, 9))
+	src.SetNRGBA(1, 4, color.NRGBA{R: 71, G: 83, B: 179, A: 255})
+	b, err := EncodeGIF(&Image{Image: src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := gif.DecodeAll(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := decoded.Image[0]
+	if len(p.Palette) != 2 || color.NRGBAModel.Convert(p.At(6, 1)) != src.At(1, 4) {
+		t.Fatal("lost exact palette")
+	}
+	if _, _, _, a := p.At(0, 0).RGBA(); a != 0 {
+		t.Fatal("lost transparency")
+	}
+}
+
+func TestGIFCropOpaqueSnapshots(t *testing.T) {
+	a := image.NewNRGBA(image.Rect(0, 0, 20, 20))
+	for i := 3; i < len(a.Pix); i += 4 {
+		a.Pix[i] = 255
+	}
+	b := image.NewNRGBA(a.Rect)
+	copy(b.Pix, a.Pix)
+	b.SetNRGBA(9, 8, color.NRGBA{R: 255, A: 255})
+	data, err := EncodeGIF(&Image{Format: "png", Image: a, Frames: []AnimationFrame{{a, 3}, {b, 5}, {b, 7}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gif.DecodeAll(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Image) != 3 || g.Image[1].Rect != image.Rect(9, 8, 10, 9) || g.Image[2].Rect.Size() != image.Pt(1, 1) || !reflect.DeepEqual(g.Delay, []int{3, 5, 7}) || g.Disposal[0] == gif.DisposalPrevious {
+		t.Fatal("invalid delta playback")
+	}
+}

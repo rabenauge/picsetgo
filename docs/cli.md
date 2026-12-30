@@ -50,9 +50,22 @@ For lossless stills and animations, `-webp-low-memory` reduces encoder
 memory use and can increase file size. It requires `-webp-quality 0` or
 omitting the quality flag.
 The default `-animation auto` keeps playback when the target supports it.
-APNG and animated WebP can store changed rectangles automatically.
+APNG, animated WebP and [eligible GIF snapshots](formats/gif.md#export-palettes-and-frame-sizes) can store changed rectangles automatically.
 Use `-metadata-json` to inspect the saved frame sizes and offsets.
 For a separate APNG poster, use `-entry 0` to export the poster alone.
+
+## JSON sidecars and batches
+
+```sh
+picsetgo -export-metadata-json -o backup.json photo.png
+picsetgo -import-metadata-json backup.json -o restored.png photo.png
+picsetgo -metadata-batch -recursive -metadata-glob '*.png' -metadata-json photos > inventory.jsonl
+picsetgo -metadata-batch -recursive -metadata-glob '*.png' -set-author Ada -o credited photos
+```
+
+Single-file imports edit in place unless you give `-o`. Batch writes
+require a separate directory and skip existing files with an error.
+See [sidecar contents, privacy and batch errors](metadata/sidecars.md).
 
 ## Compare metadata
 

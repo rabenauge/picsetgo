@@ -23,7 +23,8 @@
 // PNG image and loads all frames for animated WebP. Use "apng" or "webp"
 // with [Encode] to preserve playback, or "png" for a still.
 // Both animation encoders can store changed rectangles. [DecodeAnimation]
-// reconstructs each displayed canvas.
+// reconstructs each displayed canvas. GIF export selects a palette per frame
+// and can crop opaque snapshots to their changed area.
 // Import formats/webp to export still and animated WebP losslessly by default,
 // or set webp.EncodeOptions.Quality from 1 to 100 for lossy color with alpha.
 // Set webp.EncodeOptions.LowMemory for a streaming lossless search that
@@ -49,7 +50,9 @@
 // [Image] carries decoder-specific information in Meta, Hardware and Warnings.
 // Use [github.com/rabenauge/picsetgo/metadata] to inspect the original file,
 // edit its metadata without re-encoding pixels or copy selected fields to
-// another image. The metadata registry is independent of the codec registry.
+// another image. Use metadata.ExportJSON and metadata.ImportJSON to exchange
+// normalized fields, and metadata.WalkFiles to visit a directory.
+// The metadata registry is independent of the codec registry.
 //
 // Import [github.com/rabenauge/picsetgo/metadata/all] and call all.NewRegistry
 // for file detection. The full registry has 62 format keys. Several variants

@@ -3,7 +3,7 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 PORT ?= 8080
 BENCHTIME ?= 300ms
-BENCHCOUNT ?= 1
+BENCHCOUNT ?= $(if $(filter benchmark-baseline benchmark-compare,$(MAKECMDGOALS)),3,1)
 BENCH_FILTER ?= .
 export FORMATS
 
@@ -25,6 +25,9 @@ help:
 	  '  benchmark-decode   Benchmark loading images (optional BENCH_FILTER=jpeg)' \
 	  '  benchmark-encode   Benchmark saving images' \
 	  '  benchmark-preview  Benchmark bounded previews' \
+	  '  benchmark-baseline  Save reference measurements (three runs per case)' \
+	  '  benchmark-compare   Measure and check against the reference' \
+	  '  benchmark-report    Regenerate Markdown from saved measurements' \
 	  '  metadata-check  Compare metadata audits with their reference tables' \
 	  '  docs     Regenerate README counts and the format support table' \
 	  '  docs-check  Verify format counts, the table and local links' \
@@ -89,3 +92,27 @@ clean:
 	@set -e; dir=$$($(FORMAT_TOOL) directory "$(BUILD_DIR)"); \
 	rm -f -- "$$dir/picsetgo" $(foreach file,$(WASM_ASSETS) picsetgo.wasm wasm_exec.js,"$$dir/wasm/$(file)"); \
 	rmdir "$$dir/wasm" "$$dir" "$(BUILD_DIR)/formats" "$(BUILD_DIR)" 2>/dev/null || :
+
+BENCH_DIR ?= build/benchmarks
+BENCH_TIME_PCT ?= 15
+BENCH_BYTES_PCT ?= 5
+BENCH_ALLOCS_PCT ?= 5
+BENCH_SIZE_PCT ?= 5
+BENCH_CHECK ?= $(if $(filter benchmark-compare,$(MAKECMDGOALS)),true,false)
+
+.PHONY: benchmark-baseline benchmark-compare benchmark-report
+benchmark-baseline: BENCH_FILE = baseline
+benchmark-compare: BENCH_FILE = current
+benchmark-baseline benchmark-compare:
+	@set -e; dir="$(BENCH_DIR)"; mkdir -p "$$dir"; \
+	if test "$(BENCH_FILE)" = current && ! test -s "$$dir/baseline.txt"; then echo 'Run make benchmark-baseline first' >&2; exit 1; fi; \
+	tmp=$$(mktemp "$$dir/$(BENCH_FILE).XXXXXX"); trap 'rm -f -- "$$tmp"' EXIT; \
+	$(MAKE) --no-print-directory -s benchmark BENCHCOUNT=$(BENCHCOUNT) > "$$tmp" || { cat "$$tmp" >&2; exit 1; }; \
+	"$(GO)" run ./internal/benchreport "$$tmp"; \
+	mv "$$tmp" "$$dir/$(BENCH_FILE).txt"; echo "Saved $$dir/$(BENCH_FILE).txt"; \
+	if test "$(BENCH_FILE)" = current; then $(MAKE) --no-print-directory benchmark-report BENCH_CHECK=$(BENCH_CHECK); fi
+
+benchmark-report:
+	@"$(GO)" run ./internal/benchreport -time="$(BENCH_TIME_PCT)" -bytes="$(BENCH_BYTES_PCT)" \
+	  -allocs="$(BENCH_ALLOCS_PCT)" -size="$(BENCH_SIZE_PCT)" -check="$(BENCH_CHECK)" \
+	  -out="$(BENCH_DIR)/report.md" "$(BENCH_DIR)/baseline.txt" "$(BENCH_DIR)/current.txt"

@@ -10,6 +10,8 @@ import (
 	"image/png"
 	"io"
 	"math"
+
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
 // pngStream writes straight RGBA rows for APNG and transparent 16-bit PNG.
@@ -150,17 +152,7 @@ func pngRow(dst []byte, src image.Image, x, y, bpp int, palette []byte) {
 		// Convert premultiplied samples once, in 16-bit precision.
 		pixels := p.(image.RGBA64Image)
 		for len(dst) > 0 {
-			c := pixels.RGBA64At(x, y)
-			a := uint32(c.A)
-			v := color.NRGBA64(c)
-			if a == 0 {
-				v = color.NRGBA64{}
-			} else if a != 65535 {
-				v.R = uint16(uint32(c.R) * 65535 / a)
-				v.G = uint16(uint32(c.G) * 65535 / a)
-				v.B = uint16(uint32(c.B) * 65535 / a)
-			}
-			putPNGRGBA(dst, bpp, v)
+			putPNGRGBA(dst, bpp, rasterconvert.Straight64(pixels.RGBA64At(x, y)))
 			dst = dst[bpp:]
 			x++
 		}
@@ -175,7 +167,7 @@ func pngRow(dst []byte, src image.Image, x, y, bpp int, palette []byte) {
 
 func putPNGColor(dst []byte, bpp int, c color.Color) {
 	if n, ok := c.(color.NRGBA); ok {
-		putPNGRGBA(dst, bpp, expandPixel(n))
+		putPNGRGBA(dst, bpp, rasterconvert.Expand(n))
 		return
 	}
 	putPNGRGBA(dst, bpp, color.NRGBA64Model.Convert(c).(color.NRGBA64))

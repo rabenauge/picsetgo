@@ -5,6 +5,10 @@
 // [Diff] compares normalized metadata from two reads, including frame fields,
 // playback and ICC profile fingerprints. Its values can include personal data.
 //
+// [ExportJSON] saves normalized fields, including personal data, without
+// native blocks or ICC bytes. [ImportJSON] returns a patch that replaces
+// only supplied fields. Use [WalkFiles] to process directory trees.
+//
 // # Choosing adapters
 //
 // For content detection and the adapters included in the build, import

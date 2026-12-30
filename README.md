@@ -97,11 +97,12 @@ go build -o picsetgo ./cmd/picsetgo
 ./picsetgo -metadata-diff motion.apng motion.webp
 ```
 
-Indices start at zero. The third command saves the third displayed frame,
+Indices start at zero. The `-entry 2` command saves the third displayed frame,
 including pixels carried over from earlier frames. The next commands export
 the entire animation as APNG and lossless WebP, verify the WebP pixels
 and [compare playback and metadata](docs/metadata/api.md#compare-two-files).
-APNG and animated WebP can store small changes as partial frames.
+APNG, animated WebP and [eligible GIF animations](docs/formats/gif.md#export-palettes-and-frame-sizes)
+can store small changes as partial frames.
 Repeated frames keep their own durations.
 For [lossless WebP](docs/formats/webp.md#writing), add `-webp-low-memory` to
 reduce encoder memory use at the cost of potentially larger files.
@@ -181,6 +182,14 @@ picsetgo -remove-gps -o public.jpg photo.jpg
 picsetgo -metadata-diff-json photo.jpg public.jpg
 ```
 
+Use [JSON sidecars and directory batches](docs/metadata/sidecars.md) to
+back up normalized fields or prepare a folder of copies.
+
+```sh
+picsetgo -export-metadata-json -o photo.json photo.jpg
+picsetgo -metadata-batch -recursive -metadata-glob '*.jpg' -remove-gps -o public photos
+```
+
 See [metadata operations](docs/metadata/README.md) for supported fields,
 [privacy cleanup](docs/metadata/privacy.md) for removing sensitive data and
 [conversion policies](docs/metadata/transfer.md) for choosing what to retain
@@ -192,7 +201,8 @@ Contributions are welcome. See the [development guide](docs/development/README.m
 [testing instructions](docs/testing.md) and [roadmap](docs/development/roadmap.md).
 Run `make benchmark` to [measure loading, saving and previews](docs/testing.md#benchmarks).
 Use `make benchmark-encode BENCH_FILTER='^(jpeg|png-16bit)'` to focus on
-JPEG and 16-bit PNG export.
+JPEG and 16-bit PNG export. Run `make benchmark-baseline` before a change
+and `make benchmark-compare` afterwards for a Markdown report.
 
 **Authors** Bodo Hinüber and Thomas Titus Grothaus
 

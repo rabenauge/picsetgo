@@ -151,7 +151,8 @@ func MedianCutColors(ctx context.Context, keys []uint32, limit int) ([]color.NRG
 	if e != nil {
 		return nil, e
 	}
-	buckets := []bucket{initial}
+	buckets := make([]bucket, 1, max(1, limit))
+	buckets[0] = initial
 	for len(buckets) < limit {
 		if e := ctx.Err(); e != nil {
 			return nil, e
@@ -163,7 +164,9 @@ func MedianCutColors(ctx context.Context, keys []uint32, limit int) ([]color.NRG
 			return len(b.colors) - len(a.colors)
 		})
 		chosen := buckets[0]
-		buckets = buckets[1:]
+		// Reuse the same backing array and retain the stable tie order.
+		copy(buckets, buckets[1:])
+		buckets = buckets[:len(buckets)-1]
 		if len(chosen.colors) < 2 {
 			break
 		}

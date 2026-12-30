@@ -115,6 +115,10 @@ Use **Compare original file metadata with another image** in the default
 view to compare two files without converting them. The table shows both
 sets of values and may reveal personal data. The original stays open.
 
+For [JSON sidecars](metadata/sidecars.md), use the [JavaScript API](wasm.md#metadata)
+or [worker messages](wasm.md#message-reference) in your own page. The
+converter component has no sidecar controls.
+
 The initial output is APNG for APNG and animated WebP, GIF for other
 multi-frame animations and PNG for still images. Select **APNG** or **WEBP**
 to keep animation playback. Select a single frame for still export. Choose

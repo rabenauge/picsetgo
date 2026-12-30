@@ -25,6 +25,9 @@ run separately. The bridge tests use Node.js. The browser integration test
 uses headless Chromium on Linux.
 See [Testing picsetgo](../testing.md) for coverage and fuzzing commands.
 Run `make benchmark` for the [image I/O benchmarks](../testing.md#benchmarks).
+Use [benchmark comparisons](../testing.md#benchmark-comparisons) for changes
+to encoders or decoders. See the [AVIF and JPEG XL checks](../verification/2026-12-30-export-codecs.md)
+for an example of comparing decoded channels across bit depths.
 
 Real NewIcon/GlowIcon and DDS regression files are compared with independent
 image references. Their pinned sources, licenses and reference-generation

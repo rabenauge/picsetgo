@@ -414,3 +414,102 @@ func TestRetroCycleSummary(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataSidecars(t *testing.T) {
+	path, original := metadataPNG(t)
+	dir := t.TempDir()
+	backup := filepath.Join(dir, "title.json")
+	dst := filepath.Join(dir, "out.png")
+	for _, args := range [][]string{
+		{"-set-title", "Küste", path},
+		{"-export-metadata-json", "-o", backup, path},
+		{"-set-title", "other", "-set-author", "Ada", path},
+		{"-import-metadata-json", backup, "-o", dst, path},
+	} {
+		if _, stderr, code := runCLI(t, args...); code != 0 {
+			t.Fatalf("%v: %s", args, stderr)
+		}
+	}
+	m := cliMetadata(t, dst)
+	if !slices.Equal(m.Fields[metadata.Title], []string{"Küste"}) || !slices.Equal(m.Fields[metadata.Authors], []string{"Ada"}) {
+		t.Fatal(m.Fields)
+	}
+	edited, err := os.ReadFile(dst)
+	i := bytes.Index(original, []byte("IDAT"))
+	if err != nil || i < 0 || !bytes.Contains(edited, original[i:i+4+int(binary.BigEndian.Uint32(original[i-4:i]))]) {
+		t.Fatal("image data changed", err)
+	}
+	report, _, _ := runCLI(t, "-metadata-json", dst)
+	if patch, err := metadata.ImportJSON([]byte(report)); err != nil || len(patch) != 2 {
+		t.Fatal(err, patch)
+	}
+	for _, args := range [][]string{
+		{"-export-metadata-json", "-o", backup, path},
+		{"-import-metadata-json", backup, "-o", backup, path},
+		{"-import-metadata-json", backup, "-set-title", "conflict", path},
+		{"-recursive", "-metadata", path},
+		{"-metadata-batch", "-set-title", "x", dir},
+		{"-metadata-batch", "-set-title", "x", "-o", filepath.Join(dir, "inside"), dir},
+	} {
+		if _, _, code := runCLI(t, args...); code == 0 {
+			t.Fatal(args)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "inside")); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+}
+
+func TestMetadataBatch(t *testing.T) {
+	path, original := metadataPNG(t)
+	dir := filepath.Dir(path)
+	sub := filepath.Join(dir, "sub")
+	if err := os.Mkdir(sub, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "a.jpg"), original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bad"), []byte("bad"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Symlink(path, filepath.Join(dir, "link.jpg"))
+	out, stderr, code := runCLI(t, "-metadata-batch", "-metadata-json", dir)
+	if code == 0 || !strings.Contains(stderr, "2 files processed, 1 failed") || strings.Count(out, "\n") != 2 || !strings.Contains(out, `"error"`) || !strings.Contains(out, `"metadata"`) {
+		t.Fatal(code, out, stderr)
+	}
+	batch := func(src, dst string, args ...string) int {
+		t.Helper()
+		flags := append([]string{"-metadata-batch", "-metadata-glob", "*.jpg", "-recursive", "-o", dst}, args...)
+		_, stderr, code := runCLI(t, append(flags, src)...)
+		if code != 0 {
+			t.Log(stderr)
+		}
+		return code
+	}
+	edited, backup, restored := t.TempDir(), t.TempDir(), t.TempDir()
+	if batch(dir, edited, "-set-title", "Küste") != 0 || batch(edited, backup, "-export-metadata-json") != 0 || batch(dir, restored, "-import-metadata-json", backup) != 0 {
+		t.FailNow()
+	}
+	if batch(dir, restored, "-set-title", "overwrite") == 0 {
+		t.Fatal("replaced existing output")
+	}
+	for _, name := range []string{"misnamed.jpg", "sub/a.jpg"} {
+		m := cliMetadata(t, filepath.Join(restored, name))
+		if !slices.Equal(m.Fields[metadata.Title], []string{"Küste"}) {
+			t.Fatal(m.Fields)
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, name)); err != nil || !bytes.Equal(b, original) {
+			t.Fatal("input overwritten")
+		}
+	}
+	dst, redirect := t.TempDir(), t.TempDir()
+	if os.Symlink(redirect, filepath.Join(dst, "sub")) == nil {
+		if batch(dir, dst, "-set-title", "x") == 0 {
+			t.Fatal("followed symlink")
+		}
+		if _, err := os.Stat(filepath.Join(redirect, "a.jpg")); !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+}

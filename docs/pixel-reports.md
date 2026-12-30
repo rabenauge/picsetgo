@@ -107,7 +107,9 @@ decoded budget for the additional read.
   alone cannot verify the linear samples.
 - Frames are paired by index. For GIF to APNG or animated WebP,
   `CompareEncodedPixels` composites the source frames before comparing
-  displayed canvases. `ComparePixels` compares the supplied rasters directly. `geometryChanges`
+  displayed canvases. For full-frame animations exported to GIF, it
+  composites the output so unchanged areas outside a stored rectangle
+  are checked too. `ComparePixels` compares the supplied rasters directly. `geometryChanges`
   counts pairs skipped because dimensions or animation offsets differ.
   Still images use coordinates relative to their top left. For icons,
   the decoder's primary resolution may differ from the input size.

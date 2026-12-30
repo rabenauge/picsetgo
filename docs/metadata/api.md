@@ -28,6 +28,41 @@ if err != nil {
 err = registry.RewriteFile(ctx, "png", "target.png", "result.png", plan.Patch)
 ```
 
+## JSON sidecars and directory walks
+
+```go
+// Use the registry and the metadata read above.
+data, err := metadata.ExportJSON(m)
+if err != nil {
+    return err
+}
+patch, err := metadata.ImportJSON(data)
+if err != nil {
+    return err
+}
+return registry.RewriteFile(ctx, "", "target.jpg", "restored.jpg", patch)
+```
+
+See [sidecar semantics](sidecars.md) for sensitive fields, exclusions
+and the 16 MiB limit. Import prepares ordered `Set` changes. The registry
+checks that the destination accepts every change before writing.
+
+To inventory PNG files, walk the tree once and reuse the registry.
+The callback receives a relative path. A callback error or context
+cancellation stops the walk. Return `nil` after recording a file error
+to keep going.
+
+```go
+return metadata.WalkFiles(ctx, "photos", "*.png", true, func(rel string) error {
+    m, err := registry.ReadFile(ctx, "", filepath.Join("photos", rel))
+    if err != nil {
+        return err
+    }
+    fmt.Println(rel, m.Fields[metadata.Title])
+    return nil
+})
+```
+
 ## Compare two files
 
 ```go

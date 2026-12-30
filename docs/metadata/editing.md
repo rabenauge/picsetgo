@@ -4,6 +4,8 @@
 
 Use `-o` to write a separate file. Without `-o`, a successful ordinary metadata edit replaces the input. [Entry edits](../collections.md) require a separate CLI output. For inspection only, see [reading metadata](reading.md).
 
+For a directory of copies or a JSON backup, see [sidecars and batches](sidecars.md).
+
 ## Inspect and edit metadata
 
 ```sh

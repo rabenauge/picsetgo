@@ -404,6 +404,8 @@ func registerFunctions() {
 	global.Set("picsetgoConvert", js.FuncOf(convert))
 	global.Set("picsetgoToImage", js.FuncOf(convertToImage))
 	global.Set("picsetgoMetadataDiff", js.FuncOf(metadataDiff))
+	global.Set("picsetgoExportMetadataJSON", js.FuncOf(metadataJSON(false)))
+	global.Set("picsetgoImportMetadataJSON", js.FuncOf(metadataJSON(true)))
 	global.Set("picsetgoGetMeta", js.FuncOf(extractMetadata))
 }
 

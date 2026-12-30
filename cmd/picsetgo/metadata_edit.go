@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/rabenauge/picsetgo/metadata"
-	"github.com/rabenauge/picsetgo/metadata/all"
 )
 
 type bulkEdit struct {
@@ -56,7 +55,7 @@ func (o *metadataOptions) runBulk(fs *flag.FlagSet, dst string, stdout, stderr i
 	conflict := ""
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "merge-metadata", "clear-metadata", "metadata-format", "metadata-frame", "metadata-strict":
+		case "metadata-batch", "recursive", "metadata-glob", "merge-metadata", "clear-metadata", "metadata-format", "metadata-frame", "metadata-strict":
 		case "merge-mode", "metadata-groups", "metadata-fields":
 			if b.source == "" {
 				conflict = f.Name
@@ -92,18 +91,10 @@ func (o *metadataOptions) runBulk(fs *flag.FlagSet, dst string, stdout, stderr i
 		}
 		opts.All, opts.Fields = true, nil
 	}
-	if err := o.editFile(context.Background(), fs.Arg(0), dst, opts, stdout, stderr); err != nil {
-		fmt.Fprintln(stderr, "error:", err)
-		return 1
-	}
-	return 0
+	return o.process(fs.Arg(0), dst, stdout, stderr, &opts)
 }
 
-func (o *metadataOptions) editFile(ctx context.Context, path, dst string, opts metadata.EditOptions, stdout, stderr io.Writer) error {
-	r, err := all.NewRegistry()
-	if err != nil {
-		return err
-	}
+func (o *metadataOptions) editFile(ctx context.Context, r *metadata.Registry, path, dst string, opts metadata.EditOptions, stdout, stderr io.Writer) error {
 	if dst == "" {
 		dst = path
 	}

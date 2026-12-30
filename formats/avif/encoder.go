@@ -3,12 +3,14 @@ package avif
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"io"
-	"reflect"
 
+	gavif "github.com/gen2brain/gav1d/avif"
 	"github.com/rabenauge/picsetgo"
 	"github.com/rabenauge/picsetgo/internal/imagelimit"
-	gavif "github.com/gen2brain/gav1d/avif"
+	"github.com/rabenauge/picsetgo/internal/nativeexport"
+	"github.com/rabenauge/picsetgo/internal/rasterconvert"
 )
 
 // EncodeOptions configures still AVIF export. Nil options use quality 60 and
@@ -60,7 +62,7 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 	if opts.Quality < 0 || opts.Quality > 100 || opts.QualityAlpha < 0 || opts.QualityAlpha > 100 || opts.Speed < -1 || opts.Speed > 10 || opts.Threads < 0 {
 		return fmt.Errorf("%w: AVIF quality must be 0–100, speed -1–10 and threads nonnegative", picsetgo.ErrInvalidEncodeOptions)
 	}
-	if nilEncodeValue(w) || img == nil || nilEncodeValue(img.Image) {
+	if nativeexport.NilWriter(w) || img == nil || nativeexport.NilImage(img.Image) {
 		return fmt.Errorf("AVIF requires a writer and image")
 	}
 	bounds := img.Bounds()
@@ -77,7 +79,9 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		return err
 	}
 	source := img.Image
-	switch source.(type) {
+	switch pixels := source.(type) {
+	case *image.NRGBA64:
+		source = straight8View{pixels}
 	case *image.YCbCr, *image.NYCbCrA:
 		// gav1d's direct 4:2:0 plane path assumes an even crop origin. Use
 		// pixel conversion for odd origins so chroma is sampled correctly.
@@ -86,6 +90,16 @@ func (Encoder) Encode(w io.Writer, img *picsetgo.Image, options any) error {
 		}
 	}
 	return gavif.Encode(completeWriter{w}, source, opts)
+}
+
+// Expose straight samples without allocating another full image. gav1d's
+// generic conversion goes through premultiplied RGBA and loses hidden RGB.
+type straight8View struct{ src *image.NRGBA64 }
+
+func (s straight8View) Bounds() image.Rectangle { return s.src.Bounds() }
+func (s straight8View) ColorModel() color.Model { return color.NRGBAModel }
+func (s straight8View) At(x, y int) color.Color {
+	return rasterconvert.Narrow(s.src.NRGBA64At(x, y))
 }
 
 // gav1d writes the encoded buffer once but does not detect a short nil-error
@@ -98,16 +112,4 @@ func (w completeWriter) Write(p []byte) (int, error) {
 		err = io.ErrShortWrite
 	}
 	return n, err
-}
-
-func nilEncodeValue(value any) bool {
-	if value == nil {
-		return true
-	}
-	v := reflect.ValueOf(value)
-	switch v.Kind() {
-	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface, reflect.Func, reflect.Chan:
-		return v.IsNil()
-	}
-	return false
 }

@@ -37,6 +37,8 @@ Start with the [metadata guide](metadata/README.md) or go directly to a task.
 | [Fields and rights](metadata/fields.md) | [ICC profiles and color](metadata/color-management.md) | [Privacy cleanup](metadata/privacy.md) |
 | [Texture layout](metadata/textures.md) | [Animation timing](metadata/animation.md) | [Adapter restrictions](metadata/adapters.md) |
 
+For a whole directory, see [JSON sidecars and directory batches](metadata/sidecars.md).
+
 For Go applications see the [metadata registry](metadata/api.md). The [capabilities API](capabilities.md)
 reports the features and field operations available in your build.
 

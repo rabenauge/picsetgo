@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Read and write APNG and animated WebP with partial frames and optional low-memory WebP export.
-- Compare metadata across two files.
-- Add benchmarks for loading, saving and previews.
-- Reduce allocations in previews and JPEG, APNG and 16-bit PNG export.
+Planned for `0.6.4`.
+
+- Read and write APNG and animated WebP, including partial frames.
+- Compare metadata, import and export JSON sidecars and process directories.
+- Improve GIF palettes and compression, and preserve straight color during 16-bit AVIF conversion.
+- Compare image I/O benchmarks and reduce allocations in previews and JPEG, APNG and PNG export.
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3
