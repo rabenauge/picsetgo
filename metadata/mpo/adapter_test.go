@@ -134,3 +134,48 @@ func TestViewICC(t *testing.T) {
 		t.Fatalf("profile round trip: %v", err)
 	}
 }
+
+// Grow and shrink alternating views with a vendor marker inside the second
+// JPEG. Compare the compressed scans directly, independent of pixel decoders.
+func TestRepeatedMPOEdits(t *testing.T) {
+	for _, order := range []binary.ByteOrder{binary.BigEndian, binary.LittleEndian} {
+		data := testfixture.MPO(t, order)
+		marker := []byte("\xff\xef\x00\x0avendor\x00\xff")
+		start := 10 + int(order.Uint32(data[84:]))
+		order.PutUint32(data[80:], order.Uint32(data[80:])+uint32(len(marker)))
+		data = append(append(bytes.Clone(data[:start+2]), marker...), data[start+2:]...)
+		scan := func(data []byte, page int) []byte {
+			t.Helper()
+			m, err := (mpo.Adapter{Page: page}).Read(t.Context(), bytes.NewReader(data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := data[m.MPF.Offset : m.MPF.Offset+m.MPF.Size]
+			i := bytes.LastIndex(b, []byte{0xff, 0xda})
+			if i < 0 {
+				t.Fatal("missing JPEG scan")
+			}
+			return bytes.Clone(b[i:])
+		}
+		scans := [][]byte{scan(data, 0), scan(data, 1)}
+		for step := range 8 {
+			var out bytes.Buffer
+			change := metadata.Change{Op: metadata.Set, Field: metadata.Title, Values: []string{"Küste"}}
+			if step%4 >= 2 {
+				change.Op, change.Values = metadata.Remove, nil
+			}
+			if err := (mpo.Adapter{Page: step % 2}).Rewrite(t.Context(), bytes.NewReader(data), &out, metadata.Patch{change}); err != nil {
+				t.Fatal(err)
+			}
+			data = out.Bytes()
+			if bytes.Count(data, marker) != 1 {
+				t.Fatalf("step %d: changed APP15", step)
+			}
+			for i, want := range scans {
+				if !bytes.Equal(scan(data, i), want) {
+					t.Fatalf("step %d page %d: changed JPEG scan", step, i)
+				}
+			}
+		}
+	}
+}

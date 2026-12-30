@@ -16,10 +16,11 @@ The reference table also includes the later PNG-to-FITS export check.
 That row retains title, authors and comments. The later APNG and animated
 WebP checks retain the GIF comment, all four delays and three plays.
 Both preserve the IFF timeline, default to infinite playback and skip
-the frame title. Strict mode rejects the IFF conversions. The counts
-below describe the original run.
+the frame title. Strict mode rejects the IFF conversions. After adding document and icon readers, the current TSV has 192 forward
+checks. Of these, 169 outputs have a metadata reader, 19 strict conversions
+are rejected and four outputs have no reader.
 
-The [matrix](2026-12-22-metadata-roundtrip.tsv) records 182 forward
+The original [matrix](2026-12-22-metadata-roundtrip.tsv) recorded 182 forward
 conversions after the ICC, playback and DPI changes with Go 1.27.4 on Linux/amd64, using the
 default build. Of these, 156 yielded outputs with readable metadata,
 17 were rejected by strict validation with no output bytes, and nine wrote
@@ -83,14 +84,15 @@ pixels per meter. Both `privacy` and `technical` now retain the precise
 resolution when both axes agree with the rounded PNG density. Only the
 three equivalent exposure-time representations above differ from the patch.
 
-## Coverage of all 32 export keys
+## Coverage of all 34 export keys
 
 The `exports` sample used seven ASCII text keys and a density of
 6000 × 3000 pixels per meter. Each conversion used `preserve`.
 
 | Export keys | Metadata observed after conversion |
 | --- | --- |
-| PNG | All eight keys |
+| PNG, APNG | All eight keys |
+| FITS | Title, author and comment |
 | AVIF, JP2, JPEG, TIFF, WebP | All seven text keys and equivalent 152.4 × 76.2 DPI |
 | ILBM, ANIM | Title, author, copyright and comment. Absolute density became a 1:2 pixel aspect ratio and the plan reported the loss of scale. |
 | GIF, OpenEXR, Radiance, XYZE | Comment only |
@@ -99,7 +101,8 @@ The `exports` sample used seven ASCII text keys and a density of
 | DDS | No source keys. The encoder declares straight alpha and sRGB. |
 | BNTX, GNF, J2K, TIM, TPL | None of the eight source keys |
 | Art Studio, Doodle, Koala | Read-only screen metadata. All eight source keys were skipped. |
-| AmigaIcon, BMP, Farbfeld, ICNS, ICO, OpenRaster, QOI, Sixel, XBM | No metadata reader. All eight keys were skipped with an empty patch. The output bytes were not independently inspected for tags. |
+| AmigaIcon, BMP, ICNS, ICO, OpenRaster | Native headers are readable. None of the eight source fields transferred. |
+| Farbfeld, QOI, Sixel, XBM | No metadata reader. All eight keys were skipped with an empty patch. The output bytes were not independently inspected for tags. |
 
 ## Conversion warnings
 

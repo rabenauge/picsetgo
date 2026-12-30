@@ -27,6 +27,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Install independent metadata readers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libimage-exiftool-perl exiv2
+      - name: Check rewrites and privacy with ExifTool and Exiv2
+        run: make metadata-interop
       - name: Check field coverage and metadata round trips
         run: make metadata-check
 

@@ -13,6 +13,26 @@ The [field audit](verification/2026-12-22-metadata-coverage.md) checks
 where each normalized photo field is stored, edited and removed. It includes
 an optional Exiv2 comparison for JPEG tag paths and independent inputs.
 
+### Independent readers
+
+Run `make metadata-interop` with ExifTool and Exiv2 on PATH. The metadata
+CI job installs both tools. Ordinary `go test ./...` skips this check when
+a tool is missing. The explicit target requires both. Exiv2 must support
+PNG eXIf. Tested locally with ExifTool 13.25 and Exiv2 0.28.5.
+
+The [interoperability test](../metadata/all/interop_test.go) uses the tools
+to create duplicate GPS and camera and lens serial fields in EXIF and XMP.
+PicSetGo reads and edits JPEG, PNG, TIFF and WebP files, then removes the
+sensitive fields. Both tools check the original, edit and cleanup. The test
+also checks the unrelated HostComputer and Nickname values and compares
+the encoded JPEG scan, PNG IDAT, TIFF strip and WebP VP8L bytes.
+
+Run `go test ./metadata/xmp -fuzz FuzzSidecarRewrite -fuzztime=30s` for
+additional malformed sidecar inputs. The ordinary suite exercises seed
+packets, malformed container indexes and repeated MPO edits with an
+unknown APP15 marker. The CLI and Node suites check the results of
+native changes and view edits against the Go APIs.
+
 ## Metadata round trips
 
 The [round-trip audit](verification/2026-12-22-metadata-roundtrip.md)
@@ -37,13 +57,21 @@ make benchmark
 make benchmark-decode
 make benchmark-encode
 make benchmark-preview
+make benchmark-metadata
 ```
 
 | Target | Timed operation | Additional metric |
 | --- | --- | --- |
 | `benchmark-decode` | `Decode` for stills and `DecodeAnimation` for all animation frames | MB/s of encoded input |
 | `benchmark-encode` | `EncodeBytes`, including the output buffer | `encoded-B/op` for the average output size |
+| `benchmark-metadata` | Read fields, rewrite a title, remove personal data or parse XMP | MB/s of input or XMP packet |
 | `benchmark-preview` | `DecodePreviewBytes` with a 128 × 128 bounding box | MB/s of encoded input |
+
+[Metadata cases](../internal/benchmarks/metadata_test.go) cover JPEG, PNG,
+TIFF, WebP, ILBM and a read-only NEF. Use
+`make benchmark-metadata BENCH_FILTER='^jpeg.*/rewrite'` to focus on writes.
+The benchmark prepares fields before timing and streams output to
+`io.Discard`. Baselines made before these cases were added need refreshing.
 
 Each case reports elapsed time (`ns/op`), allocated Go heap bytes (`B/op`)
 and allocation count (`allocs/op`). Input throughput uses the entire file

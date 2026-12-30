@@ -204,7 +204,9 @@ when saving in another format.
 
 Contributions are welcome. See the [development guide](docs/development/README.md),
 [testing instructions](docs/testing.md) and [roadmap](docs/development/roadmap.md).
-Run `make benchmark` to [measure loading, saving and previews](docs/testing.md#benchmarks).
+Run `make benchmark` to [measure loading, saving, previews and metadata](docs/testing.md#benchmarks).
+Use `make benchmark-metadata` for metadata alone and `make metadata-interop`
+for [ExifTool and Exiv2 checks](docs/testing.md#independent-readers).
 Use `make benchmark-encode BENCH_FILTER='^(jpeg|png-16bit)'` to focus on
 JPEG and 16-bit PNG export. Run `make benchmark-baseline` before a change
 and `make benchmark-compare` afterwards for a Markdown report.

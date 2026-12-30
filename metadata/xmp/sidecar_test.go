@@ -66,3 +66,31 @@ func TestFind(t *testing.T) {
 		}
 	}
 }
+
+func FuzzSidecarRewrite(f *testing.F) {
+	b, err := xmp.Export(&metadata.Metadata{Fields: metadata.Fields{metadata.Title: {"A & B"}}})
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(b)
+	f.Add(b[:len(b)-7])
+	f.Add([]byte("<x:xmpmeta>"))
+	f.Add([]byte(`<!DOCTYPE x [<!ENTITY bad SYSTEM "file:///missing">]><x>&bad;</x>`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		if len(data) > 65536 {
+			t.Skip()
+		}
+		before := bytes.Clone(data)
+		out, err := xmp.Rewrite(data, metadata.Patch{{Field: metadata.Title, Op: metadata.Set, Values: []string{"One & two"}}})
+		if !bytes.Equal(data, before) {
+			t.Fatal("modified original sidecar")
+		}
+		if err != nil {
+			return
+		}
+		m, err := xmp.Parse(out)
+		if err != nil || !reflect.DeepEqual(m.Fields[metadata.Title], []string{"One & two"}) {
+			t.Fatalf("rewrite unreadable: %v", err)
+		}
+	})
+}

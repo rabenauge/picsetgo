@@ -13,18 +13,20 @@ WASM_EXAMPLE := docs/wasm-example
 WASM_ASSETS := index.html picsetgo-converter.css picsetgo-converter.js picsetgo-worker.js
 
 .DEFAULT_GOAL := build
-.PHONY: metadata-check help build test clean install wasm serve docs docs-check
-.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview
+.PHONY: metadata-interop metadata-check help build test clean install wasm serve docs docs-check
+.PHONY: benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata
 
 help:
 	@printf '%s\n' 'make [target] [FORMATS=iff,neochrome]' '' \
 	  '  help     List targets and format packages' \
 	  '  build    Build the CLI (default target)' \
 	  '  test     Run the full Go test suite' \
-	  '  benchmark          Run all image I/O benchmarks (BENCHTIME=300ms BENCHCOUNT=1)' \
+	  '  benchmark          Run image I/O and metadata benchmarks (BENCHTIME=300ms BENCHCOUNT=1)' \
 	  '  benchmark-decode   Benchmark loading images (optional BENCH_FILTER=jpeg)' \
 	  '  benchmark-encode   Benchmark saving images' \
 	  '  benchmark-preview  Benchmark bounded previews' \
+	  '  benchmark-metadata Benchmark metadata reads, rewrites, cleanup and XMP' \
+	  '  metadata-interop   Check files with ExifTool and Exiv2' \
 	  '  benchmark-baseline  Save reference measurements (three runs per case)' \
 	  '  benchmark-compare   Measure and check against the reference' \
 	  '  benchmark-report    Regenerate Markdown from saved measurements' \
@@ -50,13 +52,17 @@ build:
 test:
 	"$(GO)" test ./...
 
-benchmark: BENCH_GROUP = (Decode|Encode|Preview)
+benchmark: BENCH_GROUP = (Decode|Encode|Preview|Metadata)
 benchmark-decode: BENCH_GROUP = Decode
 benchmark-encode: BENCH_GROUP = Encode
 benchmark-preview: BENCH_GROUP = Preview
-benchmark benchmark-decode benchmark-encode benchmark-preview:
+benchmark-metadata: BENCH_GROUP = Metadata
+benchmark benchmark-decode benchmark-encode benchmark-preview benchmark-metadata:
 	"$(GO)" test ./internal/benchmarks -run '^$$' -bench '^Benchmark$(BENCH_GROUP)$$/$(BENCH_FILTER)' \
 		-benchmem -cpu=1 -benchtime="$(BENCHTIME)" -count="$(BENCHCOUNT)"
+
+metadata-interop:
+	PICSETGO_INTEROP=1 "$(GO)" test ./metadata/all -count=1 -run '^TestMetadataInterop$$' -v
 
 metadata-check:
 	GO="$(GO)" sh scripts/check-metadata.sh

@@ -8,7 +8,7 @@ Planned for `0.6.4`.
 - Inspect layers, icons and previews. Edit Ultra HDR JPEG, MPO views, PowerVR v3 blocks and retro palettes.
 - Compare metadata, exchange JSON and XMP sidecars and process directories.
 - Improve GIF palettes and compression, and preserve straight color during 16-bit AVIF conversion.
-- Compare image I/O benchmarks and reduce allocations in previews and JPEG, APNG and PNG export.
+- Compare image I/O and metadata benchmarks and reduce allocations in previews and JPEG, APNG and PNG export.
 - Update `go-openexr` to v1.4.40 to fix PIZ and DWA decoding errors.
 
 ## picsetgo V 0.6.3
