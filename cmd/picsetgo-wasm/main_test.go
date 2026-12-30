@@ -584,6 +584,16 @@ func TestMetadataJSONBridge(t *testing.T) {
 	js.CopyBytesToJS(input, buf.Bytes())
 	out := g.Call("picsetgoImportMetadataJSON", input, `{"version":1,"fields":{"title":["Küste"]}}`)
 	binaryResult(t, out)
+	packet := g.Call("picsetgoExportMetadataXMP", out.Get("bytes")).Get("xmp")
+	if !strings.Contains(packet.String(), "Küste") {
+		t.Fatal(packet)
+	}
+	binaryResult(t, g.Call("picsetgoImportMetadataXMP", input, packet))
+	conflict := strings.ReplaceAll(packet.String(), "Küste", "Inland")
+	if g.Call("picsetgoImportMetadataXMP", out.Get("bytes"), conflict).Get("error").IsUndefined() {
+		t.Fatal("accepted conflicting XMP")
+	}
+	binaryResult(t, g.Call("picsetgoImportMetadataXMP", out.Get("bytes"), conflict, "replace"))
 	backup := g.Call("picsetgoExportMetadataJSON", out.Get("bytes"))
 	if backup.Get("format").String() != "png" || !strings.Contains(backup.Get("json").String(), "Küste") {
 		t.Fatal(backup)

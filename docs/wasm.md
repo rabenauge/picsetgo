@@ -162,6 +162,8 @@ Pass nonempty `Uint8Array` or `Uint8ClampedArray` values containing encoded file
 
 | Call | Return value and effect |
 | --- | --- |
+| `picsetgoExportMetadataXMP(bytes)` | Returns `{format, xmp}` with normalized global XMP properties. |
+| `picsetgoImportMetadataXMP(bytes, xmp, mode?)` | Returns edited bytes. The browser supplies the sidecar text. Modes are `error` (default), `keep`, `replace` and `union`. |
 | `picsetgoExportMetadataJSON(bytes)` | Returns `{format, json}` with normalized global and frame fields. |
 | `picsetgoImportMetadataJSON(bytes, json)` | Returns a rewritten copy in the original format. |
 | `picsetgoMetadataDiff(before, after)` | Compares two encoded byte arrays without decoding pixels or changing the open source. |

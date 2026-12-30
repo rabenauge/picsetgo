@@ -65,6 +65,10 @@ picsetgo -metadata-batch -recursive -metadata-glob '*.png' -set-author Ada -o cr
 
 Single-file imports edit in place unless you give `-o`. Batch writes
 require a separate directory and skip existing files with an error.
+For XMP, use `-export-metadata-xmp -o photo.xmp` or
+`-import-metadata-xmp auto -xmp-conflict keep -o edited.jpg` before the
+input name. Conflicts stop imports by default.
+
 See [sidecar contents, privacy and batch errors](metadata/sidecars.md).
 
 ## Compare metadata

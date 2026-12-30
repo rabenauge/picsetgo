@@ -184,11 +184,12 @@ picsetgo -remove-gps -o public.jpg photo.jpg
 picsetgo -metadata-diff-json photo.jpg public.jpg
 ```
 
-Use [JSON sidecars and directory batches](docs/metadata/sidecars.md) to
+Use [JSON and XMP sidecars and directory batches](docs/metadata/sidecars.md) to
 back up normalized fields or prepare a folder of copies.
 
 ```sh
 picsetgo -export-metadata-json -o photo.json photo.jpg
+picsetgo -export-metadata-xmp -o photo.jpg.xmp photo.jpg
 picsetgo -metadata-batch -recursive -metadata-glob '*.jpg' -remove-gps -o public photos
 ```
 

@@ -15,6 +15,7 @@ import (
 	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
+	"github.com/rabenauge/picsetgo/metadata/xmp"
 )
 
 var registry = sync.OnceValues(all.NewRegistry)
@@ -262,11 +263,16 @@ func metadataDiff(_ js.Value, args []js.Value) any {
 	return jsJSON(metadata.Diff(pair[0], pair[1]))
 }
 
-// metadataJSON works on independent containers without changing the open image.
-func metadataJSON(importing bool) func(js.Value, []js.Value) any {
+// metadataSidecar works on independent containers without changing the open image.
+func metadataSidecar(importing, useXMP bool) func(js.Value, []js.Value) any {
 	return func(_ js.Value, args []js.Value) any {
+		var mode metadata.MergeMode
+		if useXMP && importing && len(args) == 3 && args[2].Type() == js.TypeString {
+			mode = metadata.MergeMode(args[2].String())
+			args = args[:2]
+		}
 		if importing && (len(args) != 2 || args[1].Type() != js.TypeString) || !importing && len(args) != 1 {
-			return failure("expected encoded bytes and, for import, a JSON string")
+			return failure("expected encoded bytes and, for import, a sidecar string")
 		}
 		data, err := inputBytes(args[0], maxInputBytes)
 		if err != nil {
@@ -283,7 +289,28 @@ func metadataJSON(importing bool) func(js.Value, []js.Value) any {
 			return failure(err.Error())
 		}
 		if importing {
-			patch, err := metadata.ImportJSON([]byte(args[1].String()))
+			var patch metadata.Patch
+			raw := []byte(args[1].String())
+			if useXMP {
+				src, e := xmp.Parse(raw)
+				if e != nil {
+					return failure(e.Error())
+				}
+				target, e := r.Read(ctx, key, bytes.NewReader(data))
+				if e != nil {
+					return failure(e.Error())
+				}
+				plan, e := xmp.PlanImport(r, src, target, mode)
+				if e != nil {
+					return failure(e.Error())
+				}
+				if len(plan.Patch) == 0 {
+					return metadataOutput(data, key)
+				}
+				patch = plan.Patch
+			} else {
+				patch, err = metadata.ImportJSON(raw)
+			}
 			if err != nil {
 				return failure(err.Error())
 			}
@@ -296,6 +323,13 @@ func metadataJSON(importing bool) func(js.Value, []js.Value) any {
 		m, err := r.Read(ctx, key, input)
 		if err != nil {
 			return failure(err.Error())
+		}
+		if useXMP {
+			raw, err := xmp.Export(m)
+			if err != nil {
+				return failure(err.Error())
+			}
+			return map[string]any{"xmp": string(raw), "format": key}
 		}
 		raw, err := metadata.ExportJSON(m)
 		if err != nil {

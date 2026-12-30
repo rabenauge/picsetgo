@@ -15,22 +15,24 @@ import (
 	"github.com/rabenauge/picsetgo/cmd/internal/retroinfo"
 	"github.com/rabenauge/picsetgo/metadata"
 	"github.com/rabenauge/picsetgo/metadata/all"
+	"github.com/rabenauge/picsetgo/metadata/xmp"
 )
 
 type metadataOptions struct {
-	batch, recursive, exportJSON bool
-	pattern, importJSON          string
-	entrySource                  *metadata.Metadata
-	profile                      profileOptions
-	bulk                         bulkEdit
-	capabilityFlag               string
-	capabilities                 string
-	text, json                   bool
-	format, copyFrom             string
-	strict                       bool
-	patch                        metadata.Patch
-	transfer                     metadata.ConversionOptions
-	privacy                      metadata.Privacy
+	batch, recursive, exportSidecar bool
+	sidecarExt, xmpMode             string
+	pattern, importSidecar          string
+	entrySource                     *metadata.Metadata
+	profile                         profileOptions
+	bulk                            bulkEdit
+	capabilityFlag                  string
+	capabilities                    string
+	text, json                      bool
+	format, copyFrom                string
+	strict                          bool
+	patch                           metadata.Patch
+	transfer                        metadata.ConversionOptions
+	privacy                         metadata.Privacy
 }
 
 func metadataFlags(fs *flag.FlagSet) *metadataOptions {
@@ -48,14 +50,32 @@ func metadataFlags(fs *flag.FlagSet) *metadataOptions {
 	fs.BoolVar(&o.batch, "metadata-batch", false, "process a directory of regular files (use -o for a separate output directory)")
 	fs.BoolVar(&o.recursive, "recursive", false, "include subdirectories with -metadata-batch")
 	fs.StringVar(&o.pattern, "metadata-glob", "", "match filenames in a metadata batch (for example *.png)")
-	fs.BoolVar(&o.exportJSON, "export-metadata-json", false, "export normalized fields to stdout or a new JSON sidecar with -o")
-	fs.Func("import-metadata-json", "set normalized fields from a JSON file (edits input unless -o is given)", func(path string) error {
-		if path == "" || o.importJSON != "" {
-			return fmt.Errorf("expected one metadata JSON source")
-		}
-		o.importJSON = path
-		return nil
-	})
+	for _, kind := range []string{"json", "xmp"} {
+		fs.BoolFunc("export-metadata-"+kind, "export normalized fields to stdout or a new "+kind+" sidecar with -o", func(value string) error {
+			enabled, err := strconv.ParseBool(value)
+			if err != nil {
+				return err
+			}
+			if !enabled {
+				return nil
+			}
+			if o.sidecarExt != "" {
+				return fmt.Errorf("choose one sidecar operation")
+			}
+			o.exportSidecar = true
+			o.sidecarExt = "." + kind
+			return nil
+		})
+		fs.Func("import-metadata-"+kind, "import "+kind+" fields (XMP accepts auto, edits input unless -o is given)", func(path string) error {
+			if path == "" || o.sidecarExt != "" {
+				return fmt.Errorf("expected one metadata source")
+			}
+			o.importSidecar = path
+			o.sidecarExt = "." + kind
+			return nil
+		})
+	}
+	fs.StringVar(&o.xmpMode, "xmp-conflict", "", "resolve XMP conflicts: error (default), keep, replace or union")
 	o.profile.flags(fs)
 	o.bulk.flags(fs)
 	o.conversionFlags(fs)
@@ -122,17 +142,21 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 			fmt.Fprintln(stderr, "error:", err)
 			return 2
 		}
-		if len(o.patch) > 0 || o.copyFrom != "" || o.importJSON != "" {
+		if len(o.patch) > 0 || o.copyFrom != "" || o.importSidecar != "" {
 			fmt.Fprintln(stderr, "error: use privacy flags separately from metadata edits")
 			return 2
 		}
 	}
-	if o.exportJSON && (o.text || o.json) || o.importJSON != "" && (len(o.patch) > 0 || o.copyFrom != "") || len(o.transfer.Fields) > 0 && o.copyFrom == "" {
+	if o.xmpMode != "" && (o.sidecarExt != ".xmp" || o.importSidecar == "") {
+		fmt.Fprintln(stderr, "error: -xmp-conflict requires -import-metadata-xmp")
+		return 2
+	}
+	if o.exportSidecar && (o.text || o.json) || o.importSidecar != "" && (len(o.patch) > 0 || o.copyFrom != "") || len(o.transfer.Fields) > 0 && o.copyFrom == "" {
 		fmt.Fprintln(stderr, "error: use a single metadata operation and select fields only for -copy-metadata")
 		return 2
 	}
-	reading := o.text || o.json || o.exportJSON
-	editing := o.privacy != 0 || len(o.patch) > 0 || o.copyFrom != "" || o.importJSON != ""
+	reading := o.text || o.json || o.exportSidecar
+	editing := o.privacy != 0 || len(o.patch) > 0 || o.copyFrom != "" || o.importSidecar != ""
 	if fs.NArg() != 1 || o.text && o.json || reading == editing || o.strict && o.copyFrom == "" {
 		fmt.Fprintln(stderr, "error: specify one input and choose -metadata, -metadata-json or metadata edits (-metadata-strict requires -copy-metadata)")
 		return 2
@@ -143,9 +167,9 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 			return
 		}
 		switch f.Name {
-		case "export-metadata-json", "import-metadata-json", "metadata-batch", "recursive", "metadata-glob", "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict", "metadata-fields":
+		case "export-metadata-xmp", "import-metadata-xmp", "xmp-conflict", "export-metadata-json", "import-metadata-json", "metadata-batch", "recursive", "metadata-glob", "metadata", "metadata-json", "metadata-format", "set-author", "set-title", "set-copyright", "set-metadata", "add-metadata", "remove-metadata", "copy-metadata", "metadata-strict", "metadata-fields":
 		case "o":
-			if (!editing && !o.exportJSON) || dst == "" {
+			if (!editing && !o.exportSidecar) || dst == "" {
 				conflict = f.Name
 			}
 		default:
@@ -160,12 +184,16 @@ func (o *metadataOptions) run(fs *flag.FlagSet, dst string, stdout, stderr io.Wr
 }
 
 func (o *metadataOptions) execute(ctx context.Context, r *metadata.Registry, path, dst string, stdout, stderr io.Writer) error {
-	if o.exportJSON {
+	if o.exportSidecar {
 		m, err := r.ReadFile(ctx, o.format, path)
 		if err != nil {
 			return err
 		}
-		data, err := metadata.ExportJSON(m)
+		export := metadata.ExportJSON
+		if o.sidecarExt == ".xmp" {
+			export = xmp.Export
+		}
+		data, err := export(m)
 		if err != nil {
 			return err
 		}
@@ -198,12 +226,44 @@ func (o *metadataOptions) execute(ctx context.Context, r *metadata.Registry, pat
 		return err
 	}
 	patch := o.patch
-	if o.importJSON != "" {
-		if sameFile(dst, o.importJSON) {
-			return fmt.Errorf("refusing to overwrite metadata source %q", o.importJSON)
+	if o.importSidecar != "" && o.sidecarExt == ".xmp" {
+		source := o.importSidecar
+		if source == "auto" {
+			var err error
+			source, err = xmp.Find(path)
+			if err != nil {
+				return err
+			}
+		}
+		if sameFile(dst, source) {
+			return fmt.Errorf("refusing to overwrite metadata source %q", source)
+		}
+		src, err := xmp.ReadFile(source)
+		if err != nil {
+			return err
+		}
+		for _, warning := range src.Warnings {
+			fmt.Fprintln(stderr, "warning:", warning)
+		}
+		target, err := r.ReadFile(ctx, o.format, path)
+		if err != nil {
+			return err
+		}
+		plan, err := xmp.PlanImport(r, src, target, metadata.MergeMode(o.xmpMode))
+		if err != nil {
+			return err
+		}
+		if len(plan.Patch) == 0 && dst == path {
+			_, err = fmt.Fprintln(stdout, "unchanged", path)
+			return err
+		}
+		patch = plan.Patch
+	} else if o.importSidecar != "" {
+		if sameFile(dst, o.importSidecar) {
+			return fmt.Errorf("refusing to overwrite metadata source %q", o.importSidecar)
 		}
 		var err error
-		patch, err = readSidecar(o.importJSON)
+		patch, err = readSidecar(o.importSidecar)
 		if err != nil {
 			return err
 		}

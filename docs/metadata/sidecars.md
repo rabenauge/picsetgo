@@ -43,6 +43,39 @@ such as GPS coordinates and serial numbers**. Keep the originals for native
 blocks, ICC profiles, animation controls and format-specific information.
 For publication, see [privacy cleanup](privacy.md).
 
+## Exchange XMP sidecars
+
+```sh
+picsetgo -export-metadata-xmp -o photo.jpg.xmp photo.jpg
+picsetgo -import-metadata-xmp auto -o copy.jpg photo.jpg
+picsetgo -import-metadata-xmp edited.xmp -xmp-conflict replace -o copy.jpg photo.jpg
+picsetgo -metadata-batch -export-metadata-xmp -o packets photos
+picsetgo -metadata-batch -import-metadata-xmp packets -o copies photos
+```
+
+`auto` looks beside each input for `photo.jpg.xmp` or `photo.xmp`, also
+with uppercase `.XMP`. Multiple matches require an explicit choice.
+Batch exports mirror relative paths with an appended `.xmp`. Imports accept
+one file, a mirrored directory or `auto`. The XMP batch skips XMP files.
+
+An import without `-o` edits the original. The default `error` rejects any
+conflict before writing. Use `keep` to fill missing fields, `replace` to
+prefer sidecar values or `union` to combine lists for multi-value target
+fields and keep existing single values. Unsupported changes fail the import.
+
+In Go use `metadata/xmp.Find`, `ReadFile` or `Parse`, then
+`xmp.PlanImport(registry, source, target, metadata.MergeError)` and pass
+the successful plan's patch to `RewriteFile`. Use `xmp.Export(m)` for a new
+packet and `xmp.Rewrite(packet, patch)` to retain unrelated XML properties.
+
+XMP uses the same standard packet mapping as [embedded metadata](adapters.md#shared-xmp-exif-and-iptc-fields)
+and a 16 MiB limit. Export includes supported global fields, potentially
+including GPS and serial numbers. It excludes other fields, frame data and
+opaque native blocks. A field with incompatible values fails export.
+An empty selection also fails. Import ignores unrecognized properties and
+does not copy arbitrary XML into the target. For Camera RAW keep the XMP
+beside the original or import it into a writable derivative.
+
 ## Inspect a tree and prepare copies
 
 ```sh

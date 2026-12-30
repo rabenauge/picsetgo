@@ -28,9 +28,6 @@ had no assigned priority.
 | [JPEG 2000](../formats/jpeg2000.md) | Determine which metadata can be written to raw J2K codestreams. JP2 already supports edits. |
 | [GPU textures](../metadata/textures.md) | Write PowerVR v3 metadata blocks and investigate native fields in Valve VTF and other read-only texture adapters. |
 
-- [ ] Evaluate XMP sidecar files for workflows that keep originals unchanged.
-  The current [JSON sidecars](../metadata/sidecars.md) store normalized fields.
-  Avoid proprietary metadata extensions in formats such as QOI.
 
 ### Retro graphics and IFF
 

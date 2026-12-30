@@ -513,3 +513,32 @@ func TestMetadataBatch(t *testing.T) {
 		}
 	}
 }
+
+func TestXMPSidecars(t *testing.T) {
+	path, _ := metadataPNG(t)
+	out := filepath.Join(t.TempDir(), "out.png")
+	run := func(ok bool, args ...string) {
+		t.Helper()
+		if _, msg, code := runCLI(t, args...); (code == 0) != ok {
+			t.Fatalf("%v: %s (%d)", args, msg, code)
+		}
+	}
+	run(true, "-set-title", "Küste", path)
+	run(true, "-export-metadata-xmp", "-o", path+".xmp", path)
+	run(false, "-export-metadata-xmp", "-o", path+".xmp", path)
+	run(true, "-set-title", "other", path)
+	run(false, "-import-metadata-xmp", "auto", path)
+	run(true, "-import-metadata-xmp", "auto", "-xmp-conflict", "keep", "-o", out, path)
+	if m := cliMetadata(t, out); m.Fields[metadata.Title][0] != "other" {
+		t.Fatal(m.Fields)
+	}
+	run(true, "-import-metadata-xmp", "auto", "-xmp-conflict", "replace", path)
+	if m := cliMetadata(t, path); m.Fields[metadata.Title][0] != "Küste" {
+		t.Fatal(m.Fields)
+	}
+	dir := filepath.Dir(path)
+	backup := t.TempDir()
+	run(true, "-metadata-batch", "-export-metadata-xmp", "-o", backup, dir)
+	run(true, "-metadata-batch", "-import-metadata-xmp", backup, "-o", t.TempDir(), dir)
+	run(false, "-export-metadata-json", "-export-metadata-xmp", path)
+}

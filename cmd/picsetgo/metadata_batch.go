@@ -111,8 +111,8 @@ func (o *metadataOptions) batchFiles(ctx context.Context, r *metadata.Registry, 
 		}
 	}
 	var fromDir bool
-	if o.importJSON != "" {
-		info, err := os.Stat(o.importJSON)
+	if o.importSidecar != "" && !(o.sidecarExt == ".xmp" && o.importSidecar == "auto") {
+		info, err := os.Stat(o.importSidecar)
 		if err != nil {
 			return err
 		}
@@ -121,6 +121,9 @@ func (o *metadataOptions) batchFiles(ctx context.Context, r *metadata.Registry, 
 	count, failed := 0, 0
 	enc := json.NewEncoder(stdout)
 	err = metadata.WalkFiles(ctx, src, o.pattern, o.recursive, func(rel string) error {
+		if o.sidecarExt == ".xmp" && strings.EqualFold(filepath.Ext(rel), ".xmp") {
+			return nil
+		}
 		count++
 		path := filepath.Join(src, rel)
 		var fileErr error
@@ -144,11 +147,11 @@ func (o *metadataOptions) batchFiles(ctx context.Context, r *metadata.Registry, 
 		} else {
 			opts := *o
 			if fromDir {
-				opts.importJSON = filepath.Join(o.importJSON, rel+".json")
+				opts.importSidecar = filepath.Join(o.importSidecar, rel+o.sidecarExt)
 			}
 			out := filepath.Join(dst, rel)
-			if o.exportJSON {
-				out += ".json"
+			if o.exportSidecar {
+				out += o.sidecarExt
 			}
 			if fileErr = prepareBatchOutput(dst, out); fileErr == nil {
 				fileErr = apply(opts, path, out)

@@ -5,6 +5,9 @@
 // [Diff] compares normalized metadata from two reads, including frame fields,
 // playback and ICC profile fingerprints. Its values can include personal data.
 //
+// [github.com/rabenauge/picsetgo/metadata/xmp] exchanges global XMP
+// sidecars and plans imports with explicit conflict handling.
+//
 // [ExportJSON] saves normalized fields, including personal data, without
 // native blocks or ICC bytes. [ImportJSON] returns a patch that replaces
 // only supplied fields. Use [WalkFiles] to process directory trees.
