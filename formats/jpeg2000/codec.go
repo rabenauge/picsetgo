@@ -82,8 +82,15 @@ func (f format) ImageConfig(data []byte) (image.Config, error) {
 	return image.Config{Width: meta.Width, Height: meta.Height}, nil
 }
 
-// Preview uses chroma sampling as a hint only for unlabelled streams.
-func (f format) Preview(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+// PreviewSource reuses the inspected header for the raster checks and
+// reconstruction. Only unlabelled streams need a chroma sampling hint.
+func (f format) PreviewSource(ctx context.Context, data []byte, o picsetgo.PreviewOptions) (*picsetgo.Image, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if o.Palette != nil {
+		return nil, errors.New(f.name + " does not accept a companion palette")
+	}
 	space := RGB
 	// SIZ stores a three-byte precision and spacing record per component.
 	// Require full-resolution luma and matching 4:2:0 or 4:2:2 chroma.
@@ -117,9 +124,9 @@ func (f format) decode(data []byte, space ColorSpace, limits picsetgo.DecodeLimi
 	if err != nil {
 		return nil, err
 	}
-	// The reconstruction pipeline holds integer and floating point
-	// planes in addition to the converted image.
-	if err := limits.CheckRaster(h.Width, h.Height, h.Components*16); err != nil {
+	// Keep the original pixel and raster limits even for reduced previews.
+	// DecodePreview separately checks the component planes it reconstructs.
+	if err := limits.CheckRaster(h.Width, h.Height, 4); err != nil {
 		return nil, err
 	}
 	if space > YCbCr || (space == YCbCr && h.Components < 3) {
@@ -128,7 +135,7 @@ func (f format) decode(data []byte, space ColorSpace, limits picsetgo.DecodeLimi
 	if space == YCbCr {
 		h.YCbCr = true
 	}
-	pixels, err := h.DecodePreview(data, box)
+	pixels, err := h.DecodePreview(data, box, limits.CheckRaster)
 	if err != nil {
 		return nil, err
 	}

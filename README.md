@@ -220,6 +220,10 @@ to [compare 88 decoders with earlier builds, ImageMagick, libvips and Qt](docs/v
 Run [`make benchmark-memory`](docs/testing.md#decoder-memory) to measure [Go heap allocations by decoder](docs/verification/2026-12-30-decoder-memory.md).
 On Linux, `make benchmark-peak` also measures [peak resident memory](docs/verification/2026-12-30-decoder-peak.md#peak-resident-memory).
 See the [follow-up timings and allocations](docs/verification/2026-12-30-decoder-optimizations.md) for individual decoders and bounded previews.
+The [DDS, JPEG 2000 and WebP measurements](docs/verification/2027-01-01-preview-performance.md)
+compare 128-pixel previews with v0.6.4 and check the decoded pixels.
+The [JPEG 2000 follow-up](docs/verification/2027-01-01-jpeg2000.md)
+measures full 4K images and previews with one and four CPUs.
 Use [`make benchmark-large` and `make benchmark-encoders`](docs/testing.md#large-images-and-encoders)
 for [large photos, textures and encoder speed, size and quality](docs/verification/2026-12-30-large-images.md).
 

@@ -22,7 +22,9 @@ byte. Extended files use the WebP container reader.
 
 For smaller [previews](../previews.md) of single-chunk VP8L files with at
 least 262,144 pixels, the decoder keeps a sliding window of transformed
-pixels for backward references. It reverses color transforms row by row and
+pixels for backward references. It processes complete rows in batches
+sized from the maximum back-reference distance and a 128 KiB target.
+It reverses color transforms row by row and
 samples the output with the same alpha handling as a full decode followed
 by scaling. Lossy and extended still images use the regular decoding path.
 

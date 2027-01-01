@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Speed up DDS previews and lossless WebP and JPEG 2000 decoding while reducing memory use.
+
 ## picsetgo V 0.6.4
 
 - Read and write APNG and animated WebP. Add a [fast lossless WebP mode](docs/formats/webp.md#writing).

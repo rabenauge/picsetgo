@@ -64,3 +64,65 @@ func TestGradientTiles(t *testing.T) {
 		t.Fatal("gradient mismatch")
 	}
 }
+
+func TestPredictorTileRuns(t *testing.T) {
+	const w, h = 41, 17
+	tr := transform{oldWidth: w, bits: 3, pix: make([]byte, 4*nTiles(w, 3)*nTiles(h, 3))}
+	for i := 1; i < len(tr.pix); i += 4 {
+		tr.pix[i] = [...]byte{1, 7, 11, 12, 13}[(i/4)%5]
+	}
+	src := make([]byte, w*h*4)
+	rand.NewChaCha8([32]byte{3}).Read(src)
+	want := bytes.Clone(src)
+	for y := 1; y < h; y++ {
+		for x := 0; x < w; x++ {
+			p := 4 * (y*w + x)
+			top := p - 4*w
+			if x == 0 {
+				for c := range 4 {
+					want[p+c] += want[top+c]
+				}
+				continue
+			}
+			switch tr.pix[4*((y>>3)*int(nTiles(w, 3))+(x>>3))+1] {
+			case 1:
+				for c := range 4 {
+					want[p+c] += want[p-4+c]
+				}
+				continue
+			case 7:
+				for c := range 4 {
+					want[p+c] += avg2(want[p-4+c], want[top+c])
+				}
+				continue
+			case 12:
+				for c := range 4 {
+					want[p+c] += clampAddSubtractFull(want[p-4+c], want[top+c], want[top-4+c])
+				}
+				continue
+			case 13:
+				for c := range 4 {
+					want[p+c] += clampAddSubtractHalf(avg2(want[p-4+c], want[top+c]), want[top-4+c])
+				}
+				continue
+			}
+			var l, u int32
+			for c := range 4 {
+				corner := int32(want[top-4+c])
+				l += abs(corner - int32(want[top+c]))
+				u += abs(corner - int32(want[p-4+c]))
+			}
+			ref := top
+			if l < u {
+				ref = p - 4
+			}
+			for c := range 4 {
+				want[p+c] += want[ref+c]
+			}
+		}
+	}
+	predictRows(&tr, src, 1, h)
+	if !bytes.Equal(src, want) {
+		t.Fatal("predictor tile mismatch")
+	}
+}

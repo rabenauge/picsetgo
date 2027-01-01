@@ -61,23 +61,27 @@ func mainHeader(stream []byte) []byte {
 	return stream
 }
 
-// standardBlocks recognizes the common Part 1 layout. Only these files
-// can bypass the HT decoder lock. Keep capability extensions, component
-// overrides, unfamiliar markers and malformed headers on the guarded path.
-func standardBlocks(data []byte) bool {
+func codestream(data []byte) []byte {
 	if bytes.HasPrefix(data, []byte(JP2Signature)) {
 		for len(data) > 0 {
 			kind, payload, rest, err := ReadBox(data)
 			if err != nil {
-				return false
+				return nil
 			}
 			if kind == "jp2c" {
-				data = payload
-				break
+				return payload
 			}
 			data = rest
 		}
 	}
+	return data
+}
+
+// standardBlocks recognizes the common Part 1 layout. Only these files
+// can bypass the HT decoder lock. Keep capability extensions, component
+// overrides, unfamiliar markers and malformed headers on the guarded path.
+func standardBlocks(data []byte) bool {
+	data = codestream(data)
 	if !bytes.HasPrefix(data, []byte(J2KSignature)) {
 		return false
 	}

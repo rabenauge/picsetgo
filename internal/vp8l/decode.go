@@ -16,6 +16,7 @@ import (
 	"errors"
 	"image"
 	"io"
+	"math/bits"
 )
 
 var (
@@ -488,11 +489,13 @@ func (d *decoder) decodePix(w int32, h int32, minCap int32, topLevel bool) ([]by
 	if topLevel && d.preview != nil {
 		stride := 4 * int(w)
 		history := 4 * historyPixels(hGroups, int(w))
-		batch = max(history, 1<<20) / stride * stride
+		// Retire complete rows in smaller batches while retaining every
+		// reachable match. Even a maximum-width VP8L row fits in 64 KiB.
+		batch = max(history, 128<<10) / stride * stride
 		window = min(remaining, history+batch+4*4096)
 	}
 	pix := make([]byte, window, max(window, int(minCap)))
-	p, cachedP := 0, 0
+	p := 0
 	x, y := int32(0), int32(0)
 	group := 0
 	hg, lookupHG := &hGroups[0], hMask != 0
@@ -530,6 +533,9 @@ nextBatch:
 				rgba, used := hg.literal(uint32(d.bits), green, n)
 				if used != 0 {
 					binary.LittleEndian.PutUint32(pix[p:], rgba)
+					if len(ccEntries) != 0 {
+						cachePixel(ccEntries, ccShift, rgba)
+					}
 					d.bits >>= used
 					d.nBits -= used
 					p += 4
@@ -570,6 +576,9 @@ nextBatch:
 			pix[p+1] = uint8(green)
 			pix[p+2] = uint8(blue)
 			pix[p+3] = uint8(alpha)
+			if len(ccEntries) != 0 {
+				cachePixel(ccEntries, ccShift, binary.LittleEndian.Uint32(pix[p:]))
+			}
 
 		case green < nLiteralCodes+nLengthCodes:
 			// We have a LZ77 backwards reference.
@@ -594,8 +603,12 @@ nextBatch:
 			}
 			// References may overlap. Double the available prefix on each
 			// iteration instead of copying one byte at a time.
+			start := p
 			for p < pEnd {
 				p += copy(pix[p:pEnd], pix[q:p])
+			}
+			if len(ccEntries) != 0 {
+				updateCache(ccEntries, ccShift, pix[start:p])
 			}
 
 			if hMask == 0 {
@@ -608,15 +621,17 @@ nextBatch:
 			lookupHG = hMask != 0
 			continue
 		default:
-			// Cache in output byte order. Swap red and blue only for
-			// the ARGB hash, so hits can write the whole pixel at once.
-			updateCache(ccEntries, ccShift, pix[cachedP:p])
-			cachedP = p
 			green -= nLiteralCodes + nLengthCodes
 			if int(green) >= len(ccEntries) {
 				return nil, errors.New("vp8l: invalid color cache index")
 			}
-			binary.LittleEndian.PutUint32(pix[p:], ccEntries[green])
+			rgba := ccEntries[green]
+			binary.LittleEndian.PutUint32(pix[p:], rgba)
+			// A nonzero hit already occupies its hash slot. An unused
+			// entry reads as transparent black, which hashes to slot 0.
+			if rgba == 0 {
+				ccEntries[0] = 0
+			}
 		}
 		p += 4
 		if hMask == 0 {
@@ -632,16 +647,11 @@ nextBatch:
 		if remaining == len(pix) {
 			return nil, d.preview.write(pix)
 		}
-		// Commit any deferred cache entries before dropping their pixels.
-		if len(ccEntries) != 0 && cachedP < batch {
-			updateCache(ccEntries, ccShift, pix[cachedP:batch])
-		}
 		if err := d.preview.write(pix[:batch]); err != nil {
 			return nil, err
 		}
 		copy(pix, pix[batch:p])
 		p -= batch
-		cachedP = max(0, cachedP-batch)
 		remaining -= batch
 		pix = pix[:min(remaining, len(pix))]
 		goto nextBatch
@@ -649,11 +659,16 @@ nextBatch:
 	return pix, nil
 }
 
+// The stream hashes ARGB but the output buffer holds RGBA.
+func cachePixel(entries []uint32, shift, rgba uint32) {
+	argb := bits.RotateLeft32(bits.ReverseBytes32(rgba), -8)
+	entries[(argb*colorCacheMultiplier)>>shift] = rgba
+}
+
 func updateCache(entries []uint32, shift uint32, pix []byte) {
 	for len(pix) >= 4 {
 		rgba := binary.LittleEndian.Uint32(pix)
-		argb := rgba&0xff00ff00 | (rgba&255)<<16 | (rgba>>16)&255
-		entries[(argb*colorCacheMultiplier)>>shift] = rgba
+		cachePixel(entries, shift, rgba)
 		pix = pix[4:]
 	}
 }

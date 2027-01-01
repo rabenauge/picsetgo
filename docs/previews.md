@@ -49,9 +49,13 @@ limits still apply.
   [Lossless WebP](formats/webp.md) can stream rows from a bounded history
   window. Both use the usual preview interpolation and preserve alpha.
   The source limits still apply to all three optimizations.
+- [DDS](formats/textures/dds.md#previews) can sample compressed blocks
+  directly for small previews. It always uses the base level.
 - [JPEG 2000](formats/jpeg2000.md) can reconstruct a smaller resolution
   before scaling. Preview pixels can differ from a resized full decode.
-  The original dimensions still determine the decode budget.
+  The original dimensions must pass the source raster limits. The component
+  workspace check uses the resolution being reconstructed, including
+  any retry at full size.
 - Camera RAW selects a stored preview before decoding. With `FullSize`, it
   requests the largest available preview.
 - PSD and PSB can return an embedded thumbnail if the saved composite exceeds

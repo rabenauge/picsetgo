@@ -9,6 +9,10 @@
 // you need. Use [Decode] for a byte slice or [DecodeReader] for a stream.
 // Use [Identify] to inspect a header, [DecodeWithLimits] to constrain a full
 // raster and [DecodePreview] or [DecodePreviewBytes] for a fitted still.
+// Small previews can sample DDS blocks, reconstruct a lower JPEG 2000
+// resolution or stream lossless WebP rows. Source limits still apply.
+// Common single-tile lossless 8-bit JPEG 2000 images can decode independent
+// code-blocks in parallel, using at most four workers per image.
 // Set [PreviewOptions.AutoOrient] to apply EXIF rotation and mirroring to
 // JPEG, MPO, TIFF, PNG and WebP previews. Use [Image.AutoOrient] after
 // decoding for exports.

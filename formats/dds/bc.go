@@ -41,6 +41,14 @@ func (header textureHeader) decodeCompressed(src *surfaceData, mip mipSurface) (
 		}
 		return &FloatImage{Rect: image.Rect(0, 0, w, h), Pix: half}, nil
 	}
+	pix, err := renderBlocks(src, w, h, size, 4, header.blockDecoder(compression))
+	if err != nil {
+		return nil, err
+	}
+	return &image.NRGBA{Rect: image.Rect(0, 0, w, h), Pix: pix, Stride: 4 * w}, nil
+}
+
+func (header textureHeader) blockDecoder(compression string) func([]byte, *[16][4]byte) {
 	decode := texturebc.RGBADecoder(compression)
 	if channels, ok := ddsfile.DXT5Swizzle(header.legacyFourCC); ok {
 		decodeBC3 := decode
@@ -52,11 +60,7 @@ func (header textureHeader) decodeCompressed(src *surfaceData, mip mipSurface) (
 			}
 		}
 	}
-	pix, err := renderBlocks(src, w, h, size, 4, decode)
-	if err != nil {
-		return nil, err
-	}
-	return &image.NRGBA{Rect: image.Rect(0, 0, w, h), Pix: pix, Stride: 4 * w}, nil
+	return decode
 }
 
 // renderBlocks copies complete 4x4 blocks into the selected mipmap and clips

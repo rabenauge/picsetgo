@@ -10,6 +10,18 @@
 | Output | Single 2D texture with a DX10 header, RGBA8 or BC1–BC7 and optional mipmaps |
 | Image collections | The base texture is followed by the available mip levels. See [entry selection](../../collections.md). |
 
+## Previews
+
+For [fitted previews](../../previews.md) at most one quarter of the source
+width and height, PicSetGo can decode just the 4 × 4 blocks sampled by
+the scaler. This works for BC1–BC5 and BC7 with straight or unspecified
+alpha. The preview uses the base level even if the file contains smaller
+mipmaps with different artwork. The source raster limits and checks for
+complete blocks still apply.
+
+BC6H, uncompressed textures, premultiplied alpha, forced opaque alpha
+and larger previews use the full surface before scaling.
+
 ## Export
 
 ```sh

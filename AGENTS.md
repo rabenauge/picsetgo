@@ -29,6 +29,8 @@ feature, update the affected documentation in the same change.
 - Keep `README.md`, `Changelog.md`, the format guides and the Go, CLI,
   WebAssembly and metadata documentation consistent with the implementation.
   Include `doc.go` and `metadata/doc.go` where applicable.
+- Keep `Changelog.md` entries short and omit links to benchmarks and
+  verification reports under `docs/verification/`.
 - Keep the metadata guides in English under `docs/metadata/`. Link to the
   relevant guide from `docs/metadata/README.md`. Track open metadata work
   in `docs/development/roadmap.md`.

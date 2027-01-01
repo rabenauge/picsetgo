@@ -25,7 +25,22 @@ func TestPreviewBudgetAndFullSize(t *testing.T) {
 		if err != nil || img.Bounds().Size() != image.Pt(31, 15) || img.Meta["width"] != 256 || img.Meta["height"] != 128 {
 			t.Fatalf("%s preview: %v %v", name, img, err)
 		}
-		opts.MaxDecodedBytes = 256*128*16 - 1
+		opts.MaxDecodedBytes = 256 * 128 * 4
+		reduced, err := picsetgo.DecodePreviewBytes(t.Context(), data, opts)
+		if err != nil || !bytes.Equal(reduced.Image.(*image.NRGBA).Pix, img.Image.(*image.NRGBA).Pix) {
+			t.Fatalf("%s reduced workspace: %v", name, err)
+		}
+		opts.FullSize = true
+		if _, err := picsetgo.DecodePreviewBytes(t.Context(), data, opts); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+			t.Fatalf("%s full budget: %v", name, err)
+		}
+		opts.FullSize = false
+		opts.MaxPixels = 256*128 - 1
+		if _, err := picsetgo.DecodePreviewBytes(t.Context(), data, opts); !errors.Is(err, picsetgo.ErrDecodeLimit) {
+			t.Fatalf("%s pixel budget: %v", name, err)
+		}
+		opts.MaxPixels = 0
+		opts.MaxDecodedBytes = 256*128*4 - 1
 		if _, err := picsetgo.DecodePreviewBytes(context.Background(), data, opts); !errors.Is(err, picsetgo.ErrDecodeLimit) {
 			t.Fatalf("%s budget: %v", name, err)
 		}

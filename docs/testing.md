@@ -198,6 +198,7 @@ make benchmark-large BENCHTIME=1x BENCHCOUNT=3
 make benchmark-large BENCH_FILTER=progressive
 PICSETGO_LARGE="$PWD/build/benchmarks/large" go test ./internal/decodercompare -run '^$' -bench '^BenchmarkLargePreview$/photo-4k' -benchmem -cpu=1 -count=3
 PICSETGO_LARGE="$PWD/build/benchmarks/large" go test -count=1 -v ./internal/decodercompare -run '^TestLargePixels$'
+PICSETGO_LARGE="$PWD/build/benchmarks/large" go test -count=1 -v ./internal/decodercompare -run '^TestLargePreviewPixels$'
 make benchmark-encoders ENCODER_RUNS=3
 ```
 
@@ -205,6 +206,13 @@ Set `LARGE_DIR` to change the cache location. Save the verbose test output
 from each build to compare input hashes and full decoded plane hashes.
 The [preview benchmark](verification/2026-12-30-decoder-optimizations.md#jpeg-2000-previews)
 fits each image into a 128 × 128 box. Omit `/photo-4k` to include all formats.
+The [DDS, JPEG 2000 and WebP comparison](verification/2027-01-01-preview-performance.md)
+uses the same box. `TestLargePreviewPixels` reports the dimensions and
+pixel hashes and checks that a 320 MiB decode budget yields the same pixels.
+The [JPEG 2000 follow-up](verification/2027-01-01-jpeg2000.md) compares full
+decoding and previews with one and four CPUs. For a grayscale benchmark
+without the photo corpus, run
+`go test ./internal/jpeg2000 -run '^$' -bench BenchmarkLosslessJPEG2000 -benchmem`.
 The generated files stay local. Normal Go tests require no large photo.
 
 For a JPEG 2000-heavy workload, try Go profile-guided optimization (PGO).

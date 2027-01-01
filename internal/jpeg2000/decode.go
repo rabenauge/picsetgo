@@ -97,6 +97,9 @@ func (h Header) planes(data []byte) (*codec.FloatImage, error) {
 // directly into RGBA.Pix, including RGB under zero alpha. Wrap those bytes
 // as straight NRGBA without passing through color.RGBA's premultiplication.
 func (h Header) decodeInteger(data []byte, reduce int) (image.Image, error) {
+	if img := h.lossless(data, reduce); img != nil {
+		return img, nil
+	}
 	if !h.standard {
 		reconstruct.Lock()
 		defer reconstruct.Unlock()
@@ -147,7 +150,9 @@ func (h Header) decodeInteger(data []byte, reduce int) (image.Image, error) {
 // single-tile, opaque 8-bit images. Leave at least twice the requested
 // resolution on the limiting axis for the final scaler. Halve only exact
 // dimensions so fitting the reduced raster preserves the source aspect ratio.
-func (h Header) DecodePreview(data []byte, box image.Point) (image.Image, error) {
+// Check the workspace for each reconstruction separately, including a
+// full-resolution retry if the codec cannot reduce this codestream.
+func (h Header) DecodePreview(data []byte, box image.Point, check func(int, int, int) error) (image.Image, error) {
 	if box.X > 0 && box.Y > 0 && h.BitDepth == 8 && (h.Components == 1 || h.Components == 3) && !h.YCbCr {
 		w, height := h.Width, h.Height
 		reduce := 0
@@ -156,10 +161,16 @@ func (h Header) DecodePreview(data []byte, box image.Point) (image.Image, error)
 			reduce++
 		}
 		if reduce > 0 {
+			if err := check(w, height, h.Components*16); err != nil {
+				return nil, err
+			}
 			if img, err := h.decodeInteger(data, reduce); err == nil {
 				return img, nil
 			}
 		}
+	}
+	if err := check(h.Width, h.Height, h.Components*16); err != nil {
+		return nil, err
 	}
 	return h.Decode(data)
 }

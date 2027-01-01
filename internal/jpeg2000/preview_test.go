@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	codec "github.com/mrjoshuak/go-jpeg2000"
+	"github.com/rabenauge/picsetgo/internal/imagelimit"
 )
 
 func TestPreviewResolution(t *testing.T) {
@@ -30,7 +31,7 @@ func TestPreviewResolution(t *testing.T) {
 		{image.Pt(100, 100), src.Rect.Size()},
 		{image.Point{}, src.Rect.Size()},
 	} {
-		img, err := h.DecodePreview(data, tc.box)
+		img, err := h.DecodePreview(data, tc.box, checkWorkspace)
 		if err != nil || img.Bounds().Size() != tc.want {
 			t.Fatalf("box %v: got %v, %v", tc.box, img, err)
 		}
@@ -61,8 +62,30 @@ func TestPreviewPreservesAlphaSamples(t *testing.T) {
 	if err != nil || h.Components != 4 {
 		t.Fatalf("header %+v: %v", h, err)
 	}
-	img, err := h.DecodePreview(data, image.Pt(32, 16))
+	img, err := h.DecodePreview(data, image.Pt(32, 16), checkWorkspace)
 	if err != nil || img.Bounds() != src.Bounds() || !bytes.Equal(img.(*image.NRGBA).Pix, src.Pix) {
 		t.Fatalf("unexpected alpha preview %T: %v", img, err)
+	}
+}
+
+func checkWorkspace(w, h, bpp int) error { _, err := imagelimit.Bytes(w, h, bpp); return err }
+
+func TestReducedPreviewGuardsFullRetry(t *testing.T) {
+	// Force the reduced codec call to fail on missing data. The retry must
+	// ask for the original workspace before entering the full codec.
+	h := Header{Width: 256, Height: 128, Components: 3, BitDepth: 8, resolutions: 5, standard: true}
+	var calls []image.Point
+	_, err := h.DecodePreview(nil, image.Pt(32, 32), func(w, height, bpp int) error {
+		calls = append(calls, image.Pt(w, height))
+		if bpp != 48 {
+			t.Fatalf("component budget = %d", bpp)
+		}
+		if w > 64 {
+			return ErrWorkspace
+		}
+		return nil
+	})
+	if err != ErrWorkspace || len(calls) != 2 || calls[0] != image.Pt(64, 32) || calls[1] != image.Pt(256, 128) {
+		t.Fatalf("checks %v, error %v", calls, err)
 	}
 }

@@ -4,6 +4,8 @@
 
 package vp8l
 
+import "encoding/binary"
+
 // This file deals with image transforms, specified in section 3.
 
 // nTiles returns the number of tiles needed to cover size pixels, where each
@@ -83,9 +85,21 @@ func predictRows(t *transform, pix []byte, start, h int32) {
 			mode := t.pix[q+1] & 15
 			q += 4
 			end := min(x|mask, t.oldWidth-1) + 1
-			if mode == 12 {
+			if mode == 1 || mode == 7 || (mode >= 11 && mode <= 13) {
 				n := 4 * int(end-x)
-				gradient(pix[p-4:int(p)+n], pix[top-4:top+n])
+				dst, prev := pix[p-4:int(p)+n], pix[top-4:top+n]
+				switch mode {
+				case 1:
+					leftRun(dst)
+				case 7:
+					averageRun(dst, prev)
+				case 11:
+					selectRun(dst, prev)
+				case 12:
+					gradient(dst, prev)
+				case 13:
+					halfGradient(dst, prev)
+				}
 				x, p, top = end, p+int32(n), top+n
 				continue
 			}
@@ -93,12 +107,6 @@ func predictRows(t *transform, pix []byte, start, h int32) {
 				switch mode {
 				case 0: // Opaque black.
 					pix[p+3] += 0xff
-
-				case 1: // L.
-					pix[p+0] += pix[p-4]
-					pix[p+1] += pix[p-3]
-					pix[p+2] += pix[p-2]
-					pix[p+3] += pix[p-1]
 
 				case 2: // T.
 					pix[p+0] += pix[top+0]
@@ -130,12 +138,6 @@ func predictRows(t *transform, pix []byte, start, h int32) {
 					pix[p+2] += avg2(pix[p-2], pix[top-2])
 					pix[p+3] += avg2(pix[p-1], pix[top-1])
 
-				case 7: // Average2(L, T).
-					pix[p+0] += avg2(pix[p-4], pix[top+0])
-					pix[p+1] += avg2(pix[p-3], pix[top+1])
-					pix[p+2] += avg2(pix[p-2], pix[top+2])
-					pix[p+3] += avg2(pix[p-1], pix[top+3])
-
 				case 8: // Average2(TL, T).
 					pix[p+0] += avg2(pix[top-4], pix[top+0])
 					pix[p+1] += avg2(pix[top-3], pix[top+1])
@@ -153,44 +155,69 @@ func predictRows(t *transform, pix []byte, start, h int32) {
 					pix[p+1] += avg2(avg2(pix[p-3], pix[top-3]), avg2(pix[top+1], pix[top+5]))
 					pix[p+2] += avg2(avg2(pix[p-2], pix[top-2]), avg2(pix[top+2], pix[top+6]))
 					pix[p+3] += avg2(avg2(pix[p-1], pix[top-1]), avg2(pix[top+3], pix[top+7]))
-
-				case 11: // Select(L, T, TL).
-					l0 := int32(pix[p-4])
-					l1 := int32(pix[p-3])
-					l2 := int32(pix[p-2])
-					l3 := int32(pix[p-1])
-					c0 := int32(pix[top-4])
-					c1 := int32(pix[top-3])
-					c2 := int32(pix[top-2])
-					c3 := int32(pix[top-1])
-					t0 := int32(pix[top+0])
-					t1 := int32(pix[top+1])
-					t2 := int32(pix[top+2])
-					t3 := int32(pix[top+3])
-					l := abs(c0-t0) + abs(c1-t1) + abs(c2-t2) + abs(c3-t3)
-					t := abs(c0-l0) + abs(c1-l1) + abs(c2-l2) + abs(c3-l3)
-					if l < t {
-						pix[p+0] += uint8(l0)
-						pix[p+1] += uint8(l1)
-						pix[p+2] += uint8(l2)
-						pix[p+3] += uint8(l3)
-					} else {
-						pix[p+0] += uint8(t0)
-						pix[p+1] += uint8(t1)
-						pix[p+2] += uint8(t2)
-						pix[p+3] += uint8(t3)
-					}
-
-				case 13: // ClampAddSubtractHalf(Average2(L, T), TL).
-					pix[p+0] += clampAddSubtractHalf(avg2(pix[p-4], pix[top+0]), pix[top-4])
-					pix[p+1] += clampAddSubtractHalf(avg2(pix[p-3], pix[top+1]), pix[top-3])
-					pix[p+2] += clampAddSubtractHalf(avg2(pix[p-2], pix[top+2]), pix[top-2])
-					pix[p+3] += clampAddSubtractHalf(avg2(pix[p-1], pix[top+3]), pix[top-1])
 				}
 				p, top = p+4, top+4
 			}
-
 		}
+	}
+}
+
+// Keep the left pixel in a register across each run. Mask the high bits
+// before adding to prevent carries between channels, then restore them.
+func addPixels(a, b uint32) uint32 {
+	const lo = 0x7f7f7f7f
+	return ((a & lo) + (b & lo)) ^ ((a ^ b) &^ lo)
+}
+
+func leftRun(dst []byte) {
+	left := binary.LittleEndian.Uint32(dst)
+	for i := 4; i+3 < len(dst); i += 4 {
+		left = addPixels(left, binary.LittleEndian.Uint32(dst[i:]))
+		binary.LittleEndian.PutUint32(dst[i:], left)
+	}
+}
+
+func averageRun(dst, prev []byte) {
+	left := binary.LittleEndian.Uint32(dst)
+	for i := 4; i+3 < len(dst); i += 4 {
+		top := binary.LittleEndian.Uint32(prev[i:])
+		avg := (left & top) + (((left ^ top) & 0xfefefefe) >> 1)
+		left = addPixels(avg, binary.LittleEndian.Uint32(dst[i:]))
+		binary.LittleEndian.PutUint32(dst[i:], left)
+	}
+}
+
+func pixelDistance(a, b uint32) int32 {
+	return abs(int32(byte(a))-int32(byte(b))) +
+		abs(int32(byte(a>>8))-int32(byte(b>>8))) +
+		abs(int32(byte(a>>16))-int32(byte(b>>16))) +
+		abs(int32(a>>24)-int32(b>>24))
+}
+
+func selectRun(dst, prev []byte) {
+	left := binary.LittleEndian.Uint32(dst)
+	corner := binary.LittleEndian.Uint32(prev)
+	for i := 4; i+3 < len(dst); i += 4 {
+		top := binary.LittleEndian.Uint32(prev[i:])
+		// The spec chooses the upper pixel on ties.
+		if pixelDistance(corner, top) >= pixelDistance(corner, left) {
+			left = top
+		}
+		left = addPixels(left, binary.LittleEndian.Uint32(dst[i:]))
+		binary.LittleEndian.PutUint32(dst[i:], left)
+		corner = top
+	}
+}
+
+func halfGradient(dst, prev []byte) {
+	r, g, b, a := dst[0], dst[1], dst[2], dst[3]
+	for i := 4; i+3 < len(dst); i += 4 {
+		_ = prev[i+3]
+		r = dst[i] + clampAddSubtractHalf(avg2(r, prev[i]), prev[i-4])
+		g = dst[i+1] + clampAddSubtractHalf(avg2(g, prev[i+1]), prev[i-3])
+		b = dst[i+2] + clampAddSubtractHalf(avg2(b, prev[i+2]), prev[i-2])
+		a = dst[i+3] + clampAddSubtractHalf(avg2(a, prev[i+3]), prev[i-1])
+		dst[i], dst[i+1], dst[i+2], dst[i+3] = r, g, b, a
 	}
 }
 

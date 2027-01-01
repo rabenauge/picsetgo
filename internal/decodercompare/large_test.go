@@ -105,3 +105,37 @@ func BenchmarkLargePreview(b *testing.B) {
 		})
 	}
 }
+
+// TestLargePreviewPixels reports all preview bytes for comparison across
+// builds. The standard budgets used by the desktop preview consumer must
+// also produce identical results for these large files.
+func TestLargePreviewPixels(t *testing.T) {
+	for _, file := range largeFiles(t) {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := picsetgo.PreviewOptions{MaxWidth: 128, MaxHeight: 128}
+			var reference [32]byte
+			for _, budget := range []int{0, 320 << 20} {
+				opts.MaxDecodedBytes = budget
+				got, err := picsetgo.DecodePreviewBytes(t.Context(), data, opts)
+				if err != nil {
+					t.Fatalf("budget %d: %v", budget, err)
+				}
+				pixels, ok := got.Image.(*image.NRGBA)
+				if !ok {
+					t.Fatalf("unexpected preview %T", got.Image)
+				}
+				hash := sha256.Sum256(pixels.Pix)
+				if budget == 0 {
+					reference = hash
+					t.Logf("%s %v %x", filepath.Base(file), pixels.Bounds(), hash)
+				} else if hash != reference {
+					t.Fatal("preview changed under the 320 MiB limit")
+				}
+			}
+		})
+	}
+}
