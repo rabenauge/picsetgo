@@ -1,8 +1,6 @@
 # Changelog
 
-## Unreleased
-
-Planned for `0.6.4`.
+## picsetgo V 0.6.4
 
 - Read and write APNG and animated WebP. Add a [fast lossless WebP mode](docs/formats/webp.md#writing).
 - Inspect layers, icons and previews. Edit Ultra HDR JPEG, MPO views, PowerVR v3 blocks and retro palettes.

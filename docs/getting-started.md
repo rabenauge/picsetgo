@@ -69,9 +69,9 @@ for command-line usage.
 Install the tagged release from another Go module.
 
 ```bash
-go get github.com/rabenauge/picsetgo@v0.6.3
+go get github.com/rabenauge/picsetgo@v0.6.4
 ```
 
-Go records `v0.6.3` in the consuming module's `go.mod`. The Git tag `v0.6.3`
+Go records `v0.6.4` in the consuming module's `go.mod`. The Git tag `v0.6.4`
 sets the release version. The `go` directive in this module's `go.mod` specifies
 the minimum Go version.

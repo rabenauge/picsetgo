@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [Development](README.md)
 
-The next release is **0.6.4**. Its focus is animation export, metadata
+PicSetGo **0.6.4** focuses on animation export, metadata
 workflows and [measurable performance improvements](../verification/2026-12-30-large-images.md). See the
 [changelog](../../Changelog.md) and [AVIF and JPEG XL checks](../verification/2026-12-30-export-codecs.md).
 
